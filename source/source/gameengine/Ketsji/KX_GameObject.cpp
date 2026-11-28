@@ -120,6 +120,7 @@
 // in the game engine.
 
 #include "KX_NodeRelationships.h"
+#include "KX_BoneParentNodeRelationship.h"
 
 #include "BLI_math.h"
 
@@ -1586,6 +1587,54 @@ void KX_GameObject::UpdateLod(KX_Scene *scene, const mt::vec3& cam_pos, float lo
 				rot(0, 0) = ch;    rot(0, 1) = -sh;   rot(0, 2) = 0.0f;
 				rot(1, 0) = sh;    rot(1, 1) = ch;    rot(1, 2) = 0.0f;
 				rot(2, 0) = 0.0f;  rot(2, 1) = 0.0f;  rot(2, 2) = 1.0f;
+
+				// Bone-parented impostor (a pilot's head): besides the heading, follow the bone's
+				// pitch and roll (lean, somersault) so the drawing turns with the body. The yaw of
+				// the bone is removed first: the quad itself keeps facing the camera and the atlas
+				// cell carries the yaw. Without a bone parent the billboard stays upright.
+				float boneYaw = 0.0f;
+				bool haveBoneYaw = false;
+				// The converter hangs every parented object below a parent-inverse node: the bone
+				// relation (and the animated bone transform) belongs to that node, not to the object.
+				SG_Node *inverseNode = m_sgNode->GetParent();
+				if (inverseNode && inverseNode->GetParent() &&
+				    dynamic_cast<KX_BoneParentRelation *>(inverseNode->GetParentRelation()))
+				{
+					const mt::mat3 natural = inverseNode->GetWorldOrientation() * m_lodBillboardOrientation;
+					// Twist about world Z: pure pitch or roll (somersault) keeps the heading, which
+					// reading the forward axis alone would flip by half a turn past 90 degrees.
+					const float twistSin = natural(1, 0) - natural(0, 1);
+					const float twistCos = natural(0, 0) + natural(1, 1);
+					if (twistSin * twistSin + twistCos * twistCos > 0.01f) {
+						boneYaw = atan2f(twistSin, twistCos);
+					}
+					else {
+						// completely upside down: heading is ill defined, use the armature's
+						const mt::vec3 pf = inverseNode->GetParent()->GetWorldOrientation() * mt::vec3(0.0f, 1.0f, 0.0f);
+						boneYaw = atan2f(-pf[0], pf[1]);
+					}
+					haveBoneYaw = true;
+					// The picture is flat: lean/somersault is an in-plane roll as the camera sees it.
+					// Angle of the head's up axis projected on the camera plane (right = (ch, sh, 0)).
+					const mt::vec3 up = natural * mt::vec3(0.0f, 0.0f, 1.0f);
+					const float side = up[0] * ch + up[1] * sh;
+					const float onScreen = sqrtf(side * side + up[2] * up[2]);
+					float roll = atan2f(side, up[2]);
+					// Up axis pointing at/away from the camera has no stable screen angle: blend from
+					// the roll already drawn (shortest way round), so it never snaps.
+					if (onScreen < 0.4f) {
+						const mt::mat3& drawn = this->NodeGetWorldOrientation();
+						const float last = atan2f(drawn(0, 2) * ch + drawn(1, 2) * sh, drawn(2, 2));
+						roll = last + atan2f(sinf(roll - last), cosf(roll - last)) * (onScreen / 0.4f);
+					}
+					const float cr = cosf(roll);
+					const float sr = sinf(roll);
+					mt::mat3 rollRot;  // rotation about the local Y (view axis)
+					rollRot(0, 0) = cr;    rollRot(0, 1) = 0.0f;  rollRot(0, 2) = sr;
+					rollRot(1, 0) = 0.0f;  rollRot(1, 1) = 1.0f;  rollRot(1, 2) = 0.0f;
+					rollRot(2, 0) = -sr;   rollRot(2, 1) = 0.0f;  rollRot(2, 2) = cr;
+					rot = rot * rollRot;
+				}
 				// Skip the scene graph update when the world turn is already right:
 				// rewriting it every frame adds float noise that splits batches.
 				const mt::mat3& cur = this->NodeGetWorldOrientation();
@@ -1600,6 +1649,9 @@ void KX_GameObject::UpdateLod(KX_Scene *scene, const mt::vec3& cam_pos, float lo
 				}
 				if (!same) {
 					this->NodeSetGlobalOrientation(rot);
+					// The local turn may be unchanged while the world one is stale (the parent moved
+					// without this node being refreshed): an identical write would be skipped.
+					m_sgNode->SetModified();
 					this->NodeUpdate();
 				}
 
@@ -1608,10 +1660,23 @@ void KX_GameObject::UpdateLod(KX_Scene *scene, const mt::vec3& cam_pos, float lo
 					const int rows = lodLevel.GetAtlasRows();
 					const int cellCount = cols * rows;
 					if (cellCount > 0) {
-						float normalized = heading / (2.0f * 3.14159265358979323846f);
-						if (normalized < 0.0f) {
-							normalized += 1.0f;
+						// The quad always faces the camera, but the drawn view must follow the owner:
+						// a parented impostor (e.g. a pilot's head on the armature) shows the side of the
+						// model that faces the camera relative to where the PARENT points (+Y), so the
+						// face keeps looking where the body does. Unparented objects keep the old
+						// absolute behaviour (their own turn is replaced by the billboard).
+						float cellHeading = heading;
+						if (haveBoneYaw) {
+							cellHeading -= boneYaw;
 						}
+						else if (const SG_Node *parentNode = m_sgNode->GetParent()) {
+							const mt::vec3 fwd = parentNode->GetWorldOrientation() * mt::vec3(0.0f, 1.0f, 0.0f);
+							if (fwd[0] * fwd[0] + fwd[1] * fwd[1] > 1e-8f) {
+								cellHeading -= atan2f(-fwd[0], fwd[1]);
+							}
+						}
+						float normalized = cellHeading / (2.0f * 3.14159265358979323846f);
+						normalized -= floorf(normalized);
 						// Cell i was baked exactly at heading i / cellCount: round to the nearest
 						// view instead of flooring, which ran up to a whole cell ahead.
 						const int cellIndex = int(normalized * cellCount + 0.5f) % cellCount;
