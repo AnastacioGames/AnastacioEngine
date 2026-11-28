@@ -24,6 +24,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Reproduzido no runtime invisível: com passo de 0,1° por tick, 24 bolas apoiadas caíam a partir de ~20 min equivalentes; corrigido, ficam apoiadas com 10 h equivalentes. Build Web não recompilado nem testado.
 - Não cobre scripts que acumulam por conta própria (`ob.localOrientation = ob.localOrientation * m`).
 
+## 2026-11-28 — Tutorial 39: ajustes do teste com cliques reais
+
+- Percorrido no editor invisível só com mouse e teclado: blocos novos nasciam fora da vista e o quadro do passo da Property do Collision apontava o campo do actuator dos pontos.
+- Cena com os blocos antigos recolhidos; passos novos (Home em Logic Bricks, recolher o Keyboard), arrasto com o botão do meio no Linear Velocity e sem alvo na Property do Collision. Agora 17 passos.
+
 ## 2026-11-28 — Tutorial 39: pular (trilha Meu primeiro jogo completo)
 
 - `tutoriais/jogo_pular` (First Game, pt/en/es, 15 passos): Keyboard Space + Collision `chao` num And, Motion Linear Velocity Z 8. Cena: `criar_inicio_jogo_pular.py` (resultado do T2 com Jump Speed 0 no componente).

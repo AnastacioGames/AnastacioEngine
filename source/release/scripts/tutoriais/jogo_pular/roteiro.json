@@ -75,6 +75,16 @@
     },
     {
       "texto": {
+        "pt": "Com o mouse em Logic Bricks, aperte Home para ver as três colunas. Depois, clique em Next.",
+        "en": "With the mouse over Logic Bricks, press Home to see all three columns. Then click Next.",
+        "es": "Con el ratón en Logic Bricks, pulsa Home para ver las tres columnas. Después, haz clic en Next."
+      },
+      "narracao": "",
+      "checagem": null,
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
         "pt": "Clique em Add Sensor e escolha Keyboard.",
         "en": "Click Add Sensor and choose Keyboard.",
         "es": "Haz clic en Add Sensor y elige Keyboard."
@@ -115,6 +125,18 @@
     },
     {
       "texto": {
+        "pt": "Clique na setinha no canto do bloco Keyboard para recolhê-lo e abrir espaço.",
+        "en": "Click the little arrow at the corner of the Keyboard block to collapse it and make room.",
+        "es": "Haz clic en la flechita de la esquina del bloque Keyboard para plegarlo y hacer sitio."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'KEYBOARD' and not s.show_expanded for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
         "pt": "Clique em Add Sensor de novo e escolha Collision.",
         "en": "Click Add Sensor again and choose Collision.",
         "es": "Haz clic otra vez en Add Sensor y elige Collision."
@@ -133,9 +155,9 @@
     },
     {
       "texto": {
-        "pt": "No Collision, em Property, escreva chao e aperte Enter.",
-        "en": "In Collision, under Property, type chao and press Enter.",
-        "es": "En Collision, en Property, escribe chao y pulsa Enter."
+        "pt": "No Collision, o bloco de baixo, em Property, escreva chao e aperte Enter.",
+        "en": "In Collision, the lower block, under Property, type chao and press Enter.",
+        "es": "En Collision, el bloque de abajo, en Property, escribe chao y pulsa Enter."
       },
       "narracao": "",
       "checagem": {
@@ -143,14 +165,9 @@
       },
       "destaque": "LOGIC_EDITOR",
       "dica": {
-        "pt": "Assim o cubo sabe se está com os pés no chão.",
-        "en": "This way the cube knows if it is on the ground.",
-        "es": "Así el cubo sabe si está en el suelo."
-      },
-      "alvo": {
-        "area": "LOGIC_EDITOR",
-        "regiao": "WINDOW",
-        "botao": "prop:property"
+        "pt": "Não vê o bloco? Role com o botão do meio ou aperte Home em Logic Bricks.",
+        "en": "Cannot see the block? Drag with the middle button or press Home over Logic Bricks.",
+        "es": "¿No ves el bloque? Arrastra con el botón central o pulsa Home en Logic Bricks."
       }
     },
     {
@@ -196,9 +213,9 @@
     },
     {
       "texto": {
-        "pt": "Em Linear Velocity, ponha 8 no Z (o último).",
-        "en": "Under Linear Velocity, set Z (the last one) to 8.",
-        "es": "En Linear Velocity, pon 8 en la Z (la última)."
+        "pt": "Arraste a vista para cima com o botão do meio até ver Linear Velocity, e ponha 8 no Z.",
+        "en": "Drag the view up with the middle button until you see Linear Velocity, and set Z to 8.",
+        "es": "Arrastra la vista hacia arriba con el botón central hasta ver Linear Velocity y pon 8 en la Z."
       },
       "narracao": "",
       "checagem": {
@@ -206,9 +223,9 @@
       },
       "destaque": "LOGIC_EDITOR",
       "dica": {
-        "pt": "É a força do pulo: número maior, pulo mais alto.",
-        "en": "It is the jump strength: bigger number, higher jump.",
-        "es": "Es la fuerza del salto: número mayor, salto más alto."
+        "pt": "Z é o último dos três. É a força do pulo: número maior, pulo mais alto.",
+        "en": "Z is the last of the three. It is the jump strength: bigger number, higher jump.",
+        "es": "Z es la última de las tres. Es la fuerza del salto: número mayor, salto más alto."
       },
       "alvo": {
         "area": "LOGIC_EDITOR",
