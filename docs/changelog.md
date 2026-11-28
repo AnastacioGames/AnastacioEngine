@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Física: bolas atravessando plataforma que gira sem parar (relato do musikai)
+
+- `SG_Node::RelativeRotate` multiplicava a rotação em float indefinidamente (Motion actuator, `applyRotation`); a matriz deixava de ser ortonormal e o Bullet perdia os contatos. Agora é reortonormalizada (Gram-Schmidt) quando já é quase uma rotação pura; escala/shear/espelhamento ficam como estão.
+- Reproduzido no runtime invisível: com passo de 0,1° por tick, 24 bolas apoiadas caíam a partir de ~20 min equivalentes; corrigido, ficam apoiadas com 10 h equivalentes. Build Web não recompilado nem testado.
+- Não cobre scripts que acumulam por conta própria (`ob.localOrientation = ob.localOrientation * m`).
+
 ## 2026-11-28 — Tutorial 37: pegar moedas (trilha Meu primeiro jogo completo)
 
 - `tutoriais/jogo_moedas` (categoria First Game, pt/en/es, 24 passos): moeda Sensor + Collision (propriedade `jogador`) + Edit Object End Object, duplicada com Shift+D. Cena gerada por `tools/tutoriais/criar_inicio_jogo_moedas.py`.

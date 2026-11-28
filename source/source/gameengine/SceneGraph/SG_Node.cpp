@@ -429,6 +429,32 @@ void SG_Node::SetWorldPosition(const mt::vec3& trans)
  * Scaling methods.
  */
 
+/* Repeated float multiplications drift a rotation away from orthonormal; Bullet then loses
+ * contacts (kinematic platform after minutes of spinning). Gram-Schmidt keeps handedness;
+ * matrices deliberately carrying scale or shear are left alone. */
+static void SG_RemoveRotationDrift(mt::mat3& mat)
+{
+	const float tolerance = 0.001f;
+	mt::vec3 x = mat.GetColumn(0);
+	mt::vec3 y = mat.GetColumn(1);
+	mt::vec3 z = mat.GetColumn(2);
+	if (fabsf(x.LengthSquared() - 1.0f) > tolerance || fabsf(y.LengthSquared() - 1.0f) > tolerance ||
+	    fabsf(z.LengthSquared() - 1.0f) > tolerance || fabsf(mt::dot(x, y)) > tolerance ||
+	    fabsf(mt::dot(x, z)) > tolerance || fabsf(mt::dot(y, z)) > tolerance)
+	{
+		return;
+	}
+	x.Normalize();
+	y -= x * mt::dot(x, y);
+	y.Normalize();
+	z -= x * mt::dot(x, z);
+	z -= y * mt::dot(y, z);
+	z.Normalize();
+	mat.GetColumn(0) = x;
+	mat.GetColumn(1) = y;
+	mat.GetColumn(2) = z;
+}
+
 /**
  * Orientation and rotation methods.
  */
@@ -442,6 +468,7 @@ void SG_Node::RelativeRotate(const mt::mat3& rot, bool local)
 		rot
 		:
 		(GetWorldOrientation().Inverse() * rot * GetWorldOrientation()));
+	SG_RemoveRotationDrift(m_localRotation);
 	SetModified();
 }
 
