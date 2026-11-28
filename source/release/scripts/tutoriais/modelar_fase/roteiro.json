@@ -63,9 +63,9 @@
     },
     {
       "texto": {
-        "pt": "Aperte S, digite 4 e Enter: o piso cresce.",
-        "en": "Press S, type 4 and Enter: the floor grows.",
-        "es": "Pulsa S, escribe 4 y Enter: el suelo crece."
+        "pt": "Aperte S, digite 4 e Enter: o piso cresce. Depois, clique em Next.",
+        "en": "Press S, type 4 and Enter: the floor grows. Then click Next.",
+        "es": "Pulsa S, escribe 4 y Enter: el suelo crece. Después, haz clic en Next."
       },
       "narracao": "",
       "checagem": null,
