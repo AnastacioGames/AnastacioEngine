@@ -57,14 +57,12 @@
     },
     {
       "texto": {
-        "pt": "Em Touch Controls, escolha um layout de toque para o celular.",
-        "en": "Under Touch Controls, pick a touch layout for phones.",
-        "es": "En Touch Controls, elige un layout táctil para el móvil."
+        "pt": "Em Touch Controls, veja o layout de toque do celular e troque se quiser. Depois, clique em Next.",
+        "en": "Under Touch Controls, look at the phone touch layout and change it if you like. Then click Next.",
+        "es": "En Touch Controls, mira el diseño táctil del móvil y cámbialo si quieres. Después, haz clic en Next."
       },
       "narracao": "",
-      "checagem": {
-        "expr": "C.scene.range_web.touch_layout != 'NONE'"
-      },
+      "checagem": null,
       "destaque": "PROPERTIES",
       "dica": {
         "pt": "No PC, os controles só aparecem com ?touch=1 no endereço.",

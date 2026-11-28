@@ -102,19 +102,25 @@
     },
     {
       "texto": {
-        "pt": "Veja o módulo Effects na lista: ele já vem em toda cena, com os sons da engine (explosão, chuva, trovão...). Clique em Next.",
-        "en": "Look at the Effects module in the list: every scene already has it, with the engine sounds (explosion, rain, thunder...). Click Next.",
-        "es": "Mira el módulo Effects en la lista: ya viene en toda escena, con los sonidos del motor (explosión, lluvia, trueno...). Haz clic en Next."
+        "pt": "No topo da lista, clique em Effects: o módulo já vem em toda cena, com os sons da engine (explosão, chuva, trovão...).",
+        "en": "At the top of the list, click Effects: this module comes in every scene, with the engine sounds (explosion, rain, thunder...).",
+        "es": "Arriba de la lista, haz clic en Effects: el módulo ya viene en toda escena, con los sonidos del motor (explosión, lluvia, trueno...)."
       },
       "narracao": "",
-      "checagem": null,
+      "checagem": {
+        "expr": "C.window_manager.world_sound_filter == 'EFFECTS'"
+      },
       "destaque": "PROPERTIES",
       "dica": {
         "pt": "Explosões, destruição, chuva e trovão tocam sozinhos pelo Event de cada som.",
         "en": "Explosions, destruction, rain and thunder play by themselves through each sound Event.",
         "es": "Explosiones, destrucción, lluvia y truenos suenan solos según el Event de cada sonido."
       },
-      "alvo": null
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:world_sound_filter=EFFECTS"
+      }
     },
     {
       "texto": {

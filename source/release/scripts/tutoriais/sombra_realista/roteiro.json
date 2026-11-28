@@ -5,6 +5,7 @@
     "es": "31. Sombra suave y realista"
   },
   "categoria": "Render",
+  "cena_inicial": "inicio.range",
   "resumo": {
     "pt": "Look Realistic: a sombra fica nítida perto do objeto e borrada longe dele.",
     "en": "Look Realistic: the shadow is sharp near the object and blurry far from it.",

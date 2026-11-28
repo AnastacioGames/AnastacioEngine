@@ -121,8 +121,7 @@ SOLUCOES = {
     "exportar_web": [
         "aba('EXPORT')",
         "C.window_manager.ae_export_panel_category = 'WEB'",
-        "p = C.scene.range_web.bl_rna.properties['touch_layout']; "
-        "C.scene.range_web.touch_layout = [i.identifier for i in p.enum_items if i.identifier != 'NONE'][0]",
+        NADA,
         "bpy.ops.scene.range_web_validate(ov('PROPERTIES'))",
         NADA,
         NADA,
@@ -242,7 +241,7 @@ SOLUCOES = {
     ],
     "probe_volume_luz": [
         "shift_c()",
-        "bpy.ops.object.probe_volume_add(ov())",
+        "bpy.ops.object.probe_volume_add()",  # sem ov(): o "object" do override continuaria o ativo antigo
         "aba('DATA')",
         "salvar()",
         "raise RuntimeError('assíncrono: o bake roda o jogo em outro processo')",
@@ -291,7 +290,7 @@ SOLUCOES = {
         "m.sounds.new('musica', filepath=os.path.join(os.path.join(bpy.utils.resource_path('LOCAL'), 'datafiles'), 'sounds', 'effects', "
         "sorted(os.listdir(os.path.join(os.path.join(bpy.utils.resource_path('LOCAL'), 'datafiles'), 'sounds', 'effects')))[0]))",
         "next(m for m in C.scene.world.sound_modules if m.type == 'MUSIC').volume = 0.6",
-        NADA,
+        "C.window_manager.world_sound_filter = 'EFFECTS'",
         "C.window_manager.world_sound_filter = 'MUSIC'",
         JOGO,
     ],

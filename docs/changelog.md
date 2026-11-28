@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Tutoriais: passos que se cumpriam sozinhos
+
+- `occlusion_culling`, `exportar_web`, `sombra_realista` (cena inicial sem seleção) e `som_world_sound` (passo agora pede clicar em Effects): o passo não se conclui mais antes do aluno agir.
+- `revisar_tutoriais.py`: a falha do `probe_volume_luz` era da solução (override com `object` antigo), não da engine.
+
 ## 2026-11-24 — Web: ritmo da lógica estável (relato do musikai, 0.7.x)
 
 - `LA_Launcher.cpp`: o limitador de quadros do rAF só pula quadros quando o monitor é claramente mais rápido que o jogo (rAF médio < 75% do passo); perto da taxa do jogo, todo quadro roda. O `next` mantém a fase em vez de reancorar a cada atraso.
