@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Add Object: Linear Velocity volta a ser velocidade
+
+- `KX_AddObjectActuator::InstantAddObject` aplicava o campo "Linear Velocity" com `ApplyForce` (um quadro de força); agora usa `SetLinearVelocity`, respeitando o Local. Vale também para `instantAddObject()` no Python.
+- Conferido no runtime: objeto criado sai com a velocidade do actuator. Jogos que compensavam com valores muito altos precisam reduzir o número.
+
 ## 2026-11-28 — Tutoriais 43 a 49: fundamentos
 
 - `modelar_fase`, `material_basico`, `luz_basica`, `som_evento`, `criar_objetos`, `animar_porta`, `primeiro_script` (pt/en/es). Cenas: `criar_inicio_fundamentos.py` e `criar_inicio_cubo_limpo.py`.
