@@ -1,0 +1,465 @@
+{
+  "titulo": {
+    "pt": "38. Jogo completo 2: pontos na tela",
+    "en": "38. Full game 2: score on screen",
+    "es": "38. Juego completo 2: puntos en pantalla"
+  },
+  "categoria": "First Game",
+  "cena_inicial": "inicio.range",
+  "resumo": {
+    "pt": "A moeda manda uma Message, o jogador soma 1 e um Label da UI Tree mostra o total.",
+    "en": "The coin sends a Message, the player adds 1 and a UI Tree Label shows the total.",
+    "es": "La moneda envía un Message, el jugador suma 1 y un Label de la UI Tree muestra el total."
+  },
+  "abertura": {
+    "pt": "Continuando o jogo: cada moeda pega vai valer um ponto na tela.",
+    "en": "Continuing the game: each coin collected will score a point on screen.",
+    "es": "Siguiendo el juego: cada moneda recogida sumará un punto en pantalla."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Clique no cubo com o botão direito: o jogador vai guardar os pontos.",
+        "en": "Right click the cube: the player will keep the points.",
+        "es": "Haz clic derecho en el cubo: el jugador guardará los puntos."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name == 'Cube' and C.active_object.select"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "No Logic Editor, clique em Add Game Property e, no nome, escreva pontos.",
+        "en": "In the Logic Editor, click Add Game Property and type pontos as the name.",
+        "es": "En el Logic Editor, haz clic en Add Game Property y escribe pontos como nombre."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "'pontos' in C.scene.objects['Cube'].game.properties"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "A propriedade nova aparece embaixo de jogador. Ela começa em 0.",
+        "en": "The new property appears below jogador. It starts at 0.",
+        "es": "La propiedad nueva aparece debajo de jogador. Empieza en 0."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "UI",
+        "botao": "op:OBJECT_OT_game_property_new"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Sensor e escolha Message.",
+        "en": "Click Add Sensor and choose Message.",
+        "es": "Haz clic en Add Sensor y elige Message."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'MESSAGE' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Sensor",
+        "menu": "Message"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Subject, escreva moeda e aperte Enter.",
+        "en": "Under Subject, type moeda and press Enter.",
+        "es": "En Subject, escribe moeda y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'MESSAGE' and s.subject == 'moeda' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "O jogador vai ouvir os recados chamados moeda.",
+        "en": "The player will listen for messages called moeda.",
+        "es": "El jugador escuchará los mensajes llamados moeda."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:subject"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Controller e escolha And.",
+        "en": "Click Add Controller and choose And.",
+        "es": "Haz clic en Add Controller y elige And."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(c.type == 'LOGIC_AND' for c in C.scene.objects['Cube'].game.controllers)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Controller",
+        "menu": "And"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Actuator e escolha Property.",
+        "en": "Click Add Actuator and choose Property.",
+        "es": "Haz clic en Add Actuator y elige Property."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'PROPERTY' for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Actuator",
+        "menu": "Property"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Property, troque Assign por Add.",
+        "en": "In Property, change Assign to Add.",
+        "es": "En Property, cambia Assign por Add."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'PROPERTY' and a.mode == 'ADD' for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "Add soma o valor ao que já existe.",
+        "en": "Add adds the value to what is already there.",
+        "es": "Add suma el valor a lo que ya hay."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:mode"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No campo Property, escolha pontos.",
+        "en": "In the Property field, choose pontos.",
+        "es": "En el campo Property, elige pontos."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'PROPERTY' and a.property == 'pontos' for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:property"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Value, escreva 1 e aperte Enter.",
+        "en": "Under Value, type 1 and press Enter.",
+        "es": "En Value, escribe 1 y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'PROPERTY' and a.value.strip() == '1' for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:value"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Sensor ao Controller: arraste de uma bolinha até a outra.",
+        "en": "Link the Sensor to the Controller: drag from one dot to the other.",
+        "es": "Conecta el Sensor al Controller: arrastra de un punto al otro."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'MESSAGE' and len(s.controllers) for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Controller ao Actuator do mesmo jeito.",
+        "en": "Link the Controller to the Actuator the same way.",
+        "es": "Conecta el Controller al Actuator de la misma forma."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'PROPERTY' for c in C.scene.objects['Cube'].game.controllers for a in c.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Agora a moeda: clique nela com o botão direito.",
+        "en": "Now the coin: right click it.",
+        "es": "Ahora la moneda: haz clic derecho en ella."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name == 'Moeda' and C.active_object.select"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Actuator e escolha Message.",
+        "en": "Click Add Actuator and choose Message.",
+        "es": "Haz clic en Add Actuator y elige Message."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'MESSAGE' for a in C.scene.objects['Moeda'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Actuator",
+        "menu": "Message"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Subject, escreva moeda e aperte Enter.",
+        "en": "Under Subject, type moeda and press Enter.",
+        "es": "En Subject, escribe moeda y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'MESSAGE' and a.subject == 'moeda' for a in C.scene.objects['Moeda'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:subject"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Ligue o mesmo Controller da moeda também ao Message.",
+        "en": "Link the same coin Controller to Message too.",
+        "es": "Conecta el mismo Controller de la moneda también al Message."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'MESSAGE' for c in C.scene.objects['Moeda'].game.controllers for a in c.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "Um controller pode acionar dois actuators: avisar e sumir.",
+        "en": "One controller can drive two actuators: tell and vanish.",
+        "es": "Un controller puede activar dos actuators: avisar y desaparecer."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Faça mais moedas: com o mouse na 3D View, Shift+D, X, digite 4 e Enter.",
+        "en": "Make more coins: with the mouse in the 3D View, Shift+D, X, type 4 and Enter.",
+        "es": "Haz más monedas: con el ratón en la 3D View, Shift+D, X, escribe 4 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "len([o for o in C.scene.objects if o.name.startswith('Moeda')]) >= 2"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "E a terceira: Shift+D, Y, digite -8 e Enter.",
+        "en": "And the third: Shift+D, Y, type -8 and Enter.",
+        "es": "Y la tercera: Shift+D, Y, escribe -8 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "len([o for o in C.scene.objects if o.name.startswith('Moeda')]) >= 3"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Troque a área de baixo para Node Editor.",
+        "en": "Change the bottom area to Node Editor.",
+        "es": "Cambia el área de abajo a Node Editor."
+      },
+      "narracao": "",
+      "checagem": "node_editor",
+      "destaque": "BAIXO",
+      "alvo": {
+        "area": "BAIXO",
+        "regiao": "HEADER",
+        "botao": "tip:Change editor type",
+        "menu": "Node Editor"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No cabeçalho, clique em UI.",
+        "en": "In the header, click UI.",
+        "es": "En la cabecera, haz clic en UI."
+      },
+      "narracao": "",
+      "checagem": "node_editor_ui_tree",
+      "destaque": "NODE_EDITOR",
+      "alvo": {
+        "area": "NODE_EDITOR",
+        "regiao": "HEADER",
+        "botao": "UI (Experimental)"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em New para criar a tela do jogo.",
+        "en": "Click New to create the game screen.",
+        "es": "Haz clic en New para crear la pantalla del juego."
+      },
+      "narracao": "",
+      "checagem": "arvore_criada",
+      "destaque": "NODE_EDITOR",
+      "alvo": {
+        "area": "NODE_EDITOR",
+        "regiao": "HEADER",
+        "botao": "New"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Abra Add › Widgets › HUD Screen e clique no meio da área para soltar o quadro.",
+        "en": "Open Add › Widgets › HUD Screen and click in the middle of the area to drop the frame.",
+        "es": "Abre Add › Widgets › HUD Screen y haz clic en medio del área para soltar el cuadro."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(n.bl_idname == 'NodeFrame' and n.ui_screen and n.ui_hud for t in [a.spaces.active.node_tree for a in C.screen.areas if a.type == 'NODE_EDITOR' and a.spaces.active.node_tree and a.spaces.active.node_tree.bl_idname == 'RangeUITree'] for n in t.nodes)"
+      },
+      "destaque": "NODE_EDITOR",
+      "dica": {
+        "pt": "O quadro é a tela do jogo. Se não aparecer inteiro, aperte Home.",
+        "en": "The frame is the game screen. If you cannot see it all, press Home.",
+        "es": "El cuadro es la pantalla del juego. Si no se ve entero, pulsa Home."
+      },
+      "alvo": {
+        "area": "NODE_EDITOR",
+        "regiao": "HEADER",
+        "botao": "Add",
+        "menu": "Widgets"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Abra Add › HUD › Label e solte o bloco dentro do quadro, perto do canto de cima à esquerda.",
+        "en": "Open Add › HUD › Label and drop the block inside the frame, near the top left corner.",
+        "es": "Abre Add › HUD › Label y suelta el bloque dentro del cuadro, cerca de la esquina superior izquierda."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(n.bl_idname == 'RangeUILabel' and n.parent is not None and getattr(n.parent, 'ui_hud', False) for t in [a.spaces.active.node_tree for a in C.screen.areas if a.type == 'NODE_EDITOR' and a.spaces.active.node_tree and a.spaces.active.node_tree.bl_idname == 'RangeUITree'] for n in t.nodes)"
+      },
+      "destaque": "NODE_EDITOR",
+      "dica": {
+        "pt": "Ficou fora do quadro? Aperte G e leve o bloco para dentro.",
+        "en": "Left it outside? Press G and move the block inside.",
+        "es": "¿Quedó fuera? Pulsa G y mete el bloque dentro."
+      },
+      "alvo": {
+        "area": "NODE_EDITOR",
+        "regiao": "HEADER",
+        "botao": "Add",
+        "menu": "HUD"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No painel à direita, em Format, escreva Moedas: {pontos:.0f} e aperte Enter.",
+        "en": "In the right panel, under Format, type Moedas: {pontos:.0f} and press Enter.",
+        "es": "En el panel derecho, en Format, escribe Moedas: {pontos:.0f} y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(n.bl_idname == 'RangeUILabel' and '{pontos' in n.text_format for t in [a.spaces.active.node_tree for a in C.screen.areas if a.type == 'NODE_EDITOR' and a.spaces.active.node_tree and a.spaces.active.node_tree.bl_idname == 'RangeUITree'] for n in t.nodes)"
+      },
+      "destaque": "NODE_EDITOR",
+      "dica": {
+        "pt": "O que fica entre chaves é o nome da propriedade; .0f mostra sem casas depois do ponto.",
+        "en": "What is in braces is the property name; .0f shows no decimals.",
+        "es": "Lo que va entre llaves es el nombre de la propiedad; .0f lo muestra sin decimales."
+      },
+      "alvo": {
+        "area": "NODE_EDITOR",
+        "regiao": "UI",
+        "botao": "prop:text_format"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No campo Object (acima de Format), escolha Cube.",
+        "en": "In the Object field (above Format), choose Cube.",
+        "es": "En el campo Object (encima de Format), elige Cube."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(n.bl_idname == 'RangeUILabel' and n.object_name == 'Cube' for t in [a.spaces.active.node_tree for a in C.screen.areas if a.type == 'NODE_EDITOR' and a.spaces.active.node_tree and a.spaces.active.node_tree.bl_idname == 'RangeUITree'] for n in t.nodes)"
+      },
+      "destaque": "NODE_EDITOR",
+      "dica": {
+        "pt": "É o objeto que guarda os pontos.",
+        "en": "It is the object that keeps the points.",
+        "es": "Es el objeto que guarda los puntos."
+      },
+      "alvo": {
+        "area": "NODE_EDITOR",
+        "regiao": "UI",
+        "botao": "prop:object_name"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No painel, clique em Setup Game Logic.",
+        "en": "In the panel, click Setup Game Logic.",
+        "es": "En el panel, haz clic en Setup Game Logic."
+      },
+      "narracao": "",
+      "checagem": "logica_ligada",
+      "destaque": "NODE_EDITOR",
+      "alvo": {
+        "area": "NODE_EDITOR",
+        "regiao": "UI",
+        "botao": "Setup Game Logic"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Mouse na 3D View, aperte P e pegue as moedas: o número sobe. Esc sai.",
+        "en": "Mouse in the 3D View, press P and collect the coins: the number goes up. Esc quits.",
+        "es": "Ratón en la 3D View, pulsa P y recoge las monedas: el número sube. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Pronto! O jogo conta as moedas. Salve o projeto: no próximo, o jogador vai pular.",
+    "en": "Done! The game counts the coins. Save the project: next, the player will jump.",
+    "es": "¡Listo! El juego cuenta las monedas. Guarda el proyecto: en el próximo, el jugador saltará."
+  }
+}

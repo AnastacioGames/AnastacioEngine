@@ -1,6 +1,6 @@
 # Plano: Tutoriais (dentro da engine + vídeo curto)
 
-Data: 2026-11-13. Status (2026-11-28): 40 tutoriais prontos, todos aguardando aceite com janela.
+Data: 2026-11-13. Status (2026-11-28): 41 tutoriais prontos, todos aguardando aceite com janela.
 
 ## Catálogo
 
@@ -49,6 +49,7 @@ marcar a linha como **reservado** (data + branch/sessão), commit e push; só en
 | 35 | Node Editor/Shader | Nó GLSL da biblioteca (xadrez no cubo) | `glsl_node` |
 | 36 | Text Editor | Escrever scripts (autocompletar, erros, VS Code) | `editor_texto_codigo` |
 | 37 | First Game | Jogo completo 1: pegar moedas (trilha T1) | `jogo_moedas` |
+| 38 | First Game | Jogo completo 2: pontos na tela (trilha T2) | `jogo_pontos` |
 | — | Node Editor/UI Tree | Primeiro menu de jogo (piloto) | `ui_tree_menu` |
 | — | Node Editor/UI Tree | Os nós de HUD | `ui_tree_hud` |
 | — | Mind Map | A barra do Mind Map | `mind_map_barra` |
@@ -60,10 +61,10 @@ Fundamentos que faltam para um iniciante montar um jogo do começo ao fim. Cada 
 | # | Tema | Status |
 |---|---|---|
 | T1 | Pegar moedas (sensor Collision, objeto que some) | feito: 37 (`jogo_moedas`), falta aceite com janela |
-| T2 | Pontos e vida com propriedades, mostrados no HUD | reservado (2026-11-28, sessão local no main) |
+| T2 | Pontos com propriedade, mostrados no HUD | feito: 38 (`jogo_pontos`), falta aceite com janela; a vida foi para o T5 |
 | T3 | Pular com física | reservado (2026-11-28, sessão local no main) |
 | T4 | Câmera que segue o jogador | reservado (2026-11-28, sessão local no main) |
-| T5 | Vitória, derrota, reiniciar e trocar de fase | reservado (2026-11-28, sessão local no main) |
+| T5 | Vida, vitória, derrota, reiniciar e trocar de fase | reservado (2026-11-28, sessão local no main) |
 
 ### Falta (reservar antes de começar)
 

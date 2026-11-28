@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Impostor plano preso a osso inclina junto
+
+- `KX_GameObject::UpdateLod`: Billboard filho de osso passa a seguir a inclinação/cambalhota (rolagem na tela) e o rumo do osso escolhe a célula do atlas. O código anterior procurava a relação de osso no objeto, mas ela fica no nó parent-inverse, então nunca executava.
+- A rotação no mundo é forçada a atualizar (`SetModified`): com o local igual ao anterior, o quad ficava preso na pose antiga.
+- Testado no runtime invisível (8 poses de armature e osso: quad encara a câmera e a rolagem é igual à do osso). Célula do atlas e visual não conferidos.
+
 ## 2026-11-28 — Speaker: `use_reverb_area` no jogo
 
 - `KX_Speaker.use_reverb_area` (Python, leitura e escrita, padrão True): False tira o speaker do eco das áreas de reverb. Não é a propriedade de mesmo nome do Object no bpy, que marca um Empty como área de reverb.
@@ -17,6 +23,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - `SG_Node::RelativeRotate` multiplicava a rotação em float indefinidamente (Motion actuator, `applyRotation`); a matriz deixava de ser ortonormal e o Bullet perdia os contatos. Agora é reortonormalizada (Gram-Schmidt) quando já é quase uma rotação pura; escala/shear/espelhamento ficam como estão.
 - Reproduzido no runtime invisível: com passo de 0,1° por tick, 24 bolas apoiadas caíam a partir de ~20 min equivalentes; corrigido, ficam apoiadas com 10 h equivalentes. Build Web não recompilado nem testado.
 - Não cobre scripts que acumulam por conta própria (`ob.localOrientation = ob.localOrientation * m`).
+
+## 2026-11-28 — Tutorial 38: pontos na tela (trilha Meu primeiro jogo completo)
+
+- `tutoriais/jogo_pontos` (First Game, pt/en/es, 26 passos): Message da moeda, Property Add no jogador e Label da UI Tree lendo `{pontos:.0f}` do Cube. Cena: `criar_inicio_jogo_moedas.py --moeda`.
+- Revisor limpo; no runtime (janela invisível) o contador vai de 0 a 3 e aparece na tela. Falta aceite com janela.
 
 ## 2026-11-28 — Tutorial 3: aumentar o chão pelo Edit Mode
 
