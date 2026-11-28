@@ -1,6 +1,6 @@
 # Plano: Tutoriais (dentro da engine + vídeo curto)
 
-Data: 2026-11-13. Status (2026-11-14): 38 tutoriais prontos, todos aguardando aceite com janela.
+Data: 2026-11-13. Status (2026-11-28): 39 tutoriais prontos, todos aguardando aceite com janela.
 
 ## Catálogo
 
@@ -47,39 +47,57 @@ marcar a linha como **reservado** (data + branch/sessão), commit e push; só en
 | 33 | Optimization | Deixar um modelo mais leve (Decimate) | `decimate_hq` |
 | 34 | Logic Bricks | Personagem que anda, corre, abaixa e rasteja (preset Character) | `personagem_postura` |
 | 35 | Node Editor/Shader | Nó GLSL da biblioteca (xadrez no cubo) | `glsl_node` |
+| 36 | Text Editor | Escrever scripts (autocompletar, erros, VS Code) | `editor_texto_codigo` |
 | — | Node Editor/UI Tree | Primeiro menu de jogo (piloto) | `ui_tree_menu` |
 | — | Node Editor/UI Tree | Os nós de HUD | `ui_tree_hud` |
 | — | Mind Map | A barra do Mind Map | `mind_map_barra` |
 
-### Falta (sugestões; reservar antes de começar)
+### Trilha "Meu primeiro jogo completo"
 
-| Área | Tema | Status |
+Fundamentos que faltam para um iniciante montar um jogo do começo ao fim. Cada tutorial continua a cena do anterior.
+
+| # | Tema | Status |
 |---|---|---|
-| Input | Mapear ações (teclado, gamepad, toque) na aba Input | fora por ora: estado difícil de conferir |
-| Locale | Jogo em vários idiomas (Range.locale, Language Button) | fora por ora: pede editar o CSV |
-| Camera FX | Foco, rastreio e Depth of Field | feito: 30 (`camera_foco`); Speed/Directional Blur e Camera Shake ficam para outro |
-| Render | Céu: Sky Layers, nuvens, Sky Quality | feito: 21 (`ceu_entardecer`); Sky Layers e Sky Quality ficam para outro |
-| Render | Névoa volumétrica, chuva e partículas de fumaça/fogo | feito: 23 (`chuva_nevoa`, chuva + névoa); falta raios e fumaça/fogo |
-| Render | Compositing no jogo (faixa de efeitos e presets) | feito: 24 (`compositing_efeitos`) |
-| Render | Light Probe Volume e Bake Probes | feito: 25 (`probe_volume_luz`) |
-| Render | SSGI | feito: 26 (`ssgi_luz`) |
-| Render | Sombra suave (PCSS, Look Realistic) | feito: 31 (`sombra_realista`) |
-| Render | Sombra colorida | falta: pede material transparente montado antes |
-| Shader | Presets de shader | feito: 32 (`shader_preset`) |
-| Smart Modules | Smart 2D Filter (efeito de tela sem código) | falta: ~10 passos com fios arrastados no Logic Editor; pede cena inicial pronta |
-| Video | Video Player | feito: 28 (`video_player`); legendas e actuator Video ficam para outro |
-| Video | Screencast (gravar o jogo) | feito: 22 (`screencast_gravar`) |
-| Sound | Microfone | feito: 29 (`microfone_pular`); falta o nó Tuner da UI Tree |
-| Character | Personagem automático (File › Import › Fuse Character) | falta |
-| Animation | NLA no jogo (playNLA) | fora: só por Python (playNLA), sem passo no editor |
-| Multiplayer | Jogo em rede local | fora: precisa de servidor e cliente rodando ao mesmo tempo |
-| Optimization | Automatic Occluders | feito: 27 (`occlusion_culling`); Scene Doctor já está no 14 |
-| Optimization | HLOD (Performance › Optimize Scene › Build HLOD) | falta: pede cena com muitos objetos |
-| Optimization | Static Batch | fora: ligado por padrão (Auto Static Batch), nada a ensinar |
-| Optimization | Simulador de PC fraco | feito dentro do 14 (`performance_medir`) |
-| Debug | Game Trace e Trace Doctor | fora: roda por launcher externo (`tools/debug/game_trace_launcher.py`) e pede trace gravado |
-| Textures | Decimate High Quality | feito: 33 (`decimate_hq`) |
-| Textures | Prepare Textures (DDS/KTX2) | falta: pede cena salva com texturas |
+| T1 | Pegar moedas (sensor Collision, objeto que some) | reservado (2026-11-28, sessão local no main) |
+| T2 | Pontos e vida com propriedades, mostrados no HUD | reservado (2026-11-28, sessão local no main) |
+| T3 | Pular com física | reservado (2026-11-28, sessão local no main) |
+| T4 | Câmera que segue o jogador | reservado (2026-11-28, sessão local no main) |
+| T5 | Vitória, derrota, reiniciar e trocar de fase | reservado (2026-11-28, sessão local no main) |
+
+### Falta (reservar antes de começar)
+
+| Área | Tema | Observação |
+|---|---|---|
+| Modeling | Modelar uma fase: Edit Mode, extrude, duplicar | fundamento |
+| Material | Materiais e texturas básicas, UV simples | fundamento |
+| Light | Luzes básicas | fundamento |
+| Sound | Som disparado por evento (pulo, moeda) | |
+| Logic Bricks | Criar objetos durante o jogo (tiro, inimigos) | |
+| Animation | Animar com keyframes e tocar a Action no jogo | |
+| Import | Importar um modelo pronto | |
+| Python | Primeiro script de jogo | o 36 é sobre o editor de texto |
+| Logic Bricks | Salvar o progresso do jogador | |
+| Input | Gamepad e toque | |
+| Render | Sombra colorida | pede material transparente montado antes |
+| Smart Modules | Smart 2D Filter | ~10 passos com fios no Logic Editor; pede cena pronta |
+| Character | Personagem automático (File › Import › Fuse Character) | |
+| Optimization | HLOD (Build HLOD) | pede cena com muitos objetos |
+| Textures | Prepare Textures (DDS/KTX2) | pede cena salva com texturas |
+
+### Partes que ficaram para outro tutorial
+
+Speed/Directional Blur e Camera Shake; Sky Layers e Sky Quality; raios e fumaça/fogo; legendas e actuator Video; nó Tuner da UI Tree.
+
+### Fora (com o motivo)
+
+| Tema | Motivo |
+|---|---|
+| Aba Input (mapear ações) | estado difícil de conferir (o tema Gamepad e toque acima pode ir por Logic Bricks) |
+| Jogo em vários idiomas (Range.locale) | pede editar o CSV |
+| NLA no jogo (playNLA) | só por Python |
+| Multiplayer em rede local | precisa de servidor e cliente ao mesmo tempo |
+| Static Batch | ligado por padrão |
+| Game Trace / Trace Doctor | roda por launcher externo e pede trace gravado |
 
 ## Objetivo
 
