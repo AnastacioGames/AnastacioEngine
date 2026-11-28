@@ -24,6 +24,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Reproduzido no runtime invisível: com passo de 0,1° por tick, 24 bolas apoiadas caíam a partir de ~20 min equivalentes; corrigido, ficam apoiadas com 10 h equivalentes. Build Web não recompilado nem testado.
 - Não cobre scripts que acumulam por conta própria (`ob.localOrientation = ob.localOrientation * m`).
 
+## 2026-11-28 — Tutorial 40: câmera que segue (trilha Meu primeiro jogo completo)
+
+- `tutoriais/jogo_camera` (First Game, pt/en/es, 14 passos): Always + And + actuator Camera (Cube, Height 10, Min 12, Max 16, Axis +Y). Cena: `criar_inicio_jogo_camera.py` (resultado do T3).
+- Revisor limpo; percorrido com cliques reais no editor invisível e a cena montada assim segue o cubo no runtime. Falta aceite com janela.
+- Tutorial 39 aceito com janela.
+
 ## 2026-11-28 — Tutorial 39: ajustes do teste com cliques reais
 
 - Percorrido no editor invisível só com mouse e teclado: blocos novos nasciam fora da vista e o quadro do passo da Property do Collision apontava o campo do actuator dos pontos.

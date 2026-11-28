@@ -524,6 +524,18 @@ def jogo_pular(t):
     return t
 
 
+def jogo_camera(t):
+    t = Tela((222, 242, 244), (196, 228, 234))
+    t.chao(330, 280, 230, (205, 214, 228))
+    t.cubo(390, 220, 46)
+    t.ret(90, 80, 200, 150, TINTA, 14)
+    t.poli([(200, 100), (245, 80), (245, 150), (200, 130)], TINTA)
+    t.circulo(120, 70, 20, AZUL)
+    t.circulo(168, 70, 20, AZUL)
+    t.seta(260, 130, 345, 185, AZUL, 8, 22)
+    return t
+
+
 def logica_andar(t):
     t = Tela((228, 236, 250), (204, 216, 240))
     for i, (cor, x) in enumerate((((200, 120, 220), 40), ((120, 170, 230), 210), ((240, 160, 70), 380))):
@@ -874,7 +886,7 @@ def video_player(t):
 
 CAPAS = {f.__name__: f for f in [basico_interface, basico_transformar, basico_primeiro_jogo] + [
     camera_foco, casas_brasileiras, ceu_entardecer, chuva_nevoa, compositing_efeitos, cutscene_abertura, decimate_hq,
-    destruicao_bomba, editor_texto_codigo, exportar_desktop, jogo_moedas, jogo_pontos, jogo_pular, exportar_web, glsl_node, lod_automatico, logica_andar, logica_arvore_andar,
+    destruicao_bomba, editor_texto_codigo, exportar_desktop, jogo_moedas, jogo_pontos, jogo_pular, jogo_camera, exportar_web, glsl_node, lod_automatico, logica_andar, logica_arvore_andar,
     material_atlas_paleta, microfone_pular, mind_map_barra, minimap_radar, occlusion_culling, performance_medir,
     personagem_postura, probe_volume_luz, rec_play_gravar, screencast_gravar, shader_preset, smart_wizard_girador,
     som_world_sound, sombra_realista, ssgi_luz, texto_caixa_dialogo, track_pista, ui_tree_hud, ui_tree_menu,
