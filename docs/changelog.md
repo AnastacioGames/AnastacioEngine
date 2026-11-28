@@ -8,11 +8,19 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Speaker: `use_reverb_area` no jogo
+
+- `KX_Speaker.use_reverb_area` (Python, leitura e escrita, padrão True): False tira o speaker do eco das áreas de reverb. Não é a propriedade de mesmo nome do Object no bpy, que marca um Empty como área de reverb.
+
 ## 2026-11-28 — Física: bolas atravessando plataforma que gira sem parar (relato do musikai)
 
 - `SG_Node::RelativeRotate` multiplicava a rotação em float indefinidamente (Motion actuator, `applyRotation`); a matriz deixava de ser ortonormal e o Bullet perdia os contatos. Agora é reortonormalizada (Gram-Schmidt) quando já é quase uma rotação pura; escala/shear/espelhamento ficam como estão.
 - Reproduzido no runtime invisível: com passo de 0,1° por tick, 24 bolas apoiadas caíam a partir de ~20 min equivalentes; corrigido, ficam apoiadas com 10 h equivalentes. Build Web não recompilado nem testado.
 - Não cobre scripts que acumulam por conta própria (`ob.localOrientation = ob.localOrientation * m`).
+
+## 2026-11-28 — Tutorial 3: aumentar o chão pelo Edit Mode
+
+- `basico_primeiro_jogo`, passo 3: ensina Tab, S, 5, Enter, Tab e a checagem usa as dimensões do chão (antes só a escala do objeto, e quem usava o Edit Mode ficava preso). Aceito com janela.
 
 ## 2026-11-28 — Tutorial 37: pegar moedas (trilha Meu primeiro jogo completo)
 

@@ -58,15 +58,20 @@
     },
     {
       "texto": {
-        "pt": "Aumente o chão: S, digite 5 e Enter.",
-        "en": "Make the floor bigger: S, type 5 and Enter.",
-        "es": "Agranda el suelo: S, escribe 5 y Enter."
+        "pt": "Aumente o chão: Tab, S, digite 5, Enter e Tab de novo.",
+        "en": "Make the floor bigger: Tab, S, type 5, Enter and Tab again.",
+        "es": "Agranda el suelo: Tab, S, escribe 5, Enter y Tab otra vez."
       },
       "narracao": "",
       "checagem": {
-        "expr": "C.active_object is not None and C.active_object.select and C.active_object.name.startswith('Plane') and min(C.active_object.scale[:2]) > 3"
+        "expr": "C.active_object is not None and C.active_object.select and C.active_object.name.startswith('Plane') and C.active_object.mode == 'OBJECT' and min(C.active_object.dimensions[:2]) > 6"
       },
-      "destaque": "VIEW_3D"
+      "destaque": "VIEW_3D",
+      "dica": {
+        "pt": "Tab entra e sai do Edit Mode. Se o chão não estiver todo selecionado (laranja), aperte A antes do S.",
+        "en": "Tab enters and leaves Edit Mode. If the floor is not all selected (orange), press A before S.",
+        "es": "Tab entra y sale de Edit Mode. Si el suelo no está todo seleccionado (naranja), pulsa A antes de S."
+      }
     },
     {
       "texto": {
