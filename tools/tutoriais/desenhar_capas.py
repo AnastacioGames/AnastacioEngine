@@ -536,6 +536,27 @@ def jogo_camera(t):
     return t
 
 
+def jogo_buraco(t):
+    t = Tela((255, 232, 224), (248, 208, 196))
+    t.chao(250, 160, 170, (205, 214, 228))
+    t.cubo(450, 200, 36, girar=35)
+    t.seta(450, 110, 450, 155, VERMELHO, 9, 24)
+    t.arco(180, 270, 52, 30, 320, AZUL, 10)
+    t.seta(222, 240, 232, 262, AZUL, 8, 20)
+    return t
+
+
+def jogo_vitoria(t):
+    t = Tela((255, 244, 205), (250, 224, 160))
+    t.ret(230, 80, 410, 200, (244, 190, 50), 40, TINTA, 5)
+    t.arco(230, 130, 42, 90, 270, TINTA, 10)
+    t.arco(410, 130, 42, -90, 90, TINTA, 10)
+    t.ret(300, 200, 340, 250, (214, 158, 40))
+    t.ret(250, 250, 390, 285, TINTA, 8)
+    t.estrela(320, 135, 40, BRANCO)
+    return t
+
+
 def logica_andar(t):
     t = Tela((228, 236, 250), (204, 216, 240))
     for i, (cor, x) in enumerate((((200, 120, 220), 40), ((120, 170, 230), 210), ((240, 160, 70), 380))):
@@ -886,7 +907,7 @@ def video_player(t):
 
 CAPAS = {f.__name__: f for f in [basico_interface, basico_transformar, basico_primeiro_jogo] + [
     camera_foco, casas_brasileiras, ceu_entardecer, chuva_nevoa, compositing_efeitos, cutscene_abertura, decimate_hq,
-    destruicao_bomba, editor_texto_codigo, exportar_desktop, jogo_moedas, jogo_pontos, jogo_pular, jogo_camera, exportar_web, glsl_node, lod_automatico, logica_andar, logica_arvore_andar,
+    destruicao_bomba, editor_texto_codigo, exportar_desktop, jogo_moedas, jogo_pontos, jogo_pular, jogo_camera, jogo_buraco, jogo_vitoria, exportar_web, glsl_node, lod_automatico, logica_andar, logica_arvore_andar,
     material_atlas_paleta, microfone_pular, mind_map_barra, minimap_radar, occlusion_culling, performance_medir,
     personagem_postura, probe_volume_luz, rec_play_gravar, screencast_gravar, shader_preset, smart_wizard_girador,
     som_world_sound, sombra_realista, ssgi_luz, texto_caixa_dialogo, track_pista, ui_tree_hud, ui_tree_menu,

@@ -1,6 +1,6 @@
 # Plano: Tutoriais (dentro da engine + vídeo curto)
 
-Data: 2026-11-13. Status (2026-11-28): 43 tutoriais prontos, todos aguardando aceite com janela.
+Data: 2026-11-13. Status (2026-11-28): 45 tutoriais prontos, todos aguardando aceite com janela.
 
 ## Catálogo
 
@@ -52,6 +52,8 @@ marcar a linha como **reservado** (data + branch/sessão), commit e push; só en
 | 38 | First Game | Jogo completo 2: pontos na tela (trilha T2) | `jogo_pontos` |
 | 39 | First Game | Jogo completo 3: pular (trilha T3) | `jogo_pular` |
 | 40 | First Game | Jogo completo 4: câmera que segue (trilha T4) | `jogo_camera` |
+| 41 | First Game | Jogo completo 5: cair e recomeçar (trilha T5) | `jogo_buraco` |
+| 42 | First Game | Jogo completo 6: vencer (trilha T6) | `jogo_vitoria` |
 | — | Node Editor/UI Tree | Primeiro menu de jogo (piloto) | `ui_tree_menu` |
 | — | Node Editor/UI Tree | Os nós de HUD | `ui_tree_hud` |
 | — | Mind Map | A barra do Mind Map | `mind_map_barra` |
@@ -66,7 +68,8 @@ Fundamentos que faltam para um iniciante montar um jogo do começo ao fim. Cada 
 | T2 | Pontos com propriedade, mostrados no HUD | feito: 38 (`jogo_pontos`), aceito em 2026-11-28; a vida foi para o T5 |
 | T3 | Pular com física | feito: 39 (`jogo_pular`), aceito em 2026-11-28 |
 | T4 | Câmera que segue o jogador | feito: 40 (`jogo_camera`), falta aceite com janela |
-| T5 | Vida, vitória, derrota, reiniciar e trocar de fase | reservado (2026-11-28, sessão local no main) |
+| T5 | Cair e recomeçar | feito: 41 (`jogo_buraco`), falta aceite com janela |
+| T6 | Vencer e trocar de cena (a vida ficou fora: pede inimigo) | feito: 42 (`jogo_vitoria`), falta aceite com janela |
 
 ### Falta (reservar antes de começar)
 

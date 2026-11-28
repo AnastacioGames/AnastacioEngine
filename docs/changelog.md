@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Tutoriais 41 e 42: fim da trilha Meu primeiro jogo completo
+
+- `jogo_buraco` (20 passos): sensor invisível com Collision Bounds sob o chão e Scene Restart. `jogo_vitoria` (12 passos): Property pontos = 3 e Set Scene para a cena `Vitoria`. Cenas: `criar_inicio_jogo_final.py`.
+- Revisor limpo; no runtime cair reinicia, três moedas abrem a vitória e Enter volta. Sem teste com cliques nem aceite com janela.
+
 ## 2026-11-28 — Impostor plano preso a osso inclina junto
 
 - `KX_GameObject::UpdateLod`: Billboard filho de osso passa a seguir a inclinação/cambalhota (rolagem na tela) e o rumo do osso escolhe a célula do atlas. O código anterior procurava a relação de osso no objeto, mas ela fica no nó parent-inverse, então nunca executava.

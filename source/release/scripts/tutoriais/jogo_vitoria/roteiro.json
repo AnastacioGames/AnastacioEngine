@@ -1,0 +1,209 @@
+{
+  "titulo": {
+    "pt": "42. Jogo completo 6: vencer",
+    "en": "42. Full game 6: winning",
+    "es": "42. Juego completo 6: ganar"
+  },
+  "categoria": "First Game",
+  "cena_inicial": "inicio.range",
+  "resumo": {
+    "pt": "Property vigia os pontos e Set Scene leva à tela de vitória.",
+    "en": "Property watches the score and Set Scene opens the victory screen.",
+    "es": "Property vigila los puntos y Set Scene abre la pantalla de victoria."
+  },
+  "abertura": {
+    "pt": "O último passo do jogo: vencer ao pegar as três moedas.",
+    "en": "The last step of the game: win by collecting the three coins.",
+    "es": "El último paso del juego: ganar al recoger las tres monedas."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "No Outliner, clique em Cube: o jogador.",
+        "en": "In the Outliner, click Cube: the player.",
+        "es": "En el Outliner, haz clic en Cube: el jugador."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name == 'Cube' and C.active_object.select"
+      },
+      "destaque": "OUTLINER"
+    },
+    {
+      "texto": {
+        "pt": "Com o mouse em Logic Bricks, aperte Home para ver as três colunas. Depois, clique em Next.",
+        "en": "With the mouse over Logic Bricks, press Home to see all three columns. Then click Next.",
+        "es": "Con el ratón en Logic Bricks, pulsa Home para ver las tres columnas. Después, haz clic en Next."
+      },
+      "narracao": "",
+      "checagem": null,
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Sensor e escolha Property.",
+        "en": "Click Add Sensor and choose Property.",
+        "es": "Haz clic en Add Sensor y elige Property."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(s.type == 'PROPERTY' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "Property vigia o valor de uma propriedade.",
+        "en": "Property watches the value of a property.",
+        "es": "Property vigila el valor de una propiedad."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Sensor",
+        "menu": "Property"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Property novo (o de baixo), no campo Property, escreva pontos e aperte Enter.",
+        "en": "In the new Property sensor (the lower one), type pontos in the Property field and press Enter.",
+        "es": "En el Property nuevo (el de abajo), escribe pontos en el campo Property y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(s.type == 'PROPERTY' and s.property == 'pontos' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Em Value, escreva 3 e aperte Enter.",
+        "en": "Under Value, type 3 and press Enter.",
+        "es": "En Value, escribe 3 y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(s.type == 'PROPERTY' and s.value.strip() == '3' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "São as três moedas.",
+        "en": "Those are the three coins.",
+        "es": "Son las tres monedas."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Controller e escolha And.",
+        "en": "Click Add Controller and choose And.",
+        "es": "Haz clic en Add Controller y elige And."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and sum(c.type == 'LOGIC_AND' for c in C.scene.objects['Cube'].game.controllers) >= 3"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Controller",
+        "menu": "And"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Actuator e escolha Scene.",
+        "en": "Click Add Actuator and choose Scene.",
+        "es": "Haz clic en Add Actuator y elige Scene."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(a.type == 'SCENE' for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Actuator",
+        "menu": "Scene"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Scene, abra a lista Mode e escolha Set Scene.",
+        "en": "In Scene, open the Mode list and choose Set Scene.",
+        "es": "En Scene, abre la lista Mode y elige Set Scene."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(a.type == 'SCENE' and a.mode == 'SET' for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:mode"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No campo Scene, escolha Vitoria.",
+        "en": "In the Scene field, choose Vitoria.",
+        "es": "En el campo Scene, elige Vitoria."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(a.type == 'SCENE' and a.scene is not None and a.scene.name == 'Vitoria' for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "A cena Vitoria já veio pronta neste tutorial.",
+        "en": "The Vitoria scene comes ready in this tutorial.",
+        "es": "La escena Vitoria ya viene lista en este tutorial."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:scene"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Sensor novo ao Controller novo: arraste de uma bolinha até a outra.",
+        "en": "Link the new Sensor to the new Controller: drag from one dot to the other.",
+        "es": "Conecta el Sensor nuevo al Controller nuevo: arrastra de un punto al otro."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(s.type == 'PROPERTY' and len(s.controllers) for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Controller ao Actuator do mesmo jeito.",
+        "en": "Link the Controller to the Actuator the same way.",
+        "es": "Conecta el Controller al Actuator de la misma forma."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(a.type == 'SCENE' for c in C.scene.objects['Cube'].game.controllers for a in c.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Aperte P, pegue as três moedas e vença. Na tela de vitória, Enter joga de novo. Esc sai.",
+        "en": "Press P, collect the three coins and win. On the victory screen, Enter plays again. Esc quits.",
+        "es": "Pulsa P, recoge las tres monedas y gana. En la pantalla de victoria, Enter juega otra vez. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Parabéns! Você fez um jogo completo: moedas, pontos, pulo, câmera, derrota e vitória.",
+    "en": "Congratulations! You made a full game: coins, score, jump, camera, losing and winning.",
+    "es": "¡Enhorabuena! Hiciste un juego completo: monedas, puntos, salto, cámara, derrota y victoria."
+  }
+}

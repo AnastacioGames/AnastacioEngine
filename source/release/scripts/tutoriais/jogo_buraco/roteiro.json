@@ -1,0 +1,315 @@
+{
+  "titulo": {
+    "pt": "41. Jogo completo 5: cair e recomeçar",
+    "en": "41. Full game 5: fall and restart",
+    "es": "41. Juego completo 5: caer y reiniciar"
+  },
+  "categoria": "First Game",
+  "cena_inicial": "inicio.range",
+  "resumo": {
+    "pt": "Um buraco invisível reinicia a fase com o actuator Scene.",
+    "en": "An invisible pit restarts the level with the Scene actuator.",
+    "es": "Un foso invisible reinicia el nivel con el actuator Scene."
+  },
+  "abertura": {
+    "pt": "Continuando o jogo: quem cair vai recomeçar.",
+    "en": "Continuing the game: whoever falls starts over.",
+    "es": "Siguiendo el juego: quien caiga vuelve a empezar."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Ande até sair do chão: o cubo cai para sempre. Aperte P para ver e Esc para sair.",
+        "en": "Walk off the floor: the cube falls forever. Press P to see it and Esc to quit.",
+        "es": "Camina fuera del suelo: el cubo cae para siempre. Pulsa P para verlo y Esc para salir."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Com o mouse na 3D View, aperte Shift+C para a mira voltar ao centro.",
+        "en": "With the mouse in the 3D View, press Shift+C to bring the 3D cursor to the center.",
+        "es": "Con el ratón en la 3D View, pulsa Shift+C para llevar el cursor 3D al centro."
+      },
+      "narracao": "",
+      "checagem": "mira_no_centro",
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Abra Add › Mesh › Cube: ele vai virar o buraco debaixo do chão.",
+        "en": "Open Add › Mesh › Cube: it will become the pit below the floor.",
+        "es": "Abre Add › Mesh › Cube: será el foso debajo del suelo."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name.startswith(('Cube.', 'Buraco'))"
+      },
+      "destaque": "VIEW_3D",
+      "alvo": {
+        "area": "VIEW_3D",
+        "regiao": "HEADER",
+        "botao": "Add",
+        "menu": "Mesh"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Outliner, dê dois cliques no nome Cube.001, escreva Buraco e aperte Enter.",
+        "en": "In the Outliner, double click the name Cube.001, type Buraco and press Enter.",
+        "es": "En el Outliner, haz doble clic en el nombre Cube.001, escribe Buraco y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None"
+      },
+      "destaque": "OUTLINER"
+    },
+    {
+      "texto": {
+        "pt": "Mouse na 3D View: aperte S, digite 30 e Enter.",
+        "en": "Mouse in the 3D View: press S, type 30 and Enter.",
+        "es": "Ratón en la 3D View: pulsa S, escribe 30 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and C.scene.objects['Buraco'].dimensions.x > 40"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Achate: aperte S, Z, digite 0.02 e Enter.",
+        "en": "Flatten it: press S, Z, type 0.02 and Enter.",
+        "es": "Aplánalo: pulsa S, Z, escribe 0.02 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and C.scene.objects['Buraco'].dimensions.z < 5"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Leve para baixo: aperte G, Z, digite -10 e Enter.",
+        "en": "Move it down: press G, Z, type -10 and Enter.",
+        "es": "Bájalo: pulsa G, Z, escribe -10 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and C.scene.objects['Buraco'].location.z < -5"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "No Properties, abra a aba Physics.",
+        "en": "In the Properties, open the Physics tab.",
+        "es": "En Properties, abre la pestaña Physics."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.spaces.active.context == 'PHYSICS' for a in C.screen.areas if a.type == 'PROPERTIES')"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "NAVIGATION_BAR",
+        "botao": "prop:context=PHYSICS"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Physics Type, escolha Sensor.",
+        "en": "Under Physics Type, choose Sensor.",
+        "es": "En Physics Type, elige Sensor."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and C.scene.objects['Buraco'].game.physics_type == 'SENSOR'"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:physics_type"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Marque Collision Bounds e deixe o tipo Box: a área que percebe fica do tamanho do buraco.",
+        "en": "Tick Collision Bounds and keep the Box type: the detecting area becomes as big as the pit.",
+        "es": "Marca Collision Bounds y deja el tipo Box: el área que detecta queda del tamaño del foso."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and C.scene.objects['Buraco'].game.use_collision_bounds and C.scene.objects['Buraco'].game.collision_bounds_type == 'BOX'"
+      },
+      "destaque": "PROPERTIES",
+      "dica": {
+        "pt": "Sem isso, o sensor é só uma bolinha no meio.",
+        "en": "Without it, the sensor is just a small ball in the middle.",
+        "es": "Sin esto, el sensor es solo una bolita en el centro."
+      },
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:use_collision_bounds"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Marque Invisible: o buraco não aparece no jogo.",
+        "en": "Tick Invisible: the pit does not show in the game.",
+        "es": "Marca Invisible: el foso no se ve en el juego."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and C.scene.objects['Buraco'].hide_render"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:hide_render"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Com o mouse em Logic Bricks, aperte Home para ver as três colunas. Depois, clique em Next.",
+        "en": "With the mouse over Logic Bricks, press Home to see all three columns. Then click Next.",
+        "es": "Con el ratón en Logic Bricks, pulsa Home para ver las tres columnas. Después, haz clic en Next."
+      },
+      "narracao": "",
+      "checagem": null,
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Sensor e escolha Collision.",
+        "en": "Click Add Sensor and choose Collision.",
+        "es": "Haz clic en Add Sensor y elige Collision."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and any(s.type == 'COLLISION' for s in C.scene.objects['Buraco'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Sensor",
+        "menu": "Collision"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Property, escreva jogador e aperte Enter.",
+        "en": "Under Property, type jogador and press Enter.",
+        "es": "En Property, escribe jogador y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and any(s.type == 'COLLISION' and s.property == 'jogador' for s in C.scene.objects['Buraco'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:property"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Controller e escolha And.",
+        "en": "Click Add Controller and choose And.",
+        "es": "Haz clic en Add Controller y elige And."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and any(c.type == 'LOGIC_AND' for c in C.scene.objects['Buraco'].game.controllers)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Controller",
+        "menu": "And"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Actuator e escolha Scene.",
+        "en": "Click Add Actuator and choose Scene.",
+        "es": "Haz clic en Add Actuator y elige Scene."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and any(a.type == 'SCENE' for a in C.scene.objects['Buraco'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Actuator",
+        "menu": "Scene"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Scene, o Mode já vem em Restart: recomeçar a cena. Clique em Next.",
+        "en": "In Scene, Mode already comes as Restart: start the scene over. Click Next.",
+        "es": "En Scene, Mode ya viene en Restart: reiniciar la escena. Haz clic en Next."
+      },
+      "narracao": "",
+      "checagem": null,
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:mode"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Sensor novo ao Controller novo: arraste de uma bolinha até a outra.",
+        "en": "Link the new Sensor to the new Controller: drag from one dot to the other.",
+        "es": "Conecta el Sensor nuevo al Controller nuevo: arrastra de un punto al otro."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and any(len(s.controllers) for s in C.scene.objects['Buraco'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Controller ao Actuator do mesmo jeito.",
+        "en": "Link the Controller to the Actuator the same way.",
+        "es": "Conecta el Controller al Actuator de la misma forma."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Buraco') is not None and any(len(c.actuators) for c in C.scene.objects['Buraco'].game.controllers)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Aperte P e caia de propósito: o jogo recomeça. Esc sai.",
+        "en": "Press P and fall on purpose: the game restarts. Esc quits.",
+        "es": "Pulsa P y cae a propósito: el juego se reinicia. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Pronto! Cair agora tem consequência. A seguir, vencer.",
+    "en": "Done! Falling now matters. Next, winning.",
+    "es": "¡Listo! Caer ahora tiene consecuencias. Después, ganar."
+  }
+}
