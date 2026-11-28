@@ -1,0 +1,408 @@
+{
+  "titulo": {
+    "pt": "37. Jogo completo 1: pegar moedas",
+    "en": "37. Full game 1: collect coins",
+    "es": "37. Juego completo 1: recoger monedas"
+  },
+  "categoria": "First Game",
+  "cena_inicial": "inicio.range",
+  "resumo": {
+    "pt": "Sensor Collision e End Object: a moeda some quando o jogador encosta.",
+    "en": "Collision sensor and End Object: the coin vanishes when the player touches it.",
+    "es": "Sensor Collision y End Object: la moneda desaparece cuando el jugador la toca."
+  },
+  "abertura": {
+    "pt": "Vamos começar um jogo: o cubo é o jogador e vai pegar moedas.",
+    "en": "Let's start a game: the cube is the player and will collect coins.",
+    "es": "Vamos a empezar un juego: el cubo es el jugador y recogerá monedas."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Mouse na 3D View, aperte P e ande com W, A, S e D. Esc sai.",
+        "en": "Mouse in the 3D View, press P and walk with W, A, S and D. Esc quits.",
+        "es": "Ratón en la 3D View, pulsa P y camina con W, A, S y D. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D",
+      "dica": {
+        "pt": "O cubo já vem andando: ele é o jogador.",
+        "en": "The cube already walks: it is the player.",
+        "es": "El cubo ya camina: es el jugador."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique no cubo com o botão direito.",
+        "en": "Right click the cube.",
+        "es": "Haz clic derecho en el cubo."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name == 'Cube' and C.active_object.select"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Troque a área de baixo para Logic Editor.",
+        "en": "Change the bottom area to Logic Editor.",
+        "es": "Cambia el área de abajo a Logic Editor."
+      },
+      "narracao": "",
+      "checagem": {
+        "area": "LOGIC_EDITOR"
+      },
+      "destaque": "BAIXO",
+      "alvo": {
+        "area": "BAIXO",
+        "regiao": "HEADER",
+        "botao": "tip:Change editor type",
+        "menu": "Logic Editor"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Game Property e, no nome, escreva jogador.",
+        "en": "Click Add Game Property and type jogador as the name.",
+        "es": "Haz clic en Add Game Property y escribe jogador como nombre."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "'Cube' in C.scene.objects and 'jogador' in C.scene.objects['Cube'].game.properties"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "Essa etiqueta diz às moedas quem é o jogador.",
+        "en": "This tag tells the coins who the player is.",
+        "es": "Esta etiqueta dice a las monedas quién es el jugador."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "UI",
+        "botao": "op:OBJECT_OT_game_property_new"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Com o mouse na 3D View, aperte Shift+C para a mira voltar ao centro.",
+        "en": "With the mouse in the 3D View, press Shift+C to bring the 3D cursor to the center.",
+        "es": "Con el ratón en la 3D View, pulsa Shift+C para llevar el cursor 3D al centro."
+      },
+      "narracao": "",
+      "checagem": "mira_no_centro",
+      "destaque": "VIEW_3D",
+      "dica": {
+        "pt": "O objeto novo nasce onde está a mira.",
+        "en": "The new object appears where the 3D cursor is.",
+        "es": "El objeto nuevo nace donde está el cursor 3D."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Na 3D View, abra Add › Mesh › Cylinder: ele vai virar a moeda.",
+        "en": "In the 3D View, open Add › Mesh › Cylinder: it will become the coin.",
+        "es": "En la 3D View, abre Add › Mesh › Cylinder: será la moneda."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name.startswith(('Cylinder', 'Moeda'))"
+      },
+      "destaque": "VIEW_3D",
+      "alvo": {
+        "area": "VIEW_3D",
+        "regiao": "HEADER",
+        "botao": "Add",
+        "menu": "Mesh"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Outliner, dê dois cliques no nome Cylinder, escreva Moeda e aperte Enter.",
+        "en": "In the Outliner, double click the name Cylinder, type Moeda and press Enter.",
+        "es": "En el Outliner, haz doble clic en el nombre Cylinder, escribe Moeda y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None"
+      },
+      "destaque": "OUTLINER",
+      "dica": {
+        "pt": "O Outliner é a lista de objetos, à esquerda.",
+        "en": "The Outliner is the object list, on the left.",
+        "es": "El Outliner es la lista de objetos, a la izquierda."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Mouse na 3D View: aperte S, digite 0.6 e Enter.",
+        "en": "Mouse in the 3D View: press S, type 0.6 and Enter.",
+        "es": "Ratón en la 3D View: pulsa S, escribe 0.6 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and C.scene.objects.get('Moeda').dimensions.x < 1.5"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Para achatar: aperte S, Z, digite 0.2 e Enter.",
+        "en": "To flatten it: press S, Z, type 0.2 and Enter.",
+        "es": "Para aplanarla: pulsa S, Z, escribe 0.2 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and C.scene.objects.get('Moeda').dimensions.z < 0.5"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Para ficar em pé: aperte R, X, digite 90 e Enter.",
+        "en": "To stand it up: press R, X, type 90 and Enter.",
+        "es": "Para ponerla de pie: pulsa R, X, escribe 90 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and abs(C.scene.objects.get('Moeda').rotation_euler.x) > 1.4"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Levante do chão: aperte G, Z, digite 1 e Enter.",
+        "en": "Lift it off the floor: press G, Z, type 1 and Enter.",
+        "es": "Levántala del suelo: pulsa G, Z, escribe 1 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and 0.7 < C.scene.objects.get('Moeda').location.z < 2"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Afaste do cubo: aperte G, Y, digite 5 e Enter.",
+        "en": "Move it away from the cube: press G, Y, type 5 and Enter.",
+        "es": "Aléjala del cubo: pulsa G, Y, escribe 5 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and C.scene.objects.get('Moeda').location.y > 3"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "No Properties, abra a aba Physics.",
+        "en": "In the Properties, open the Physics tab.",
+        "es": "En Properties, abre la pestaña Physics."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.spaces.active.context == 'PHYSICS' for a in C.screen.areas if a.type == 'PROPERTIES')"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "NAVIGATION_BAR",
+        "botao": "prop:context=PHYSICS"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Physics Type, escolha Sensor.",
+        "en": "Under Physics Type, choose Sensor.",
+        "es": "En Physics Type, elige Sensor."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and C.scene.objects.get('Moeda').game.physics_type == 'SENSOR'"
+      },
+      "destaque": "PROPERTIES",
+      "dica": {
+        "pt": "Sensor percebe quem passa por dentro, sem bloquear o caminho.",
+        "en": "Sensor notices whoever passes through, without blocking the way.",
+        "es": "Sensor nota quién pasa por dentro, sin bloquear el camino."
+      },
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:physics_type"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Logic Editor, clique em Add Sensor e escolha Collision.",
+        "en": "In the Logic Editor, click Add Sensor and choose Collision.",
+        "es": "En el Logic Editor, haz clic en Add Sensor y elige Collision."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and any(s.type == 'COLLISION' for s in C.scene.objects.get('Moeda').game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "A Moeda precisa estar selecionada.",
+        "en": "The Moeda must be selected.",
+        "es": "La Moeda debe estar seleccionada."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Sensor",
+        "menu": "Collision"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No campo Property do sensor, escreva jogador e aperte Enter.",
+        "en": "In the sensor Property field, type jogador and press Enter.",
+        "es": "En el campo Property del sensor, escribe jogador y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and any(s.type == 'COLLISION' and s.property == 'jogador' for s in C.scene.objects.get('Moeda').game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "Assim só o jogador pega a moeda.",
+        "en": "This way only the player collects the coin.",
+        "es": "Así solo el jugador recoge la moneda."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:property"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Controller e escolha And.",
+        "en": "Click Add Controller and choose And.",
+        "es": "Haz clic en Add Controller y elige And."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and any(c.type == 'LOGIC_AND' for c in C.scene.objects.get('Moeda').game.controllers)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Controller",
+        "menu": "And"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Actuator e escolha Edit Object.",
+        "en": "Click Add Actuator and choose Edit Object.",
+        "es": "Haz clic en Add Actuator y elige Edit Object."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and any(a.type == 'EDIT_OBJECT' for a in C.scene.objects.get('Moeda').game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Actuator",
+        "menu": "Edit Object"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Edit Object, troque Add Object por End Object.",
+        "en": "In Edit Object, change Add Object to End Object.",
+        "es": "En Edit Object, cambia Add Object por End Object."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and any(a.type == 'EDIT_OBJECT' and a.mode == 'ENDOBJECT' for a in C.scene.objects.get('Moeda').game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "End Object tira o objeto do jogo.",
+        "en": "End Object removes the object from the game.",
+        "es": "End Object quita el objeto del juego."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:mode"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Sensor ao Controller: arraste de uma bolinha até a outra.",
+        "en": "Link the Sensor to the Controller: drag from one dot to the other.",
+        "es": "Conecta el Sensor al Controller: arrastra de un punto al otro."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and any(c.type == 'LOGIC_AND' for s in C.scene.objects.get('Moeda').game.sensors for c in s.controllers)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Controller ao Actuator do mesmo jeito.",
+        "en": "Link the Controller to the Actuator the same way.",
+        "es": "Conecta el Controller al Actuator de la misma forma."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Moeda') is not None and any(a.type == 'EDIT_OBJECT' for c in C.scene.objects.get('Moeda').game.controllers for a in c.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Mais uma moeda: com o mouse na 3D View, aperte Shift+D, X, digite 4 e Enter.",
+        "en": "One more coin: with the mouse in the 3D View, press Shift+D, X, type 4 and Enter.",
+        "es": "Una moneda más: con el ratón en la 3D View, pulsa Shift+D, X, escribe 4 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "len([o for o in C.scene.objects if o.name.startswith('Moeda')]) >= 2"
+      },
+      "destaque": "VIEW_3D",
+      "dica": {
+        "pt": "A cópia leva junto a lógica da moeda.",
+        "en": "The copy takes the coin logic with it.",
+        "es": "La copia lleva también la lógica de la moneda."
+      }
+    },
+    {
+      "texto": {
+        "pt": "E a terceira: Shift+D, Y, digite -8 e Enter.",
+        "en": "And the third: Shift+D, Y, type -8 and Enter.",
+        "es": "Y la tercera: Shift+D, Y, escribe -8 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "len([o for o in C.scene.objects if o.name.startswith('Moeda')]) >= 3"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Aperte P e pegue as três moedas. Esc sai.",
+        "en": "Press P and collect the three coins. Esc quits.",
+        "es": "Pulsa P y recoge las tres monedas. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Pronto! A moeda percebe o jogador e some. Salve o projeto: no próximo, contamos os pontos.",
+    "en": "Done! The coin notices the player and vanishes. Save the project: next, we count the points.",
+    "es": "¡Listo! La moneda nota al jugador y desaparece. Guarda el proyecto: en el próximo, contamos los puntos."
+  }
+}

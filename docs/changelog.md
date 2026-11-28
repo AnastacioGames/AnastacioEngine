@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Tutorial 37: pegar moedas (trilha Meu primeiro jogo completo)
+
+- `tutoriais/jogo_moedas` (categoria First Game, pt/en/es, 24 passos): moeda Sensor + Collision (propriedade `jogador`) + Edit Object End Object, duplicada com Shift+D. Cena gerada por `tools/tutoriais/criar_inicio_jogo_moedas.py`.
+- Revisor automático limpo; coleta das três moedas conferida no runtime em janela invisível. Falta aceite com janela.
+
 ## 2026-11-28 — Tutoriais: passos que se cumpriam sozinhos
 
 - `occlusion_culling`, `exportar_web`, `sombra_realista` (cena inicial sem seleção) e `som_world_sound` (passo agora pede clicar em Effects): o passo não se conclui mais antes do aluno agir.
