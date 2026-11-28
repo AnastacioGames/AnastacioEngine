@@ -1,0 +1,131 @@
+{
+  "titulo": {
+    "pt": "44. Material: dar cor a um objeto",
+    "en": "44. Material: give an object a color",
+    "es": "44. Material: dar color a un objeto"
+  },
+  "categoria": "Material",
+  "resumo": {
+    "pt": "Criar um material e escolher a cor.",
+    "en": "Create a material and pick its color.",
+    "es": "Crear un material y elegir su color."
+  },
+  "abertura": {
+    "pt": "Todo objeto ganha aparência por um material.",
+    "en": "Every object gets its look from a material.",
+    "es": "Todo objeto obtiene su aspecto de un material."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Antes de criar, com o mouse na 3D View aperte Shift+C: a mira volta ao centro.",
+        "en": "Before creating, with the mouse in the 3D View press Shift+C: the 3D cursor returns to the center.",
+        "es": "Antes de crear, con el ratón en la 3D View pulsa Shift+C: el cursor 3D vuelve al centro."
+      },
+      "narracao": "",
+      "checagem": "mira_no_centro",
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Abra Add › Mesh › UV Sphere.",
+        "en": "Open Add › Mesh › UV Sphere.",
+        "es": "Abre Add › Mesh › UV Sphere."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name.startswith('Sphere')"
+      },
+      "destaque": "VIEW_3D",
+      "alvo": {
+        "area": "VIEW_3D",
+        "regiao": "HEADER",
+        "botao": "Add",
+        "menu": "Mesh"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Suba a esfera: G, Z, digite 3 e Enter.",
+        "en": "Raise the sphere: G, Z, type 3 and Enter.",
+        "es": "Sube la esfera: G, Z, escribe 3 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name.startswith('Sphere') and C.active_object.location.z > 2"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "No Properties, abra a aba Material.",
+        "en": "In the Properties, open the Material tab.",
+        "es": "En Properties, abre la pestaña Material."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.spaces.active.context == 'MATERIAL' for a in C.screen.areas if a.type == 'PROPERTIES')"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "NAVIGATION_BAR",
+        "botao": "prop:context=MATERIAL"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em New para criar um material.",
+        "en": "Click New to create a material.",
+        "es": "Haz clic en New para crear un material."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name.startswith('Sphere') and C.active_object.active_material is not None"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "op:MATERIAL_OT_new"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Diffuse, clique na cor e escolha um vermelho.",
+        "en": "Under Diffuse, click the color and pick a red.",
+        "es": "En Diffuse, haz clic en el color y elige un rojo."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name.startswith('Sphere') and C.active_object.active_material is not None and C.active_object.active_material.diffuse_color[0] > 0.4 and C.active_object.active_material.diffuse_color[1] < 0.35"
+      },
+      "destaque": "PROPERTIES",
+      "dica": {
+        "pt": "É a cor principal do objeto.",
+        "en": "It is the main color of the object.",
+        "es": "Es el color principal del objeto."
+      },
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:diffuse_color"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Veja o resultado jogando: mouse na 3D View, P. Esc sai.",
+        "en": "See it in game: mouse in the 3D View, press P. Esc quits.",
+        "es": "Míralo jugando: ratón en la 3D View, pulsa P. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Pronto! Cada objeto pode ter o próprio material.",
+    "en": "Done! Each object can have its own material.",
+    "es": "¡Listo! Cada objeto puede tener su propio material."
+  }
+}

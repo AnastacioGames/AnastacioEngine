@@ -1,6 +1,6 @@
 # Plano: Tutoriais (dentro da engine + vídeo curto)
 
-Data: 2026-11-13. Status (2026-11-28): 45 tutoriais prontos, todos aguardando aceite com janela.
+Data: 2026-11-13. Status (2026-11-28): 52 tutoriais prontos, todos aguardando aceite com janela.
 
 ## Catálogo
 
@@ -54,6 +54,13 @@ marcar a linha como **reservado** (data + branch/sessão), commit e push; só en
 | 40 | First Game | Jogo completo 4: câmera que segue (trilha T4) | `jogo_camera` |
 | 41 | First Game | Jogo completo 5: cair e recomeçar (trilha T5) | `jogo_buraco` |
 | 42 | First Game | Jogo completo 6: vencer (trilha T6) | `jogo_vitoria` |
+| 43 | Modeling | Modelar peças de fase | `modelar_fase` |
+| 44 | Material | Material: dar cor a um objeto | `material_basico` |
+| 45 | Light | Luzes: uma lâmpada colorida | `luz_basica` |
+| 46 | Sound | Som quando algo acontece | `som_evento` |
+| 47 | Logic Bricks | Criar objetos durante o jogo (chuva de bolas) | `criar_objetos` |
+| 48 | Animation | Porta que abre: animar com keyframes | `animar_porta` |
+| 49 | Python | Seu primeiro script Python | `primeiro_script` |
 | — | Node Editor/UI Tree | Primeiro menu de jogo (piloto) | `ui_tree_menu` |
 | — | Node Editor/UI Tree | Os nós de HUD | `ui_tree_hud` |
 | — | Mind Map | A barra do Mind Map | `mind_map_barra` |
@@ -75,16 +82,10 @@ Fundamentos que faltam para um iniciante montar um jogo do começo ao fim. Cada 
 
 | Área | Tema | Observação |
 |---|---|---|
-| Modeling | Modelar uma fase: Edit Mode, extrude, duplicar | fundamento |
-| Material | Materiais e texturas básicas, UV simples | fundamento |
-| Light | Luzes básicas | fundamento |
-| Sound | Som disparado por evento (pulo, moeda) | |
-| Logic Bricks | Criar objetos durante o jogo (tiro, inimigos) | |
-| Animation | Animar com keyframes e tocar a Action no jogo | |
-| Import | Importar um modelo pronto | |
-| Python | Primeiro script de jogo | o 36 é sobre o editor de texto |
-| Logic Bricks | Salvar o progresso do jogador | |
-| Input | Gamepad e toque | |
+| Material | Textura com imagem e UV | o 44 só cobre cor |
+| Import | Importar um modelo pronto | o aluno teria de navegar até um arquivo; falta um exemplo fácil de achar |
+| Logic Bricks | Salvar o progresso do jogador | pede Python além do básico |
+| Input | Gamepad e toque | sem controle físico não dá para conferir o resultado |
 | Render | Sombra colorida | pede material transparente montado antes |
 | Smart Modules | Smart 2D Filter | ~10 passos com fios no Logic Editor; pede cena pronta |
 | Character | Personagem automático (File › Import › Fuse Character) | |

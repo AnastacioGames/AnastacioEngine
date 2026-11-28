@@ -1,0 +1,150 @@
+{
+  "titulo": {
+    "pt": "43. Modelar peças de fase",
+    "en": "43. Model level pieces",
+    "es": "43. Modelar piezas de nivel"
+  },
+  "categoria": "Modeling",
+  "resumo": {
+    "pt": "Edit Mode, extrude, duplicar e escalar para montar um cenário.",
+    "en": "Edit Mode, extrude, duplicate and scale to build a level.",
+    "es": "Edit Mode, extrude, duplicar y escalar para armar un escenario."
+  },
+  "abertura": {
+    "pt": "Vamos criar um piso e uma parede com poucas teclas.",
+    "en": "Let's create a floor and a wall with a few keys.",
+    "es": "Vamos a crear un suelo y una pared con pocas teclas."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Antes de criar, com o mouse na 3D View aperte Shift+C: a mira volta ao centro.",
+        "en": "Before creating, with the mouse in the 3D View press Shift+C: the 3D cursor returns to the center.",
+        "es": "Antes de crear, con el ratón en la 3D View pulsa Shift+C: el cursor 3D vuelve al centro."
+      },
+      "narracao": "",
+      "checagem": "mira_no_centro",
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Abra Add › Mesh › Plane: vai ser o piso da fase.",
+        "en": "Open Add › Mesh › Plane: it will be the level floor.",
+        "es": "Abre Add › Mesh › Plane: será el suelo del nivel."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'MESH' and C.active_object.name.startswith('Plane')"
+      },
+      "destaque": "VIEW_3D",
+      "alvo": {
+        "area": "VIEW_3D",
+        "regiao": "HEADER",
+        "botao": "Add",
+        "menu": "Mesh"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Com o mouse na 3D View, aperte Tab para entrar no Edit Mode.",
+        "en": "With the mouse in the 3D View, press Tab to enter Edit Mode.",
+        "es": "Con el ratón en la 3D View, pulsa Tab para entrar en Edit Mode."
+      },
+      "narracao": "",
+      "checagem": {
+        "modo": "EDIT_MESH"
+      },
+      "destaque": "VIEW_3D",
+      "dica": {
+        "pt": "No Edit Mode você mexe nos pontos, arestas e faces.",
+        "en": "In Edit Mode you change vertices, edges and faces.",
+        "es": "En Edit Mode cambias vértices, aristas y caras."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Aperte S, digite 4 e Enter: o piso cresce.",
+        "en": "Press S, type 4 and Enter: the floor grows.",
+        "es": "Pulsa S, escribe 4 y Enter: el suelo crece."
+      },
+      "narracao": "",
+      "checagem": null,
+      "destaque": "VIEW_3D",
+      "dica": {
+        "pt": "Se nada estiver laranja, aperte A antes.",
+        "en": "If nothing is orange, press A first.",
+        "es": "Si nada está naranja, pulsa A antes."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Agora suba o piso inteiro em um bloco: E, digite 1 e Enter (extrude).",
+        "en": "Now raise the floor into a block: E, type 1 and Enter (extrude).",
+        "es": "Ahora levanta el suelo en un bloque: E, escribe 1 y Enter (extrude)."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'MESH' and C.mode == 'EDIT_MESH' and len(__import__('bmesh').from_edit_mesh(C.active_object.data).faces) >= 5"
+      },
+      "destaque": "VIEW_3D",
+      "dica": {
+        "pt": "Extrude puxa uma forma nova a partir do que está selecionado.",
+        "en": "Extrude pulls a new shape out of what is selected.",
+        "es": "Extrude saca una forma nueva de lo seleccionado."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Aperte Tab para voltar ao Object Mode.",
+        "en": "Press Tab to go back to Object Mode.",
+        "es": "Pulsa Tab para volver a Object Mode."
+      },
+      "narracao": "",
+      "checagem": {
+        "modo": "OBJECT"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Duplique a peça: Shift+D, X, digite 9 e Enter.",
+        "en": "Duplicate the piece: Shift+D, X, type 9 and Enter.",
+        "es": "Duplica la pieza: Shift+D, X, escribe 9 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "sum(o.name.startswith('Plane') for o in C.scene.objects) >= 2 and C.active_object.location.x > 5"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Faça uma parede: S, X, digite 0.2 e Enter.",
+        "en": "Make a wall: S, X, type 0.2 and Enter.",
+        "es": "Haz una pared: S, X, escribe 0.2 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'MESH' and C.active_object.scale.x < 0.5"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "E deixe alta: S, Z, digite 4 e Enter.",
+        "en": "And make it tall: S, Z, type 4 and Enter.",
+        "es": "Y hazla alta: S, Z, escribe 4 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'MESH' and C.active_object.scale.z > 2"
+      },
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Pronto! Com Tab, E, Shift+D e S você monta uma fase inteira.",
+    "en": "Done! With Tab, E, Shift+D and S you can build a whole level.",
+    "es": "¡Listo! Con Tab, E, Shift+D y S armas un nivel entero."
+  }
+}

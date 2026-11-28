@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Tutoriais 43 a 49: fundamentos
+
+- `modelar_fase`, `material_basico`, `luz_basica`, `som_evento`, `criar_objetos`, `animar_porta`, `primeiro_script` (pt/en/es). Cenas: `criar_inicio_fundamentos.py` e `criar_inicio_cubo_limpo.py`.
+- Revisor limpo. No runtime: bolas criadas e removidas, porta abre e fecha, script gira o cubo; o som não foi ouvido. Sem teste com cliques nem aceite com janela.
+- Defeito achado, não corrigido: o actuator Add Object aplica "Linear Velocity" como força de um quadro (`KX_AddObjectActuator.cpp`, `ApplyForce`).
+
 ## 2026-11-28 — Tutoriais 41 e 42: fim da trilha Meu primeiro jogo completo
 
 - `jogo_buraco` (20 passos): sensor invisível com Collision Bounds sob o chão e Scene Restart. `jogo_vitoria` (12 passos): Property pontos = 3 e Set Scene para a cena `Vitoria`. Cenas: `criar_inicio_jogo_final.py`.

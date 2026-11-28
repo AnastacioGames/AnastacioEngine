@@ -1,0 +1,227 @@
+{
+  "titulo": {
+    "pt": "49. Seu primeiro script Python",
+    "en": "49. Your first Python script",
+    "es": "49. Tu primer script de Python"
+  },
+  "categoria": "Python",
+  "cena_inicial": "inicio.range",
+  "resumo": {
+    "pt": "Três linhas de código que fazem o cubo girar.",
+    "en": "Three lines of code that make the cube spin.",
+    "es": "Tres líneas de código que hacen girar el cubo."
+  },
+  "abertura": {
+    "pt": "Quando os blocos não bastam, o Python entra.",
+    "en": "When bricks are not enough, Python steps in.",
+    "es": "Cuando los bloques no bastan, entra Python."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Troque a área de baixo para Text Editor.",
+        "en": "Change the bottom area to Text Editor.",
+        "es": "Cambia el área de abajo a Text Editor."
+      },
+      "narracao": "",
+      "checagem": {
+        "area": "TEXT_EDITOR"
+      },
+      "destaque": "BAIXO",
+      "alvo": {
+        "area": "BAIXO",
+        "regiao": "HEADER",
+        "botao": "tip:Change editor type",
+        "menu": "Text Editor"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em New para criar um texto.",
+        "en": "Click New to create a text.",
+        "es": "Haz clic en New para crear un texto."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.spaces.active.text is not None for a in C.screen.areas if a.type == 'TEXT_EDITOR')"
+      },
+      "destaque": "BAIXO",
+      "alvo": {
+        "area": "BAIXO",
+        "regiao": "HEADER",
+        "botao": "op:TEXT_OT_new"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Escreva: import Range  (e Enter)",
+        "en": "Type: import Range  (then Enter)",
+        "es": "Escribe: import Range  (y Enter)"
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any('import Range' in x.as_string() for x in D.texts)"
+      },
+      "destaque": "BAIXO"
+    },
+    {
+      "texto": {
+        "pt": "Na linha seguinte: cont = Range.logic.getCurrentController()",
+        "en": "Next line: cont = Range.logic.getCurrentController()",
+        "es": "En la línea siguiente: cont = Range.logic.getCurrentController()"
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any('getCurrentController()' in x.as_string() for x in D.texts)"
+      },
+      "destaque": "BAIXO",
+      "dica": {
+        "pt": "cont é o controller que está rodando o script.",
+        "en": "cont is the controller running the script.",
+        "es": "cont es el controller que ejecuta el script."
+      }
+    },
+    {
+      "texto": {
+        "pt": "E por fim: cont.owner.applyRotation((0, 0, 0.05))",
+        "en": "And finally: cont.owner.applyRotation((0, 0, 0.05))",
+        "es": "Y por último: cont.owner.applyRotation((0, 0, 0.05))"
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any('applyRotation((0' in x.as_string().replace(' ', '') for x in D.texts)"
+      },
+      "destaque": "BAIXO",
+      "dica": {
+        "pt": "owner é o objeto dono do script: aqui, o cubo.",
+        "en": "owner is the object that owns the script: here, the cube.",
+        "es": "owner es el objeto dueño del script: aquí, el cubo."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Troque a área de baixo para Logic Editor (os Logic Bricks).",
+        "en": "Change the bottom area to Logic Editor (Logic Bricks).",
+        "es": "Cambia el área de abajo a Logic Editor (los Logic Bricks)."
+      },
+      "narracao": "",
+      "checagem": {
+        "area": "LOGIC_EDITOR"
+      },
+      "destaque": "BAIXO",
+      "alvo": {
+        "area": "BAIXO",
+        "regiao": "HEADER",
+        "botao": "tip:Change editor type",
+        "menu": "Logic Editor"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Com o mouse em Logic Bricks, aperte Home para ver as três colunas. Depois, clique em Next.",
+        "en": "With the mouse over Logic Bricks, press Home to see all three columns. Then click Next.",
+        "es": "Con el ratón en Logic Bricks, pulsa Home para ver las tres columnas. Después, haz clic en Next."
+      },
+      "narracao": "",
+      "checagem": null,
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Sensor e escolha Always.",
+        "en": "Click Add Sensor and choose Always.",
+        "es": "Haz clic en Add Sensor y elige Always."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(b.type == 'ALWAYS' for b in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Sensor",
+        "menu": "Always"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Always, ligue o botão Level (repete a cada quadro): clique em Level.",
+        "en": "In Always, click Level so it repeats every frame.",
+        "es": "En Always, haz clic en Level para repetir cada fotograma."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(s.type == 'ALWAYS' and s.use_pulse_true_level for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:use_pulse_true_level"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Controller e escolha Python.",
+        "en": "Click Add Controller and choose Python.",
+        "es": "Haz clic en Add Controller y elige Python."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(b.type == 'PYTHON' for b in C.scene.objects['Cube'].game.controllers)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Controller",
+        "menu": "Python"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No controller Python, no campo do script, escolha Text.",
+        "en": "In the Python controller, choose Text in the script field.",
+        "es": "En el controller Python, elige Text en el campo del script."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(c.type == 'PYTHON' and c.mode == 'SCRIPT' and c.text is not None for c in C.scene.objects['Cube'].game.controllers)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:text"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Always ao Python: arraste de uma bolinha até a outra.",
+        "en": "Link Always to Python: drag from one dot to the other.",
+        "es": "Conecta Always a Python: arrastra de un punto al otro."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.objects.get('Cube') is not None and any(len(s.controllers) for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Aperte P: o cubo gira. Esc sai.",
+        "en": "Press P: the cube spins. Esc quits.",
+        "es": "Pulsa P: el cubo gira. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Pronto! Mude 0.05 e veja a velocidade mudar.",
+    "en": "Done! Change 0.05 and watch the speed change.",
+    "es": "¡Listo! Cambia 0.05 y mira cambiar la velocidad."
+  }
+}

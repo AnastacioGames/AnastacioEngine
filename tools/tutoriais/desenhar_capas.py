@@ -557,6 +557,67 @@ def jogo_vitoria(t):
     return t
 
 
+def modelar_fase(t):
+    t = Tela((232, 236, 246), (212, 218, 236))
+    t.chao(320, 280, 230, (205, 214, 228))
+    t.cubo(230, 220, 60)
+    t.cubo(400, 190, 44)
+    t.seta(230, 140, 230, 80, AZUL, 9, 24)
+    return t
+
+
+def material_basico(t):
+    t = Tela((255, 236, 236), (250, 214, 214))
+    t.sombra(320, 280, 100, 24, (225, 185, 185))
+    t.circulo(320, 180, 95, (214, 60, 60), TINTA, 5)
+    t.circulo(290, 145, 24, (250, 150, 150))
+    return t
+
+
+def luz_basica(t):
+    t = Tela((44, 50, 76), (24, 28, 48))
+    t.chao(330, 280, 200, (96, 90, 110))
+    t.cubo(370, 220, 50)
+    t.circulo(200, 110, 55, (255, 170, 70))
+    t.circulo(200, 110, 30, (255, 220, 140))
+    t.linha([(250, 140), (330, 200)], (255, 170, 70), 5)
+    return t
+
+
+def som_evento(t):
+    t = Tela((226, 244, 232), (196, 232, 208))
+    t.cubo(210, 190, 62)
+    for r in (50, 85, 120):
+        t.arco(270, 180, r, -40, 40, AZUL, 9)
+    return t
+
+
+def criar_objetos(t):
+    t = Tela((236, 232, 252), (214, 206, 244))
+    t.cubo(170, 210, 58)
+    for x, y, r in ((280, 190, 22), (370, 170, 28), (480, 150, 34)):
+        t.circulo(x, y, r, AZUL, TINTA, 4)
+    return t
+
+
+def animar_porta(t):
+    t = Tela((255, 240, 214), (250, 222, 180))
+    t.chao(320, 290, 200, (230, 200, 150))
+    t.cubo(230, 235, 42)
+    t.cubo(410, 110, 42)
+    t.seta(270, 200, 370, 135, AZUL, 8, 22)
+    return t
+
+
+def primeiro_script(t):
+    t = Tela((40, 46, 62), (26, 30, 44))
+    t.ret(70, 80, 380, 280, (24, 26, 36), 12)
+    t.texto(95, 115, 240, (120, 200, 255), 5, 30, 10)
+    t.cubo(470, 180, 56, girar=28)
+    t.arco(470, 180, 95, -30, 80, (255, 180, 60), 8)
+    return t
+
+
 def logica_andar(t):
     t = Tela((228, 236, 250), (204, 216, 240))
     for i, (cor, x) in enumerate((((200, 120, 220), 40), ((120, 170, 230), 210), ((240, 160, 70), 380))):
@@ -907,7 +968,7 @@ def video_player(t):
 
 CAPAS = {f.__name__: f for f in [basico_interface, basico_transformar, basico_primeiro_jogo] + [
     camera_foco, casas_brasileiras, ceu_entardecer, chuva_nevoa, compositing_efeitos, cutscene_abertura, decimate_hq,
-    destruicao_bomba, editor_texto_codigo, exportar_desktop, jogo_moedas, jogo_pontos, jogo_pular, jogo_camera, jogo_buraco, jogo_vitoria, exportar_web, glsl_node, lod_automatico, logica_andar, logica_arvore_andar,
+    destruicao_bomba, editor_texto_codigo, exportar_desktop, jogo_moedas, jogo_pontos, jogo_pular, jogo_camera, jogo_buraco, jogo_vitoria, modelar_fase, material_basico, luz_basica, som_evento, criar_objetos, animar_porta, primeiro_script, exportar_web, glsl_node, lod_automatico, logica_andar, logica_arvore_andar,
     material_atlas_paleta, microfone_pular, mind_map_barra, minimap_radar, occlusion_culling, performance_medir,
     personagem_postura, probe_volume_luz, rec_play_gravar, screencast_gravar, shader_preset, smart_wizard_girador,
     som_world_sound, sombra_realista, ssgi_luz, texto_caixa_dialogo, track_pista, ui_tree_hud, ui_tree_menu,

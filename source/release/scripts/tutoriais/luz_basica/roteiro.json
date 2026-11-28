@@ -1,0 +1,143 @@
+{
+  "titulo": {
+    "pt": "45. Luzes: uma lâmpada colorida",
+    "en": "45. Lights: a colored lamp",
+    "es": "45. Luces: una lámpara de color"
+  },
+  "categoria": "Light",
+  "resumo": {
+    "pt": "Adicionar uma lâmpada Point e ajustar cor e força.",
+    "en": "Add a Point lamp and set color and strength.",
+    "es": "Añadir una lámpara Point y ajustar color y fuerza."
+  },
+  "abertura": {
+    "pt": "Além do sol, você pode espalhar lâmpadas pela fase.",
+    "en": "Besides the sun, you can place lamps around the level.",
+    "es": "Además del sol, puedes repartir lámparas por el nivel."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Antes de criar, com o mouse na 3D View aperte Shift+C: a mira volta ao centro.",
+        "en": "Before creating, with the mouse in the 3D View press Shift+C: the 3D cursor returns to the center.",
+        "es": "Antes de crear, con el ratón en la 3D View pulsa Shift+C: el cursor 3D vuelve al centro."
+      },
+      "narracao": "",
+      "checagem": "mira_no_centro",
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Abra Add › Lamp › Point: uma lâmpada que ilumina em volta.",
+        "en": "Open Add › Lamp › Point: a bulb that lights all around.",
+        "es": "Abre Add › Lamp › Point: una bombilla que ilumina alrededor."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'LAMP' and C.active_object.data.type == 'POINT'"
+      },
+      "destaque": "VIEW_3D",
+      "alvo": {
+        "area": "VIEW_3D",
+        "regiao": "HEADER",
+        "botao": "Add",
+        "menu": "Lamp"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Suba a lâmpada: G, Z, digite 3 e Enter.",
+        "en": "Raise the lamp: G, Z, type 3 and Enter.",
+        "es": "Sube la lámpara: G, Z, escribe 3 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'LAMP' and C.active_object.data.type == 'POINT' and C.active_object.location.z > 2"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Leve para o lado: G, X, digite -3 e Enter.",
+        "en": "Move it aside: G, X, type -3 and Enter.",
+        "es": "Muévela a un lado: G, X, escribe -3 y Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'LAMP' and C.active_object.data.type == 'POINT' and C.active_object.location.x < -2"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "No Properties, abra a aba Data.",
+        "en": "In the Properties, open the Data tab.",
+        "es": "En Properties, abre la pestaña Data."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.spaces.active.context == 'DATA' for a in C.screen.areas if a.type == 'PROPERTIES')"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "NAVIGATION_BAR",
+        "botao": "prop:context=DATA"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Mude a cor da lâmpada para um laranja.",
+        "en": "Change the lamp color to orange.",
+        "es": "Cambia el color de la lámpara a naranja."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'LAMP' and C.active_object.data.type == 'POINT' and C.active_object.data.color[2] < 0.6"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:color"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Energy, escreva 3 e aperte Enter.",
+        "en": "Under Energy, type 3 and press Enter.",
+        "es": "En Energy, escribe 3 y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.type == 'LAMP' and C.active_object.data.type == 'POINT' and C.active_object.data.energy > 2"
+      },
+      "destaque": "PROPERTIES",
+      "dica": {
+        "pt": "Energy é a força da luz.",
+        "en": "Energy is the strength of the light.",
+        "es": "Energy es la fuerza de la luz."
+      },
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:energy"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Aperte P e veja o cubo com um lado alaranjado. Esc sai.",
+        "en": "Press P and see the cube with an orange side. Esc quits.",
+        "es": "Pulsa P y mira el cubo con un lado anaranjado. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Pronto! Cor e Energy mudam o clima da cena.",
+    "en": "Done! Color and Energy change the mood of the scene.",
+    "es": "¡Listo! Color y Energy cambian el ambiente de la escena."
+  }
+}
