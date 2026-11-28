@@ -31,9 +31,9 @@
     },
     {
       "texto": {
-        "pt": "No Logic Editor, clique em Add Game Property e, no nome, escreva pontos.",
-        "en": "In the Logic Editor, click Add Game Property and type pontos as the name.",
-        "es": "En el Logic Editor, haz clic en Add Game Property y escribe pontos como nombre."
+        "pt": "Em Logic Bricks, clique em Add Game Property e, no nome, escreva pontos.",
+        "en": "In Logic Bricks, click Add Game Property and type pontos as the name.",
+        "es": "En Logic Bricks, haz clic en Add Game Property y escribe pontos como nombre."
       },
       "narracao": "",
       "checagem": {

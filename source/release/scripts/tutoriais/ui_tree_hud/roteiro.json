@@ -278,9 +278,9 @@
         "expr": "any(n.bl_idname == 'RangeUILabel' and '{pontos' in n.text_format for t in [a.spaces.active.node_tree for a in C.screen.areas if a.type == 'NODE_EDITOR' and a.spaces.active.node_tree and a.spaces.active.node_tree.bl_idname == 'RangeUITree'] for n in t.nodes)"
       },
       "dica": {
-        "pt": "Enquanto a propriedade pontos não existe, aparece 0. Crie-a na câmera, no Logic Editor.",
-        "en": "While the pontos property does not exist, it shows 0. Add it to the camera in the Logic Editor.",
-        "es": "Mientras la propiedad pontos no exista, aparece 0. Créala en la cámara, en el Logic Editor."
+        "pt": "Enquanto a propriedade pontos não existe, aparece 0. Crie-a na câmera, em Logic Bricks.",
+        "en": "While the pontos property does not exist, it shows 0. Add it to the camera in Logic Bricks.",
+        "es": "Mientras la propiedad pontos no exista, aparece 0. Créala en la cámara, en Logic Bricks."
       },
       "alvo": {
         "area": "NODE_EDITOR",

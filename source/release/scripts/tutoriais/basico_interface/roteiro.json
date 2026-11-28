@@ -121,9 +121,9 @@
     },
     {
       "texto": {
-        "pt": "Troque a área de baixo para Logic Editor: é assim que se troca qualquer editor.",
-        "en": "Change the bottom area to Logic Editor: this is how you change any editor.",
-        "es": "Cambia el área de abajo a Logic Editor: así se cambia cualquier editor."
+        "pt": "Troque a área de baixo para Logic Editor (os Logic Bricks): é assim que se troca qualquer editor.",
+        "en": "Change the bottom area to Logic Editor (Logic Bricks): this is how you change any editor.",
+        "es": "Cambia el área de abajo a Logic Editor (los Logic Bricks): así se cambia cualquier editor."
       },
       "narracao": "",
       "checagem": {

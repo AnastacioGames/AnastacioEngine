@@ -46,9 +46,9 @@
     },
     {
       "texto": {
-        "pt": "Troque a área de baixo para Logic Editor.",
-        "en": "Change the bottom area to Logic Editor.",
-        "es": "Cambia el área de abajo a Logic Editor."
+        "pt": "Troque a área de baixo para Logic Editor (os Logic Bricks).",
+        "en": "Change the bottom area to Logic Editor (Logic Bricks).",
+        "es": "Cambia el área de abajo a Logic Editor (los Logic Bricks)."
       },
       "narracao": "",
       "checagem": {
@@ -235,9 +235,9 @@
     },
     {
       "texto": {
-        "pt": "No Logic Editor, clique em Add Sensor e escolha Collision.",
-        "en": "In the Logic Editor, click Add Sensor and choose Collision.",
-        "es": "En el Logic Editor, haz clic en Add Sensor y elige Collision."
+        "pt": "Em Logic Bricks, clique em Add Sensor e escolha Collision.",
+        "en": "In Logic Bricks, click Add Sensor and choose Collision.",
+        "es": "En Logic Bricks, haz clic en Add Sensor y elige Collision."
       },
       "narracao": "",
       "checagem": {

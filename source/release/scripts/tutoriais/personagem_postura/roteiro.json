@@ -19,9 +19,9 @@
   "passos": [
     {
       "texto": {
-        "pt": "Com o cubo selecionado, olhe o Logic Editor, embaixo.",
-        "en": "With the cube selected, look at the Logic Editor, at the bottom.",
-        "es": "Con el cubo seleccionado, mira el Logic Editor, abajo."
+        "pt": "Com o cubo selecionado, olhe os Logic Bricks, embaixo.",
+        "en": "With the cube selected, look at Logic Bricks, at the bottom.",
+        "es": "Con el cubo seleccionado, mira los Logic Bricks, abajo."
       },
       "narracao": "",
       "checagem": {
@@ -29,9 +29,9 @@
       },
       "destaque": "BAIXO",
       "dica": {
-        "pt": "Se embaixo não estiver o Logic Editor, troque pelo ícone no canto esquerdo.",
-        "en": "If the bottom is not the Logic Editor, switch it with the icon at the left corner.",
-        "es": "Si abajo no está el Logic Editor, cámbialo con el ícono de la esquina izquierda."
+        "pt": "Se embaixo não estiverem os Logic Bricks, troque pelo ícone no canto esquerdo.",
+        "en": "If the bottom is not Logic Bricks, switch it with the icon at the left corner.",
+        "es": "Si abajo no están los Logic Bricks, cámbialo con el ícono de la esquina izquierda."
       },
       "alvo": {
         "area": "BAIXO",
@@ -42,9 +42,9 @@
     },
     {
       "texto": {
-        "pt": "No cabeçalho do Logic Editor, abra Add › Preset › Character (Posture).",
-        "en": "In the Logic Editor header, open Add › Preset › Character (Posture).",
-        "es": "En el encabezado del Logic Editor, abre Add › Preset › Character (Posture)."
+        "pt": "No cabeçalho dos Logic Bricks, abra Add › Preset › Character (Posture).",
+        "en": "In the Logic Bricks header, open Add › Preset › Character (Posture).",
+        "es": "En el encabezado de los Logic Bricks, abre Add › Preset › Character (Posture)."
       },
       "narracao": "",
       "checagem": {

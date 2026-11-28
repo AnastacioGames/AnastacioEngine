@@ -227,8 +227,8 @@
     }
   ],
   "encerramento": {
-    "pt": "Pronto! Agora é ligar o script num controller Python do Logic Editor e jogar.",
-    "en": "Done! Now hook the script to a Python controller in the Logic Editor and play.",
-    "es": "¡Listo! Ahora conecta el script a un controller Python del Logic Editor y juega."
+    "pt": "Pronto! Agora é ligar o script num controller Python dos Logic Bricks e jogar.",
+    "en": "Done! Now hook the script to a Python controller in Logic Bricks and play.",
+    "es": "¡Listo! Ahora conecta el script a un controller Python de los Logic Bricks y juega."
   }
 }
