@@ -354,7 +354,7 @@ void KX_Speaker::ApplyAreaReverb(const RangeReverbAreaSettings *area, float infl
     return;
   }
 
-  if (!area || influence <= 0.0f) {
+  if (!area || influence <= 0.0f || !m_useReverbArea) {
     if (m_areaReverb) {
       if (m_handle && AUD_EFFECT_hasEffect(m_handle)) {
         AUD_EFFECT_removeEffect(m_handle);
@@ -519,6 +519,7 @@ PyMethodDef KX_Speaker::Methods[] = {
 
 PyAttributeDef KX_Speaker::Attributes[] = {
     EXP_PYATTRIBUTE_BOOL_RO("is3D", KX_Speaker, m_is3d),
+    EXP_PYATTRIBUTE_BOOL_RW("use_reverb_area", KX_Speaker, m_useReverbArea),
     EXP_PYATTRIBUTE_RW_FUNCTION(
         "volume_maximum", KX_Speaker, pyattr_get_3d_property, pyattr_set_3d_property),
     EXP_PYATTRIBUTE_RW_FUNCTION(

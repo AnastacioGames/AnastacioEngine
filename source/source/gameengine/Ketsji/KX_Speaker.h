@@ -108,6 +108,8 @@ protected:
   /* Reverb area state (see ApplyAreaReverb): the effect currently on this speaker was set by
    * the scene's reverb areas, not by a script, and came from this area's settings. */
   bool m_areaReverb;
+  /// False: reverb areas ignore this speaker (script choice, e.g. only the car near the camera).
+  bool m_useReverbArea = true;
   /// Paused by SuspendSound (scene suspended), not by a script.
   bool m_suspendPaused = false;
   const struct RangeReverbAreaSettings *m_areaReverbSource;
