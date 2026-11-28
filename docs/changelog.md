@@ -24,6 +24,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Reproduzido no runtime invisível: com passo de 0,1° por tick, 24 bolas apoiadas caíam a partir de ~20 min equivalentes; corrigido, ficam apoiadas com 10 h equivalentes. Build Web não recompilado nem testado.
 - Não cobre scripts que acumulam por conta própria (`ob.localOrientation = ob.localOrientation * m`).
 
+## 2026-11-28 — Tutorial 39: pular (trilha Meu primeiro jogo completo)
+
+- `tutoriais/jogo_pular` (First Game, pt/en/es, 15 passos): Keyboard Space + Collision `chao` num And, Motion Linear Velocity Z 8. Cena: `criar_inicio_jogo_pular.py` (resultado do T2 com Jump Speed 0 no componente).
+- Revisor limpo; no runtime (janela invisível) pula, não repete no ar e volta a pular depois de andar. Falta aceite com janela.
+- Tutoriais 37 e 38 aceitos com janela.
+
 ## 2026-11-28 — Tutorial 38: pontos na tela (trilha Meu primeiro jogo completo)
 
 - `tutoriais/jogo_pontos` (First Game, pt/en/es, 26 passos): Message da moeda, Property Add no jogador e Label da UI Tree lendo `{pontos:.0f}` do Cube. Cena: `criar_inicio_jogo_moedas.py --moeda`.

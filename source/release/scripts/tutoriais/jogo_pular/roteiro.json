@@ -1,0 +1,271 @@
+{
+  "titulo": {
+    "pt": "39. Jogo completo 3: pular",
+    "en": "39. Full game 3: jump",
+    "es": "39. Juego completo 3: saltar"
+  },
+  "categoria": "First Game",
+  "cena_inicial": "inicio.range",
+  "resumo": {
+    "pt": "Teclado e chão juntos num And, e Motion empurrando para cima.",
+    "en": "Keyboard and ground together in an And, and Motion pushing up.",
+    "es": "Teclado y suelo juntos en un And, y Motion empujando hacia arriba."
+  },
+  "abertura": {
+    "pt": "Continuando o jogo: o jogador vai pular com a barra de Espaço, sem pular no ar.",
+    "en": "Continuing the game: the player will jump with Space, with no jumping in mid air.",
+    "es": "Siguiendo el juego: el jugador saltará con Espacio, sin saltar en el aire."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Aperte P com o mouse na 3D View, ande e tente pular com Espaço: ainda não pula. Esc sai.",
+        "en": "Press P with the mouse in the 3D View, walk and try to jump with Space: no jump yet. Esc quits.",
+        "es": "Pulsa P con el ratón en la 3D View, camina e intenta saltar con Espacio: aún no salta. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Clique no chão com o botão direito.",
+        "en": "Right click the floor.",
+        "es": "Haz clic derecho en el suelo."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name == 'Plane' and C.active_object.select"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Em Logic Bricks, clique em Add Game Property e, no nome, escreva chao.",
+        "en": "In Logic Bricks, click Add Game Property and type chao as the name.",
+        "es": "En Logic Bricks, haz clic en Add Game Property y escribe chao como nombre."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "'Plane' in C.scene.objects and 'chao' in C.scene.objects['Plane'].game.properties"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "Sem acento: chao. Assim o cubo reconhece onde pode pisar.",
+        "en": "Type it exactly: chao. This way the cube knows where it can stand.",
+        "es": "Escríbelo así: chao. De este modo el cubo sabe dónde puede pisar."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "UI",
+        "botao": "op:OBJECT_OT_game_property_new"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Agora clique no cubo com o botão direito.",
+        "en": "Now right click the cube.",
+        "es": "Ahora haz clic derecho en el cubo."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.active_object is not None and C.active_object.name == 'Cube' and C.active_object.select"
+      },
+      "destaque": "VIEW_3D"
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Sensor e escolha Keyboard.",
+        "en": "Click Add Sensor and choose Keyboard.",
+        "es": "Haz clic en Add Sensor y elige Keyboard."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'KEYBOARD' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "O bloco novo aparece embaixo do Message, que conta os pontos.",
+        "en": "The new block appears below Message, which counts the points.",
+        "es": "El bloque nuevo aparece debajo de Message, que cuenta los puntos."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Sensor",
+        "menu": "Keyboard"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Keyboard, clique no campo Key e aperte Espaço.",
+        "en": "In Keyboard, click the Key field and press Space.",
+        "es": "En Keyboard, haz clic en el campo Key y pulsa Espacio."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'KEYBOARD' and s.key == 'SPACE' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:key"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Sensor de novo e escolha Collision.",
+        "en": "Click Add Sensor again and choose Collision.",
+        "es": "Haz clic otra vez en Add Sensor y elige Collision."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'COLLISION' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Sensor",
+        "menu": "Collision"
+      }
+    },
+    {
+      "texto": {
+        "pt": "No Collision, em Property, escreva chao e aperte Enter.",
+        "en": "In Collision, under Property, type chao and press Enter.",
+        "es": "En Collision, en Property, escribe chao y pulsa Enter."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'COLLISION' and s.property == 'chao' for s in C.scene.objects['Cube'].game.sensors)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "Assim o cubo sabe se está com os pés no chão.",
+        "en": "This way the cube knows if it is on the ground.",
+        "es": "Así el cubo sabe si está en el suelo."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:property"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Controller e escolha And.",
+        "en": "Click Add Controller and choose And.",
+        "es": "Haz clic en Add Controller y elige And."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "sum(c.type == 'LOGIC_AND' for c in C.scene.objects['Cube'].game.controllers) >= 2"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "And só passa quando todos os sensores ligados nele estão ativos.",
+        "en": "And only fires when every sensor linked to it is active.",
+        "es": "And solo se activa cuando todos los sensores conectados están activos."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Controller",
+        "menu": "And"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em Add Actuator e escolha Motion.",
+        "en": "Click Add Actuator and choose Motion.",
+        "es": "Haz clic en Add Actuator y elige Motion."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'MOTION' for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "Add Actuator",
+        "menu": "Motion"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Em Linear Velocity, ponha 8 no Z (o último).",
+        "en": "Under Linear Velocity, set Z (the last one) to 8.",
+        "es": "En Linear Velocity, pon 8 en la Z (la última)."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'MOTION' and a.linear_velocity[2] > 1 for a in C.scene.objects['Cube'].game.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR",
+      "dica": {
+        "pt": "É a força do pulo: número maior, pulo mais alto.",
+        "en": "It is the jump strength: bigger number, higher jump.",
+        "es": "Es la fuerza del salto: número mayor, salto más alto."
+      },
+      "alvo": {
+        "area": "LOGIC_EDITOR",
+        "regiao": "WINDOW",
+        "botao": "prop:linear_velocity[2]"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Keyboard ao And novo (o de baixo).",
+        "en": "Link Keyboard to the new And (the lower one).",
+        "es": "Conecta Keyboard al And nuevo (el de abajo)."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(len(s.controllers) for s in C.scene.objects['Cube'].game.sensors if s.type == 'KEYBOARD' and s.key == 'SPACE')"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Ligue o Collision ao mesmo And.",
+        "en": "Link Collision to the same And.",
+        "es": "Conecta Collision al mismo And."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(c in [k for s in C.scene.objects['Cube'].game.sensors if s.type == 'KEYBOARD' and s.key == 'SPACE' for k in s.controllers] for s in C.scene.objects['Cube'].game.sensors if s.type == 'COLLISION' and s.property == 'chao' for c in s.controllers)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Ligue esse And ao Motion.",
+        "en": "Link that And to Motion.",
+        "es": "Conecta ese And al Motion."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.type == 'MOTION' for s in C.scene.objects['Cube'].game.sensors if s.type == 'KEYBOARD' and s.key == 'SPACE' for c in s.controllers for a in c.actuators)"
+      },
+      "destaque": "LOGIC_EDITOR"
+    },
+    {
+      "texto": {
+        "pt": "Aperte P: Espaço faz pular, e só quando está no chão. Esc sai.",
+        "en": "Press P: Space jumps, and only when on the ground. Esc quits.",
+        "es": "Pulsa P: Espacio salta, y solo cuando está en el suelo. Esc sale."
+      },
+      "narracao": "",
+      "checagem": "jogo_rodou",
+      "destaque": "VIEW_3D"
+    }
+  ],
+  "encerramento": {
+    "pt": "Pronto! Dois sensores num And viram uma regra: apertou E está no chão. A seguir, a câmera.",
+    "en": "Done! Two sensors in an And make a rule: pressed AND on the ground. Next, the camera.",
+    "es": "¡Listo! Dos sensores en un And forman una regla: pulsó Y está en el suelo. Después, la cámara."
+  }
+}
