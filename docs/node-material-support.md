@@ -81,6 +81,12 @@ transform Filmic (curva aproximada; looks de contraste mudam a inclinação). Ou
 False Color) são tratados como Standard. Lido ao compilar o shader; não se combina bem com o filtro 2D de
 tonemap (dupla curva).
 
+## Coordenada Generated (Texture Coordinate)
+
+No jogo, `Generated` parte da posição local do vértice (`posição * 0,5 + 0,5`), sem normalizar pelo espaço de textura. Só
+coincide com a viewport quando o espaço de textura é o de -1 a 1 (como no cubo padrão). Comportamento herdado do motor de jogo
+original, mantido para não mudar jogos prontos. Para 0..1 em qualquer tamanho, usar UV.
+
 ## Pendências
 
 Fases 3 a 5 validadas pelo usuário em 2026-10-02 (`tools/create_node_phases_test.py`). O caminho BI fica como está (decisão da Fase 6).

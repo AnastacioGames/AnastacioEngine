@@ -363,9 +363,9 @@ os 18 tipos de evento (schema 2) e o Wait Trigger é liberado por mensagem ou `s
 (branch `cutscene/events`, 2026-10-04, testes headless no Linux passaram; falta o usuário testar no Windows/jogo
 real). Pendente: liberar por propriedade (decisão em aberto, ver [notas](notes-cutscene-events.md)).
 Diálogo na tela (Text Object, Speaker, Wait for Advance), voz e corte nativo de câmera feitos em 2026-11-01
-(ver changelog); falta compilar no Windows e testar `tools/create_cutscene_story_example.py`. Próximos:
+(ver changelog); `tools/create_cutscene_story_example.py` testado no player Windows em 2026-11-29 (sem ouvir a voz). Próximos:
 transição suave entre câmeras (hoje só corte seco) e animação de NPC por evento. Pular (Tab/Start), Fade e
-Letterbox também feitos em 2026-11-01, aguardando teste no Windows.
+Letterbox também feitos em 2026-11-01; vistos no Windows em 2026-11-29 (Tab testado; Start do controle não).
 
 ### Gravação de movimento (Rec Play)
 
@@ -447,7 +447,7 @@ estabilização ainda pendentes; jogo original preservado.
 
 ### Destruição e explosões
 
-Plano aprovado em 2026-09-29; F0 (DNA, RNA e painéis), F1 (Generate Fragments), F2 (quebra por colisão e `shatter()` no runtime), F3 (`scene.explode()`, pavio, impacto, cadeia, Effect e `detonate()`), F4 (Max Debris, `onBreak`/`onExplode`, impulso por massa nos pedaços) e F5 (demo em `source/release/demos/Destruction/`, API no `.rst`) prontas; falta o usuário jogar a demo e ajustar a sensação: objetos
+Plano aprovado em 2026-09-29; F0 (DNA, RNA e painéis), F1 (Generate Fragments), F2 (quebra por colisão e `shatter()` no runtime), F3 (`scene.explode()`, pavio, impacto, cadeia, Effect e `detonate()`), F4 (Max Debris, `onBreak`/`onExplode`, impulso por massa nos pedaços) e F5 (demo em `source/release/demos/Destruction/`, API no `.rst`) prontas; quebra da parede e explosão dos barris vistas no player em 2026-11-29; falta o usuário jogar a demo e ajustar a sensação: objetos
 pré-fraturados (Cell Fracture) e explosivos, com os painéis Destruction e Explosive na aba Physics e
 `scene.explode()`, em fases F0–F5. Protótipo Python validado por teste automático no runtime
 0.4.5 (fora do git, em `tools/ADD na engine anastacioEngine/`).
@@ -467,7 +467,7 @@ amassado na cor de vértice para o material misturar tinta arranhada.
 
 Implementado em 2026-09-29 (fases 1 a 5 do plano original); referência em [camera-fx.md](camera-fx.md).
 Validado no `RangeRuntime` com `tools/create_camera_fx_scene.py` (foco por propriedade, Drone, shake, fallback
-após remover o alvo, efeitos desligados em jogo). Pendente: conferência visual dos filtros e custo medido
+após remover o alvo, efeitos desligados em jogo). Filtros vistos por print em 2026-11-29 (DOF, vinheta, fisheye, Drone, alvo removido). Pendente: custo medido
 (`tc_filters2d`) no Rolima Racer; troca dos scripts do jogo fica para quando o usuário decidir.
 
 ### Logic Bricks → Python Component
@@ -544,7 +544,7 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 - **Criptografia real dos arquivos do jogo**: o `.rasec` é só ofuscação com chave fixa. Estudar o SPINDLE
   (`SpindleEncryption.h`, caminho opcional do player) para uma chave por jogo; tarefa separada.
 - **Auditoria de `source/blender`** ([relatório](relatorio-varredura-bugs-silenciosos.md)): os 26 itens têm
-  correção ou descarte; falta só GPU-001, testar `gl_load()` numa sessão interativa já aberta.
+  correção ou descarte.
 - **Auditoria do Cycles** ([relatório](relatorio-varredura-cycles.md)): CYC-001 a CYC-012 corrigidos; faltam as
   validações funcionais listadas no relatório (I/O injetado, corpus IES, cópias acima de 2 GiB em CUDA/OpenCL).
 - **Release**: antes da próxima distribuição, declarar se o fork sai como GPLv2-or-later ou GPLv3 e incluir o

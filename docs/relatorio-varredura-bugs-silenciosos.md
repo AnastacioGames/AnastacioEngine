@@ -13,18 +13,12 @@ Histórico detalhado de cada rodada: `docs/changelog-arquivo.md` (2026-09-03 e 2
 
 ## Aberto
 
-### GPU-001 — `GPU_texture_convert_pixels()` com `int` de tamanho
-
-- **Local:** `source/source/blender/gpu/intern/gpu_texture.c:80-92, 196`.
-- **Correção feita:** a função recebe `size_t length` e usa `size_t` no laço; o call site 2D passa
-  `(size_t)w * (size_t)h`. O call site 3D está em `#if 0` (ver GPU-002).
-- **Falta:** teste manual numa sessão interativa já aberta. Em `--background` não há contexto GL, e
-  `gl_load()` chamado cedo via `--python` bloqueia. `bpy.data.images.new(float_buffer=True)` não materializa
-  dados nesta base, então o teste antigo não valia; o script agora pula o caso.
-- Overflow real (textura com mais de 2^31 pixels) segue fora de automação segura.
+Nenhum.
 
 ## Corrigidos
 
+- GPU-001 — verificado em 2026-11-29 pelo caminho que usa a conversão (textura do ColorRamp renderizada no player,
+  cores lidas por pixel). `gl_load()` não passa por essa função e recusa imagem só float, como no Blender 2.79. O caso de overflow (mais de 2^31 pixels) não foi testado.
 - PHYS-001 — `cp_bfmatrix` sem checar destino: descartado (tamanhos iguais por construção); assert defensivo
   adicionado em 2026-09-03.
 - AVI-001 — AVI ignorava erro de `fwrite`/`fseek`/`fclose`: corrigido em 2026-09-03, completado em 2026-09-24.

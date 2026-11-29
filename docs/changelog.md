@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Camera FX, cutscene, destruição e GPU-001 conferidos
+
+- Sem mudança de código. No player: filtros do Camera FX, cutscene de diálogo (avançar e Tab voltam à CamJogo),
+  demo de destruição (parede quebra, barris explodem) e ColorRamp com as cores certas (fecha GPU-001).
+- Registrado em `node-material-support.md`: no jogo, `Generated` é a posição local crua (herdado).
+
 ## 2026-11-29 — Teste de deformação por impacto volta a rodar; mais verificações
 
 - `tools/create_dent_test.py`: o script embutido não compilava (`\n` virava quebra de linha dentro da string). No
