@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Chuva + nuvens volumétricas: grade no raio e Speed
+
+- No Play, o clarão do raio virava uma grade de quadrados/listras no céu: a chuva era desenhada antes das
+  nuvens e entrava no histórico delas (3/4 dos blocos 8x8 são reaproveitados). Agora as nuvens vêm antes da
+  chuva, a mesma ordem do preview do editor (relato do Skorge).
+- Speed das Volumetric Clouds não fazia nada (jogo e preview): o campo agora anda em +X, 1 = 20 m/s.
+- Cena: `tools/debug/cenas/criar_cena_chuva_raio_nuvens.py`.
+
 ## 2026-11-28 — Correções da revisão visual (render, Network, Export)
 
 - Nó Bump em material clássico sem world space shading deixava a superfície preta (receita Wet Patches).

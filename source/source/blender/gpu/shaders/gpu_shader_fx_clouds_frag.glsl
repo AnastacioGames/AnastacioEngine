@@ -143,6 +143,12 @@ float cloudWorley(vec3 p)
 	return 1.0 - clamp(minDist, 0.0, 1.0);
 }
 
+/* Speed: the cloud field drifts along +X, Speed 1 = 20 m/s (z = speed, w = time). */
+vec3 cloudWind(vec3 wp)
+{
+	return wp - vec3(vclouds_params1.z * vclouds_params1.w * 20.0, 0.0, 0.0);
+}
+
 float cloudDensityAt(vec3 wp, float coverage, float scale, float detailScale, float altitude, float thickness, float densityMul)
 {
 	float hf = clamp((wp.z - altitude) / max(thickness, 1.0), 0.0, 1.0);
@@ -150,12 +156,13 @@ float cloudDensityAt(vec3 wp, float coverage, float scale, float detailScale, fl
 	if (heightGrad <= 0.001) {
 		return 0.0;
 	}
-	float base = cloudFbm(wp * scale);
+	vec3 moved = cloudWind(wp);
+	float base = cloudFbm(moved * scale);
 	float shape = smoothstep(1.0 - coverage, 1.0, base + heightGrad * 0.15);
 	if (shape <= 0.001) {
 		return 0.0;
 	}
-	float detail = cloudWorley(wp * detailScale);
+	float detail = cloudWorley(moved * detailScale);
 	float density = clamp(shape - detail * 0.35 * shape, 0.0, 1.0);
 	return density * heightGrad * densityMul;
 }
@@ -169,7 +176,7 @@ float cloudShapeAt(vec3 wp, float coverage, float scale, float altitude, float t
 	if (heightGrad <= 0.001) {
 		return 0.0;
 	}
-	float shape = smoothstep(1.0 - coverage, 1.0, cloudFbm(wp * scale) + heightGrad * 0.15);
+	float shape = smoothstep(1.0 - coverage, 1.0, cloudFbm(cloudWind(wp) * scale) + heightGrad * 0.15);
 	return shape * heightGrad * densityMul;
 }
 

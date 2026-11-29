@@ -155,12 +155,14 @@ static void CopyViewportRect(const int viewport[4], int texWidth, int texHeight,
 
 unsigned int RAS_2DFilterManager::RenderOrderKey(unsigned int passIndex)
 {
-	/* HDR effects (rain, clouds, volumetric fog, camera DOF) before Tonemap, FXAA right after
+	/* HDR effects (clouds, rain, volumetric fog, camera DOF) before Tonemap, FXAA right after
 	 * it (it expects LDR/gamma input), then lens flare and lens FX. Indices themselves never
 	 * change, so saved files, custom filters and Python passIndex keep working. */
 	switch (passIndex) {
-		case FILTERPASS_RAIN:         return 15;
-		case FILTERPASS_CLOUDS:       return 16;
+		/* Clouds before rain: the rain and the lightning flash stay on top of the clouds and out of
+		 * their history (3/4 of the sky is reused from the last frames: it showed as a grid of squares). */
+		case FILTERPASS_CLOUDS:       return 15;
+		case FILTERPASS_RAIN:         return 16;
 		case FILTERPASS_VFOG:         return 17;
 		case FILTERPASS_VFOG_IMAGE:   return 18;
 		/* DOF reduction, then the last bloom slot holding the half resolution DOF gather
