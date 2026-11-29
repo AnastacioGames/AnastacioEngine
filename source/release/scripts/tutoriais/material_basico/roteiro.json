@@ -92,6 +92,23 @@
     },
     {
       "texto": {
+        "pt": "Na segunda fileira de botões abaixo do material (Surface, Game, Setup), clique em Surface.",
+        "en": "In the second row of buttons below the material (Surface, Game, Setup), click Surface.",
+        "es": "En la segunda fila de botones bajo el material (Surface, Game, Setup), haz clic en Surface."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.window_manager.ae_material_panel_category == 'SURFACE'"
+      },
+      "destaque": "PROPERTIES",
+      "alvo": {
+        "area": "PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "prop:ae_material_panel_category=SURFACE"
+      }
+    },
+    {
+      "texto": {
         "pt": "Em Diffuse, clique na cor e escolha um vermelho.",
         "en": "Under Diffuse, click the color and pick a red.",
         "es": "En Diffuse, haz clic en el color y elige un rojo."

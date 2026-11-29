@@ -146,9 +146,9 @@
     },
     {
       "texto": {
-        "pt": "No Always, ligue o botão Level (repete a cada quadro): clique em Level.",
-        "en": "In Always, click Level so it repeats every frame.",
-        "es": "En Always, haz clic en Level para repetir cada fotograma."
+        "pt": "No Always, clique no primeiro botão da linha de baixo (três pontinhos): ele repete a cada quadro.",
+        "en": "In Always, click the first button of the lower row (three dots): it repeats every frame.",
+        "es": "En Always, haz clic en el primer botón de la fila de abajo (tres puntitos): repite cada fotograma."
       },
       "narracao": "",
       "checagem": {

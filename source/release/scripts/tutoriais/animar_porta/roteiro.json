@@ -36,9 +36,9 @@
     },
     {
       "texto": {
-        "pt": "Aperte a seta para cima várias vezes até o quadro 61 (na Timeline).",
-        "en": "Press the Up arrow repeatedly until frame 61 (see the Timeline).",
-        "es": "Pulsa la flecha arriba varias veces hasta el fotograma 61 (en la Timeline)."
+        "pt": "Aperte Shift+seta para cima várias vezes até o quadro 61 (na Timeline).",
+        "en": "Press Shift+Up arrow repeatedly until frame 61 (see the Timeline).",
+        "es": "Pulsa Shift+flecha arriba varias veces hasta el fotograma 61 (en la Timeline)."
       },
       "narracao": "",
       "checagem": {
@@ -46,9 +46,9 @@
       },
       "destaque": "VIEW_3D",
       "dica": {
-        "pt": "Cada toque avança 10 quadros.",
-        "en": "Each press advances 10 frames.",
-        "es": "Cada pulsación avanza 10 fotogramas."
+        "pt": "Cada toque avança 10 quadros. O mouse pode estar na 3D View.",
+        "en": "Each press advances 10 frames. The mouse can be over the 3D View.",
+        "es": "Cada pulsación avanza 10 fotogramas. El ratón puede estar en la 3D View."
       }
     },
     {

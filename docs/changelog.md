@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Tutoriais 41 a 49: correções da vistoria passo a passo
+
+- Fotografado cada passo no editor invisível (ações por script). Corrigidos: seta para cima pulava keyframes (agora Shift+seta, 48); Material abre na subaba Setup (passo novo, 44); botão errado para repetir o Always (49); nomes na tela em Collision Bounds (41) e no seletor de som (46); dica do Value (42).
+- Sem aceite com janela. Mouse e teclado reais só nas teclas do 48.
+
 ## 2026-11-28 — Vibração do celular na Web e no APK
 
 - O atuador Vibration e o `startVibration()` do joystick 0 passam a vibrar o celular (`navigator.vibrate`). O atuador funciona sem controle nem layout de toque; no Python, `joysticks[0]` só existe com controle ou gamepad virtual. O APK declara `VIBRATE`.

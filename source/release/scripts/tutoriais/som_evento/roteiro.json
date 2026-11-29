@@ -100,9 +100,9 @@
     },
     {
       "texto": {
-        "pt": "No actuator Sound, abra a lista de sons e escolha pulo.",
-        "en": "In the Sound actuator, open the sound list and choose pulo.",
-        "es": "En el actuator Sound, abre la lista de sonidos y elige pulo."
+        "pt": "No actuator Sound, clique no ícone de nota, à esquerda de Open, e escolha pulo.",
+        "en": "In the Sound actuator, click the note icon left of Open and choose pulo.",
+        "es": "En el actuator Sound, haz clic en el icono de nota, a la izquierda de Open, y elige pulo."
       },
       "narracao": "",
       "checagem": {

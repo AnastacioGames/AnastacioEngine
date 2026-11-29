@@ -139,9 +139,9 @@
     },
     {
       "texto": {
-        "pt": "Marque Collision Bounds e deixe o tipo Box: a área que percebe fica do tamanho do buraco.",
-        "en": "Tick Collision Bounds and keep the Box type: the detecting area becomes as big as the pit.",
-        "es": "Marca Collision Bounds y deja el tipo Box: el área que detecta queda del tamaño del foso."
+        "pt": "Em Collision Bounds, marque Enabled e deixe o tipo Box: a área que percebe fica do tamanho do buraco.",
+        "en": "Under Collision Bounds, tick Enabled and keep the Box type: the detecting area becomes as big as the pit.",
+        "es": "En Collision Bounds, marca Enabled y deja el tipo Box: el área que detecta queda del tamaño del foso."
       },
       "narracao": "",
       "checagem": {

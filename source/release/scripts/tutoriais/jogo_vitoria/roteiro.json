@@ -86,9 +86,9 @@
       },
       "destaque": "LOGIC_EDITOR",
       "dica": {
-        "pt": "São as três moedas.",
-        "en": "Those are the three coins.",
-        "es": "Son las tres monedas."
+        "pt": "São as três moedas. Value fica no fim do bloco: se não vê, arraste a vista com o botão do meio.",
+        "en": "Those are the three coins. Value is at the end of the block: drag the view with the middle button if hidden.",
+        "es": "Son las tres monedas. Value está al final del bloque: si no se ve, arrastra con el botón central."
       }
     },
     {

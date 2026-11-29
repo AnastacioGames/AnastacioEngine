@@ -291,6 +291,7 @@ SOLUCOES = {
         "ob().location.z = 3",
         "aba('MATERIAL')",
         "m = D.materials.new('Material'); ob().data.materials.append(m)",
+        "C.window_manager.ae_material_panel_category = 'SURFACE'",
         "ob().active_material.diffuse_color = (0.8, 0.05, 0.05)",
         JOGO,
     ],
