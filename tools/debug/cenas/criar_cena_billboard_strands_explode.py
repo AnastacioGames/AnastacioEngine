@@ -61,6 +61,11 @@ billboard.inputs["Lock Axis"].default_value = 1.0
 billboard.inputs["Scale"].default_value = 1.0
 tree.links.new(billboard.outputs["Offset"], out.inputs["Vertex Offset"])
 mesh(bpy.ops.mesh.primitive_plane_add, "BillboardCard", (-4, 0, 1.0), mat, radius=0.5)
+card = bpy.context.active_object
+for v in card.data.vertices:
+    v.co.xz = v.co.x, v.co.y
+    v.co.y = 0.0
+card.rotation_euler = (0.0, 0.0, 1.2)
 
 # --- Strands: geometry node, Tip Factor reused via the existing Shell Layer "Layer" output
 mat, tree, out, bsdf = node_material("MatStrands")

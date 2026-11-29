@@ -65,7 +65,13 @@ def make_fur(name, loc, direction, strength):
     fur.inputs["Density"].default_value = 180.0
     fur.inputs["Direction"].default_value = direction
     fur.inputs["Direction Strength"].default_value = strength
-    tree.links.new(fur.outputs["Alpha"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Base Color"].default_value = (0.8, 0.45, 0.2, 1.0)
+    transp = tree.nodes.new("ShaderNodeBsdfTransparent")
+    mix = tree.nodes.new("ShaderNodeMixShader")
+    tree.links.new(fur.outputs["Alpha"], mix.inputs[0])
+    tree.links.new(transp.outputs[0], mix.inputs[1])
+    tree.links.new(bsdf.outputs[0], mix.inputs[2])
+    tree.links.new(mix.outputs[0], out.inputs["Surface"])
     ob = mesh(bpy.ops.mesh.primitive_uv_sphere_add, name, loc, mat)
     return ob
 

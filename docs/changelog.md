@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Zoom in por script não derruba o editor; verificações de nós e painéis
+
+- `view2d.zoom_in` chamado por Python (sem o clique) lia dados nulos e fechava o editor (herdado do 2.79).
+- Cenas de teste do Fur Shells (alpha passa a recortar) e do Billboard (cartão no plano XZ) corrigidas.
+- Conferidos por print: Billboard, Strands, Explode, direção do Fur Shells, uniforms do GLSL Script, Bloom e SSR por
+  nós do World, aviso do Create Obstacle; RA4 fecha após `endGame()` com janela.
+- Visto, não corrigido: com o Node Editor aproximado, os selos do cabeçalho dos nós perdem a última letra.
+
 ## 2026-11-29 — Rec Play: animação registrada em todo passo
 
 - O Sample Rate vale só para posição, rotação e escala; as camadas de animação são registradas em todo passo.

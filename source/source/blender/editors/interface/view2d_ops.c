@@ -638,6 +638,7 @@ static bool view_zoom_poll(bContext *C)
 }
 
 /* apply transform to view (i.e. adjust 'cur' rect) */
+/* vzd is NULL when called without invoke (view2d.zoom_in from Python). */
 static void view_zoomstep_apply_ex(
         bContext *C, v2dViewZoomData *vzd, const bool use_mousepos,
         const float facx, const float facy)
@@ -675,7 +676,7 @@ static void view_zoomstep_apply_ex(
 			v2d->cur.xmin += dx;
 			v2d->cur.xmax -= dx;
 
-			if (use_mousepos && (U.uiflag & USER_ZOOM_TO_MOUSEPOS)) {
+			if (use_mousepos && vzd && (U.uiflag & USER_ZOOM_TO_MOUSEPOS)) {
 				/* get zoom fac the same way as in
 				 * ui_view2d_curRect_validate_resize - better keep in sync! */
 				const float zoomx = (float)(BLI_rcti_size_x(&v2d->mask) + 1) / BLI_rctf_size_x(&v2d->cur);
@@ -709,7 +710,7 @@ static void view_zoomstep_apply_ex(
 			v2d->cur.ymin += dy;
 			v2d->cur.ymax -= dy;
 
-			if (use_mousepos && (U.uiflag & USER_ZOOM_TO_MOUSEPOS)) {
+			if (use_mousepos && vzd && (U.uiflag & USER_ZOOM_TO_MOUSEPOS)) {
 				/* get zoom fac the same way as in
 				 * ui_view2d_curRect_validate_resize - better keep in sync! */
 				const float zoomy = (float)(BLI_rcti_size_y(&v2d->mask) + 1) / BLI_rctf_size_y(&v2d->cur);
@@ -733,7 +734,7 @@ static void view_zoomstep_apply_ex(
 	UI_view2d_curRect_validate(v2d);
 
 	/* request updates to be done... */
-	ED_region_tag_redraw(vzd->ar);
+	ED_region_tag_redraw(ar);
 	UI_view2d_sync(CTX_wm_screen(C), CTX_wm_area(C), v2d, V2D_LOCK_COPY);
 }
 

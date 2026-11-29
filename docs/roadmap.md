@@ -582,7 +582,7 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   - CV3/CV4/CV5/CV6, KX6/KX7/KX8/KX9: corrigidos; falta visual/runtime no jogo (o que falta em cada um está no relatório).
   - GL2/GL3 (replicação): compilados, não testados em rede.
   - Adiados com motivo: PH1, PY7, LP3 (estéreo), LP9/LP10, GP3, GP7, SP6/SP7/SP9/SP10/SP11/SP14/SP15.
-  - RA4: em 2026-10-26 a cena de instancing fecha após `endGame()` no `--server` (código 0); falta conferir com janela.
+  - RA4: cena de instancing fecha após `endGame()` no `--server` e com janela (2026-11-29).
 - **Uploads repetidos de estado no PBR (2026-10-08):** cache de probes ausentes (+20% FPS com 1600 objetos PBR) e
   da camada de objeto. Falta validar o visual no jogo com probes e veículo; sombras e luzes/IES seguem sem cache.
   Procedimento em [engine-profiling.md](engine-profiling.md).
@@ -591,7 +591,7 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   `Range.logic.getEngineProfile()` só se fizer falta.
 - Avaliar folhagem e LOD na cena real; impostor e bake de atlas já existem.
 - **Navmesh dinâmica:** passos 1–7 feitos e aceitos em 2026-09-28. Restam: o aviso de Create Obstacle sem navmesh
-  dinâmica não foi visto na tela; DetourCrowd fica para depois; segmentos de borda da Obstacle Simulation seguem
+  dinâmica foi visto na tela em 2026-11-29; DetourCrowd fica para depois; segmentos de borda da Obstacle Simulation seguem
   os do build inicial.
 
 ## Iluminação e gráficos
@@ -622,9 +622,10 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 - **Nós de shader com estágios de vertex e geometry** ([shader-nodes.md](shader-nodes.md)): aceitos visualmente em
   2026-10-13. Falta: validar com o caso real do Naut; viewport desenhando quads com geometry stage; build Web;
   cor do cabeçalho do nó por estágio; presets Wind Leaves/Triplanar/Hologram; Show Generated Code;
-  custo/`max_vertices` no painel; opção de sombra própria; conferir no editor o painel Script Uniforms e o nó
-  GLSL Script vermelho com tooltip de erro; inspeção visual de Billboard/Strands/Explode e da direção do Fur Shells.
-- **Bloom e SSR pelo World node graph:** compilado, falta validação visual.
+  custo/`max_vertices` no painel; opção de sombra própria; conferir o nó
+  GLSL Script vermelho (o tooltip de erro ainda não foi visto). Billboard/Strands/Explode, direção do Fur Shells e
+  uniforms do script conferidos por print em 2026-11-29.
+- **Bloom e SSR pelo World node graph:** conferidos por print no jogo em 2026-11-29.
 
 ## Validações manuais pendentes
 
