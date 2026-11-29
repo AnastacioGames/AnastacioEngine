@@ -1025,6 +1025,9 @@ static const char *node_shader_error_badge(const bContext *C, bNodeTree *ntree, 
 	return message;
 }
 
+/* Room for the text margins of the label: less and a zoomed in header loses the last letters. */
+#define NODE_BADGE_PAD (1.0f * U.widget_unit)
+
 static void node_draw_basis(const bContext *C, ARegion *ar, SpaceNode *snode, bNodeTree *ntree, bNode *node, bNodeInstanceKey key)
 {
 	bNodeInstanceHash *previews = CTX_data_pointer_get(C, "node_previews").data;
@@ -1104,7 +1107,7 @@ static void node_draw_basis(const bContext *C, ARegion *ar, SpaceNode *snode, bN
 
 	/* selo de erro de compilacao (GLSL Script): tooltip com a mensagem do compilador */
 	if (shader_error) {
-		float badgew = iconbutw + UI_fontstyle_string_width(UI_FSTYLE_WIDGET, "Error") + 0.4f * U.widget_unit;
+		float badgew = iconbutw + UI_fontstyle_string_width(UI_FSTYLE_WIDGET, "Error") + NODE_BADGE_PAD;
 		iconofs -= badgew;
 		UI_block_emboss_set(node->block, UI_EMBOSS_NONE);
 		uiDefIconTextBut(node->block, UI_BTYPE_LABEL, 0, ICON_ERROR,
@@ -1116,7 +1119,7 @@ static void node_draw_basis(const bContext *C, ARegion *ar, SpaceNode *snode, bN
 	/* selo do motor */
 	if (engine_badge) {
 		float badgew = (engine_incompatible ? iconbutw : 0.0f) +
-		               UI_fontstyle_string_width(UI_FSTYLE_WIDGET, engine_badge) + 0.4f * U.widget_unit;
+		               UI_fontstyle_string_width(UI_FSTYLE_WIDGET, engine_badge) + NODE_BADGE_PAD;
 		iconofs -= badgew;
 		UI_block_emboss_set(node->block, UI_EMBOSS_NONE);
 		uiDefIconTextBut(node->block, UI_BTYPE_LABEL, 0, engine_incompatible ? ICON_ERROR : ICON_NONE,

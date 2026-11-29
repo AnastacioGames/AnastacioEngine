@@ -14,7 +14,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Cenas de teste do Fur Shells (alpha passa a recortar) e do Billboard (cartão no plano XZ) corrigidas.
 - Conferidos por print: Billboard, Strands, Explode, direção do Fur Shells, uniforms do GLSL Script, Bloom e SSR por
   nós do World, aviso do Create Obstacle; RA4 fecha após `endGame()` com janela.
-- Visto, não corrigido: com o Node Editor aproximado, os selos do cabeçalho dos nós perdem a última letra.
+- Selos do cabeçalho dos nós (motor e erro) com mais folga: aproximado, perdiam letras.
 
 ## 2026-11-29 — Rec Play: animação registrada em todo passo
 
