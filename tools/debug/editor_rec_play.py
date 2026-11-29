@@ -48,7 +48,10 @@ def compare(scene):
             report('  log+%d passo: erro max posicao=%.4f matriz=%.4f' % (atraso, pos, rot))
 
 
+# Roda na camera: a logica dos atores fica suspensa enquanto o Take toca.
 REPLAY = '''import bge, json, os
+def nada(cont):
+    pass
 def tick(cont):
     own = cont.owner
     n = own.get('n', 0)
@@ -68,6 +71,19 @@ def tick(cont):
             json.dump(log, f)
         bge.logic.endGame()
 '''
+
+
+def mover_logica_para_camera(scene):
+    bpy.data.objects['Girador'].game.controllers[-1].module = 'rec_teste.nada'
+    camera = scene.camera
+    scene.objects.active = camera
+    bpy.ops.logic.sensor_add(type='ALWAYS', object=camera.name)
+    bpy.ops.logic.controller_add(type='PYTHON', object=camera.name)
+    sensor, controlador = camera.game.sensors[-1], camera.game.controllers[-1]
+    sensor.use_pulse_true_level = True
+    controlador.mode = 'MODULE'
+    controlador.module = 'rec_teste.tick'
+    sensor.link(controlador)
 
 
 class RecFim(bpy.types.Operator):
@@ -100,6 +116,7 @@ class RecFim(bpy.types.Operator):
             texto = bpy.data.texts['rec_teste.py']
             texto.clear()
             texto.write(REPLAY)
+            mover_logica_para_camera(bpy.context.scene)
             bpy.ops.wm.save_as_mainfile(filepath=os.environ['REC_CUT'], copy=True)
             report('Cubo usa: %s' % bpy.data.objects['Cubo'].animation_data.action.name)
             bpy.context.scene.frame_set(bpy.context.scene.frame_start)

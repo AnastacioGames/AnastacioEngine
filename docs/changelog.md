@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Rec Play: teste da repetição corrigido e blocos 5 a 7 por script
+
+- `editor_rec_play.py`: o script da repetição passa para a câmera; no ator ele não rodava (lógica suspensa no Take)
+  e o teste acusava erro falso.
+- `rec_blocos567.py` (novo): objeto preso a osso bate com o jogo (um passo de defasagem, erro até 0,002); remover
+  Take é recusado com a UI ao vivo; painel Rec Studio só no Rec Studio.
+- Achado, não corrigido: as camadas de animação só são amostradas no Sample Rate. A 1-2 Hz um loop de 0,5 s quase
+  não anima no Watch, e uma animação longa para antes do fim da gravação (na última amostra).
+
 ## 2026-11-29 — Aviso de caminho longo no jogo (Windows)
 
 - Com a pasta do executável do motor acima de 170 caracteres (num jogo exportado, pasta do jogo acima de 152),
