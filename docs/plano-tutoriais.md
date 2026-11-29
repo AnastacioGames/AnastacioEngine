@@ -65,6 +65,12 @@ marcar a linha como **reservado** (data + branch/sessão), commit e push; só en
 | — | Node Editor/UI Tree | Os nós de HUD | `ui_tree_hud` |
 | — | Mind Map | A barra do Mind Map | `mind_map_barra` |
 
+Testados pela IA, sem aceite com janela (o usuário não vai testar um a um):
+
+- 40: cliques no editor invisível.
+- 41 a 49 (vistoria de 2026-11-28, correções em `cc930a031`): foto de cada passo, com as ações feitas por
+  script; teclado real só nas teclas do 48. P dentro do editor não foi apertado e o som não foi ouvido.
+
 ### Trilha "Meu primeiro jogo completo"
 
 Fundamentos que faltam para um iniciante montar um jogo do começo ao fim. Cada tutorial continua a cena do anterior.
