@@ -1117,6 +1117,32 @@ int main(int argc,
 		printf("AnastacioRuntime log started, writing to: %s\n", logPath);
 		fflush(stdout);
 	}
+
+	/* Past this length, files of the embedded Python go over the Windows 260 character limit and
+	 * the startup crashes (measured on an exported game: 170 opens, 171 crashes, counting the final slash). */
+	{
+		const int maxDirLength = 170;
+		/* Length as Windows counts it (UTF-16 units), without the terminating null. */
+		const int dirLength = MultiByteToWideChar(CP_UTF8, 0, BKE_appdir_program_dir(), -1, NULL, 0) - 1;
+		if (dirLength > maxDirLength) {
+			char text[512];
+			BLI_snprintf(text, sizeof(text),
+			             "The game folder path is too long for Windows (over the limit by %d).\n\n"
+			             "Move the game folder to a shorter path, for example C:\\Games, and open it again.",
+			             dirLength - maxDirLength);
+			printf("Path too long: %s\n%s\n", BKE_appdir_program_dir(), text);
+			/* No dialog in a server or automated run: it would wait for a click forever.  The
+			 * arguments are not parsed yet, so look for --server here. */
+			bool silent = getenv("RANGE_NO_CRASH_DIALOG") != nullptr;
+			for (int a = 1; a < argc; ++a) {
+				silent = silent || strcmp(argv[a], "--server") == 0;
+			}
+			if (!silent) {
+				MessageBox(NULL, text, "AnastacioRuntime", MB_OK | MB_ICONERROR | MB_TOPMOST);
+			}
+			return 1;
+		}
+	}
 #endif  // WIN32
 
 	// We don't use threads directly in the BGE, but we need to call this so things like

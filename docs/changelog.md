@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Aviso de caminho longo no jogo (Windows)
+
+- Com a pasta do executável do motor acima de 170 caracteres (num jogo exportado, pasta do jogo acima de 152),
+  o Python embutido derrubava o player na abertura. Agora aparece um aviso pedindo um caminho mais curto e o
+  player sai; em `--server` não abre caixa. Testado: 152 abre, 153 avisa. Vale para jogos exportados de novo.
+
 ## 2026-11-29 — Painel Explosive sem rótulos cortados
 
 - `Qty` no lugar de `Amount` nas três camadas, rótulo de Explosion Style com mais espaço e duração/velocidade
