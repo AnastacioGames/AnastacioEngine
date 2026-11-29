@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Painel Explosive sem rótulos cortados
+
+- `Qty` no lugar de `Amount` nas três camadas, rótulo de Explosion Style com mais espaço e duração/velocidade
+  empilhadas. Conferido por prints em pt_BR e ru; aprovado.
+- Light Flash conferido também no Play do editor (2 vezes): a cena do editor volta igual e sem luz sobrando.
+
 ## 2026-11-29 — Erro em modal() depois de reabrir arquivo lia operador liberado
 
 - `bpy_class_call` (`bpy_rna.c`): exceção ou retorno inválido num `modal()` que chamou `open_mainfile` lia

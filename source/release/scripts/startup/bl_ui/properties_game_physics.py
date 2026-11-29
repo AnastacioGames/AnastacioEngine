@@ -594,7 +594,9 @@ def draw_blast_effect(layout, context, es, enabled, destruction):
     row.prop(es, "use_particle_explosion")
     if es.use_particle_explosion:
         row.prop(es, "particle_size", text="")
-        col.prop(es, "particle_style")
+        split = col.split(factor=0.4)
+        split.label(text="Explosion Style:")
+        split.prop(es, "particle_style", text="")
         # The three layers are named after what they are in the chosen style.
         names = {
             'FIRE': ("Fire", "Smoke", "Sparks"),
@@ -608,10 +610,10 @@ def draw_blast_effect(layout, context, es, enabled, destruction):
             sub = split.column(align=True)
             sub.label(text=name + ":")
             sub.prop(es, color_prop, text="")
-            sub.prop(es, amount_prop, text="Amount")
-        row = col.row()
-        row.prop(es, "smoke_duration", text=names[1] + " Duration")
-        row.prop(es, "blast_speed")
+            sub.prop(es, amount_prop, text="Qty")
+        sub = col.column(align=True)
+        sub.prop(es, "smoke_duration", text=names[1] + " Duration")
+        sub.prop(es, "blast_speed")
 
     col = layout.box()
     row = col.row()

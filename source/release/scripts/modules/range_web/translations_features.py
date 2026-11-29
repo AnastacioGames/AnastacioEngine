@@ -615,6 +615,8 @@ TABLE = (
     ('Could not save the scene to measure', 'Não foi possível salvar a cena para medir', 'No se pudo guardar la escena para medir',
      'Не удалось сохранить сцену для измерения'),
     # Particle Explosion: the three layers of each style
+    ('Explosion Style:', 'Estilo da explosão:', 'Estilo de explosión:', 'Стиль взрыва:'),
+    ('Qty', 'Qtd', 'Cant.', 'Кол-во'),
     ('Fire:', 'Fogo:', 'Fuego:', 'Огонь:'),
     ('Smoke:', 'Fumaça:', 'Humo:', 'Дым:'),
     ('Sparks:', 'Faíscas:', 'Chispas:', 'Искры:'),
