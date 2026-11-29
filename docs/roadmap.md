@@ -378,8 +378,8 @@ Blocos 1 e 2 do [roteiro](rec-play-roteiro-teste.md) aceitos com janela em 2026-
 
 Causa raiz achada e corrigida em 2026-09-20 (o World do `startup.blend` não passava por `BKE_world_init`); as oito
 propriedades aparecem em `scene.world.properties` num File > New. Painel Global Properties aceito pelo usuário na janela
-do editor (2026-09-20). Nomes passados para inglês em 2026-09-25 (`horario_sol` virou `sun_hour`); falta o usuário
-conferir o File > New na janela do editor. Ver changelog, seções "World Status".
+do editor (2026-09-20). Nomes passados para inglês em 2026-09-25 (`horario_sol` virou `sun_hour`); File > New
+conferido por script e print em 2026-11-29. Ver changelog, seções "World Status".
 
 ### World Sound (gerenciador de áudio nativo)
 
@@ -458,8 +458,9 @@ changelog). Light Flash (clarão de luz) feito em 2026-10-21; falta o usuário c
 
 ### Deformação por impacto
 
-Implementada em 2026-10-02 (painel Deformation, `KX_DentDeformer`, `dent()`/`resetDent()`; ver changelog). Falta validar no
-`RangeRuntime` com `tools/create_dent_test.py` e ajustar a sensação numa cena real (lataria de carro). Possível v2: máscara de
+Implementada em 2026-10-02 (painel Deformation, `KX_DentDeformer`, `dent()`/`resetDent()`; ver changelog). Impacto e
+colisão testados no player com `tools/create_dent_test.py` em 2026-11-29; o `dent()` por Python foi visto na malha,
+sem medir a colisão depois. Falta ajustar a sensação numa cena real (lataria de carro). Possível v2: máscara de
 amassado na cor de vértice para o material misturar tinta arranhada.
 
 ### Câmera: foco, rastreio e Camera FX
@@ -484,8 +485,8 @@ empacotado). Cenas `tools/create_logic_convert_scene*.py`. Pendente:
 ### Logic Tree (lógica por nós)
 
 [Plano v1](logic-tree-plan.md). F0 a F7 implementadas e testadas em background/runtime (2026-10-23);
-complemento aos Logic Bricks, compila para bricks nativos. Pendente: aceite visual com janela (cores por
-conjunto, Active, painel N em caixas, teste dos 15 s "Espaço → pular"). Futuro na seção 20 do plano
+complemento aos Logic Bricks, compila para bricks nativos. Cores, Active e painel N conferidos por print em
+2026-11-29. Pendente: aceite do usuário com janela (teste dos 15 s "Espaço → pular"). Futuro na seção 20 do plano
 (pinos de dado, Convert to Nodes para Expression/Xor/Xnor/Python Script).
 
 ### Android / iOS
@@ -617,8 +618,8 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   janela (verniz dos carros do RolimaRacer). Opcional: leitura só de reflexo para o verniz (−0,15 ms em 1080p).
 - **Nós de material Game × Cycles × BI** ([matriz](node-material-support.md)): fases 1–6 feitas e validadas.
   Sem suporte: Point Density e Script.
-- **Material rápido (receitas de nós):** falta o usuário conferir no editor e no jogo
-  (`tools/create_material_recipes_test.py`, PBR e `legacy`). Próximos: mistura pela altura e Texture Array (só se 8+ camadas).
+- **Material rápido (receitas de nós):** conferido no player por print em 2026-11-29, PBR e legado
+  (`tools/create_material_recipes_test.py`); falta o usuário conferir os painéis no editor. Próximos: mistura pela altura e Texture Array (só se 8+ camadas).
 - **Nós de shader com estágios de vertex e geometry** ([shader-nodes.md](shader-nodes.md)): aceitos visualmente em
   2026-10-13. Falta: validar com o caso real do Naut; viewport desenhando quads com geometry stage; build Web;
   cor do cabeçalho do nó por estágio; presets Wind Leaves/Triplanar/Hologram; Show Generated Code;

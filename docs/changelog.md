@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Teste de deformação por impacto volta a rodar; mais verificações
+
+- `tools/create_dent_test.py`: o script embutido não compilava (`\n` virava quebra de linha dentro da string). No
+  player: `plateA=0.2105 plateB=0.5 dentPy=True dents=1`, amassados conferidos por print (a
+  colisão após o `dent()` por Python não é medida).
+- Conferidos por print, sem mudança de código: receitas de material em PBR e legado (o Glass PBR refrata o que
+  está atrás); World Status presente num File > New; aba World Sound; Logic Tree (cores por tipo, Active, painel N).
+
 ## 2026-11-29 — Zoom in por script não derruba o editor; verificações de nós e painéis
 
 - `view2d.zoom_in` chamado por Python (sem o clique) lia dados nulos e fechava o editor (herdado do 2.79).

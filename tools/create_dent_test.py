@@ -54,7 +54,7 @@ def main(cont):
         line = "DENT_TEST plateA=%s plateB=%s dentPy=%s dents=%s" % (out["PlateA"], out["PlateB"], dentPy, own.get("dents", 0))
         print(line)
         with open(bge.logic.expandPath("//dent_result.txt"), "w") as f:
-            f.write(line + "\n")
+            f.write(line + "\\n")
     elif frame == 100:
         bge.logic.endGame()
 '''
