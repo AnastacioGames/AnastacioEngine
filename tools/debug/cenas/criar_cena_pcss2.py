@@ -4,7 +4,7 @@ Câmera livre: WASD anda, Q/E sobe/desce, setas giram.
 
 Uso:
   AnastacioEngine.exe -b --factory-startup --python criar_cena_pcss2.py -- saida.range [PCF|PCF_PENUMBRA] [soft] [CSM]
-CSM: sol com cascatas e material clássico (o Principled não recebe sombra de CSM).
+CSM: sol com cascatas e material clássico.
 """
 import bpy
 import math

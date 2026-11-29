@@ -477,7 +477,7 @@ Module e Script; todos os bricks cobertos, exceto o controller Python, Add Objec
 empacotado). Cenas `tools/create_logic_convert_scene*.py`. Pendente:
 
 - Usuário testar no editor com um objeto real lotado de bricks e num jogo real; bricks sem cobertura em jogo:
-  Vibration, Screenshot, Load Config. Conferir os rótulos traduzidos do brick Property.
+  Vibration, Screenshot, Load Config. Rótulos do brick Property vistos em português em 2026-11-29.
 - Limites conhecidos: nos modos Module/Script outro controller Python que leia o objeto no mesmo quadro vê a
   mudança um quadro antes; Near/Radar medem até o centro (a engine usa esfera/cone físico) e só enxergam Actor
   com física.
@@ -538,7 +538,7 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 - **Associação de arquivos**: abrir `.blend` e `.range` direto com os executáveis adequados (instalação/registro
   no Windows, duplo clique).
   Registro/remoção (`-r`/`-u`) e comandos do Registro validados em 2026-09-24; falta somente validar o duplo clique no Explorer.
-- **Export to Desktop (2026-11-16)**: falta o aceite visual da janela com o usuário (temas e idiomas), exportar e
+- **Export to Desktop (2026-11-16)**: primeira página vista em português por print em 2026-11-29; falta o aceite visual da janela com o usuário (temas e idiomas), exportar e
   abrir no Linux (bancada) e o primeiro release sem o asset `RangeArmor-*.zip` (`Launcher.exe` no pacote pelo
   `stage_release_windows.py`; no Linux o launcher precisa entrar em `2.79/scripts/export_desktop/launcher/`).
 - **Criptografia real dos arquivos do jogo**: o `.rasec` é só ofuscação com chave fixa. Estudar o SPINDLE
@@ -599,12 +599,14 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 
 - **Fog - Volumetric:** 10 itens em [plano-volumetric.md](plano-volumetric.md); itens 1-3 (vento/manhã, raios de
   sol, Fog Volumes) aguardando aceite visual; item 4 (Python/Logic) com o Codex.
+  Em 2026-11-29 vistos por print: base, raios de sol, Fog Volumes, fumaça, névoa que abre, `fog_glow` e fogo
+  (o fogo sozinho é fraco; com lâmpadas perto, a luz na fumaça encobre a cor).
 - **Luz indireta (GI) baked** ([plano técnico](baked-lighting-plan.md)): lightmap Cycles + OIDN + light volume,
   painel com AO, `Static Lighting + Shadows` e GTAO feitos; AO e modo estático aceitos em cena simples. Falta:
   avaliação visual em cena maior e materiais variados, confirmar no jogo o fim do aviso OpenCL
   `kernel_lamp_emission`, validar no Linux e no Web. UV por xatlas já integrada (n-gon côncavo corrigido 2026-11-11, `tools/debug/cenas/medir_lightmap_uv.py`). Se o `LNK1104` do executável
   voltar, capturar o processo pelo Restart Manager antes de repetir o link.
-- **SSGI nativo experimental** ([plano](ssgi-native-plan.md)): pendentes avaliação visual no jogo/Play, MSAA,
+- **SSGI nativo experimental** ([plano](ssgi-native-plan.md)): cor rebatida vista por print na cena de teste em 2026-11-29; pendentes avaliação visual no jogo/Play, MSAA,
   core profile completo, VRAM total, temporal/Hi-Z e suporte além de Principled opaco direto.
 - **Compatibilidade UPBGE 0.2.5b:** feita (9450a3b0): Mouse Logic Bricks, `World.skytype` e
   `Lamp.shadow_filter` migrados quando `upbgeversionfile != 0`. Conferido em 2026-10-26 com
@@ -612,7 +614,7 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 - **Sombra em Principled/PBR** (opcional): comparar lado a lado com material legado sob as mesmas luzes e ver o
   efeito de `ProcessLighting(true)` em todo material com nodes numa cena maior.
 - **Sombra de CSM no Principled:** feita em 2026-10-26 (primeiro sol com cascata por draw, sem VSM nem sombra
-  colorida no slot CSM); falta aceite visual com janela. PCSS já funciona nos dois caminhos (2026-10-25). Menu Hard/Soft/Realistic e PCSS
+  colorida no slot CSM); sombras vistas por print em 2026-11-29, falta aceite visual com janela. PCSS já funciona nos dois caminhos (2026-10-25). Menu Hard/Soft/Realistic e PCSS
   virando sombra dura em Low/Very Low feitos em 2026-10-26.
 - **Principled BSDF: energia e verniz** ([doc](bsdf-energia.md)): no main (4dd6d10b). Falta aceite visual com
   janela (verniz dos carros do RolimaRacer). Opcional: leitura só de reflexo para o verniz (−0,15 ms em 1080p).
