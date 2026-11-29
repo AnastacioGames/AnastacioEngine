@@ -87,19 +87,19 @@ base class --- :class:`EXP_PyObjectPlus`
 
 .. attribute:: strengthLeft
 
-   Strength of the Low frequency joystick's motor (placed at left position usually).
+   Strength of the Low frequency joystick's motor (placed at left position usually). Default: 0.4.
 
    :type: float (0.0 to 1.0)
 
 .. attribute:: strengthRight
 
-   Strength of the High frequency joystick's motor (placed at right position usually).
+   Strength of the High frequency joystick's motor (placed at right position usually). Default: 0.4.
 
    :type: float (0.0 to 1.0)
 
 .. attribute:: duration
 
-   Duration of the vibration in milliseconds.
+   Duration of the vibration in milliseconds. Default: 500.
 
    :type: integer (0 to infinite)
 

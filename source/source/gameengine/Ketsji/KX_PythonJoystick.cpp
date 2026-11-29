@@ -36,7 +36,12 @@
 /* ------------------------------------------------------------------------- */
 
 KX_PythonJoystick::KX_PythonJoystick(DEV_Joystick *joystick, int joyindex)
-    : m_joystick(joystick), m_joyindex(joyindex)
+    : m_joystick(joystick),
+      m_joyindex(joyindex),
+      /* Same defaults as the Vibration actuator. */
+      m_strengthLeft(0.4f),
+      m_strengthRight(0.4f),
+      m_duration(500)
 {
 #ifdef WITH_PYTHON
   m_event_dict = PyDict_New();
