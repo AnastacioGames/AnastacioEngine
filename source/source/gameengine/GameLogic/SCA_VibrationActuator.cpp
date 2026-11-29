@@ -59,7 +59,9 @@ bool SCA_VibrationActuator::Update()
 	SCA_JoystickManager *mgr = (SCA_JoystickManager *)GetLogicManager();
 	DEV_Joystick *instance = mgr->GetJoystickDevice(m_joyindex);
 
-	if (!instance) {
+	/* Joystick 0 also drives the phone's motor, which needs no joystick instance. */
+	const bool phoneOnly = !instance && m_joyindex == 0 && DEV_Joystick::PhoneRumbleSupport();
+	if (!instance && !phoneOnly) {
 		return false;
 	}
 
@@ -71,15 +73,29 @@ bool SCA_VibrationActuator::Update()
 		switch (m_mode) {
 			case KX_ACT_VIBRATION_PLAY:
 			{
-				instance->RumblePlay(m_strengthLeft, m_strengthRight, m_duration);
+				if (phoneOnly) {
+					DEV_Joystick::PhoneRumblePlay(m_strengthLeft, m_strengthRight, m_duration);
+				}
+				else {
+					instance->RumblePlay(m_strengthLeft, m_strengthRight, m_duration);
+				}
 				break;
 			}
 			case KX_ACT_VIBRATION_STOP:
 			{
-				instance->RumbleStop();
+				if (phoneOnly) {
+					DEV_Joystick::PhoneRumbleStop();
+				}
+				else {
+					instance->RumbleStop();
+				}
 				break;
 			}
 		}
+	}
+
+	if (phoneOnly) {
+		return DEV_Joystick::PhoneRumbleStatus();
 	}
 
 	instance->ProcessRumbleStatus();
@@ -141,11 +157,12 @@ EXP_PYMETHODDEF_DOC_NOARGS(SCA_VibrationActuator, startVibration,
 	SCA_JoystickManager *mgr = (SCA_JoystickManager *)GetLogicManager();
 	DEV_Joystick *instance = mgr->GetJoystickDevice(m_joyindex);
 
-	if (!instance) {
-		Py_RETURN_NONE;
+	if (instance) {
+		instance->RumblePlay(m_strengthLeft, m_strengthRight, m_duration);
 	}
-
-	instance->RumblePlay(m_strengthLeft, m_strengthRight, m_duration);
+	else if (m_joyindex == 0) {
+		DEV_Joystick::PhoneRumblePlay(m_strengthLeft, m_strengthRight, m_duration);
+	}
 
 	Py_RETURN_NONE;
 }
@@ -157,11 +174,12 @@ EXP_PYMETHODDEF_DOC_NOARGS(SCA_VibrationActuator, stopVibration,
 	SCA_JoystickManager *mgr = (SCA_JoystickManager *)GetLogicManager();
 	DEV_Joystick *instance = mgr->GetJoystickDevice(m_joyindex);
 
-	if (!instance) {
-		Py_RETURN_NONE;
+	if (instance) {
+		instance->RumbleStop();
 	}
-
-	instance->RumbleStop();
+	else if (m_joyindex == 0) {
+		DEV_Joystick::PhoneRumbleStop();
+	}
 
 	Py_RETURN_NONE;
 }
@@ -173,7 +191,7 @@ PyObject *SCA_VibrationActuator::pyattr_get_isVibrating(EXP_PyObjectPlus *self_v
 	DEV_Joystick *instance = mgr->GetJoystickDevice(self->m_joyindex);
 
 	if (!instance) {
-		Py_RETURN_FALSE;
+		return PyBool_FromLong(self->m_joyindex == 0 && DEV_Joystick::PhoneRumbleStatus());
 	}
 
 	instance->ProcessRumbleStatus();
@@ -188,7 +206,7 @@ PyObject *SCA_VibrationActuator::pyattr_get_hasVibration(EXP_PyObjectPlus *self_
 	DEV_Joystick *instance = mgr->GetJoystickDevice(self->m_joyindex);
 
 	if (!instance) {
-		Py_RETURN_FALSE;
+		return PyBool_FromLong(self->m_joyindex == 0 && DEV_Joystick::PhoneRumbleSupport());
 	}
 
 	return PyBool_FromLong(instance->GetRumbleSupport());

@@ -7,6 +7,10 @@ base class --- :class:`SCA_IActuator`
 
    Vibration Actuator.
 
+   In the Web export and the Android APK, joystick 0 also vibrates the phone itself, even with no
+   controller connected. Phones ignore the strength (above zero vibrates) and the browser only
+   allows it after the player has touched the screen once. iPhone browsers do not support it.
+
    .. attribute:: joyindex
 
       Joystick index.

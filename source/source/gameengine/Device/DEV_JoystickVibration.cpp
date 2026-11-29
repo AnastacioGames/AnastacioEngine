@@ -32,9 +32,84 @@
 #include "CM_Message.h"
 #include "PIL_time.h" // Module to get real time in Game Engine
 
+#ifdef __EMSCRIPTEN__
+#  include <emscripten.h>
+
+/* maxTouchPoints: desktop browsers expose navigator.vibrate but have no motor. */
+EM_JS(int, dev_phone_vibrate_supported, (), {
+	return (typeof navigator !== 'undefined' && !!navigator.vibrate && navigator.maxTouchPoints > 0) ? 1 : 0;
+});
+
+/* The browser refuses (returns false) until the player has touched the page once. */
+EM_JS(int, dev_phone_vibrate, (int milliseconds), {
+	return navigator.vibrate(milliseconds) ? 1 : 0;
+});
+
+static double s_phoneEndTime = 0.0;
+#endif
+
+bool DEV_Joystick::PhoneRumbleSupport()
+{
+#ifdef __EMSCRIPTEN__
+	return dev_phone_vibrate_supported() != 0;
+#else
+	return false;
+#endif
+}
+
+bool DEV_Joystick::PhoneRumblePlay(float strengthLeft, float strengthRight, unsigned int duration)
+{
+#ifdef __EMSCRIPTEN__
+	if (!PhoneRumbleSupport()) {
+		return false;
+	}
+	/* Phones have no strength control: any motor above zero vibrates, both at zero stop. */
+	if ((strengthLeft <= 0.0f && strengthRight <= 0.0f) || duration == 0) {
+		return PhoneRumbleStop();
+	}
+	const unsigned int time = (duration > 10000) ? 10000 : duration;
+	if (!dev_phone_vibrate((int)time)) {
+		return false;
+	}
+	s_phoneEndTime = PIL_check_seconds_timer() * 1000.0 + (double)time;
+	return true;
+#else
+	(void)strengthLeft;
+	(void)strengthRight;
+	(void)duration;
+	return false;
+#endif
+}
+
+bool DEV_Joystick::PhoneRumbleStop()
+{
+#ifdef __EMSCRIPTEN__
+	if (PhoneRumbleStatus()) {
+		dev_phone_vibrate(0);
+	}
+	s_phoneEndTime = 0.0;
+	return PhoneRumbleSupport();
+#else
+	return false;
+#endif
+}
+
+bool DEV_Joystick::PhoneRumbleStatus()
+{
+#ifdef __EMSCRIPTEN__
+	return PIL_check_seconds_timer() * 1000.0 < s_phoneEndTime;
+#else
+	return false;
+#endif
+}
+
 
 bool DEV_Joystick::RumblePlay(float strengthLeft, float strengthRight, unsigned int duration)
 {
+#ifdef __EMSCRIPTEN__
+	/* No SDL haptic in the browser. */
+	return m_joyindex == 0 && PhoneRumblePlay(strengthLeft, strengthRight, duration);
+#endif
 #ifdef WITH_SDL
 	unsigned int effects;
 	bool run_by_effect = false;
@@ -173,6 +248,10 @@ bool DEV_Joystick::RumblePlay(float strengthLeft, float strengthRight, unsigned 
 
 bool DEV_Joystick::RumbleStop()
 {
+#ifdef __EMSCRIPTEN__
+	/* No SDL haptic in the browser. */
+	return m_joyindex == 0 && PhoneRumbleStop();
+#endif
 #ifdef WITH_SDL
 	if (m_private->m_haptic == nullptr) {
 		return false;
@@ -193,6 +272,10 @@ bool DEV_Joystick::RumbleStop()
 
 bool DEV_Joystick::GetRumbleStatus()
 {
+#ifdef __EMSCRIPTEN__
+	/* No SDL haptic in the browser. */
+	return m_joyindex == 0 && PhoneRumbleStatus();
+#endif
 #ifdef WITH_SDL
 	return (m_private->m_hapticEffectStatus != JOYHAPTIC_STOPPED);
 #endif
@@ -201,6 +284,10 @@ bool DEV_Joystick::GetRumbleStatus()
 
 bool DEV_Joystick::GetRumbleSupport()
 {
+#ifdef __EMSCRIPTEN__
+	/* No SDL haptic in the browser. */
+	return m_joyindex == 0 && PhoneRumbleSupport();
+#endif
 #ifdef WITH_SDL
 	return (m_private->m_haptic);
 #endif

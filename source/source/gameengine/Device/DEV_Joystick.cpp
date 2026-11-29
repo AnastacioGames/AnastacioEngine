@@ -163,6 +163,8 @@ void DEV_Joystick::Init()
 
 void DEV_Joystick::Close()
 {
+	PhoneRumbleStop();
+
 #ifdef WITH_SDL
 	/* Closing possible connected Joysticks */
 	for (int i = 0; i < JOYINDEX_MAX; i++) {

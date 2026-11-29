@@ -195,6 +195,13 @@ public:
 	bool GetRumbleSupport();
 	void ProcessRumbleStatus();
 
+	/* Web build and Android APK: the phone's own motor stands in for the vibration of joystick 0, also with no
+	 * controller and no on-screen pad. All of them return false on other platforms. */
+	static bool PhoneRumblePlay(float strengthLeft, float strengthRight, unsigned int duration);
+	static bool PhoneRumbleStop();
+	static bool PhoneRumbleStatus();
+	static bool PhoneRumbleSupport();
+
 	/**
 	 * Test if the joystick is connected
 	 */

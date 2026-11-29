@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Vibração do celular na Web e no APK
+
+- O atuador Vibration e o `startVibration()` do joystick 0 passam a vibrar o celular (`navigator.vibrate`). O atuador funciona sem controle nem layout de toque; no Python, `joysticks[0]` só existe com controle ou gamepad virtual. O APK declara `VIBRATE`.
+- Limites: sem controle de força, exige um toque antes, iPhone não suporta; com o aparelho no modo Silencioso o WebView não pede a vibração ao Android. PC sem mudança.
+- Testado no Find X3 Pro (APK, atuador Vibration): motor acionado e aceito pelo usuário. O caminho Python e o navegador fora do APK não foram confirmados no aparelho.
+
 ## 2026-11-28 — Add Object: Linear Velocity volta a ser velocidade
 
 - `KX_AddObjectActuator::InstantAddObject` aplicava o campo "Linear Velocity" com `ApplyForce` (um quadro de força); agora usa `SetLinearVelocity`, respeitando o Local. Vale também para `instantAddObject()` no Python.
