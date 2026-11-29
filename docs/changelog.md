@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Pendências da revisão visual: Logic Tree, traduções e crash ao reabrir arquivo
+
+- Logic Tree: campos de texto, enum e ponteiro no nó (inclusive em More) põem rótulo longo em cima do campo
+  (antes "Evalu..", "Prope..").
+- Particle Explosion: nomes das camadas (Fire/Smoke/Sparks e os outros estilos) e as durações em pt_BR, es e ru.
+- Crash com `wm.open_mainfile(load_ui=False)` chamado de dentro de um operador modal (reproduzido pelo
+  `controle.py`): o handler era liberado e ainda usado em `wm_handler_operator_call`. Corrigido no C,
+  compilado; recarga com e sem UI passou 2x cada no editor invisível.
+- Conferido sem mudança de código: Light Flash, Animation Events (4 casos), Camera FX Speed e Directional Blur
+  (com Protect Focus, a faixa na distância do foco fica nítida e recorta o borrão), Rec Play (gravação, undo e
+  repetição). Limite achado: jogo exportado não abre com a pasta do jogo perto de 160 caracteres (139 abre).
+
 ## 2026-11-29 — Chuva + nuvens volumétricas: grade no raio e Speed
 
 - No Play, o clarão do raio virava uma grade de quadrados/listras no céu: a chuva era desenhada antes das

@@ -614,6 +614,18 @@ TABLE = (
     ('Select an object to assign the action', '', 'Selecciona un objeto para asignarle la acción', 'Выберите объект, чтобы назначить действие'),
     ('Could not save the scene to measure', 'Não foi possível salvar a cena para medir', 'No se pudo guardar la escena para medir',
      'Не удалось сохранить сцену для измерения'),
+    # Particle Explosion: the three layers of each style
+    ('Fire:', 'Fogo:', 'Fuego:', 'Огонь:'),
+    ('Smoke:', 'Fumaça:', 'Humo:', 'Дым:'),
+    ('Sparks:', 'Faíscas:', 'Chispas:', 'Искры:'),
+    ('Plasma:', 'Plasma:', 'Plasma:', 'Плазма:'),
+    ('Dust:', 'Poeira:', 'Polvo:', 'Пыль:'),
+    ('Dust Cloud:', 'Nuvem de poeira:', 'Nube de polvo:', 'Облако пыли:'),
+    ('Debris:', 'Destroços:', 'Escombros:', 'Обломки:'),
+    ('Splash:', 'Respingo:', 'Salpicadura:', 'Всплеск:'),
+    ('Droplets:', 'Gotas:', 'Gotas:', 'Капли:'),
+    ('Dust Cloud Duration', 'Duração da nuvem de poeira', 'Duración de la nube de polvo', 'Длительность облака пыли'),
+    ('Mist Duration', 'Duração da névoa', 'Duración de la niebla', 'Длительность дымки'),
 )
 
 PT_BR = {en: pt for en, pt, _es, _ru in TABLE if pt}

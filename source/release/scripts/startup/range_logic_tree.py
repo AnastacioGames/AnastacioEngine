@@ -104,6 +104,22 @@ def _draw_vector(layout, node, f):
         col.prop(node, f, index=i, text=axis)
 
 
+def _draw_field(layout, node, f):
+    """Campo de um brick no nó.  O meio a meio padrão corta "Property:" e afins: rótulo curto
+    leva 42% da linha, rótulo longo vai em cima do campo."""
+    p = node.bl_rna.properties[f]
+    if p.type not in ('STRING', 'ENUM', 'POINTER') or (p.type == 'ENUM' and p.is_enum_flag):
+        layout.prop(node, f)
+        return
+    name = iface(p.name)
+    if len(name) <= 8:
+        row = layout.split(0.42)
+    else:
+        row = layout.column(align=True)
+    row.label(name + ":")
+    row.prop(node, f, text="")
+
+
 def _set_active(node, value):
     node.mute = not value
 
@@ -191,13 +207,8 @@ class BrickNode(LogicNode):
                         _draw_vector(row, self, v)
             elif _is_vector(self, f):
                 _draw_vector(layout, self, f)
-            elif self.bl_rna.properties[f].type == 'STRING':
-                # o meio a meio padrão corta "Property:"
-                row = layout.split(0.42)
-                row.label(iface(self.bl_rna.properties[f].name) + ":")
-                row.prop(self, f, text="")
             else:
-                layout.prop(self, f)
+                _draw_field(layout, self, f)
         extra = [f for f in self.extra if f not in self.main]
         if extra:
             # as demais opções do brick, recolhidas por padrão para o nó ficar pequeno
@@ -210,7 +221,7 @@ class BrickNode(LogicNode):
                     if _is_vector(self, f):
                         _draw_vector(col, self, f)
                     else:
-                        col.prop(self, f)
+                        _draw_field(col, self, f)
         err = self.error()
         if err:
             layout.label(err, icon="ERROR")

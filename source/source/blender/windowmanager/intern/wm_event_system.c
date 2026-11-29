@@ -2088,7 +2088,9 @@ static int wm_handler_operator_call(bContext *C, ListBase *handlers, wmEventHand
 			/* when this is _not_ the case the modal modifier may have loaded
 			 * a new blend file (demo mode does this), so we have to assume
 			 * the event, operator etc have all been freed. - campbell */
-			if (CTX_wm_manager(C) == wm) {
+			/* Loading without UI (open_mainfile load_ui=False) keeps the same window manager but still
+			 * removes every modal handler, including this one: check that it is still in the list. */
+			if (CTX_wm_manager(C) == wm && BLI_findindex(handlers, handler) != -1) {
 
 				wm_event_modalmap_end(event, dbl_click_disabled);
 
@@ -2136,6 +2138,9 @@ static int wm_handler_operator_call(bContext *C, ListBase *handlers, wmEventHand
 					/* prevent silly errors from operator users */
 					//retval &= ~OPERATOR_PASS_THROUGH;
 				}
+			}
+			else if (CTX_wm_manager(C) == wm && (ot->flag & OPTYPE_UNDO)) {
+				wm->op_undo_depth--;
 			}
 		}
 		else {
@@ -2523,6 +2528,11 @@ static int wm_handlers_do_intern(bContext *C, wmEvent *event, ListBase *handlers
 				BLI_remlink(handlers, handler);
 				wm_event_free_handler(handler);
 			}
+		}
+
+		/* A modal may have freed every handler (file load) and new ones added: nexthandler would dangle. */
+		if (nexthandler && BLI_findindex(handlers, nexthandler) == -1) {
+			break;
 		}
 	}
 
