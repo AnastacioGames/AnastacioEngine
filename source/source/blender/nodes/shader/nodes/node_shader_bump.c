@@ -45,6 +45,11 @@ static int gpu_shader_bump(GPUMaterial *mat, bNode *node, bNodeExecData *UNUSED(
 		GPU_link(mat, "direction_transform_m4v3", in[3].link, GPU_material_builtin(mat, GPU_VIEW_MATRIX), &in[3].link);
 	float invert = node->custom1;
 	GPU_stack_link(mat, "node_bump", in, out, GPU_material_builtin(mat, GPU_VIEW_POSITION), GPU_uniform(&invert));
+	/* Classic material nodes without world space shading take the normal in view space and
+	 * negated (same convention as the Normal Map node), otherwise the surface renders black. */
+	if (!GPU_material_use_world_space_shading(mat)) {
+		return GPU_link(mat, "vec_math_negate", out[0].link, &out[0].link);
+	}
 	/* Other nodes are applying view matrix if the input Normal has a link.
 	 * We don't want normal to have view matrix applied twice, so we cancel it here.
 	 *

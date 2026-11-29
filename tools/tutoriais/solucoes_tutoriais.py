@@ -114,7 +114,6 @@ SOLUCOES = {
     ],
     "exportar_desktop": [
         "aba('EXPORT'); C.window_manager.ae_export_panel_category = 'RANGEARMOR'",
-        "C.scene.rangearmor_export.export_windows64 = True",
         "C.scene.range_game_info.name = 'Meu Jogo'",
         NADA,
     ],

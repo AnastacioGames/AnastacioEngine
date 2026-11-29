@@ -17,6 +17,7 @@ import nodeitems_utils
 from bpy.props import (BoolProperty, BoolVectorProperty, EnumProperty, FloatProperty,
                        FloatVectorProperty, IntProperty, IntVectorProperty, PointerProperty,
                        StringProperty)
+from bpy.app.translations import pgettext_iface as iface
 from bpy.types import Node, NodeSocket, NodeTree, Operator, Panel
 from nodeitems_utils import NodeCategory, NodeItem
 
@@ -50,9 +51,9 @@ class PulseSocket(NodeSocket):
 
 # ---------------------------------------------------------------- campos a partir do RNA
 
-def _prop_from_rna(p):
+def _prop_from_rna(p, name=None):
     """Copia a definição de uma propriedade do brick (enum, padrão, limites) para o nó."""
-    kw = dict(name=p.name, description=p.description)
+    kw = dict(name=name or p.name, description=p.description)
     if p.type == 'ENUM':
         items = [(i.identifier, i.name, i.description, i.value) for i in p.enum_items]
         if p.is_enum_flag:
@@ -77,6 +78,30 @@ def _prop_from_rna(p):
     if p.type == 'POINTER':
         return PointerProperty(type=getattr(bpy.types, p.fixed_type.identifier), **kw)
     raise TypeError("%s: tipo %s sem conversão" % (p.identifier, p.type))
+
+
+# No brick estes checkboxes se chamam só "L" (ficam ao lado do vetor); no nó ficam soltos.
+_NODE_NAMES = {
+    "use_local_location": "Local Location",
+    "use_local_rotation": "Local Rotation",
+    "use_local_linear_velocity": "Local Linear Velocity",
+    "use_local_angular_velocity": "Local Angular Velocity",
+    "use_local_force": "Local Force",
+    "use_local_torque": "Local Torque",
+}
+
+
+def _is_vector(node, f):
+    p = node.bl_rna.properties[f]
+    return p.type in ('INT', 'FLOAT') and p.is_array and p.array_length == 3
+
+
+def _draw_vector(layout, node, f):
+    """X, Y e Z um embaixo do outro: lado a lado o nó corta os valores."""
+    col = layout.column(align=True)
+    col.label(iface(node.bl_rna.properties[f].name) + ":")
+    for i, axis in enumerate("XYZ"):
+        col.prop(node, f, index=i, text=axis)
 
 
 def _set_active(node, value):
@@ -133,6 +158,7 @@ class BrickNode(LogicNode):
     extra = ()
     fixed = {}
     required = ()
+    bl_width_default = 180.0
 
     range_logic_break = BoolProperty(
         name="Pause When Fired",
@@ -145,7 +171,7 @@ class BrickNode(LogicNode):
     def error(self):
         for f in self.required:
             if not getattr(self, f):
-                return "Preencha: %s" % type(self).bl_rna.properties[f].name
+                return iface("Fill in: %s") % iface(type(self).bl_rna.properties[f].name)
         return ""
 
     range_logic_show_extra = BoolProperty(
@@ -153,9 +179,23 @@ class BrickNode(LogicNode):
 
     def draw_buttons(self, context, layout):
         layout.prop(self, "range_logic_active")
+        pair = ("offset_location", "offset_rotation")
+        side_by_side = all(f in self.main for f in pair)
         for f in self.main:
             if f == "sound":
                 self.draw_sound_row(layout)
+            elif side_by_side and f in pair:
+                if f == pair[0]:
+                    row = layout.row()
+                    for v in pair:
+                        _draw_vector(row, self, v)
+            elif _is_vector(self, f):
+                _draw_vector(layout, self, f)
+            elif self.bl_rna.properties[f].type == 'STRING':
+                # o meio a meio padrão corta "Property:"
+                row = layout.split(0.42)
+                row.label(iface(self.bl_rna.properties[f].name) + ":")
+                row.prop(self, f, text="")
             else:
                 layout.prop(self, f)
         extra = [f for f in self.extra if f not in self.main]
@@ -167,7 +207,10 @@ class BrickNode(LogicNode):
             if show:
                 col = layout.column(align=True)
                 for f in extra:
-                    col.prop(self, f)
+                    if _is_vector(self, f):
+                        _draw_vector(col, self, f)
+                    else:
+                        col.prop(self, f)
         err = self.error()
         if err:
             layout.label(err, icon="ERROR")
@@ -184,8 +227,16 @@ class BrickNode(LogicNode):
             row.operator("sound.adjust", text="", icon='MODIFIER').sound = self.sound.name
 
     def draw_buttons_ext(self, context, layout):
+        # nome em cima do campo: o painel N é estreito e cortava o nome ao lado
         for f in self.fields():
-            layout.prop(self, f)
+            if _is_vector(self, f):
+                _draw_vector(layout, self, f)
+            elif self.bl_rna.properties[f].type == 'BOOLEAN':
+                layout.prop(self, f)
+            else:
+                col = layout.column(align=True)
+                col.label(iface(self.bl_rna.properties[f].name) + ":")
+                col.prop(self, f, text="")
 
     def draw_label(self):
         label = self.label or self.bl_label
@@ -228,7 +279,9 @@ def _brick_node(base, idname, label, rna, brick_type, main, extra=(), fixed=None
     if defaults:
         attrs["defaults"] = dict(defaults)
     for f in tuple(main) + tuple(extra):
-        attrs[f] = _prop_from_rna(rna.bl_rna.properties[f])
+        attrs[f] = _prop_from_rna(rna.bl_rna.properties[f], _NODE_NAMES.get(f))
+    if "offset_location" in main and "offset_rotation" in main:
+        attrs["bl_width_default"] = 220.0
     return type(idname, (base, Node), attrs)
 
 
@@ -313,9 +366,9 @@ class GoToStateNode(ActionNode, Node):
 
     def error(self):
         if not self.state:
-            return "Preencha: State"
+            return iface("Fill in: %s") % iface("State")
         if find_frame(self.id_data, self.state) is None:
-            return "Sem Frame de Estado \"%s\"" % self.state
+            return iface("No State Frame \"%s\"") % self.state
         return ""
 
     def draw_buttons(self, context, layout):
@@ -347,9 +400,9 @@ class RunPythonNode(ActionNode, Node):
 
     def error(self):
         if not self.module:
-            return "Preencha: Module"
+            return iface("Fill in: %s") % iface("Module")
         if "." not in self.module:
-            return "Use modulo.funcao"
+            return iface("Use module.function")
         return ""
 
 
@@ -615,7 +668,7 @@ def plan(tree):
         for r in out:
             dead = [n for n in _leaves(r[0]) if isinstance(n, ActionNode) and n not in acting]
             if dead:
-                errors.append("%s: Then de \"%s\", que não tem gatilho" % (
+                errors.append(iface("%s: Then of \"%s\", which has no trigger") % (
                     _label(r[1][0]), _label(dead[0])))
                 continue
             keep.append(r)
@@ -624,7 +677,7 @@ def plan(tree):
         out = keep
     names = [_label(f) for f in state_frames(tree)]
     for n in set(x for x in names if names.count(x) > 1):
-        errors.append("Frames de Estado com o mesmo nome: %s" % n)
+        errors.append(iface("State Frames with the same name: %s") % n)
     out.sort(key=lambda r: _pos(r[1][0]))
     return out, errors
 
@@ -729,7 +782,7 @@ def compile_object(ob, scene=None):
 
 def _compile_object(ob, scene, holder):
     if ob.library is not None:
-        return ["%s: objeto de biblioteca, não compilado" % ob.name]
+        return [iface("%s: library object, not compiled") % ob.name]
     clear(ob)
     tree = ob.logic_tree
     if tree is None or tree.bl_idname != TREE_ID:
@@ -1278,16 +1331,16 @@ def _r_walk(b):
             ('S', "Back", (0.0, -0.1, 0.0), (0.0, 0.0, 0.0)),
             ('A', "Turn Left", (0.0, 0.0, 0.0), (0.0, 0.0, 0.05)),
             ('D', "Turn Right", (0.0, 0.0, 0.0), (0.0, 0.0, -0.05)))):
-        k = b.node("RangeLogicKey", 0, -i * 120, label="Key " + key, key=key,
+        k = b.node("RangeLogicKey", 0, -i * 260, label="Key " + key, key=key,
                    use_pulse_true_level=True)
-        m = b.node("RangeLogicMotion", 260, -i * 120, label=label, offset_location=loc,
+        m = b.node("RangeLogicMotion", 260, -i * 260, label=label, offset_location=loc,
                    offset_rotation=rot, use_local_location=True, use_local_rotation=True)
         b.link(k, m)
 
 
 def _r_jump(b):
     k = b.node("RangeLogicKey", 0, 0, label="Key Space", key='SPACE')
-    g = b.node("RangeLogicRay", 0, -140, label="On Ground", axis='NEGZAXIS', range=1.1)
+    g = b.node("RangeLogicRay", 0, -180, label="On Ground", axis='NEGZAXIS', range=1.1)
     a = b.gate("RangeLogicAnd", 240, -40, k, g)
     m = b.node("RangeLogicMotion", 420, -40, label="Jump")
     m.linear_velocity = (0.0, 0.0, 6.0)
@@ -1316,14 +1369,14 @@ def _r_health(b):
 def _r_door(b):
     b.prop("open", 'BOOL', False)
     key = b.node("RangeLogicKey", 0, 0, label="Key E", key='E')
-    near = b.node("RangeLogicNear", 0, -140, label="Player Near", property="player",
+    near = b.node("RangeLogicNear", 0, -180, label="Player Near", property="player",
                   distance=3.0, reset_distance=4.0)
     use = b.gate("RangeLogicAnd", 240, -40, key, near)
     tog = b.node("RangeLogicToggleProperty", 420, -40, label="Toggle Open", property="open")
     b.link(use, tog)
-    is_open = b.node("RangeLogicProperty", 0, -300, label="Is Open", property="open",
+    is_open = b.node("RangeLogicProperty", 0, -390, label="Is Open", property="open",
                      evaluation_type='PROPEQUAL', value="True")
-    anim = b.node("RangeLogicAction", 260, -300, label="Door Animation", play_mode='FLIPPER')
+    anim = b.node("RangeLogicAction", 260, -390, label="Door Animation", play_mode='FLIPPER')
     b.link(is_open, anim)
 
 
@@ -1340,9 +1393,9 @@ def _r_platform(b):
         m = b.node("RangeLogicMotion", x + 260, 0, f, label="Move " + name,
                    offset_location=(0.0, step, 0.0), use_local_location=True)
         b.link(t, m)
-        st = b.node("RangeLogicAlways", x, -200, f, label="Start " + name)
-        w = b.node("RangeLogicWait", x + 200, -200, f, label="Wait " + name, duration=2.0)
-        go = b.node("RangeLogicGoToState", x + 420, -200, f, label="To " + other, state=other)
+        st = b.node("RangeLogicAlways", x, -260, f, label="Start " + name)
+        w = b.node("RangeLogicWait", x + 200, -260, f, label="Wait " + name, duration=2.0)
+        go = b.node("RangeLogicGoToState", x + 420, -260, f, label="To " + other, state=other)
         b.link(st, w)
         b.link(w, go)
 
@@ -1539,7 +1592,7 @@ def import_bricks(ob, tree=None, remove=True):
         x0 = frame.location.x if frame else 0.0
         if frame:
             node.parent = frame
-        node.location = (x0 + col * 330.0, -row * 220.0)
+        node.location = (x0 + col * 330.0, -row * 270.0)
 
     for c, sens, acts in plan_ok:
         st = c.states
@@ -1723,9 +1776,8 @@ class NODE_PT_range_logic_tree(Panel):
         node = tree.nodes.active
         if isinstance(node, LogicNode):
             box = layout.box()
-            row = box.row()
-            row.label(_label(node), icon="NODE")
-            row.prop(node, "range_logic_active")
+            box.label(_label(node), icon="NODE")
+            box.prop(node, "range_logic_active")
             if isinstance(node, BrickNode):
                 if "range_logic_fired" in node:
                     box.label("Fired %d time(s) in the last game" % node["range_logic_fired"])
@@ -1736,9 +1788,10 @@ class NODE_PT_range_logic_tree(Panel):
                 if ob is not None and ob.logic_tree == tree:
                     made = bricks_of_node(ob, node)
                     sub = box.box()
-                    sub.label("Bricks in %s:" % ob.name if made else "Not compiled in %s yet" % ob.name)
+                    sub.label(iface("Bricks in %s:" if made else "Not compiled in %s yet") % ob.name)
                     if not made:
-                        sub.label("(renamed node? press Compile)")
+                        sub.label("Renamed the node?")
+                        sub.label("Press Compile.")
                     for kind, name in made:
                         icon = {"sensor": "TRIA_RIGHT", "controller": "DOT"}.get(kind, "TRIA_LEFT")
                         sub.label(name, icon=icon)
@@ -1752,7 +1805,11 @@ class NODE_PT_range_logic_tree(Panel):
         if errors:
             box = layout.box()
             for err in errors:
-                box.label(err, icon="ERROR")
+                # "nó: problema" em duas linhas; numa só o painel corta o problema
+                name, sep, what = err.partition(": ")
+                box.label(name + (":" if sep else ""), icon="ERROR")
+                if sep:
+                    box.label(what, icon="BLANK1")
 
 
 def _logic_header(self, context):

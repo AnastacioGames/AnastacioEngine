@@ -30,6 +30,7 @@
 #include "DNA_gpencil_types.h"
 
 #include "BLI_utildefines.h"
+#include "BLI_string.h"
 
 #include "PIL_time.h"
 
@@ -418,6 +419,7 @@ void view3d_header_tool_controls(uiLayout *row, bContext *C)
 	{
 		/* Ícone da orientação atual; as criadas pelo usuário ficam com o de Global. */
 		int orient_icon = 0;
+		char orient_label[72];
 		if (prop) {
 			const EnumPropertyItem *items;
 			bool free;
@@ -427,7 +429,8 @@ void view3d_header_tool_controls(uiLayout *row, bContext *C)
 				MEM_freeN((void *)items);
 			}
 		}
-		uiItemPopoverPanel(row, C, "VIEW3D_PT_transform_orientations", orient_name ? orient_name : "",
+		BLI_snprintf(orient_label, sizeof(orient_label), " %s", orient_name ? orient_name : "");
+		uiItemPopoverPanel(row, C, "VIEW3D_PT_transform_orientations", orient_label,
 		                   orient_icon ? orient_icon : ICON_ORIENTATION_GLOBAL);
 	}
 	uiItemPopoverPanel(row, C, "VIEW3D_PT_pivot_point", "", view3d_pivot_point_icon(v3d));

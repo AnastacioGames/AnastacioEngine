@@ -8,6 +8,19 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-28 — Correções da revisão visual (render, Network, Export)
+
+- Nó Bump em material clássico sem world space shading deixava a superfície preta (receita Wet Patches).
+- Principled: N e CN renormalizados antes da luz direta (brilho e verniz sumiam em malha pouco densa).
+- `setWeather('vfog'/'vfog_density')` agora atualiza as World Properties e não é desfeito no quadro seguinte.
+- Painel Network passou para a aba Scene; opções de plataforma só na janela Export to Desktop, que ganhou PT/EN/ES.
+
+## 2026-11-28 — Correções visuais de UI (Logic Tree, Export to Desktop, traduções)
+
+- Logic Tree: nós mais largos, X/Y/Z empilhados, nomes "Local ..." no lugar de "L", receitas sem sobreposição, painel N sem cortes e mensagens com base em inglês.
+- Export to Desktop: erro longo quebrado dentro da janela; cópia da engine e dos dados com prefixo de caminho longo, sem `__pycache__`.
+- Traduções: Motion Recording em pt/es; "Flat"/"Bend" corrigidos nos `.po` pt (o `.mo` precisa ser regerado); texto curto em Dynamic Resolution.
+
 ## 2026-11-28 — Tutoriais 41 a 49: correções da vistoria passo a passo
 
 - Fotografado cada passo no editor invisível (ações por script). Corrigidos: seta para cima pulava keyframes (agora Shift+seta, 48); Material abre na subaba Setup (passo novo, 44); botão errado para repetir o Always (49); nomes na tela em Collision Bounds (41) e no seletor de som (46); dica do Value (42).

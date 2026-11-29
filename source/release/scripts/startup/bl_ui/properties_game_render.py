@@ -234,11 +234,11 @@ class RENDER_PT_game_motion_record(RenderButtonsPanel, Panel):
         else:
             row = box.row()
             row.scale_y = 1.3
-            row.prop(ob, "ae_rec_actor", text="Record \"%s\"" % ob.name, toggle=True,
+            row.prop(ob, "ae_rec_actor", text=iface_("Record \"%s\"") % ob.name, toggle=True,
                      icon='REC' if ob.ae_rec_actor else 'BLANK1')
         actors = [o for o in scene.objects if getattr(o, "ae_rec_actor", False)]
         if actors:
-            box.label(text="Recording: " + ", ".join(o.name for o in actors))
+            box.label(text=iface_("Recording: %s") % ", ".join(o.name for o in actors))
 
         box = layout.box()
         box.label(text="2. Choose what it does", icon='ACTION')
@@ -287,9 +287,8 @@ class RENDER_PT_game_motion_record(RenderButtonsPanel, Panel):
         col = box.column()
         col.prop(scene, "ae_rec_record_camera")
         col.prop(scene, "ae_rec_countdown")
-        row = col.row(align=True)
-        row.prop(scene, "ae_rec_walk_speed")
-        row.prop(scene, "ae_rec_walk_negative_y", toggle=True)
+        col.prop(scene, "ae_rec_walk_speed")
+        col.prop(scene, "ae_rec_walk_negative_y")
         row = col.row(align=True)
         row.prop(scene, "ae_rec_sample_rate", expand=True)
         sub = col.row()
@@ -895,7 +894,7 @@ class RENDER_PT_game_display(RenderButtonsPanel, Panel):
         box = split.box()
         box.label(text="Dynamic Resolution:", icon="SCENE")
         col = box.column(align=True)
-        col.label(text="Scales the render to hold the FPS.")
+        col.label(text="Holds the target FPS.")
         col.prop(gs, "use_dynamic_resolution", text="Enable")
         settings = col.column(align=True)
         settings.active = gs.use_dynamic_resolution

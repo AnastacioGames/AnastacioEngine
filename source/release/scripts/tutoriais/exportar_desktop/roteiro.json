@@ -35,23 +35,6 @@
     },
     {
       "texto": {
-        "pt": "Em Platforms, deixe ligado Windows, Linux ou os dois.",
-        "en": "Under Platforms, turn on Windows, Linux or both.",
-        "es": "En Platforms, deja activado Windows, Linux o los dos."
-      },
-      "narracao": "",
-      "checagem": {
-        "expr": "C.scene.rangearmor_export.export_windows64 or C.scene.rangearmor_export.export_linux64"
-      },
-      "destaque": "PROPERTIES",
-      "alvo": {
-        "area": "PROPERTIES",
-        "regiao": "WINDOW",
-        "botao": "prop:export_windows64"
-      }
-    },
-    {
-      "texto": {
         "pt": "No bloco Game, em Name, escreva o nome do seu jogo.",
         "en": "In the Game box, type your game's name in Name.",
         "es": "En el bloque Game, escribe el nombre de tu juego en Name."

@@ -182,7 +182,7 @@ class SCENE_PT_game_physics(SceneButtonsPanel, Panel):
             box.label(text="Speaker objects only; frames skipped between updates, 0 = every frame", icon='INFO')
 
 
-# Abas Desktop / Web / Android / Network no topo da aba Export Game: so estado da tela (WindowManager), nao vai
+# Abas Desktop / Web / Android no topo da aba Export Game: so estado da tela (WindowManager), nao vai
 # para o .range. 'RANGEARMOR' e o id antigo da aba Desktop (tutoriais e scripts usam), so o rotulo mudou.
 bpy.types.WindowManager.ae_export_panel_category = EnumProperty(
     name="Export Panels",
@@ -190,7 +190,6 @@ bpy.types.WindowManager.ae_export_panel_category = EnumProperty(
         ('RANGEARMOR', "Desktop", "Windows and Linux game, ready to share", 'DESKTOP', 1),
         ('WEB', "Web", "Package and touch controls for the Web runtime", 'WEB', 2),
         ('ANDROID', "Android", "App settings for the Android (Web) runtime", 'ANDROID', 3),
-        ('NETWORK', "Network", "Room, ports and server for multiplayer", 'NETWORK', 0),
     ),
     default='RANGEARMOR',
 )
@@ -214,15 +213,13 @@ class SCENE_PT_export_category(SceneButtonsPanel, Panel):
 
 class SCENE_PT_game_network(SceneButtonsPanel, Panel):
     bl_label = "Network"
-    # Export Game tab: the room settings (ports, server, game id) belong with how the game is shipped.
-    bl_context = "export"
+    # Aba Scene: multiplayer vale para todas as plataformas, nao e um destino de exportacao.
     bl_options = {'DEFAULT_CLOSED'}
     COMPAT_ENGINES = {'BLENDER_GAME'}
 
     @classmethod
     def poll(cls, context):
-        return (context.scene.render.engine in cls.COMPAT_ENGINES and
-                export_category_is(context, 'NETWORK'))
+        return context.scene.render.engine in cls.COMPAT_ENGINES
 
     def draw_header(self, context):
         self.layout.label(text="", icon='NETWORK')

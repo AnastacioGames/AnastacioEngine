@@ -145,19 +145,7 @@ def _replace(source, destination, attempts=20):
             time.sleep(1.5)
 
 
-LONG_PREFIX = "\\\\?\\"
-
-
-def _long(path):
-    """Caminho com o prefixo de caminho longo no Windows: a engine copiada (2.79/scripts/addons/...) dentro
-    de release/<pasta temporária>/<Jogo-versão-alvo>/engine/... passa de 260 caracteres."""
-    path = str(path)
-    if platform.system() != "Windows" or path.startswith(LONG_PREFIX):
-        return Path(path)
-    path = os.path.abspath(path)
-    if path.startswith("\\\\"):  # pasta de rede: \\servidor\pasta vira \\?\UNC\servidor\pasta
-        return Path(LONG_PREFIX + "UNC" + path[1:])
-    return Path(LONG_PREFIX + path)
+_long = common.long_path
 
 
 def _deliver(release, destination, targets, data, project, use_cooked, archive_ext):
@@ -174,8 +162,8 @@ def _deliver(release, destination, targets, data, project, use_cooked, archive_e
         asset_source = (project / data.get('PreparedDataSource', 'data')).resolve()
         if project not in asset_source.parents or not asset_source.is_dir():
             raise RuntimeError('Prepared assets must exist inside the project')
-        shutil.copytree(str(asset_source), str(stage / "data"),
-                        ignore=shutil.ignore_patterns(*exclusions))
+        shutil.copytree(str(_long(asset_source)), str(stage / "data"),
+                        ignore=shutil.ignore_patterns('__pycache__', *exclusions))
         _drop_protected_sources(stage / "data")
         if data.get("CompileScripts", False):
             _compile_scripts(stage / "data")
@@ -252,5 +240,5 @@ if __name__ == "__main__":
             raise RuntimeError("Could not read project configuration")
         build(data, common.getArgs())
     except Exception as error:
-        print("X " + str(error))
+        print("X " + common.copy_error(error))
         raise SystemExit(1)

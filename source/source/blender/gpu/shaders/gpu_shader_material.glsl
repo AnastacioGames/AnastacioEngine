@@ -5561,6 +5561,10 @@ void node_bsdf_principled(vec4 base_color, float subsurface, vec3 subsurface_rad
 	out vec4 result,
     out vec4 ssgi_normal, out vec4 ssgi_albedo, out vec4 ssgi_direct, out vec4 ssgi_linear)
 {
+	/* The interpolated vertex normal is shorter than 1 inside a face: a sharp highlight (clearcoat,
+	 * low roughness) would fade there and only show along vertices and edges. */
+	N = normalize(N);
+	CN = normalize(CN);
 	roughness = specular_aa_roughness(N, roughness);
 	clearcoat_roughness = specular_aa_roughness(CN, clearcoat_roughness);
     /* Packed [0, 1]: this attachment is RGBA8 to save SSGI framebuffer memory. */

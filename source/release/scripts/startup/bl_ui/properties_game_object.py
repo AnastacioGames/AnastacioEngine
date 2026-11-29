@@ -641,7 +641,7 @@ class OBJECT_PT_game_network(GameButtonsPanel, Panel):
         if net.use_replicate:
             col.label(text="ID: %d" % net.net_id)
             col.label(text="Properties with 'Rep' on are replicated too", icon='INFO')
-        box.label(text="Room, ports and server: Export Game > Network", icon='EXPORT')
+        box.label(text="Room, ports and server: Scene > Network", icon='SCENE_DATA')
 
 
 class OBJECT_PT_activity_culling(GameButtonsPanel, Panel):

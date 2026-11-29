@@ -5,6 +5,7 @@
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 from bpy.types import Operator, Panel, UIList
+from bpy.app.translations import pgettext_iface as iface_
 
 
 def _take_tracks(actor):
@@ -18,7 +19,7 @@ class SCENE_UL_rec_takes(UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
         row = layout.row(align=True)
         row.prop(item, "name", text="", emboss=False, icon='REC')
-        row.label(text="%.1f s, %d actor(s)" % (item.duration, len(item.actors)))
+        row.label(text=iface_("%.1f s, %d actor(s)") % (item.duration, len(item.actors)))
 
 
 class SCENE_OT_rec_take_remove(Operator):
@@ -113,7 +114,7 @@ class SCENE_OT_rec_take_to_cutscene(Operator):
         # Without a script nothing starts the sequence: the first take makes it play with the game.
         if not any(seq.play_on_start for seq in settings.sequences):
             sequence.play_on_start = True
-        self.report({'INFO'}, "%s added to %s at %.1f s" % (take.name, sequence.name, start))
+        self.report({'INFO'}, iface_("%s added to %s at %.1f s") % (take.name, sequence.name, start))
         return {'FINISHED'}
 
 

@@ -38,6 +38,9 @@
 #include "KX_Globals.h"
 #include "KX_KetsjiEngine.h"
 #include "KX_Scene.h"
+#include "EXP_BoolValue.h"
+#include "EXP_FloatValue.h"
+#include "EXP_ListValue.h"
 #include "RAS_Rasterizer.h"
 #include "GPU_material.h"
 
@@ -184,6 +187,22 @@ KX_WorldInfo::~KX_WorldInfo()
 std::string KX_WorldInfo::GetName()
 {
 	return m_name;
+}
+
+/* KX_Scene::Render2DFilters writes these World Status properties back to the World every frame, so a
+ * runtime setting has to update them too, in every running scene that uses this World. */
+static void KX_SyncWorldStatusProperty(KX_WorldInfo *self, World *world, const char *name, EXP_Value *value)
+{
+	if (self->GetProperty(name)) {
+		self->SetProperty(name, value);
+	}
+	for (KX_Scene *scene : *KX_GetActiveEngine()->CurrentScenes()) {
+		KX_WorldInfo *info = scene->GetWorldInfo();
+		if (info != self && scene->GetBlenderScene()->world == world && info->GetProperty(name)) {
+			info->SetProperty(name, value);
+		}
+	}
+	value->Release();
 }
 
 bool KX_WorldInfo::SetWeatherRuntimeProperty(const char *identifier, float value, bool boolValue, bool useBool)
@@ -354,8 +373,12 @@ bool KX_WorldInfo::SetWeatherRuntimeProperty(const char *identifier, float value
 	else if (std::strcmp(identifier, "weather.mist_density") == 0) { world->mistdensity = value; m_mistdensity = value; }
 	else if (std::strcmp(identifier, "weather.vfog") == 0 && useBool) {
 		if (boolValue) world->vfog_flag |= WO_VFOG_ENABLE; else world->vfog_flag &= ~WO_VFOG_ENABLE;
+		KX_SyncWorldStatusProperty(this, world, "vfog_enabled", new EXP_BoolValue(boolValue));
 	}
-	else if (std::strcmp(identifier, "weather.vfog_density") == 0) world->vfog_density = value;
+	else if (std::strcmp(identifier, "weather.vfog_density") == 0) {
+		world->vfog_density = value;
+		KX_SyncWorldStatusProperty(this, world, "vfog_density", new EXP_FloatValue(value));
+	}
 	else if (std::strcmp(identifier, "weather.vfog_base") == 0) world->vfog_base = value;
 	else if (std::strcmp(identifier, "weather.vfog_falloff") == 0) world->vfog_falloff = value;
 	else if (std::strcmp(identifier, "weather.vfog_distance") == 0) world->vfog_distance = value;

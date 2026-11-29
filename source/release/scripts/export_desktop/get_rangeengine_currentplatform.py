@@ -64,9 +64,12 @@ def copy_runtime(source, target_name):
     target = (project / "engine" / target_name).resolve()
     if project not in target.parents or target == source or target in source.parents or source in target.parents:
         raise RuntimeError("Unsafe runtime destination: " + str(target))
+    plain_source, plain_target = source, target
+    # Depois das checagens: daqui em diante tudo com prefixo de caminho longo (MAX_PATH do Windows).
+    source, target = _common.long_path(source), _common.long_path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    print("> Copying " + target_name + " runtime from:", source.as_posix())
-    print("> Copying runtime to:", target.as_posix())
+    print("> Copying " + target_name + " runtime from:", plain_source.as_posix())
+    print("> Copying runtime to:", plain_target.as_posix())
     with tempfile.TemporaryDirectory(prefix=".runtime-copy-", dir=str(target.parent)) as temporary:
         staged = Path(temporary) / target_name
         shutil.copytree(source, staged, ignore=ignore_runtime_tools)
@@ -169,5 +172,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        print("X Could not copy runtime:", error)
+        print("X Could not copy runtime:", _common.copy_error(error))
         sys.exit(1)

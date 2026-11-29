@@ -17,11 +17,41 @@ DEV_NAMES = {"makesdna", "makesrna", "datatoc", "datatoc_icon", "msgfmt", "range
              "makesdna.exe", "makesrna.exe", "datatoc.exe", "datatoc_icon.exe", "msgfmt.exe", "demos"}
 DEV_SUFFIXES = (".pdb", ".lib", ".exp", ".ilk")
 
+LONG_PREFIX = "\\\\?\\"
+
+
+def long_path(path):
+    """Caminho com o prefixo de caminho longo no Windows: a engine copiada (2.79/scripts/addons/...) dentro
+    de uma pasta de projeto funda passa de 260 caracteres (MAX_PATH)."""
+    import os
+    path = str(path)
+    if os.name != "nt" or path.startswith(LONG_PREFIX):
+        return _Path(path)
+    path = os.path.abspath(path)
+    if path.startswith("\\\\"):  # pasta de rede: \\servidor\pasta vira \\?\UNC\servidor\pasta
+        return _Path(LONG_PREFIX + "UNC" + path[1:])
+    return _Path(LONG_PREFIX + path)
+
+
+def copy_error(error):
+    """Erro em uma linha para a janela.  shutil.Error traz uma lista (origem, destino, motivo) de
+    cada arquivo, ilegível inteira: fica o total, o primeiro e o que fazer."""
+    import shutil
+    text = str(error)
+    if isinstance(error, shutil.Error) and error.args and isinstance(error.args[0], list):
+        source, destination, why = error.args[0][0]
+        text = "%d file(s) could not be copied. First: %s (%s)" % (len(error.args[0]), destination, why)
+    elif not isinstance(error, OSError):
+        return text
+    return (text.replace(LONG_PREFIX, "").replace("\n", " ") +
+            " Check free disk space and permissions, or move the project to a shorter folder (e.g. D:\\Games).")
+
 
 def ignore_dev_files(_directory, names):
     """shutil.copytree(ignore=...): tira da engine copiada o que só serve para desenvolver."""
+    # __pycache__ fica de fora: o Python do jogo refaz a partir do .py, e são os caminhos mais longos.
     return {name for name in names
-            if name.lower() in DEV_NAMES or name.lower().endswith(DEV_SUFFIXES)
+            if name == "__pycache__" or name.lower() in DEV_NAMES or name.lower().endswith(DEV_SUFFIXES)
             or name.lower().endswith(("_tests.exe", "_test.exe"))}
 
 

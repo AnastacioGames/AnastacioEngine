@@ -19038,7 +19038,7 @@ msgstr "Mostra o tipo de previsão de renderização."
 
 
 msgid "Flat"
-msgstr "Achatar"
+msgstr "Plano"
 
 
 msgid "Flat XY plane"
@@ -32304,7 +32304,7 @@ msgstr "Rotaciona em torno do eixo Z do espaço do modificador."
 
 
 msgid "Bend"
-msgstr "Conformar"
+msgstr "Dobrar"
 
 
 msgid "Bend the mesh over the Z axis of the modifier space"
@@ -58079,7 +58079,7 @@ msgstr "Mostra todo o intervalo da área de reprodução."
 
 msgctxt "Operator"
 msgid "Bend"
-msgstr "Conformar em arco"
+msgstr "Curvar"
 
 
 msgid "Bend selected items between the 3D cursor and the mouse"
@@ -89167,7 +89167,7 @@ msgstr "Faces:"
 
 msgctxt "Operator"
 msgid "Flat"
-msgstr "Achatar"
+msgstr "Plano"
 
 
 msgid "Edges:"

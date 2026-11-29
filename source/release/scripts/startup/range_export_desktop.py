@@ -586,6 +586,17 @@ def _desenhar_tudo():
             rj._ret(*fechar, cor=rj.BORDA, raio=8 * e)
         rj._icone_x((fechar[0] + fechar[2]) / 2, cy, 7 * e, rj.TEXTO if tela.sobre(fechar) else rj.TEXTO_2)
         tela.alvos.append((fechar, "fechar", None))
+    # Idioma (o mesmo da janela de Tutoriais): PT / EN / ES à esquerda do X.
+    x = fechar[0] - 16 * e
+    atual = rt._idioma()
+    for codigo in reversed(rt.IDIOMAS):
+        r = (x - 40 * e, cy - 14 * e, x, cy + 14 * e)
+        escolhido = codigo == atual
+        rj._ret(*r, cor=rj.DOURADO if escolhido else (rj.BORDA if tela.sobre(r) else rj.LATERAL), raio=6 * e)
+        rj._txt((r[0] + r[2] - rj._largura(codigo.upper(), 12)) / 2, cy - 4 * e, codigo.upper(),
+                rj.ESCURO if escolhido else rj.TEXTO_2, 12)
+        tela.alvos.append((r, "idioma", codigo))
+        x -= 46 * e
 
     # ---- passos
     pagina = estado.get("pagina", 1)
@@ -745,6 +756,38 @@ def _pagina_plataformas(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
             aviso=None if tem else _t("nenhuma"))
 
 
+def _linhas(texto, largura, tamanho, maximo):
+    """Quebra por palavras e também dentro delas (caminhos sem espaço vazavam da janela), com no máximo
+    `maximo` linhas; a última ganha "..." se sobrar texto."""
+    linhas, atual = [], ""
+    for palavra in texto.split():
+        junto = atual + " " + palavra if atual else palavra
+        if rj._largura(junto, tamanho) <= largura:
+            atual = junto
+            continue
+        if atual:
+            linhas.append(atual)
+        while rj._largura(palavra, tamanho) > largura and len(linhas) <= maximo:
+            corte = len(palavra) - 1
+            while corte > 1 and rj._largura(palavra[:corte], tamanho) > largura:
+                corte -= 1
+            # de preferência depois de uma barra do caminho
+            barra = max(palavra.rfind("/", 0, corte), palavra.rfind("\\", 0, corte)) + 1
+            if barra > corte // 2:
+                corte = barra
+            linhas.append(palavra[:corte])
+            palavra = palavra[corte:]
+        atual = palavra
+        if len(linhas) > maximo:
+            break
+    if atual:
+        linhas.append(atual)
+    if len(linhas) > maximo:
+        linhas = linhas[:maximo]
+        linhas[-1] = rj._cortar(linhas[-1] + "...", largura, tamanho)
+    return linhas
+
+
 def _pagina_exportando(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
     e = tela.e
     erro = estado.get("erro")
@@ -779,7 +822,9 @@ def _pagina_exportando(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
     # Última linha do log ou o erro.
     y -= 8 * e
     if erro:
-        for linha in rj._quebrar(erro, x1 - x0, 13)[:4]:
+        # Cabe o que couber acima do rodapé; o texto inteiro sai no "Copiar log".
+        cabem = max(1, int((y - y0) // (20 * e)))
+        for linha in _linhas(erro, x1 - x0, 13, cabem):
             rj._txt(x0, y, linha, (0.85, 0.33, 0.30), 13)
             y -= 20 * e
         if estado.get("copiado"):
@@ -907,6 +952,8 @@ class WM_OT_export_to_desktop(Operator):
             return {'CANCELLED'}
         if acao == "foco":
             _focar(valor)
+        elif acao == "idioma":
+            rt._escolher_idioma(valor)
         elif acao == "pagina":
             estado.update(pagina=valor, erro=None, copiado=False)
         elif acao == "pagina_2":

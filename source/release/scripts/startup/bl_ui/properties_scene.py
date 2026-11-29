@@ -835,8 +835,9 @@ class SCENE_PT_game_info(SceneButtonsPanel, Panel):
         layout.prop(info, "name", text="Name")
         layout.prop(info, "version")
         layout.prop(info, "icon")
-        if not info.name.strip():
-            layout.label(text="Empty name uses: %s" % game_name(context.scene), icon='INFO')
+        fallback = game_name(context.scene) if not info.name.strip() else ""
+        if fallback:
+            layout.label(text="Empty name uses: %s" % fallback, icon='INFO')
 
 
 class SCENE_PT_rangearmor_export(SceneButtonsPanel, Panel):
@@ -856,25 +857,10 @@ class SCENE_PT_rangearmor_export(SceneButtonsPanel, Panel):
     def draw(self, context):
         layout = self.layout
 
-        export = context.scene.rangearmor_export
-
+        # Plataformas e opcoes ficam na janela (passo 2); aqui so os botoes.
         col = layout.column()
         col.scale_y = 1.6
         col.operator("wm.export_to_desktop", text="Export to Desktop...", icon='EXPORT')
-
-        box = layout.box()
-        box.label(text="Platforms:", icon="DESKTOP")
-        row = box.row(align=True)
-        row.prop(export, "export_windows64", toggle=True)
-        row.prop(export, "export_linux64", toggle=True)
-
-        box = layout.box()
-        box.label(text="Options:", icon="PREFERENCES")
-        box.prop(export, "cook_before_export")
-        box.prop(export, "compile_scripts")
-        box.prop(export, "keep_debug_overlays")
-        box.prop(export, "make_archive")
-        box.label(text="Game files ship protected (.rasec, basic protection)", icon='LOCKED')
 
         row = layout.row()
         row.enabled = desktop_project_dir() is not None
