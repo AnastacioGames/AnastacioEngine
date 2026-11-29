@@ -2090,9 +2090,7 @@ void KX_Scene::UpdateMotionRecord()
 			PlayMotionTakeLayers();
 		}
 	}
-	if (!BKE_motion_record_sample_due()) {
-		return;
-	}
+	/* Every step: a clip shorter than the sample interval would be lost. */
 	for (KX_GameObject *gameobj : m_motionRecordActors) {
 		float mat[4][4], parentMat[4][4];
 		motion_record_world_matrix(gameobj, mat);

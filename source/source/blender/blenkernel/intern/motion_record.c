@@ -39,9 +39,11 @@ typedef struct MotionTrack {
 	MotionClip *clips;
 	int clips_num, clips_capacity;
 	bool is_child;
+	/* samples[num] holds a step between two samples, kept if the recording ends on it. */
+	bool has_tail;
 } MotionTrack;
 
-/* Longer than this, or two sample intervals, without seeing an Action means it stopped and started again. */
+/* Longer than this without seeing an Action means it stopped and started again. */
 #define MOTION_CLIP_MAX_GAP 0.5f
 
 static struct {
@@ -140,6 +142,13 @@ bool BKE_motion_record_is_watch(void)
 
 void BKE_motion_record_stop(void)
 {
+	/* A take lasts as long as the recording, whatever the sample rate. */
+	for (int i = 0; i < rec.tracks_num; i++) {
+		if (rec.tracks[i].has_tail) {
+			rec.tracks[i].num++;
+			rec.tracks[i].has_tail = false;
+		}
+	}
 	rec.active = false;
 }
 
@@ -193,11 +202,6 @@ bool BKE_motion_record_is_actor(const struct Object *ob)
 	return motion_track_find(ob) != NULL;
 }
 
-bool BKE_motion_record_sample_due(void)
-{
-	return rec.active && rec.time >= rec.next_sample;
-}
-
 void BKE_motion_record_sample(const struct Object *ob, const float mat[4][4], const float parent_mat[4][4])
 {
 	MotionTrack *track = motion_track_find(ob);
@@ -215,12 +219,17 @@ void BKE_motion_record_sample(const struct Object *ob, const float mat[4][4], co
 		        MEM_reallocN(track->samples, sizeof(MotionSample) * track->capacity) :
 		        MEM_mallocN(sizeof(MotionSample) * track->capacity, __func__);
 	}
-	MotionSample *sample = &track->samples[track->num++];
+	MotionSample *sample = &track->samples[track->num];
 	sample->t = t;
 	memcpy(sample->mat, mat, sizeof(sample->mat));
 	sample->has_parent = parent_mat != NULL;
 	if (parent_mat) {
 		memcpy(sample->parent_mat, parent_mat, sizeof(sample->parent_mat));
+	}
+	/* Between two samples the slot is overwritten by the next step. */
+	track->has_tail = rec.time < rec.next_sample;
+	if (!track->has_tail) {
+		track->num++;
 	}
 }
 
@@ -249,7 +258,7 @@ void BKE_motion_record_clip(const struct Object *ob, int layer, const char *acti
 			last = &track->clips[i];
 		}
 	}
-	if (last && STREQ(last->action, action) && t - last->t_end < max_ff(MOTION_CLIP_MAX_GAP, 2.0f * (float)rec.interval)) {
+	if (last && STREQ(last->action, action) && t - last->t_end < MOTION_CLIP_MAX_GAP) {
 		/* Same direction: a loop that jumps back to the start is a new clip. */
 		if ((frame - last->frame_end) * (last->frame_end - last->frame_start) >= 0.0f) {
 			last->t_end = t;

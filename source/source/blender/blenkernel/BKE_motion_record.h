@@ -65,7 +65,7 @@ bool BKE_motion_record_layers(void);
 bool BKE_motion_record_layers_collide(void);
 int BKE_motion_record_replaced_take(void);
 bool BKE_motion_record_is_watch(void);
-/* Stops accepting samples and keeps them, until BKE_motion_record_free. */
+/* Stops accepting samples, keeps the last step and all before it, until BKE_motion_record_free. */
 void BKE_motion_record_stop(void);
 void BKE_motion_record_free(void);
 
@@ -79,9 +79,8 @@ double BKE_motion_record_countdown(void);
 void BKE_motion_record_countdown_advance(double step);
 float BKE_motion_record_walk_speed(void);
 bool BKE_motion_record_is_actor(const struct Object *ob);
-/* Whether the samples of the current step are to be kept (false between fixed rate samples). */
-bool BKE_motion_record_sample_due(void);
-/* parent_mat: NULL when the actor has no parent in the game. */
+/* Call every step, the fixed rate is applied here. Clips are kept every step.
+ * parent_mat: NULL when the actor has no parent in the game. */
 void BKE_motion_record_sample(const struct Object *ob, const float mat[4][4], const float parent_mat[4][4]);
 /* Children of the marked actors join when the game starts. */
 void BKE_motion_record_add_child(struct Object *ob);

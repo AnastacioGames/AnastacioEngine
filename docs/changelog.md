@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Rec Play: animação registrada em todo passo
+
+- O Sample Rate vale só para posição, rotação e escala; as camadas de animação são registradas em todo passo.
+- O último passo entra no Take mesmo fora da taxa: com 1-2 Hz ele deixa de acabar antes do fim da gravação.
+- `rec_blocos567.py`: o Watch repete a variação inteira do osso a 1 e 2 Hz (loop de 0,5 s e animação longa).
+
 ## 2026-11-29 — Rec Play: teste da repetição corrigido e blocos 5 a 7 por script
 
 - `editor_rec_play.py`: o script da repetição passa para a câmera; no ator ele não rodava (lógica suspensa no Take)
