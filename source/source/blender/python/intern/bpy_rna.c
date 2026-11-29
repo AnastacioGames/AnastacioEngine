@@ -7961,6 +7961,9 @@ static int bpy_class_call(bContext *C, PointerRNA *ptr, FunctionRNA *func, Param
 	 * hint that the file was actually re-loaded. */
 	const bool is_valid_wm = (CTX_wm_manager(C) != NULL);
 
+	/* Extra reference to an operator instance, to know after the call if the operator was freed. */
+	PyObject *py_op = NULL;
+
 	bpy_context_set(C, &gilstate);
 
 	if (!(is_staticmethod || is_classmethod)) {
@@ -8044,6 +8047,11 @@ static int bpy_class_call(bContext *C, PointerRNA *ptr, FunctionRNA *func, Param
 				err = -1; /* so the error is not overridden below */
 			}
 		}
+	}
+
+	if (py_class_instance && ptr->data && RNA_struct_is_a(ptr->type, &RNA_Operator)) {
+		py_op = py_class_instance;
+		Py_INCREF(py_op);
 	}
 
 	/* Initializing the class worked, now run its invoke function */
@@ -8206,7 +8214,9 @@ static int bpy_class_call(bContext *C, PointerRNA *ptr, FunctionRNA *func, Param
 		if ((!is_staticmethod) && (!is_classmethod) &&
 		    (ptr->data) &&
 		    (RNA_struct_is_a(ptr->type, &RNA_Operator)) &&
-		    (is_valid_wm == (CTX_wm_manager(C) != NULL)))
+		    (is_valid_wm == (CTX_wm_manager(C) != NULL)) &&
+		    /* a modal may open a file, which frees the operator (invalidating its instance) */
+		    !(py_op && ((BPy_StructRNA *)py_op)->ptr.type == NULL))
 		{
 			wmOperator *op = ptr->data;
 			reports = op->reports;
@@ -8222,6 +8232,8 @@ static int bpy_class_call(bContext *C, PointerRNA *ptr, FunctionRNA *func, Param
 		PyErr_Print();
 		PyErr_Clear();
 	}
+
+	Py_XDECREF(py_op);
 
 	bpy_context_clear(C, &gilstate);
 

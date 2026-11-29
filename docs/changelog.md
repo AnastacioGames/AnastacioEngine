@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Erro em modal() depois de reabrir arquivo lia operador liberado
+
+- `bpy_class_call` (`bpy_rna.c`): exceção ou retorno inválido num `modal()` que chamou `open_mainfile` lia
+  `op->reports` do operador já liberado. Agora a instância invalidada é detectada e o erro vai para os reports da
+  janela. Aviso temporário confirmou o caso em 9 de 9; depois da correção as 9 rodadas passaram.
+
 ## 2026-11-29 — Pendências da revisão visual: Logic Tree, traduções e crash ao reabrir arquivo
 
 - Logic Tree: campos de texto, enum e ponteiro no nó (inclusive em More) põem rótulo longo em cima do campo
