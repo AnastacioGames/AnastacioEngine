@@ -192,7 +192,12 @@ class MATERIAL_PT_context_material(MaterialButtonsPanel, Panel):
         split = layout.split(factor=0.65)
 
         if ob:
-            split.template_ID(ob, "active_material", new="material.new")
+            row = split.row(align=True)
+            # Hidden: the -/+ size buttons of the material search already show big previews.
+            # Uncomment to get back the button that opens every material of the file in the
+            # Asset Browser window ("Current File" still works from the Asset Browser itself).
+            # row.operator("screen.asset_browser_show", text="", icon='ASSET_MANAGER').current_file = True
+            row.template_ID(ob, "active_material", new="material.new")
             row = split.row()
             if mat:
                 row.prop(mat, "use_nodes", icon='NODETREE', text="")

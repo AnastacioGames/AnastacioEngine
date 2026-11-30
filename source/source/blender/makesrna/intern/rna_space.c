@@ -1991,6 +1991,10 @@ static int rna_FileBrowser_FSMenuAssetLibrary_active_get(PointerRNA *ptr)
 {
 	SpaceFile *sf = ptr->data;
 
+	if (sf->asset_current_file) {
+		/* "Current File" is shown instead of a library. */
+		return -1;
+	}
 	return sf->params ? ED_fileselect_asset_library_active_index(sf->params->dir) : -1;
 }
 
@@ -2001,6 +2005,13 @@ static void rna_FileBrowser_FSMenuAssetLibrary_active_set(PointerRNA *ptr, int v
 
 	if (fsm && fsm->path && sf->params) {
 		BLI_strncpy(sf->params->dir, fsm->path, sizeof(sf->params->dir));
+		if (sf->asset_current_file) {
+			/* Picking a library leaves "Current File"; file_refresh() makes the library list. */
+			sf->asset_current_file = 0;
+			sf->params->filter_id = FILTER_ID_OB | FILTER_ID_GR | FILTER_ID_MA;
+			sf->params->display = FILE_IMGDISPLAY;
+			ED_fileselect_browse_mode_params_ensure(sf);
+		}
 	}
 }
 
@@ -2017,6 +2028,16 @@ static void rna_SpaceFileBrowser_browse_mode_update(bContext *C, PointerRNA *ptr
 
 	if (sa) {
 		ED_fileselect_set_browse_mode(C, sa, sf->browse_mode);
+	}
+}
+
+static void rna_SpaceFileBrowser_asset_current_file_update(bContext *C, PointerRNA *ptr)
+{
+	SpaceFile *sf = ptr->data;
+	ScrArea *sa = rna_area_from_space(ptr);
+
+	if (sa) {
+		ED_fileselect_set_asset_current_file(C, sa, sf->asset_current_file != 0);
 	}
 }
 
@@ -4559,6 +4580,15 @@ static void rna_def_space_filebrowser(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Browse Mode", "Browse files, or the assets of the asset libraries");
 	RNA_def_property_flag(prop, PROP_CONTEXT_UPDATE);
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_FILE_PARAMS, "rna_SpaceFileBrowser_browse_mode_update");
+
+	prop = RNA_def_property(srna, "asset_current_file", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "asset_current_file", 1);
+	RNA_def_property_editable_func(prop, "rna_SpaceFileBrowser_browse_mode_editable");
+	RNA_def_property_ui_text(prop, "Current File",
+	                         "Show the materials of the open file instead of an asset library");
+	RNA_def_property_ui_icon(prop, ICON_FILE_BLEND, 0);
+	RNA_def_property_flag(prop, PROP_CONTEXT_UPDATE);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_FILE_PARAMS, "rna_SpaceFileBrowser_asset_current_file_update");
 
 	prop = RNA_def_collection(srna, "asset_libraries", "FileBrowserFSMenuEntry", "Asset Libraries",
 	                          "Folders whose .blend files are browsed by the Asset Browser");

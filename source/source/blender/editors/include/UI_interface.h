@@ -253,6 +253,7 @@ enum {
 
 	UI_BUT_PIN_STRIPE_TOP    = (1 << 26), /* Pinned game layer: orange stripe on the top edge. */
 	UI_BUT_PIN_STRIPE_BOTTOM = (1 << 27), /* Pinned game layer: orange stripe on the bottom edge. */
+	UI_BUT_KEEP_MENU_OPEN    = (1 << 28), /* Pressing it does not close its popup (size buttons of ID search). */
 };
 
 /* scale fixed button widths by this to account for DPI */

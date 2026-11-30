@@ -139,7 +139,12 @@ class FILEBROWSER_HT_header(Header):
         row.operator("file.parent", text="", icon='FILE_PARENT')
         row.operator("file.refresh", text="", icon='FILE_REFRESH')
 
-        if params:
+        if params and st.asset_current_file:
+            # Current File: only the materials of this file, applied as they are.
+            layout.prop(params, "display_type", expand=True, text="")
+            layout.label(text="Current File: Materials", icon='MATERIAL')
+            layout.prop(params, "filter_search", text="", icon='VIEWZOOM')
+        elif params:
             layout.prop(params, "display_type", expand=True, text="")
             row = layout.row(align=True)
             row.prop(params, "use_link", text="Link" if params.use_link else "Append",
@@ -336,6 +341,9 @@ class FILEBROWSER_PT_asset_libraries(Panel):
         layout = self.layout
         space = context.space_data
 
+        # Materials of the open file, shown without saving or marking anything.
+        layout.prop(space, "asset_current_file", toggle=True)
+
         row = layout.row()
         if space.asset_libraries:
             row.template_list("FILEBROWSER_UL_dir", "asset_libraries", space, "asset_libraries",
@@ -364,7 +372,9 @@ class FILEBROWSER_PT_asset_directory(Panel):
 
     @classmethod
     def poll(cls, context):
-        return _is_asset_browser(context.space_data) and context.space_data.params
+        space = context.space_data
+        # Current File has no folder.
+        return _is_asset_browser(space) and space.params and not space.asset_current_file
 
     def draw(self, context):
         layout = self.layout

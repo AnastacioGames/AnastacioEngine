@@ -317,7 +317,10 @@ static void ui_block_region_refresh(const bContext *C, ARegion *region)
 
 				uiBut *but = handle->popup_create_vars.but;
 				ARegion *butregion = handle->popup_create_vars.butregion;
-				ui_popup_block_refresh((bContext*)C, handle, butregion, but);
+				uiBlock *block_new = ui_popup_block_refresh((bContext*)C, handle, butregion, but);
+				/* Buttons asking for it start editing again, like the search field of the
+				 * ID search rebuilt by its size buttons. */
+				UI_block_active_only_flagged_buttons(C, region, block_new);
 			}
 		}
 	}

@@ -2481,7 +2481,7 @@ static int file_asset_add_exec(bContext *C, wmOperator *UNUSED(op))
 		return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
 	}
 
-	BLI_join_dirfile(path, sizeof(path), filelist_dir(sfile->files), file->relpath);
+	filelist_entry_path(sfile->files, file, path, sizeof(path));
 
 	WM_operator_properties_create_ptr(&ptr, ot);
 	RNA_string_set(&ptr, "filepath", path);

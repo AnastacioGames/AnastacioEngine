@@ -290,11 +290,94 @@ static void id_search_cb_objects_from_scene(const bContext *C, void *arg_templat
 	id_search_cb_tagged(C, arg_template, str, items);
 }
 
+/* Size of the previews in the ID search of data-blocks that have them (materials, textures...),
+ * chosen with the -/+ buttons beside the search field: 0 is the plain list. Kept for the session. */
+#define ID_SEARCH_SIZE_MAX 4
+static int id_search_size_level = 0;
+
+static bool id_search_has_size_buttons(const TemplateID *template_ui)
+{
+	return ELEM(template_ui->idcode, ID_MA, ID_TE, ID_IM, ID_WO, ID_LA, ID_BR);
+}
+
+static void id_search_size_level_layout(const int level, int *r_rows, int *r_cols, float *r_cell)
+{
+	/* Cells grow while the popup stays about the same size. */
+	static const int rows[ID_SEARCH_SIZE_MAX + 1] = {0, 4, 3, 3, 2};
+	static const int cols[ID_SEARCH_SIZE_MAX + 1] = {0, 6, 5, 4, 3};
+	static const float cell[ID_SEARCH_SIZE_MAX + 1] = {0.0f, 4.0f, 5.5f, 7.0f, 9.0f};
+	*r_rows = rows[level];
+	*r_cols = cols[level];
+	*r_cell = cell[level];
+}
+
+static void id_search_size_cb(bContext *UNUSED(C), void *arg_block, void *arg_delta)
+{
+	uiBlock *block = arg_block;
+	const int level = id_search_size_level + POINTER_AS_INT(arg_delta);
+
+	if (level < 0 || level > ID_SEARCH_SIZE_MAX || level == id_search_size_level) {
+		return;
+	}
+	id_search_size_level = level;
+	if (block->handle) {
+		/* id_search_menu() builds the popup again with the new size, from the copy it kept:
+		 * the argument of the browse button may be freed by then (its region redraws). */
+		block->handle->can_refresh = true;
+		/* A refresh keeps the old height of the popup (ui_popup_block_refresh): forget it, the
+		 * new size changes the height. */
+		BLI_rctf_init(&block->handle->prev_block_rect, 0.0f, 0.0f, 0.0f, 0.0f);
+		ED_region_tag_refresh_ui(block->handle->region);
+	}
+}
+
+/* Width of the size controls: label + two buttons (keep in sync with id_search_size_buttons). */
+#define ID_SEARCH_SIZE_LABEL_W (3 * UI_UNIT_X)
+#define ID_SEARCH_SIZE_BUT_W   ((int)(1.3f * UI_UNIT_X))
+#define ID_SEARCH_SIZE_W       (ID_SEARCH_SIZE_LABEL_W + 2 * ID_SEARCH_SIZE_BUT_W + (int)(0.3f * UI_UNIT_X))
+
+static void id_search_size_buttons(uiBlock *block, int x, int y)
+{
+	char label[32];
+	uiBut *but;
+
+	x += (int)(0.3f * UI_UNIT_X);  /* gap after the search field */
+	if (id_search_size_level == 0) {
+		BLI_strncpy(label, IFACE_("Size: List"), sizeof(label));
+	}
+	else {
+		BLI_snprintf(label, sizeof(label), IFACE_("Size: %d"), id_search_size_level);
+	}
+	but = uiDefBut(block, UI_BTYPE_LABEL, 0, label, x, y, ID_SEARCH_SIZE_LABEL_W, UI_UNIT_Y,
+	               NULL, 0, 0, 0, 0, TIP_("Size of the previews, changed with - and +"));
+	but->drawflag |= UI_BUT_TEXT_RIGHT;
+	x += ID_SEARCH_SIZE_LABEL_W;
+
+	UI_block_align_begin(block);
+	but = uiDefIconBut(block, UI_BTYPE_BUT, 0, ICON_ZOOMOUT, x, y, ID_SEARCH_SIZE_BUT_W, UI_UNIT_Y,
+	                   NULL, 0, 0, 0, 0, TIP_("Smaller previews (the smallest is a list)"));
+	UI_but_func_set(but, id_search_size_cb, block, POINTER_FROM_INT(-1));
+	but->drawflag |= UI_BUT_KEEP_MENU_OPEN;
+	if (id_search_size_level == 0) {
+		UI_but_flag_enable(but, UI_BUT_DISABLED);
+	}
+
+	but = uiDefIconBut(block, UI_BTYPE_BUT, 0, ICON_ZOOMIN, x + ID_SEARCH_SIZE_BUT_W, y, ID_SEARCH_SIZE_BUT_W,
+	                   UI_UNIT_Y, NULL, 0, 0, 0, 0, TIP_("Bigger previews"));
+	UI_but_func_set(but, id_search_size_cb, block, POINTER_FROM_INT(1));
+	but->drawflag |= UI_BUT_KEEP_MENU_OPEN;
+	if (id_search_size_level == ID_SEARCH_SIZE_MAX) {
+		UI_but_flag_enable(but, UI_BUT_DISABLED);
+	}
+	UI_block_align_end(block);
+}
+
 /* ID Search browse menu, open */
 static uiBlock *id_search_menu(bContext *C, ARegion *ar, void *arg_litem)
 {
 	static char search[256];
 	static TemplateID template_ui;
+	static TemplateID template_ui_open;  /* As it was when the popup opened. */
 	PointerRNA idptr;
 	wmWindow *win = CTX_wm_window(C);
 	uiBlock *block;
@@ -303,8 +386,13 @@ static uiBlock *id_search_menu(bContext *C, ARegion *ar, void *arg_litem)
 
 	/* clear initial search string, then all items show */
 	search[0] = 0;
-	/* arg_litem is malloced, can be freed by parent button */
-	template_ui = *((TemplateID *)arg_litem);
+	/* arg_litem is malloced, can be freed by parent button: a rebuild (size buttons) uses the copy. */
+	const bool is_rebuild = !BLI_listbase_is_empty(&ar->uiblocks);
+	if (!is_rebuild) {
+		/* Opening: the popup region has no block yet. */
+		template_ui_open = *((TemplateID *)arg_litem);
+	}
+	template_ui = template_ui_open;
 
 	/* get active id for showing first item */
 	idptr = RNA_property_pointer_get(&template_ui.ptr, template_ui.prop);
@@ -318,21 +406,33 @@ static uiBlock *id_search_menu(bContext *C, ARegion *ar, void *arg_litem)
 		}
 	}
 
+	const bool size_buttons = (template_ui.prv_rows == 0) && id_search_has_size_buttons(&template_ui);
+	const int size_buttons_w = size_buttons ? ID_SEARCH_SIZE_W : 0;
+	float cell = 4.0f;
+
+	if (size_buttons && id_search_size_level > 0) {
+		id_search_size_level_layout(id_search_size_level, &template_ui.prv_rows, &template_ui.prv_cols, &cell);
+		template_ui.preview = true;
+	}
+
 	block = UI_block_begin(C, ar, "_popup", UI_EMBOSS);
 	UI_block_flag_enable(block, UI_BLOCK_LOOP | UI_BLOCK_SEARCH_MENU);
 	UI_block_theme_style_set(block, UI_BLOCK_THEME_STYLE_POPUP);
 
 	/* preview thumbnails */
 	if (template_ui.prv_rows > 0 && template_ui.prv_cols > 0) {
-		int w = 4 * U.widget_unit * template_ui.prv_cols;
-		int h = 5 * U.widget_unit * template_ui.prv_rows;
+		int w = (int)(cell * U.widget_unit) * template_ui.prv_cols;
+		int h = (int)(cell * 1.25f * U.widget_unit) * template_ui.prv_rows;
 
 		/* fake button, it holds space for search items */
 		uiDefBut(block, UI_BTYPE_LABEL, 0, "", 10, 26, w, h, NULL, 0, 0, 0, 0, NULL);
 
 		but = uiDefSearchBut(
-		        block, search, 0, ICON_VIEWZOOM, sizeof(search), 10, 0, w, UI_UNIT_Y,
+		        block, search, 0, ICON_VIEWZOOM, sizeof(search), 10, 0, w - size_buttons_w, UI_UNIT_Y,
 		        template_ui.prv_rows, template_ui.prv_cols, "");
+		if (size_buttons) {
+			id_search_size_buttons(block, 10 + w - size_buttons_w, 0);
+		}
 		UI_but_func_search_set(
 		        but, ui_searchbox_create_generic, id_search_cb_p,
 		        &template_ui, id_search_call_cb, idptr.data);
@@ -344,7 +444,11 @@ static uiBlock *id_search_menu(bContext *C, ARegion *ar, void *arg_litem)
 
 		/* fake button, it holds space for search items */
 		uiDefBut(block, UI_BTYPE_LABEL, 0, "", 10, 15, searchbox_width, searchbox_height, NULL, 0, 0, 0, 0, NULL);
-		but = uiDefSearchBut(block, search, 0, ICON_VIEWZOOM, sizeof(search), 10, 0, searchbox_width, UI_UNIT_Y - 1, 0, 0, "");
+		but = uiDefSearchBut(block, search, 0, ICON_VIEWZOOM, sizeof(search), 10, 0,
+		                     searchbox_width - size_buttons_w, UI_UNIT_Y - 1, 0, 0, "");
+		if (size_buttons) {
+			id_search_size_buttons(block, 10 + searchbox_width - size_buttons_w, 0);
+		}
 		UI_but_func_search_set(
 		        but, ui_searchbox_create_generic, id_search_cb_p,
 		        &template_ui, id_search_call_cb, idptr.data);
@@ -356,6 +460,10 @@ static uiBlock *id_search_menu(bContext *C, ARegion *ar, void *arg_litem)
 
 	/* give search-field focus */
 	UI_but_focus_on_enter_event(win, but);
+	if (is_rebuild) {
+		/* The size buttons left the search: edit it again right away (ui_block_region_refresh). */
+		UI_but_flag_enable(but, UI_BUT_ACTIVATE_ON_INIT);
+	}
 	/* this type of search menu requires undo */
 	but->flag |= UI_BUT_UNDO;
 

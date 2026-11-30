@@ -24,6 +24,8 @@
 #ifndef __ED_FILESELECT_H__
 #define __ED_FILESELECT_H__
 
+struct ID;
+struct Main;
 struct ARegion;
 struct FileSelectParams;
 struct ScrArea;
@@ -84,6 +86,16 @@ bool ED_fileselect_is_asset_browser(const struct SpaceFile *sfile);
 void ED_fileselect_browse_mode_params_ensure(struct SpaceFile *sfile);
 void ED_fileselect_set_browse_mode(struct bContext *C, struct ScrArea *sa, const int mode);
 int ED_fileselect_asset_library_active_index(const char *dir);
+/* "Current File": the Asset Browser lists the materials of the open file (SpaceFile.asset_current_file). */
+bool ED_fileselect_is_asset_current_file(const struct SpaceFile *sfile);
+void ED_fileselect_set_asset_current_file(struct bContext *C, struct ScrArea *sa, const bool enable);
+/* Dragged paths of "Current File" items: prefix + "Material/Name" (see VIEW3D_OT_asset_drop). */
+#define FILE_ASSET_CURRENT_FILE_PREFIX "<Current File>/"
+/* Key of a "Current File" item: the ID name, plus FILE_ASSET_CURRENT_FILE_LIB_SEP and the
+ * Library name for linked data-blocks. */
+#define FILE_ASSET_CURRENT_FILE_LIB_SEP '|'
+void ED_fileselect_current_file_id_key(const struct ID *id, char *r_key, const size_t maxlen);
+struct ID *ED_fileselect_current_file_id_find(struct Main *bmain, const short idcode, const char *key);
 
 
 void ED_fileselect_init_layout(struct SpaceFile *sfile, struct ARegion *ar);

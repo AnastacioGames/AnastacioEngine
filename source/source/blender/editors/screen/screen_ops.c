@@ -4328,6 +4328,9 @@ static int asset_browser_show_invoke(bContext *C, wmOperator *op, const wmEvent 
 		ScrArea *sa = win->screen->areabase.first;
 		if (sa && sa->spacetype == SPACE_FILE) {
 			ED_fileselect_set_browse_mode(C, sa, FILE_BROWSE_MODE_ASSETS);
+			if (RNA_boolean_get(op->ptr, "current_file")) {
+				ED_fileselect_set_asset_current_file(C, sa, true);
+			}
 		}
 		return OPERATOR_FINISHED;
 	}
@@ -4347,6 +4350,11 @@ static void SCREEN_OT_asset_browser_show(struct wmOperatorType *ot)
 	/* api callbacks */
 	ot->invoke = asset_browser_show_invoke;
 	ot->poll = ED_operator_screenactive;
+
+	/* properties */
+	PropertyRNA *prop = RNA_def_boolean(ot->srna, "current_file", false, "Current File",
+	                                    "Open on the materials of the open file");
+	RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 }
 
 /** \} */

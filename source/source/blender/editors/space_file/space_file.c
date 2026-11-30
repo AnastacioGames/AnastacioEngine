@@ -360,6 +360,19 @@ static void file_listener(bScreen *UNUSED(sc), ScrArea *sa, wmNotifier *wmn)
 					break;
 			}
 			break;
+		case NC_ID:
+		case NC_MATERIAL:
+		case NC_WM:
+			/* "Current File" lists the materials of the open file: list again when they change. */
+			if (sfile->files && filelist_type_get(sfile->files) == FILE_MAIN &&
+			    (wmn->category != NC_WM || wmn->data == ND_FILEREAD) &&
+			    (wmn->category != NC_MATERIAL || ELEM(wmn->action, NA_ADDED, NA_REMOVED, NA_RENAME)))
+			{
+				filelist_tag_force_reset(sfile->files);
+				ED_area_tag_refresh(sa);
+				ED_area_tag_redraw(sa);
+			}
+			break;
 	}
 }
 

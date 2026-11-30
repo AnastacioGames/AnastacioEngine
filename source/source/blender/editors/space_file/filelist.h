@@ -92,6 +92,9 @@ void                filelist_file_cache_slidingwindow_set(struct FileList *filel
 bool                filelist_file_cache_block(struct FileList *filelist, const int index);
 
 bool                filelist_force_reset(struct FileList *filelist);
+void                filelist_tag_force_reset(struct FileList *filelist);
+void                filelist_entry_path(struct FileList *filelist, const struct FileDirEntry *file,
+                                        char *r_path, const size_t maxlen);
 bool                filelist_pending(struct FileList *filelist);
 bool                filelist_is_ready(struct FileList *filelist);
 

@@ -40,12 +40,15 @@
 
 #include "BKE_context.h"
 #include "BKE_global.h"
+#include "BKE_icons.h"
+#include "BKE_library.h"
 #include "BKE_main.h"
 
 #include "BLO_readfile.h"
 
 #include "BLT_translation.h"
 
+#include "IMB_imbuf.h"
 #include "IMB_imbuf_types.h"
 
 #include "DNA_userdef_types.h"
@@ -404,6 +407,42 @@ static void file_draw_preview(
 	glDisable(GL_BLEND);
 }
 
+/* Asset Browser "Current File": the big preview of the data-block, rendered by the usual preview
+ * job (its timer redraws every window). The ImBuf belongs to the cached entry and is freed with it,
+ * like the thumbnails; its pixels are refreshed in place because a drag may be holding it. */
+static ImBuf *file_draw_id_preview(const bContext *C, FileDirEntry *file)
+{
+	const int size = ICON_SIZE_PREVIEW;
+	PreviewImage *prv;
+	ID *id;
+	int w, h;
+
+	if (file->blentype == 0) {
+		return NULL;
+	}
+	id = ED_fileselect_current_file_id_find(CTX_data_main(C), (short)file->blentype, file->relpath);
+	if (id == NULL) {
+		return NULL;
+	}
+	UI_id_icon_render(C, CTX_data_scene(C), id, true, true);
+	prv = BKE_previewimg_id_ensure(id);
+	if (prv == NULL || prv->rect[size] == NULL) {
+		return NULL;
+	}
+	w = (int)prv->w[size];
+	h = (int)prv->h[size];
+	if (w <= 0 || h <= 0) {
+		return NULL;
+	}
+	if (file->image == NULL) {
+		file->image = IMB_allocImBuf(w, h, 32, IB_rect);
+	}
+	if (file->image && file->image->rect && file->image->x == w && file->image->y == h) {
+		memcpy(file->image->rect, prv->rect[size], sizeof(unsigned int) * (size_t)w * (size_t)h);
+	}
+	return file->image;
+}
+
 static void renamebutton_cb(bContext *C, void *UNUSED(arg1), char *oldname)
 {
 	Main *bmain = CTX_data_main(C);
@@ -500,7 +539,6 @@ void file_draw_list(const bContext *C, ARegion *ar)
 	View2D *v2d = &ar->v2d;
 	struct FileList *files = sfile->files;
 	struct FileDirEntry *file;
-	const char *root = filelist_dir(files);
 	ImBuf *imb;
 	uiBlock *block = UI_block_begin(C, ar, __func__, UI_EMBOSS);
 	int numfiles;
@@ -513,6 +551,7 @@ void file_draw_list(const bContext *C, ARegion *ar)
 	short align;
 	bool do_drag;
 	const bool is_asset_browser = ED_fileselect_is_asset_browser(sfile);
+	const bool is_current_file = is_asset_browser && filelist_type_get(files) == FILE_MAIN;
 	int column_space = 0.6f * UI_UNIT_X;
 	const bool small_size = SMALL_SIZE_CHECK(params->thumbnail_size);
 	const bool update_stat_strings = small_size != SMALL_SIZE_CHECK(layout->curr_size);
@@ -582,7 +621,7 @@ void file_draw_list(const bContext *C, ARegion *ar)
 		file = filelist_file(files, i);
 		file_selflag = filelist_entry_select_get(sfile->files, file, CHECK_ALL);
 
-		BLI_join_dirfile(path, sizeof(path), root, file->relpath);
+		filelist_entry_path(files, file, path, sizeof(path));
 
 		UI_ThemeColor4(TH_TEXT);
 
@@ -611,7 +650,7 @@ void file_draw_list(const bContext *C, ARegion *ar)
 		if (FILE_IMGDISPLAY == params->display) {
 			const int icon = filelist_geticon(files, i, false);
 			is_icon = 0;
-			imb = filelist_getimage(files, i);
+			imb = is_current_file ? file_draw_id_preview(C, file) : filelist_getimage(files, i);
 			if (!imb) {
 				imb = filelist_geticon_image(files, i);
 				is_icon = 1;

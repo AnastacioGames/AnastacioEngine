@@ -690,7 +690,8 @@ typedef struct SpaceFile {
 	/* End 'SpaceLink' header. */
 
 	char browse_mode; /* eFileBrowse_Mode */
-	char _pad1[3];
+	char asset_current_file; /* Asset Browser lists the materials of the open file instead of a library */
+	char _pad1[2];
 	int scroll_offset;
 
 	struct FileSelectParams *params; /* config and input for file select */

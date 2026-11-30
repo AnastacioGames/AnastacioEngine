@@ -61,6 +61,7 @@
 #include "WM_api.h"
 #include "WM_types.h"
 
+#include "ED_fileselect.h"
 #include "ED_object.h"
 #include "ED_screen.h"
 #include "ED_transform.h"
@@ -233,6 +234,32 @@ bool view3d_asset_drop_path_parse(const char *path, char *r_libpath, short *r_id
 	char *group, *name;
 	short idcode;
 
+	/* Asset Browser "Current File": a material of the open file, used as it is (r_libpath is empty). */
+	if (path && STREQLEN(path, FILE_ASSET_CURRENT_FILE_PREFIX, strlen(FILE_ASSET_CURRENT_FILE_PREFIX))) {
+		const char *group_str = path + strlen(FILE_ASSET_CURRENT_FILE_PREFIX);
+		const char *slash = strchr(group_str, '/');
+		char group_name[MAX_ID_NAME];
+
+		if (slash == NULL || slash[1] == '\0' || (size_t)(slash - group_str) >= sizeof(group_name)) {
+			return false;
+		}
+		BLI_strncpy(group_name, group_str, (size_t)(slash - group_str) + 1);
+		idcode = BKE_idcode_from_name(group_name);
+		if (idcode != ID_MA) {
+			return false;
+		}
+		if (r_libpath) {
+			r_libpath[0] = '\0';
+		}
+		if (r_idcode) {
+			*r_idcode = idcode;
+		}
+		if (r_name) {
+			BLI_strncpy(r_name, slash + 1, MAX_ID_NAME * 2 + 2);
+		}
+		return true;
+	}
+
 	if (path == NULL || (BLI_strcasestr(path, ".blend") == NULL && BLI_strcasestr(path, ".range") == NULL)) {
 		return false;
 	}
@@ -369,7 +396,7 @@ static int view3d_asset_drop_exec(bContext *C, wmOperator *op)
 	wmOperatorType *append_ot;
 	PropertyRNA *prop;
 	PointerRNA props;
-	char path[FILE_MAX_LIBEXTRA], libpath[FILE_MAX_LIBEXTRA], name[MAX_ID_NAME - 2];
+	char path[FILE_MAX_LIBEXTRA], libpath[FILE_MAX_LIBEXTRA], name[MAX_ID_NAME * 2 + 2];
 	char directory[FILE_MAX_LIBEXTRA];
 	int mval[2] = {0, 0};
 	Base *target = NULL;
@@ -385,7 +412,7 @@ static int view3d_asset_drop_exec(bContext *C, wmOperator *op)
 		BKE_reportf(op->reports, RPT_ERROR, "'%s' is not an object, group, material or action inside a .blend or .range", path);
 		return OPERATOR_CANCELLED;
 	}
-	if (BLI_path_cmp(BKE_main_blendfile_path(bmain), libpath) == 0) {
+	if (libpath[0] != '\0' && BLI_path_cmp(BKE_main_blendfile_path(bmain), libpath) == 0) {
 		BKE_report(op->reports, RPT_ERROR, "Cannot drop assets from the file being edited");
 		return OPERATOR_CANCELLED;
 	}
@@ -417,6 +444,26 @@ static int view3d_asset_drop_exec(bContext *C, wmOperator *op)
 		if (target == NULL) {
 			BKE_report(op->reports, RPT_ERROR, "Drop the material on an object");
 			return OPERATOR_CANCELLED;
+		}
+		if (ID_IS_LINKED(target->object)) {
+			/* assign_material() can not change an object of another file. */
+			BKE_reportf(op->reports, RPT_ERROR, "'%s' is linked from another file and can not get materials",
+			            target->object->id.name + 2);
+			return OPERATOR_CANCELLED;
+		}
+
+		if (libpath[0] == '\0') {
+			/* "Current File": the material is already here, nothing to append. */
+			Material *ma = (Material *)ED_fileselect_current_file_id_find(bmain, ID_MA, name);
+			if (ma == NULL) {
+				BKE_reportf(op->reports, RPT_ERROR, "Material '%s' is no longer in this file", name);
+				return OPERATOR_CANCELLED;
+			}
+			assign_material(bmain, target->object, ma, target->object->actcol, BKE_MAT_ASSIGN_USERPREF);
+			DAG_id_tag_update(&target->object->id, OB_RECALC_OB);
+			WM_event_add_notifier(C, NC_OBJECT | ND_OB_SHADING, target->object);
+			WM_event_add_notifier(C, NC_MATERIAL | ND_SHADING_LINKS, ma);
+			return OPERATOR_FINISHED;
 		}
 	}
 

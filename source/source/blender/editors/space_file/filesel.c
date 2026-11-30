@@ -54,6 +54,7 @@
 #include "BKE_appdir.h"
 #include "BKE_context.h"
 #include "BKE_global.h"
+#include "BKE_library.h"
 #include "BKE_main.h"
 
 #include "BLF_api.h"
@@ -349,7 +350,18 @@ void ED_fileselect_browse_mode_params_ensure(SpaceFile *sfile)
 		return;
 	}
 
-	if (sfile->browse_mode == FILE_BROWSE_MODE_ASSETS) {
+	if (sfile->browse_mode == FILE_BROWSE_MODE_ASSETS && sfile->asset_current_file) {
+		/* Materials of the open file, read from memory (filelist_readjob_main). The folder of
+		 * the library stays in params->dir, so leaving "Current File" goes back to it. */
+		params->type = FILE_MAIN;
+		params->flag |= FILE_FILTER | FILE_HIDE_DOT;
+		params->flag &= ~(FILE_DIRSEL_ONLY | FILE_LINK);
+		params->filter = 0;
+		params->filter_id = FILTER_ID_MA;
+		params->filter_glob[0] = '\0';
+		params->title[0] = '\0';
+	}
+	else if (sfile->browse_mode == FILE_BROWSE_MODE_ASSETS) {
 		params->type = FILE_LOADLIB;
 		params->flag |= FILE_FILTER | FILE_HIDE_DOT;
 		params->flag &= ~FILE_DIRSEL_ONLY;
@@ -362,7 +374,7 @@ void ED_fileselect_browse_mode_params_ensure(SpaceFile *sfile)
 		params->filter_glob[0] = '\0';
 		params->title[0] = '\0';
 	}
-	else if (params->type == FILE_LOADLIB) {
+	else if (ELEM(params->type, FILE_LOADLIB, FILE_MAIN)) {
 		/* Plain File Browser left with the parameters of the Asset Browser. */
 		params->type = FILE_UNIX;
 		params->flag &= ~(FILE_FILTER | FILE_LINK);
@@ -408,6 +420,7 @@ void ED_fileselect_set_browse_mode(bContext *C, ScrArea *sa, const int mode)
 	}
 
 	sfile->browse_mode = (char)mode;
+	sfile->asset_current_file = 0;
 	params = ED_fileselect_get_params(sfile);
 
 	if (mode == FILE_BROWSE_MODE_ASSETS) {
@@ -460,6 +473,70 @@ void ED_fileselect_set_browse_mode(bContext *C, ScrArea *sa, const int mode)
 	if (win) {
 		ED_area_initialize(wm, win, sa);
 	}
+	ED_area_tag_refresh(sa);
+	ED_area_tag_redraw(sa);
+	WM_event_add_notifier(C, NC_SPACE | ND_SPACE_FILE_PARAMS, NULL);
+}
+
+void ED_fileselect_current_file_id_key(const ID *id, char *r_key, const size_t maxlen)
+{
+	if (id->lib) {
+		BLI_snprintf(r_key, maxlen, "%s%c%s", id->name + 2, FILE_ASSET_CURRENT_FILE_LIB_SEP, id->lib->id.name + 2);
+	}
+	else {
+		BLI_strncpy(r_key, id->name + 2, maxlen);
+	}
+}
+
+ID *ED_fileselect_current_file_id_find(Main *bmain, const short idcode, const char *key)
+{
+	ListBase *lb = which_libbase(bmain, idcode);
+	char id_key[MAX_ID_NAME * 2 + 2];
+	ID *id;
+
+	if (lb == NULL || key == NULL) {
+		return NULL;
+	}
+	for (id = lb->first; id; id = id->next) {
+		ED_fileselect_current_file_id_key(id, id_key, sizeof(id_key));
+		if (STREQ(id_key, key)) {
+			return id;
+		}
+	}
+	return NULL;
+}
+
+bool ED_fileselect_is_asset_current_file(const SpaceFile *sfile)
+{
+	return ED_fileselect_is_asset_browser(sfile) && sfile->asset_current_file;
+}
+
+void ED_fileselect_set_asset_current_file(bContext *C, ScrArea *sa, const bool enable)
+{
+	SpaceFile *sfile;
+	FileSelectParams *params;
+
+	if (sa == NULL || sa->spacetype != SPACE_FILE) {
+		return;
+	}
+	sfile = sa->spacedata.first;
+	if (!ED_fileselect_is_asset_browser(sfile)) {
+		return;
+	}
+
+	sfile->asset_current_file = enable ? 1 : 0;
+	params = ED_fileselect_get_params(sfile);
+	params->display = FILE_IMGDISPLAY;
+	params->filter_search[0] = '\0';
+	params->file[0] = '\0';
+	params->active_file = -1;
+	params->highlight_file = -1;
+	if (!enable) {
+		params->filter_id = FILE_ASSET_FILTER_ID;
+	}
+	/* file_refresh() makes a new list when the kind of listing (FILE_MAIN / FILE_LOADLIB) changed. */
+	ED_fileselect_browse_mode_params_ensure(sfile);
+
 	ED_area_tag_refresh(sa);
 	ED_area_tag_redraw(sa);
 	WM_event_add_notifier(C, NC_SPACE | ND_SPACE_FILE_PARAMS, NULL);

@@ -3384,6 +3384,22 @@ static void ui_do_but_textedit(
 			if (data->searchbox)
 				inbox = ui_searchbox_inside(data->searchbox, event->x, event->y);
 
+			if (data->searchbox && ELEM(event->val, KM_PRESS, KM_RELEASE)) {
+				/* Size buttons of the ID search, beside the search field. The search box of a
+				 * search menu covers the whole popup, so check them before it: run them and leave
+				 * the search without closing the popup (no escapecancel), their callback rebuilds it. */
+				uiBut *but_keep = ui_but_find_mouse_over(data->region, event);
+				if (but_keep && but_keep != but && (but_keep->drawflag & UI_BUT_KEEP_MENU_OPEN) &&
+				    but_keep->func && !(but_keep->flag & UI_BUT_DISABLED))
+				{
+					but_keep->func(C, but_keep->func_arg1, but_keep->func_arg2);
+					data->cancel = true;
+					button_activate_state(C, but, BUTTON_STATE_EXIT);
+					retval = WM_UI_HANDLER_BREAK;
+					break;
+				}
+			}
+
 			/* for double click: we do a press again for when you first click on button
 			 * (selects all text, no cursor pos) */
 			if (event->val == KM_PRESS || event->val == KM_DBL_CLICK) {
@@ -7670,7 +7686,9 @@ static void button_activate_exit(
 	const bool close_popover = (block->flag & UI_BLOCK_POPOVER) && but->optype &&
 	                           (STREQ(but->optype->idname, "SCREEN_OT_region_flip") ||
 	                            STREQ(but->optype->idname, "SCREEN_OT_screen_full_area"));
-	if (block->handle && (!(block->flag & UI_BLOCK_KEEP_OPEN) || close_popover)) {
+	if (block->handle && (!(block->flag & UI_BLOCK_KEEP_OPEN) || close_popover) &&
+	    !(but->drawflag & UI_BUT_KEEP_MENU_OPEN))
+	{
 		if (!data->cancel || data->escapecancel) {
 			uiPopupBlockHandle *menu;
 

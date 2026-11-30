@@ -681,7 +681,19 @@ static bool is_filtered_lib(FileListInternEntry *file, const char *root, FileLis
 
 static bool is_filtered_main(FileListInternEntry *file, const char *UNUSED(dir), FileListFilter *filter)
 {
-	return !is_hidden_file(file->relpath, filter);
+	bool is_filtered = !is_hidden_file(file->relpath, filter);
+
+	if (is_filtered && (filter->flags & FLF_DO_FILTER) && filter->filter_id && file->blentype) {
+		if (!(BKE_idcode_to_idfilter(file->blentype) & filter->filter_id)) {
+			is_filtered = false;
+		}
+	}
+	if (is_filtered && (filter->filter_search[0] != '\0')) {
+		if (fnmatch(filter->filter_search, file->relpath, FNM_CASEFOLD) != 0) {
+			is_filtered = false;
+		}
+	}
+	return is_filtered;
 }
 
 static void filelist_filter_clear(FileList *filelist)
@@ -1197,7 +1209,8 @@ static void filelist_cache_previews_push(FileList *filelist, FileDirEntry *entry
 
 	BLI_assert(cache->flags & FLC_PREVIEWS_ACTIVE);
 
-	if (!entry->image &&
+	/* "Current File" items use the previews of their data-blocks (file_draw.c), not thumbnails. */
+	if (!entry->image && filelist->type != FILE_MAIN &&
 	    !(entry->flags & FILE_ENTRY_INVALID_PREVIEW) &&
 	    (entry->typeflag & (FILE_TYPE_IMAGE | FILE_TYPE_MOVIE | FILE_TYPE_FTFONT |
 	                        FILE_TYPE_BLENDER | FILE_TYPE_BLENDER_BACKUP | FILE_TYPE_BLENDERLIB)))
@@ -2743,11 +2756,66 @@ static void filelist_readjob_free(void *flrjv)
 	MEM_freeN(flrj);
 }
 
+/* Asset Browser "Current File": the materials of the open file, listed right away on the main
+ * thread (a job thread must not walk Main while it is being edited). relpath and name are the
+ * material name, blentype says which kind of data-block it is. */
+static void filelist_main_list_now(FileList *filelist, Main *bmain)
+{
+	ID *id;
+	int nbr_entries = 0;
+	uint32_t uuid = 0;
+
+	filelist_clear_ex(filelist, true, false);
+
+	for (id = bmain->mat.first; id; id = id->next) {
+		FileListInternEntry *entry = MEM_callocN(sizeof(*entry), __func__);
+		char relpath[MAX_ID_NAME * 2 + 2];
+		/* Linked materials may repeat a local name: the key also names their library. */
+		ED_fileselect_current_file_id_key(id, relpath, sizeof(relpath));
+		entry->relpath = BLI_strdup(relpath);
+		entry->name = id->lib ? BLI_sprintfN("%s [%s]", id->name + 2, id->lib->id.name + 2) :
+		                        BLI_strdup(id->name + 2);
+		entry->typeflag = FILE_TYPE_BLENDERLIB;
+		entry->blentype = ID_MA;
+		uuid++;
+		*((uint32_t *)entry->uuid) = uuid;
+		BLI_addtail(&filelist->filelist_intern.entries, entry);
+		nbr_entries++;
+	}
+
+	filelist->filelist.nbr_entries = nbr_entries;
+	filelist->flags &= ~(FL_FORCE_RESET | FL_IS_PENDING);
+	filelist->flags |= FL_IS_READY | FL_NEED_SORTING | FL_NEED_FILTERING;
+}
+
+void filelist_tag_force_reset(FileList *filelist)
+{
+	filelist->flags |= FL_FORCE_RESET;
+}
+
+/* Full path of an entry, as dragged or double-clicked: "Current File" items get
+ * FILE_ASSET_CURRENT_FILE_PREFIX + "Material/Name" instead of a path on disk. */
+void filelist_entry_path(FileList *filelist, const FileDirEntry *file, char *r_path, const size_t maxlen)
+{
+	if (filelist->type == FILE_MAIN && file->blentype) {
+		BLI_snprintf(r_path, maxlen, "%s%s/%s", FILE_ASSET_CURRENT_FILE_PREFIX,
+		             BKE_idcode_to_name(file->blentype), file->relpath);
+	}
+	else {
+		BLI_join_dirfile(r_path, maxlen, filelist->filelist.root, file->relpath);
+	}
+}
+
 void filelist_readjob_start(FileList *filelist, const bContext *C)
 {
 	Main *bmain = CTX_data_main(C);
 	wmJob *wm_job;
 	FileListReadJob *flrj;
+
+	if (filelist->type == FILE_MAIN) {
+		filelist_main_list_now(filelist, bmain);
+		return;
+	}
 
 	/* prepare job data */
 	flrj = MEM_callocN(sizeof(*flrj), __func__);
