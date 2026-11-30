@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-11-20 (`HEAD` `d09c51a4`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-11-29 (`HEAD` `cdfd479e`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -13,36 +13,36 @@ Caminhos abaixo relativos a `source/source/gameengine/`.
 
 ---
 
-## `Ketsji/KX_Scene.cpp` (5.052 linhas)
+## `Ketsji/KX_Scene.cpp` (5.098 linhas)
 
 Cena em execução: dona dos objetos, listas de render, câmera ativa e bindings Python. Cutscene e Trace Rail ficam em
 `Ketsji/KX_SceneCutscene.cpp` (mesma classe `KX_Scene`). O header é
-`Ketsji/KX_Scene.h` (951 linhas).
+`Ketsji/KX_Scene.h` (954 linhas).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
 | Ciclo de vida da cena | funções `static` de réplica/destruição/atualização do SceneGraph 127–150, construtor 162, destrutor 334 |
-| Acessores e listas | `GetName`/`SetName` 823–828, managers e listas (`GetObjectList`, `GetLightList`, `GetCameraList`, `GetRenderList`, `GetLogicManager`…) 883–948, framing 515–520 |
-| Mundo, sol e terremoto | `Set/GetWorldInfo` 525–530, `SetWorldSun`/`GetWorldSun`/`SetAutoWorldSun`/`UpdateAutoWorldSun` 944–965, `UpdateEarthquake` 1014 |
-| Suspensão e culling (config) | `Suspend`/`Resume`/`IsSuspended` 1123–1138, `SetActivityCulling` 1118, `Set/GetDbvtCulling` e oclusão 719–734 |
-| Objetos: criação/réplica/grupos | `AddNodeReplicaObject` 1191, `ReplicateLogic` 1393, `DupliGroupRecurse` 1479, `IsObjectInGroup` 1621, `FindInactiveObjectAcrossScenes` 1626, `AddReplicaObject` 1673 |
-| Objetos: remoção | `RemoveNodeDestructObject` 1181, `RemoveObject` 1771, `RemoveDupliGroup` 1784, `DelayedRemoveObject` 1793, `RemoveEuthanasyObjects` 1800, `NewRemoveObject` 1820 |
-| Câmera e estatísticas de culling | `Get/SetActiveCamera` 1450–1468, contadores `GetLast*` 1474–1504, `Get/SetOverrideCullingCamera` 1511–1516, `SetCameraOnTop` 2217 |
-| Culling e listas visíveis | `PhysicsCullingCallback` 2254, `CalculateVisibleMeshes` 2273–2296, `UpdateObjectActivity` 3613; Automatic Occluders: `CountCullingCallback` 2245 e liga/desliga dentro de `CalculateVisibleMeshes` 2380 |
-| Debug (desenho e ImGui) | `GetDebugDraw` 2516, `DrawDebug` 2521, `RenderDebugProperties` 2558, `RenderDebugPropertiesImGui` 2611, `FlushDebugDraw` 2757, `AddObjectDebugProperties` 1163 |
-| Frame lógico | `LogicBeginFrame` 2762, `LogicUpdateFrame` 3087, `LogicEndFrame` 3113, `UpdateParents` 3136 |
-| Animação | `AddAnimatedObject` 2779, `UpdateAnimPoseTask` 2867, `UpdateAnimDeformTask` 2897, `UpdateAnimations` 2865, `UpdateAnimationDeformers` 3078 |
-| Render | `RenderBuckets` 3159, `RenderTextureRenderers` 3174, `Get2DFilterManager` 3924, `Render2DFilters` 3929 |
-| LOD | `UpdateObjectLods` 3180, hysteresis 2185–2200 |
-| Partículas GPU | `UpdateGpuParticleEmitters` 3301, listas de emissores/colisores 2219–2250 |
+| Acessores e listas | `GetName`/`SetName` 824–829, managers e listas (`GetObjectList`, `GetLightList`, `GetCameraList`, `GetRenderList`, `GetLogicManager`…) 884–949, framing 515–520 |
+| Mundo, sol e terremoto | `Set/GetWorldInfo` 525–530, `SetWorldSun`/`GetWorldSun`/`SetAutoWorldSun`/`UpdateAutoWorldSun` 945–966, `UpdateEarthquake` 1062 |
+| Suspensão e culling (config) | `Suspend`/`Resume`/`IsSuspended` 1171–1186, `SetActivityCulling` 1166, `Set/GetDbvtCulling` e oclusão 719–734 |
+| Objetos: criação/réplica/grupos | `AddNodeReplicaObject` 1239, `ReplicateLogic` 1441, `DupliGroupRecurse` 1527, `IsObjectInGroup` 1669, `FindInactiveObjectAcrossScenes` 1674, `AddReplicaObject` 1721 |
+| Objetos: remoção | `RemoveNodeDestructObject` 1229, `RemoveObject` 1819, `RemoveDupliGroup` 1832, `DelayedRemoveObject` 1841, `RemoveEuthanasyObjects` 1848, `NewRemoveObject` 1868 |
+| Câmera e estatísticas de culling | `Get/SetActiveCamera` 1450–1468, contadores `GetLast*` 1474–1504, `Get/SetOverrideCullingCamera` 1511–1516, `SetCameraOnTop` 2263 |
+| Culling e listas visíveis | `PhysicsCullingCallback` 2300, `CalculateVisibleMeshes` 2319–2342, `UpdateObjectActivity` 3659; Automatic Occluders: `CountCullingCallback` 2291 e liga/desliga dentro de `CalculateVisibleMeshes` 2426 |
+| Debug (desenho e ImGui) | `GetDebugDraw` 2562, `DrawDebug` 2567, `RenderDebugProperties` 2604, `RenderDebugPropertiesImGui` 2657, `FlushDebugDraw` 2803, `AddObjectDebugProperties` 1211 |
+| Frame lógico | `LogicBeginFrame` 2808, `LogicUpdateFrame` 3133, `LogicEndFrame` 3159, `UpdateParents` 3182 |
+| Animação | `AddAnimatedObject` 2825, `UpdateAnimPoseTask` 2913, `UpdateAnimDeformTask` 2943, `UpdateAnimations` 2911, `UpdateAnimationDeformers` 3124 |
+| Render | `RenderBuckets` 3205, `RenderTextureRenderers` 3220, `Get2DFilterManager` 3970, `Render2DFilters` 3975 |
+| LOD | `UpdateObjectLods` 3226, hysteresis 2185–2200 |
+| Partículas GPU | `UpdateGpuParticleEmitters` 3347, listas de emissores/colisores 2219–2250 |
 | Sombras (listas) | casters estáticos/dinâmicos e flag "dirty" 2255–2298 |
 | Física e rede | `Get/SetPhysicsEnvironment` 2339–2344, gravidade 2353–2358, `Get/SetNetworkMessageScene` 2329–2334, `Get/SetSuspendedDelta` 2363–2368 |
-| Merge de cenas | `MergeScene_LogicBrick` 3688, `MergeScene_GameObject` 3711, `MergeScene` 3786 |
+| Merge de cenas | `MergeScene_LogicBrick` 3734, `MergeScene_GameObject` 3757, `MergeScene` 3832 |
 | Iluminação (flag) | `Get/SetUseLightScatter` 2582–2587 |
 | Cutscene e Trace Rail (em `Ketsji/KX_SceneCutscene.cpp`, 901 linhas) | `SetCutsceneManager` 153, `StopCutscene` 164, `RestartCutscene` 174, `UpdateCutscene` 185, `StartTraceRail` 241, `StartTraceRailOrigin` 295, `UpdateTraceRail` 361, `UpdateCutscenePaths` 467, `TakePendingCutsceneEvents` 518, `DispatchCutsceneEvents` 574 (~300 linhas), `ClearCutsceneSpawnedObjects` 877, `GetCutsceneManager` 893 |
 | Busca e texto (`static`, em `KX_SceneCutscene.cpp`) | `FindObjectWithComponent` 526, `FindGameObject` 548, `GetLocalizedText` 566 |
-| Callbacks de Python | `RunDrawingCallbacks` 4002, `RunOnRemoveCallbacks` 4018 |
-| Bindings Python (3014–fim) | `Type` 3043, `Methods[]` 3068, `Attributes[]` 3441, `Map_*`/`Seq_Contains` (`static`) 3085–3186, `pyattr_*` 3225–3428, métodos (`addObject` 3466, `end`, `restart`, `replace`, `suspend`, `resume`, `play_cutscene`, `get`…) 3466–3692, `ConvertPythonToScene` 4996 |
+| Callbacks de Python | `RunDrawingCallbacks` 4048, `RunOnRemoveCallbacks` 4064 |
+| Bindings Python (3014–fim) | `Type` 3043, `Methods[]` 3068, `Attributes[]` 3441, `Map_*`/`Seq_Contains` (`static`) 3085–3186, `pyattr_*` 3225–3428, métodos (`addObject` 3466, `end`, `restart`, `replace`, `suspend`, `resume`, `play_cutscene`, `get`…) 3466–3692, `ConvertPythonToScene` 5042 |
 
 Observações: `DispatchCutsceneEvents` e `AddReplicaObject` são as funções mais longas; a remoção de objetos tem
 cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`, `NewRemoveObject`,
@@ -82,55 +82,55 @@ Observação: `initPlayerPython` (editor não usa) é o caminho do standalone; o
 
 ---
 
-## `Physics/Bullet/CcdPhysicsEnvironment.cpp` (4.137 linhas)
+## `Physics/Bullet/CcdPhysicsEnvironment.cpp` (4.438 linhas)
 
-Ambiente físico Bullet. O header é `CcdPhysicsEnvironment.h` (391 linhas). `m_dynamicsWorld` é membro do
+Ambiente físico Bullet. O header é `CcdPhysicsEnvironment.h` (401 linhas). `m_dynamicsWorld` é membro do
 ambiente; o callback de subtick é registrado no construtor com `this`.
 
 | Domínio | Conteúdo (linha inicial) |
 |---|---|
 | Classes auxiliares de veículo | `VehicleClosestRayResultCallback` 100, `BlenderVehicleRaycaster` 146, `WrapperVehicle` 198 |
 | Filtro de broadphase | `CcdOverlapFilterCallBack` 621 |
-| Ciclo de vida do ambiente | `SetDebugDrawer` 698, construtor 646, `MergeEnvironment` 2534 |
-| Controllers e constraints (add/remove) | `AddCcdPhysicsController` 755, `RemoveConstraint` 812, `RemoveVehicle` 845–854, `RestoreConstraint` 887, `RemoveCcdPhysicsController` 921, `Update/RefreshCcdPhysicsController` 882–915, graphic controllers 931–952, `UpdateCcdPhysicsControllerShape` 1052 |
-| Simulação (passo) | `DebugDrawWorld` 1064, subticks 980–987, `ProceedDeltaTime` 1087, `ProceedDeltaTimeCar` 1165, `ProcessFhSprings` 1250 |
-| Parâmetros do mundo | `SetDebugMode`… `SetSolverType` 1532–1682 (iterações, erp/cfm, sleeping, slop, ccd), `Get/SetGravity` 1447–1452, `WakeAllBodies` 1580 |
-| Constraints (consulta) | `RemoveConstraintById` 1593, `GetConstraintById` 2601 |
-| Raycast e consulta de esfera | `GetHitTriangle` 1665, `RayTest` 1706, `SphereQuery` 2418 (broadphase `aabbTest`, usado pelo `scene.explode()`) |
-| **Oclusão em software (não é física)** | `struct OcclusionBuffer` 1740 (~520 linhas, rasterizador de oclusão), `DbvtCullingCallback` 2262, `CullingTest` 2487 |
-| Contatos e broadphase | `GetNumContactPoints` 2515, `GetBroadphase`/`GetDispatcher` 2529–2534 |
-| Sensores e callbacks de colisão | `AddSensor` 2619, `Add/RemoveCollisionCallback` 2460–2471, `CallbackTriggers` 2648, `CheckCollision` 2704, `needBroadphaseCollision` 2744 |
-| Veículos e personagem | `GetVehicleConstraint`/`GetNumVehicles`/`GetVehicleFromIndex` 2807–2827, `GetCharacterController` 2815, `CreateVehicle` 3158, `DestroyVehicle` 3183 |
-| Criação de shapes | `CreateSphereController` 2822, `CreateConeController` 3192, `Ccd_FindClosestNode` 2849 |
-| Constraints (criação) | `CreateConstraint` 2866 (~290 linhas) |
-| Exportação e fábrica | `getAppliedImpulse` 3106, `ExportFile` 3239, `Create` 3303 |
-| Conversão de objeto | `ConvertObject` 3328 (~530 linhas), `SetupObjectConstraints` 3967 |
-| Dados de colisão | `CcdCollData` 4054–4110 (contatos, atrito, restituição) |
+| Ciclo de vida do ambiente | `SetDebugDrawer` 703, construtor 646, `MergeEnvironment` 2818 |
+| Controllers e constraints (add/remove) | `AddCcdPhysicsController` 761, `RemoveConstraint` 818, `RemoveVehicle` 851–860, `RestoreConstraint` 893, `RemoveCcdPhysicsController` 927, `Update/RefreshCcdPhysicsController` 882–915, graphic controllers 931–952, `UpdateCcdPhysicsControllerShape` 1058 |
+| Simulação (passo) | `DebugDrawWorld` 1070, subticks 980–987, `ProceedDeltaTime` 1367, `ProceedDeltaTimeCar` 1447, `ProcessFhSprings` 1534 |
+| Parâmetros do mundo | `SetDebugMode`… `SetSolverType` 1816–1966 (iterações, erp/cfm, sleeping, slop, ccd), `Get/SetGravity` 1447–1452, `WakeAllBodies` 1864 |
+| Constraints (consulta) | `RemoveConstraintById` 1877, `GetConstraintById` 2885 |
+| Raycast e consulta de esfera | `GetHitTriangle` 1949, `RayTest` 1990, `SphereQuery` 2702 (broadphase `aabbTest`, usado pelo `scene.explode()`) |
+| **Oclusão em software (não é física)** | `struct OcclusionBuffer` 1740 (~520 linhas, rasterizador de oclusão), `DbvtCullingCallback` 2262, `CullingTest` 2771 |
+| Contatos e broadphase | `GetNumContactPoints` 2799, `GetBroadphase`/`GetDispatcher` 2813–2818 |
+| Sensores e callbacks de colisão | `AddSensor` 2903, `Add/RemoveCollisionCallback` 2460–2471, `CallbackTriggers` 2932, `CheckCollision` 2988, `needBroadphaseCollision` 3028 |
+| Veículos e personagem | `GetVehicleConstraint`/`GetNumVehicles`/`GetVehicleFromIndex` 3091–3111, `GetCharacterController` 3099, `CreateVehicle` 3442, `DestroyVehicle` 3467 |
+| Criação de shapes | `CreateSphereController` 3106, `CreateConeController` 3476, `Ccd_FindClosestNode` 3133 |
+| Constraints (criação) | `CreateConstraint` 3150 (~290 linhas) |
+| Exportação e fábrica | `getAppliedImpulse` 3106, `ExportFile` 3523, `Create` 3587 |
+| Conversão de objeto | `ConvertObject` 3612 (~530 linhas), `SetupObjectConstraints` 4268 |
+| Dados de colisão | `CcdCollData` 4355–4411 (contatos, atrito, restituição) |
 
 Observação: ~520 linhas de `OcclusionBuffer` estão neste arquivo sem relação com o mundo Bullet; é o candidato
 mais óbvio a viver em outro arquivo se um dia dividirem esse `.cpp`.
 
 ---
 
-## `Physics/Bullet/CcdPhysicsController.cpp` (3.679 linhas)
+## `Physics/Bullet/CcdPhysicsController.cpp` (3.695 linhas)
 
-Um corpo físico (rigid/soft/personagem) e seus motion states. O header é `CcdPhysicsController.h` (1.100 linhas).
+Um corpo físico (rigid/soft/personagem) e seus motion states. O header é `CcdPhysicsController.h` (1.103 linhas).
 
 | Domínio | Conteúdo (linha inicial) |
 |---|---|
 | Personagem | `CcdCharacter` 362–489 (pulo, caminhada, velocidade de queda, inclinação máxima) |
-| Ciclo de vida | construtor 199, `PostProcessReplica` 1678, `SetPhysicsEnvironment` 1743, `GetReplica` 3026, `GetReplicaForSensors` 3033 |
+| Ciclo de vida | construtor 199, `PostProcessReplica` 1694, `SetPhysicsEnvironment` 1759, `GetReplica` 3042, `GetReplicaForSensors` 3049 |
 | Constraints (referências) | `add/remove/getCcdConstraintRef` 236–254 |
-| Motion state e transformação | `GetTransformFromMotionState` 1001, `SetCenterOfMassOffset` 1063, `SimulationTick` 1564, `SynchronizeMotionStates` 1601, `Write*ToDynamics/MotionState` 849–855, `SetTransform`, posição/orientação/escala 936–1185, `DefaultMotionState` 3136–3182 |
-| Criação de corpos | `CreateSoftbody` 1106 (~200 linhas), `CreateCharacterController` 1343, `CreateRigidbody` 1374 |
-| Shapes | `DeleteBulletShape` 1446, `DeleteControllerShape` 1462, `ReplaceControllerShape` 1483, `ReinstancePhysicsShape` 3084, `ReplacePhysicsShape` 3109, `CreateBulletShape` 3215 (~160 linhas), `AddShape` 3648, `UpdateMesh` 3218 (~170 linhas), `FindMesh` 3182 |
-| Compound | `AddCompoundChild` 2895, `RemoveCompoundChild` 2972 |
-| Suspensão | `SuspendPhysics`/`RestorePhysics` 1947–1952, `SuspendDynamics`/`RestoreDynamics` 2038–2061, `IsPhysicsSuspended` 3069 |
+| Motion state e transformação | `GetTransformFromMotionState` 1001, `SetCenterOfMassOffset` 1063, `SimulationTick` 1580, `SynchronizeMotionStates` 1617, `Write*ToDynamics/MotionState` 849–855, `SetTransform`, posição/orientação/escala 936–1185, `DefaultMotionState` 3152–3198 |
+| Criação de corpos | `CreateSoftbody` 1106 (~200 linhas), `CreateCharacterController` 1359, `CreateRigidbody` 1390 |
+| Shapes | `DeleteBulletShape` 1462, `DeleteControllerShape` 1478, `ReplaceControllerShape` 1499, `ReinstancePhysicsShape` 3100, `ReplacePhysicsShape` 3125, `CreateBulletShape` 3231 (~160 linhas), `AddShape` 3664, `UpdateMesh` 3234 (~170 linhas), `FindMesh` 3198 |
+| Compound | `AddCompoundChild` 2911, `RemoveCompoundChild` 2988 |
+| Suspensão | `SuspendPhysics`/`RestorePhysics` 1963–1968, `SuspendDynamics`/`RestoreDynamics` 2054–2077, `IsPhysicsSuspended` 3085 |
 | Massa, atrito, forças, velocidades | 1185–1421 e 1791–1840 |
-| Colisão | group/mask 1425–1440, `SetActive` 2409, `RefreshCollisions` 1922 |
+| Colisão | group/mask 1425–1440, `SetActive` 2425, `RefreshCollisions` 1938 |
 | Damping e CCD | 1445–1495 |
 | **Soft body (parâmetros)** | `SetSoft*` e coeficientes 1506–1776 (~270 linhas de setters quase idênticos) |
-| Sleeping | `UpdateDeactivation` 2874, `WantsSleeping` 2882 |
+| Sleeping | `UpdateDeactivation` 2890, `WantsSleeping` 2898 |
 
 ---
 
@@ -158,18 +158,18 @@ trecho inteiro, não só um método.
 
 ---
 
-## `Ketsji/KX_KetsjiEngine.cpp` (1.841 linhas)
+## `Ketsji/KX_KetsjiEngine.cpp` (1.848 linhas)
 
 Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `KX_RenderPipeline.cpp` (abaixo).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
-| Construção e serviços | `KX_KetsjiEngine` 194, `SetCanvas` 334, `SetRasterizer` 340, `SetConverter` 428, `StartEngine` 460, `StopEngine` 1313 |
-| Frame | `BeginFrame` 501, `EndFrame` 528, `UpdateDynamicResolution` 617, **`NextFrame`** 750 (lógica, física, animação), `Render` 1146 |
-| Tempo e espera | `ServerSleep` 980, `SleepUnderRate` 921, `UpdateSleepTime` 1051, `ClockTiming` 1359, `FrameTiming` 1395, `AdvanceStepTime` 1408 |
-| Animação e sombra | `UpdateAnimations` 1299, `IsStaticShadowSettled` 1308 |
-| Cenas | `AddScene` 1353, `ConvertAndAddScene` 1455, `PreloadScene` 1460, `RemoveScene` 1465, `ReplaceScene` 1480, `SuspendScene` 1485, `ResumeScene` 1490 |
-| Taxas e flags | `SetTicRate` 1516, `SetUseFixedTimestep` 1609, `SetShadowCulling` 1636, `SetDynamicResolution` 1641 |
+| Construção e serviços | `KX_KetsjiEngine` 194, `SetCanvas` 334, `SetRasterizer` 340, `SetConverter` 428, `StartEngine` 460, `StopEngine` 1320 |
+| Frame | `BeginFrame` 501, `EndFrame` 528, `UpdateDynamicResolution` 617, **`NextFrame`** 750 (lógica, física, animação), `Render` 1153 |
+| Tempo e espera | `ServerSleep` 987, `SleepUnderRate` 921, `UpdateSleepTime` 1058, `ClockTiming` 1366, `FrameTiming` 1402, `AdvanceStepTime` 1415 |
+| Animação e sombra | `UpdateAnimations` 1306, `IsStaticShadowSettled` 1315 |
+| Cenas | `AddScene` 1360, `ConvertAndAddScene` 1462, `PreloadScene` 1467, `RemoveScene` 1472, `ReplaceScene` 1487, `SuspendScene` 1492, `ResumeScene` 1497 |
+| Taxas e flags | `SetTicRate` 1523, `SetUseFixedTimestep` 1616, `SetShadowCulling` 1643, `SetDynamicResolution` 1648 |
 
 ## `Ketsji/KX_RenderPipeline.cpp` (1.459 linhas)
 
