@@ -233,9 +233,12 @@ float vfogHeightDensity(vec3 p)
 
 /* Extinction coefficient at p (before the noise) and the fog color there: the height fog and the
  * volumes, each volume with its own tint, mixed by how much each contributes. */
+float vfogFireHeat = 0.0; /* highest fire temperature of the volumes at the last sampled point */
+
 float vfogDensityColor(vec3 p, out vec3 color, out vec3 emission)
 {
 	float d = 0.0;
+	vfogFireHeat = 0.0;
 	color = vfog_data[2].rgb;
 	emission = vec3(0.0);
 	if (vfog_data[6].w < 0.5) {
@@ -262,6 +265,7 @@ float vfogDensityColor(vec3 p, out vec3 color, out vec3 emission)
 				weight += v;
 				f = max(f, v);
 				emission += vfogFireEmission(i, p);
+				vfogFireHeat = max(vfogFireHeat, clamp(vfog_data[VFOG_VOLUME_SMOKE + i].y, 0.0, 1.0));
 			}
 		}
 		/* Overlapping volumes: the densest sets the density (as before), the color is their mix. */
@@ -748,7 +752,10 @@ vec4 vfogScatterFog(vec3 ro, vec3 rd, float dist, vec2 fragCoord, float frame)
 				emission *= push;
 			}
 			if (sigma > 1e-5) {
+				/* The flame body hides what is behind it, or a lit floor shows through as white. */
+				float flame = plume ? min(dot(emission, vec3(0.333)), 4.0) : 0.0;
 				float stepT = exp(-sigma * vds);
+				float hideT = exp(-(sigma + flame * 2.0) * vds);
 				vec3 sun = sunLight * vfogSunShadow(p);
 				vec3 amb = ambient;
 				if (plume) {
@@ -762,8 +769,8 @@ vec4 vfogScatterFog(vec3 ro, vec3 rd, float dist, vec2 fragCoord, float frame)
 				}
 				L += Tv * (sun + amb) * volColor * (1.0 - stepT);
 				/* Plume fire: bounded by its own color instead of summing over a dense core. */
-				L += Tv * emission * (plume ? (1.0 - stepT) * 0.07 : sigma * vds);
-				Tv *= stepT;
+				L += Tv * emission * (plume ? (1.0 - hideT) * 0.25 : sigma * vds);
+				Tv *= hideT;
 			}
 			vt += vds;
 		}
@@ -832,6 +839,8 @@ vec4 vfogScatterFog(vec3 ro, vec3 rd, float dist, vec2 fragCoord, float frame)
 					int k1 = min(k0 + 1, steps);
 					float Tl = mix(Tsteps[k0], Tsteps[k1], fract(k));
 					float phase = vfogPhase(dot(rd, normalize(toPoint)), phaseG) * 12.566371;
+					/* A flame glows by itself: lamps light its plume less, or it washes out to white. */
+					col *= 1.0 - 0.9 * vfogFireHeat;
 					acc += Tl * lamp * (col * sigma + vec3(dust)) * phase * shadow * lds;
 				}
 			}

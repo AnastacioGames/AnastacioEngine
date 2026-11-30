@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-11-29 — Fogo volumétrico mais vivo e sem branco perto de lâmpadas
+
+- `gpu_shader_vfog_lib.glsl`: emissão da pluma de fogo 0,07 → 0,25 (núcleo amarelo, bordas laranja); lâmpadas
+  iluminam a pluma até 90% menos conforme `fog_fire`; o corpo da chama esconde o fundo na proporção do brilho, para
+  chão claro não somar em branco. Qualidade Low sem mudança; explosões volumétricas não testadas.
+
 ## 2026-11-29 — Névoa volumétrica, CSM, SSGI e Export to Desktop conferidos
 
 - Sem mudança na engine. Prints no player (névoa volumétrica, sombra de CSM no Principled, SSGI) e no editor em
