@@ -3388,13 +3388,23 @@ static void ui_do_but_textedit(
 				/* Size buttons of the ID search, beside the search field. The search box of a
 				 * search menu covers the whole popup, so check them before it: run them and leave
 				 * the search without closing the popup (no escapecancel), their callback rebuilds it. */
-				uiBut *but_keep = ui_but_find_mouse_over(data->region, event);
-				if (but_keep && but_keep != but && (but_keep->drawflag & UI_BUT_KEEP_MENU_OPEN) &&
-				    but_keep->func && !(but_keep->flag & UI_BUT_DISABLED))
-				{
-					but_keep->func(C, but_keep->func_arg1, but_keep->func_arg2);
-					data->cancel = true;
-					button_activate_state(C, but, BUTTON_STATE_EXIT);
+				/* Looked up by position: ui_but_find_mouse_over() skips disabled buttons. */
+				uiBut *but_keep = NULL;
+				float mx = event->x, my = event->y;
+				ui_window_to_block_fl(data->region, block, &mx, &my);
+				for (uiBut *bt = block->buttons.first; bt; bt = bt->next) {
+					if (bt != but && (bt->drawflag & UI_BUT_KEEP_MENU_OPEN) && ui_but_contains_pt(bt, mx, my)) {
+						but_keep = bt;
+						break;
+					}
+				}
+				if (but_keep) {
+					if (but_keep->func && !(but_keep->flag & UI_BUT_DISABLED)) {
+						but_keep->func(C, but_keep->func_arg1, but_keep->func_arg2);
+						data->cancel = true;
+						button_activate_state(C, but, BUTTON_STATE_EXIT);
+					}
+					/* A disabled one (smallest or biggest size) eats the click: it must not pick a result. */
 					retval = WM_UI_HANDLER_BREAK;
 					break;
 				}

@@ -384,11 +384,11 @@ static uiBlock *id_search_menu(bContext *C, ARegion *ar, void *arg_litem)
 	uiBut *but;
 	void (*id_search_cb_p)(const bContext *, void *, const char *, uiSearchItems *) = id_search_cb;
 
-	/* clear initial search string, then all items show */
-	search[0] = 0;
 	/* arg_litem is malloced, can be freed by parent button: a rebuild (size buttons) uses the copy. */
 	const bool is_rebuild = !BLI_listbase_is_empty(&ar->uiblocks);
 	if (!is_rebuild) {
+		/* clear initial search string, then all items show (a rebuild keeps what was typed) */
+		search[0] = 0;
 		/* Opening: the popup region has no block yet. */
 		template_ui_open = *((TemplateID *)arg_litem);
 	}
