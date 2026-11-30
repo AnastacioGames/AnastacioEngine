@@ -34,6 +34,7 @@ CODE_MAPS = {
     'docs/code-map-gameengine.md': None,
     'docs/code-map-kx-gameobject.md': None,
     'docs/code-map-gpu.md': None,
+    'docs/code-map-interface-handlers.md': None,
     'docs/code-map-logic-window.md': None,
     'docs/code-map-rna-object.md': None,
     'docs/code-map-view3d-draw.md': None,
