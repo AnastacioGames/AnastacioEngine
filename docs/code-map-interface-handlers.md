@@ -3,7 +3,7 @@
 Índice de quem recebe os cliques, as teclas e o arrastar dos botões, menus e popups do editor. Não descreve
 arquitetura; serve para achar a função certa sem ler 10 mil linhas.
 
-**Linhas conferidas em 2026-11-29 (`HEAD` `296162082`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-11-29 (`HEAD` `328a26a8`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Arquivos vizinhos (mesma pasta `source/source/blender/editors/interface/`):
@@ -33,7 +33,7 @@ de resultados cobre o popup inteiro).
 **Campo de texto e busca.** Começa em `ui_textedit_begin` (cria a caixa de resultados de busca), eventos em
 `ui_do_but_textedit`, termina em `ui_textedit_end`.
 
-## `source/source/blender/editors/interface/interface_handlers.c` (10.216 linhas)
+## `source/source/blender/editors/interface/interface_handlers.c` (10.226 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -46,23 +46,23 @@ de resultados cobre o popup inteiro).
 | Ligações dos Logic Bricks | `ui_linkline_remove_active` 1811, `ui_but_smart_controller_add` 1878, `ui_but_link_add` 1954, `ui_but_link_target_find` 2009, `ui_but_link_snap` 2049, `ui_apply_but_LINK` 2065 |
 | Aplicar (despacho geral) | `ui_apply_but` 2112 |
 | Soltar e copiar/colar | `ui_but_drop` 2297, `ui_but_copy_paste` 2327 |
-| Edição de texto | `ui_textedit_set_cursor_pos` 2730, `ui_textedit_insert_buf` 2849, `ui_textedit_move` 2907, `ui_textedit_delete` 2985, `ui_textedit_autocomplete` 3031, `ui_textedit_copypaste` 3056, IME 3102–3123, `ui_textedit_begin` 3142, `ui_textedit_end` 3231, `ui_textedit_next_but` 3274, `ui_do_but_textedit` 3331 (clique nos botões "Size" da busca 3388), `ui_do_but_textedit_select` 3661 |
-| Edição de número (início/fim) | `ui_numedit_begin` 3693, `ui_numedit_end` 3727, `ui_numedit_apply` 3741 |
-| Abrir menus de botões | `ui_block_open_begin` 3755, `ui_block_open_end` 3834, `ui_but_menu_direction` 3849 |
-| Eventos: botões simples | `ui_do_but_BUT` 3917, `ui_do_but_HOTKEYEVT` 3959, `ui_do_but_KEYEVT` 4024, `ui_do_but_TAB` 4052, `ui_do_but_TEX` 4079, `ui_do_but_SEARCH_UNLINK` 4116, `ui_do_but_TOG` 4147, `ui_do_but_EXIT` 4205 |
-| Eventos: número e slider | `ui_numedit_apply_snapf` 4267, `ui_numedit_but_NUM` 4353, `ui_do_but_NUM` 4555, `ui_numedit_but_SLI` 4744, `ui_do_but_SLI` 4858 |
-| Eventos: rolagem, listas, blocos | `ui_do_but_SCROLL` 5047, `ui_do_but_GRIP` 5104, `ui_do_but_LISTROW` 5157, `ui_do_but_BLOCK` 5179 |
-| Eventos: cor | `ui_do_but_COLOR` 5356, `ui_do_but_UNITVEC` 5491, `ui_do_but_HSVCUBE` 5772, `ui_do_but_HSVCIRCLE` 6039, `ui_do_but_COLORBAND` 6171 |
-| Eventos: curva e gráficos | `ui_do_but_CURVE` 6359, `ui_do_but_HISTOGRAM` 6530, `ui_do_but_WAVEFORM` 6605, `ui_do_but_LINK` 6661, `ui_do_but_TRACKPREVIEW` 6726 |
-| Despacho por tipo | `ui_do_button` 6774 |
-| Achar botão sob o mouse | `ui_but_find_active_in_region` 7089, `ui_region_contains_point_px` 7177, `ui_but_contains_point_px` 7215, `ui_but_is_interactive` 7244, `ui_but_find_mouse_over_ex` 7264, `ui_list_find_mouse_over_ex` 7313 |
-| Dicas (tooltip) | `UI_but_tooltip_refresh` 7358, `ui_but_tooltip_init` 7388, `button_tooltip_timer_reset` 7398 |
-| Estados do botão ativo | `button_activate_state` 7414, `button_activate_init` 7567, `button_activate_exit` 7647 (fecha o menu; exceção `UI_BUT_KEEP_MENU_OPEN` 7690), `ui_but_active_free` 7770 |
-| Botão ativo pelo contexto | `UI_context_active_but_get` 7834, `UI_context_active_but_prop_get` 7850, `UI_context_active_operator_get` 7884, `UI_context_update_anim_flag` 7922 |
-| Ativar e tratar evento do botão | `ui_handle_button_over` 7979, `ui_but_activate_event` 8006, `ui_handle_button_activate` 8057, `ui_handle_button_event` 8105, `ui_handle_list_event` 8372, `ui_handle_button_return_submenu` 8504 |
-| Menus: movimento e rolagem | `ui_mouse_motion_towards_check` 8594, `ui_mouse_motion_keynav_test` 8686, `ui_menu_scroll_test` 8696, `ui_menu_scroll` 8709 |
-| Menus: eventos | `ui_handle_menu_button` 8801, `ui_handle_menu_event` 8870 (teclas, setas, fechar ao sair), `ui_handle_menu_return_submenu` 9349 |
-| Menus de pizza (pie) | `ui_but_pie_menu_apply` 9408, `ui_pie_handler` 9476 |
-| Menus aninhados e retorno | `ui_handle_menus_recursive` 9734, `UI_popup_menu_retval_set` 9837 |
-| Handlers registrados | `ui_region_handler` 9847, `ui_handler_region_menu` 9917, `ui_popup_handler` 10014, `UI_region_handlers_add` 10118, `UI_popup_handlers_add` 10124, `UI_popup_handlers_remove` 10129 |
-| Ativar campo de texto por código | `UI_textbutton_activate_rna` 10158, `UI_textbutton_activate_but` 10188 |
+| Edição de texto | `ui_textedit_set_cursor_pos` 2730, `ui_textedit_insert_buf` 2849, `ui_textedit_move` 2907, `ui_textedit_delete` 2985, `ui_textedit_autocomplete` 3031, `ui_textedit_copypaste` 3056, IME 3102–3123, `ui_textedit_begin` 3142, `ui_textedit_end` 3231, `ui_textedit_next_but` 3274, `ui_do_but_textedit` 3331 (clique nos botões "Size" da busca 3388), `ui_do_but_textedit_select` 3671 |
+| Edição de número (início/fim) | `ui_numedit_begin` 3703, `ui_numedit_end` 3737, `ui_numedit_apply` 3751 |
+| Abrir menus de botões | `ui_block_open_begin` 3765, `ui_block_open_end` 3844, `ui_but_menu_direction` 3859 |
+| Eventos: botões simples | `ui_do_but_BUT` 3927, `ui_do_but_HOTKEYEVT` 3969, `ui_do_but_KEYEVT` 4034, `ui_do_but_TAB` 4062, `ui_do_but_TEX` 4089, `ui_do_but_SEARCH_UNLINK` 4126, `ui_do_but_TOG` 4157, `ui_do_but_EXIT` 4215 |
+| Eventos: número e slider | `ui_numedit_apply_snapf` 4277, `ui_numedit_but_NUM` 4363, `ui_do_but_NUM` 4565, `ui_numedit_but_SLI` 4754, `ui_do_but_SLI` 4868 |
+| Eventos: rolagem, listas, blocos | `ui_do_but_SCROLL` 5057, `ui_do_but_GRIP` 5114, `ui_do_but_LISTROW` 5167, `ui_do_but_BLOCK` 5189 |
+| Eventos: cor | `ui_do_but_COLOR` 5366, `ui_do_but_UNITVEC` 5501, `ui_do_but_HSVCUBE` 5782, `ui_do_but_HSVCIRCLE` 6049, `ui_do_but_COLORBAND` 6181 |
+| Eventos: curva e gráficos | `ui_do_but_CURVE` 6369, `ui_do_but_HISTOGRAM` 6540, `ui_do_but_WAVEFORM` 6615, `ui_do_but_LINK` 6671, `ui_do_but_TRACKPREVIEW` 6736 |
+| Despacho por tipo | `ui_do_button` 6784 |
+| Achar botão sob o mouse | `ui_but_find_active_in_region` 7099, `ui_region_contains_point_px` 7187, `ui_but_contains_point_px` 7225, `ui_but_is_interactive` 7254, `ui_but_find_mouse_over_ex` 7274, `ui_list_find_mouse_over_ex` 7323 |
+| Dicas (tooltip) | `UI_but_tooltip_refresh` 7368, `ui_but_tooltip_init` 7398, `button_tooltip_timer_reset` 7408 |
+| Estados do botão ativo | `button_activate_state` 7424, `button_activate_init` 7577, `button_activate_exit` 7657 (fecha o menu; exceção `UI_BUT_KEEP_MENU_OPEN` 7690), `ui_but_active_free` 7780 |
+| Botão ativo pelo contexto | `UI_context_active_but_get` 7844, `UI_context_active_but_prop_get` 7860, `UI_context_active_operator_get` 7894, `UI_context_update_anim_flag` 7932 |
+| Ativar e tratar evento do botão | `ui_handle_button_over` 7989, `ui_but_activate_event` 8016, `ui_handle_button_activate` 8067, `ui_handle_button_event` 8115, `ui_handle_list_event` 8382, `ui_handle_button_return_submenu` 8514 |
+| Menus: movimento e rolagem | `ui_mouse_motion_towards_check` 8604, `ui_mouse_motion_keynav_test` 8696, `ui_menu_scroll_test` 8706, `ui_menu_scroll` 8719 |
+| Menus: eventos | `ui_handle_menu_button` 8811, `ui_handle_menu_event` 8880 (teclas, setas, fechar ao sair), `ui_handle_menu_return_submenu` 9359 |
+| Menus de pizza (pie) | `ui_but_pie_menu_apply` 9418, `ui_pie_handler` 9486 |
+| Menus aninhados e retorno | `ui_handle_menus_recursive` 9744, `UI_popup_menu_retval_set` 9847 |
+| Handlers registrados | `ui_region_handler` 9857, `ui_handler_region_menu` 9927, `ui_popup_handler` 10024, `UI_region_handlers_add` 10128, `UI_popup_handlers_add` 10134, `UI_popup_handlers_remove` 10139 |
+| Ativar campo de texto por código | `UI_textbutton_activate_rna` 10168, `UI_textbutton_activate_but` 10198 |
