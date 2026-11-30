@@ -98,6 +98,13 @@ typedef struct uiSearchboxData {
 
 /* exported for use by search callbacks */
 /* returns zero if nothing to add */
+/* True when UI_search_item_add() will store the next item (it is drawn): callers can skip
+ * costly work such as rendering preview icons for items that are only counted or skipped. */
+bool UI_search_item_is_shown(const uiSearchItems *items)
+{
+	return !items->autocpl && !items->active && items->totitem < items->maxitem && items->offset_i <= 0;
+}
+
 bool UI_search_item_add(uiSearchItems *items, const char *name, void *poin, int iconid)
 {
 	/* hijack for autocomplete */
