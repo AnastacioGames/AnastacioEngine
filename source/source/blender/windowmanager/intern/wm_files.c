@@ -538,10 +538,16 @@ static void wm_file_read_post(bContext *C, const bool is_startup_file, const boo
 	}
 }
 
+/* Ctrl apertado ao abrir (Open, Open Recent, splash): abre sem entrar na lista de recentes.
+ * Valido para uma unica leitura; definido em wm_open_mainfile_exec. */
+static bool wm_file_read_skip_history = false;
+
 bool WM_file_read(bContext *C, const char *filepath, ReportList *reports)
 {
 	/* assume automated tasks with background, don't write recent file list */
-	const bool do_history = (G.background == false) && (CTX_wm_manager(C)->op_undo_depth == 0);
+	const bool skip_history = wm_file_read_skip_history;
+	wm_file_read_skip_history = false;
+	const bool do_history = (G.background == false) && (CTX_wm_manager(C)->op_undo_depth == 0) && !skip_history;
 	bool success = false;
 	int retval;
 
@@ -1813,7 +1819,14 @@ static int wm_open_mainfile_exec(bContext *C, wmOperator *op)
 	else
 		G.f &= ~G_SCRIPT_AUTOEXEC;
 
+	{
+		/* Ctrl apertado no clique de abrir: nao registrar no historico (so desktop interativo). */
+		wmWindow *win = CTX_wm_window(C);
+		wm_file_read_skip_history = (G.background == false) && win && win->eventstate && win->eventstate->ctrl;
+	}
+
 	success = wm_file_read_opwrap(C, filepath, op->reports, !(G.f & G_SCRIPT_AUTOEXEC));
+	wm_file_read_skip_history = false;
 
 	/* for file open also popup for warnings, not only errors */
 	BKE_report_print_level_set(op->reports, RPT_WARNING);

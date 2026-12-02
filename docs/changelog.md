@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Ctrl ao abrir um arquivo não grava no histórico de recentes
+
+- Com Ctrl apertado em Open, Open Recent ou no splash, `wm_open_mainfile_exec` liga uma flag de uso único e `WM_file_read`
+  pula `wm_history_file_update` (lista, `recent-files.txt` e recentes do sistema). Windows e Linux. Salvar não muda.
+- Teste com cliques reais no controle (`casos/editor_abrir_ctrl_sem_historico.py`): com Ctrl a lista fica `[b, c]`; sem Ctrl vira
+  `[c, b]`. `controle.abrir` ganhou `recentes=`. Splash e seletor de arquivo (Ctrl+O) não testados com clique.
+
 ## 2026-12-02 — Pasta de configuração própria no Windows (não mistura com a Range)
 
 - Quem usa Anastacio Engine e Range (inclusive a 1.8) via as duas lerem e gravarem o mesmo `%APPDATA%\RangeEngine\Blender.79`

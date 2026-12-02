@@ -45,8 +45,8 @@ class Teste:
         self.abertos.append(_garantir(j.fechar, controle.ultimo_pid))
         return j
 
-    def editor(self, cena=None):
-        controle.abrir(str(cena) if cena else None)
+    def editor(self, cena=None, **opcoes):
+        controle.abrir(str(cena) if cena else None, **opcoes)
         e = controle.Editor()
         self.abertos.append(_garantir(lambda: _fechar_editor(e), controle.ultimo_pid))
         return e

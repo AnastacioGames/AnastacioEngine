@@ -172,11 +172,13 @@ def encerrar(pid, espera=0):
 ultimo_pid = None  # processo invisível aberto por último (o `cmd` que segura o programa)
 
 
-def abrir(cena=None, visivel=False, espera=60, args_extra=()):
+def abrir(cena=None, visivel=False, espera=60, args_extra=(), recentes=()):
     global ultimo_pid
     PASTA.mkdir(parents=True, exist_ok=True)
     SESSAO.unlink(missing_ok=True)
     config = Path(tempfile.mkdtemp(prefix='config_', dir=PASTA))
+    if recentes:  # lista de arquivos recentes inicial (um por linha, o mais novo primeiro)
+        (config / 'recent-files.txt').write_text(chr(10).join(str(r) for r in recentes) + chr(10), encoding='utf-8')
     env = dict(os.environ, ANASTACIO_EVENT_SIMULATE='1', BLENDER_USER_CONFIG=str(config), BLENDER_USER_SCRIPTS=str(config / 'scripts'),
                BLENDER_USER_DATAFILES=str(config / 'datafiles'))
     args = [str(EDITOR), '--factory-startup', '--window-geometry', '0', '0', '1904', '1000'] + list(args_extra) + ([cena] if cena else [])
