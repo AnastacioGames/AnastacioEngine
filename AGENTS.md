@@ -81,11 +81,13 @@ antes de começar:
 - **Nome do projeto:** o nome visível é "Anastacio Engine (fork of Range Engine)". Textos que o usuário vê
   (título, splash, About, instalador, docs) usam "Anastacio Engine"; coisas novas (módulos, addons, classes)
   usam o prefixo `anastacio`/`Anastacio`. Identificadores herdados ficam como estão para não quebrar
-  compatibilidade: formato `.range`, `import Range`, `bge`, pasta de config `%APPDATA%\RangeEngine\`, ProgIDs
+  compatibilidade: formato `.range`, `import Range`, `bge`, ProgIDs
   `RangeEngine.*` no registro, alvos CMake `RangeEngine`/`RangeRuntime` e o arquivo `RangeEngine.desktop`.
   Migração Windows aprovada em 2026-10-08: os alvos `RangeEngine` e `RangeRuntime` produzem
   `AnastacioEngine.exe` e `AnastacioRuntime.exe`. Linux, Web/Android e identificadores de
   compatibilidade mantêm os nomes anteriores; projetos antigos aceitam os dois nomes do player Windows.
+  Pasta de config (Windows, aprovado 2026-12-02): `%APPDATA%\AnastacioEngine\Blender.79`, separada da Range original
+  (`%APPDATA%\RangeEngine`); na 1ª abertura a antiga é copiada uma vez (`GHOST_SystemPathsWin32.cpp`). Linux ainda usa `~/.config/range/`.
   Não renomeie esses sem plano de migração aprovado. Links da comunidade Range Engine (site, Discord) são
   créditos ao projeto original e ficam.
 - `docs/roadmap.md` — somente trabalho aberto e validações pendentes.

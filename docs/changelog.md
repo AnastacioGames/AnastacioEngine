@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Pasta de configuração própria no Windows (não mistura com a Range)
+
+- Quem usa Anastacio Engine e Range (inclusive a 1.8) via as duas lerem e gravarem o mesmo `%APPDATA%\RangeEngine\Blender.79`
+  (`userpref.blend`, `startup.blend`, recentes, addons ligados). `GHOST_SystemPathsWin32.cpp::getUserDir` agora usa
+  `%APPDATA%\AnastacioEngine\Blender\<versão>`.
+- Migração: se a pasta nova não existe e a antiga existe, a antiga é copiada uma vez (`SHFileOperationW`, silencioso; cópia
+  incompleta é removida para tentar de novo). A antiga não é alterada. `BLENDER_USER_CONFIG` continua tendo prioridade.
+- `range_ui_runtime._saved_microphone` usa `bpy.utils.user_resource('CONFIG')` em vez do caminho fixo.
+- Testado sem janela (`-b`): pasta criada com os 13 itens, `Read prefs` aponta para a nova, antiga intacta. Sem teste com janela.
+  `getSystemDir` (ProgramData) e Linux (`~/.config/range/`) não mudaram.
+
 ## 2026-12-01 — Depth Pre-Pass opt-in (Scene > LoD > Depth Pre-Pass)
 
 - Opção `use_depth_prepass` (`SCE_DEPTH_PREPASS`, bit 4 de `gm.lodflag`), desligada por padrão. Em `RAS_BucketManager::Renderbuckets`

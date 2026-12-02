@@ -146,8 +146,14 @@ def _saved_microphone():
     import os
     folder = os.environ.get("BLENDER_USER_CONFIG")
     if not folder:
+        try:
+            import bpy
+            folder = bpy.utils.user_resource('CONFIG')
+        except Exception:
+            folder = ""
+    if not folder:
         base = os.environ.get("APPDATA") or os.path.expanduser("~/.config")
-        folder = os.path.join(base, "RangeEngine", "Blender", "2.79", "config")
+        folder = os.path.join(base, "AnastacioEngine", "Blender", "2.79", "config")
     try:
         with open(os.path.join(folder, "anastacio_microphone.txt"), encoding="utf-8") as f:
             return f.read()
