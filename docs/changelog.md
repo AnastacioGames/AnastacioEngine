@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Texture Array: base na camada de GPU (9a, etapa 1)
+
+`GPU_texture_create_2D_array` (RGBA8, mipmap opcional, repeat), `GPU_texture_array_support()` (GL 3.0, EXT_texture_array ou WebGL2) e `GPU_max_texture_array_layers()`. Retorna NULL sem suporte, para o fallback de samplers 2D separados. Compila, mas ainda não tem consumidor (nó/material/shader) nem medição: o GLSL 1.20 do gerador não tem `sampler2DArray`.
+
 ## 2026-12-02 — Grass estático (object.grass_build)
 
 Operador de editor que espalha grama sobre a malha ativa em células (padrão 16 m), uma malha fundida por célula, com o material de foliage em modo grama e "Stop Beyond Distance". Sem instancing (GL 2.1/WebGL2). Limitações: usa a malha base (sem modificadores) e triangula faces côncavas em leque. Caso: `jogo_grass.py`.

@@ -420,6 +420,30 @@ bool GPU_instanced_drawing_support(void)
 	return GLEW_VERSION_3_1 || GLEW_ARB_draw_instanced;
 }
 
+bool GPU_texture_array_support(void)
+{
+#ifdef __EMSCRIPTEN__
+	return true; /* WebGL2 */
+#else
+	return GLEW_VERSION_3_0 || GLEW_EXT_texture_array;
+#endif
+}
+
+int GPU_max_texture_array_layers(void)
+{
+	static int layers = -1;
+	if (layers < 0) {
+		layers = 0;
+		if (GPU_texture_array_support()) {
+			glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &layers);
+			if (glGetError() != GL_NO_ERROR) {
+				layers = 0;
+			}
+		}
+	}
+	return layers;
+}
+
 int GPU_color_depth(void)
 {
 	return GG.colordepth;

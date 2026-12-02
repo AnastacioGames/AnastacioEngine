@@ -39,6 +39,8 @@ bool GPU_bicubic_bump_support(void);
 bool GPU_geometry_shader_support(void);
 bool GPU_geometry_shader_support_via_extension(void);
 bool GPU_instanced_drawing_support(void);
+bool GPU_texture_array_support(void);
+int GPU_max_texture_array_layers(void);
 
 int GPU_max_texture_size(void);
 int GPU_max_textures(void);

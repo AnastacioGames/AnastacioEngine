@@ -1147,6 +1147,49 @@ void GPU_texture_update_3D_float(GPUTexture *tex, const float *rgba)
 #endif
 }
 
+/* 2D texture array: `layers` images w x h RGBA8, one after the other in `rgba` (may be NULL to
+ * allocate only). One sampler for N ground materials instead of N samplers. Needs GL 3.0,
+ * EXT_texture_array or WebGL2; returns NULL otherwise (callers fall back to separate 2D samplers). */
+GPUTexture *GPU_texture_create_2D_array(int w, int h, int layers, const unsigned char *rgba, bool mipmap)
+{
+	if (!GPU_texture_array_support() || w < 1 || h < 1 || layers < 1 || layers > GPU_max_texture_array_layers()) {
+		return NULL;
+	}
+
+	GPUTexture *tex = MEM_callocN(sizeof(GPUTexture), "GPUTexture2DArray");
+	tex->w = w;
+	tex->h = h;
+	tex->depth = layers;
+	tex->number = -1;
+	tex->refcount = 1;
+	tex->target = GL_TEXTURE_2D_ARRAY;
+	tex->target_base = GL_TEXTURE_2D_ARRAY;
+	glGenTextures(1, &tex->bindcode);
+	if (!tex->bindcode) {
+		GPU_texture_free(tex);
+		return NULL;
+	}
+	tex->number = 0;
+	glBindTexture(GL_TEXTURE_2D_ARRAY, tex->bindcode);
+	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, w, h, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+	if (mipmap && rgba) {
+		glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	}
+	else {
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	}
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+	if (glGetError() != GL_NO_ERROR) {
+		GPU_texture_free(tex);
+		return NULL;
+	}
+	glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+	return tex;
+}
+
 GPUTexture *GPU_texture_invalid_3D(void)
 {
 	return GG.invalid_tex_3D;
