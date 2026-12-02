@@ -2047,7 +2047,8 @@ static void BL_CreatePhysicsObjectNew(KX_GameObject *gameobj, Object *blenderobj
 		}
 		if (thrv > 0.0f) {
 			gameobj->setCcdMotionThreshold(thrv);
-			gameobj->setCcdSweptSphereRadius(radv);
+			/* Raio ausente/invalido: usa o proprio limiar, que o Bullet aceita como esfera varrida. */
+			gameobj->setCcdSweptSphereRadius(radv > 0.0f ? radv : thrv);
 		}
 	}
 
