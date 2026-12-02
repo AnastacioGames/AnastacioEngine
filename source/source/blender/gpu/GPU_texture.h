@@ -63,6 +63,7 @@ GPUTexture *GPU_texture_create_1D(int w, const float *pixels, char err_out[256])
 GPUTexture *GPU_texture_create_2D(int w, int h, const float *pixels, GPUHDRType hdr, char err_out[256]);
 GPUTexture *GPU_texture_create_cube(int size, GPUHDRType hdr, char err_out[256]);
 GPUTexture *GPU_texture_create_3D(int w, int h, int depth, int channels, const float *fpixels);
+GPUTexture *GPU_texture_array_from_image(struct Image *ima, struct ImageUser *iuser, int layers, bool mipmap);
 GPUTexture *GPU_texture_create_2D_array(int w, int h, int layers, const unsigned char *rgba, bool mipmap);
 /* RGBA16F 3D texture, linear filter, clamped (Probe Volume GI atlas); NULL on the Web. */
 GPUTexture *GPU_texture_create_3D_half(int w, int h, int depth);

@@ -140,6 +140,7 @@ GPUShaderExport *GPU_shader_export(struct Scene *scene, struct Material *ma)
 
 					case GPU_NONE:
 					case GPU_TEXCUBE:
+					case GPU_TEX2DARRAY:
 					case GPU_FLOAT:
 					case GPU_VEC2:
 					case GPU_VEC3:
@@ -178,6 +179,7 @@ GPUShaderExport *GPU_shader_export(struct Scene *scene, struct Material *ma)
 					case GPU_INT:
 					case GPU_TEX2D:
 					case GPU_TEXCUBE:
+					case GPU_TEX2DARRAY:
 					case GPU_SHADOW2D:
 					case GPU_ATTRIB:
 						break;

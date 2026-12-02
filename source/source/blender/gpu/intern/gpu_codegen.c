@@ -414,6 +414,9 @@ static void gpu_parse_functions_string(GHash *hash, char *code)
 				}
 			}
 
+			if (!type && gpu_str_prefix(code, "sampler2DArray")) {
+				type = GPU_TEX2DARRAY;
+			}
 			if (!type && gpu_str_prefix(code, "samplerCube")) {
 				type = GPU_TEXCUBE;
 			}
@@ -826,6 +829,7 @@ static int codegen_print_uniforms_functions(DynStr *ds, ListBase *nodes)
 				if (codegen_input_has_texture(input) && input->bindtex) {
 					BLI_dynstr_appendf(ds, "uniform %s samp%d;\n",
 						(input->textype == GPU_TEX2D) ? "sampler2D" :
+						(input->textype == GPU_TEX2DARRAY) ? "sampler2DArray" :
 						(input->textype == GPU_TEXCUBE) ? "samplerCube" : "sampler2DShadow",
 						input->texid);
 				}
@@ -1440,7 +1444,7 @@ static void codegen_print_scripts(DynStr *ds, ListBase *nodes, ListBase *scripts
 			for (GPUNode *node = nodes->first; node; node = node->next) {
 				if (STREQ(node->name, script->name)) {
 					for (GPUInput *input = node->inputs.first; input; input = input->next) {
-						if (input->ima && codegen_input_has_texture(input)) {
+						if ((input->ima || input->textype == GPU_TEX2DARRAY) && codegen_input_has_texture(input)) {
 							BLI_dynstr_appendf(ds, "#define SCRIPT_IMG%d samp%d\n", totimage++, input->texid);
 						}
 					}
@@ -1678,6 +1682,7 @@ static void codegen_vertex_nodes(DynStr *ds, ListBase *nodes, GPUNodeLink *verte
 					texdeclared[input->texid] = true;
 					BLI_dynstr_appendf(decl, "uniform %s samp%d;\n",
 						(input->textype == GPU_TEX2D) ? "sampler2D" :
+						(input->textype == GPU_TEX2DARRAY) ? "sampler2DArray" :
 						(input->textype == GPU_TEXCUBE) ? "samplerCube" : "sampler2DShadow",
 						input->texid);
 				}
@@ -3141,6 +3146,8 @@ static void gpu_node_link_free(GPUNodeLink *link)
 		fprintf(stderr, "GPU_node_link_free: negative refcount\n");
 
 	if (link->users == 0) {
+		if (link->ownedtex)
+			GPU_texture_free(link->ownedtex); /* texture array never consumed by an input */
 		if (link->output)
 			link->output->link = NULL;
 		MEM_freeN(link);
@@ -3208,13 +3215,22 @@ static void gpu_node_input_link(GPUNode *node, GPUNodeLink *link, const GPUType 
 		input->link = link;
 		link->users++;
 	}
+	else if (link->ownedtex) {
+		/* texture array made for this link: the input owns it (freed in gpu_inputs_free) */
+		input->type = GPU_VEC4;
+		input->source = GPU_SOURCE_TEX;
+		input->tex = link->ownedtex;
+		input->textarget = GL_TEXTURE_2D_ARRAY;
+		input->textype = GPU_TEX2DARRAY;
+		MEM_freeN(link);
+	}
 	else if (link->dynamictex) {
 		/* dynamic texture, GPUTexture is updated/deleted externally */
 		input->type = type;
 		input->source = GPU_SOURCE_TEX;
 
 		input->tex = link->dynamictex;
-		input->textarget = GL_TEXTURE_2D;
+		input->textarget = (type == GPU_TEX2DARRAY) ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
 		input->textype = type;
 		input->dynamictex = true;
 		input->dynamicdata = link->ptr2;
@@ -3226,7 +3242,7 @@ static void gpu_node_input_link(GPUNode *node, GPUNodeLink *link, const GPUType 
 		input->source = GPU_SOURCE_TEX;
 
 		input->texptr = link->dynamictexptr;
-		input->textarget = GL_TEXTURE_2D;
+		input->textarget = (type == GPU_TEX2DARRAY) ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
 		input->textype = type;
 		input->dynamictex = true;
 		input->dynamicdata = link->ptr2;
@@ -3507,6 +3523,20 @@ GPUNodeLink *GPU_image(Image *ima, ImageUser *iuser, bool is_data)
 	link->ptr2 = iuser;
 	link->image_isdata = is_data;
 
+	return link;
+}
+
+/* Texture array from one Image of `layers` stacked tiles, see GPU_texture_array_from_image().
+ * NULL when unsupported: the caller keeps its separate-sampler path. Read it in GLSL as
+ * texture(sampler2DArray, vec3(uv, layer)). */
+GPUNodeLink *GPU_image_array(Image *ima, ImageUser *iuser, int layers)
+{
+	GPUTexture *tex = GPU_texture_array_from_image(ima, iuser, layers, true);
+	if (!tex) {
+		return NULL;
+	}
+	GPUNodeLink *link = GPU_node_link_create();
+	link->ownedtex = tex;
 	return link;
 }
 

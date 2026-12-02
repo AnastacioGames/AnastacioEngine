@@ -1339,7 +1339,7 @@ void GPU_texture_bind(GPUTexture *tex, int number)
 		GPU_invalid_tex_bind(tex->target_base);
 		gpu_texture_unit_cache_forget(number);
 	}
-	if (GPU_texture_unit_fixed_function(number)) glEnable(tex->target_base);
+	if (GPU_texture_unit_fixed_function(number) && tex->target_base != GL_TEXTURE_2D_ARRAY) glEnable(tex->target_base);
 	if (number != 0) glActiveTexture(GL_TEXTURE0);
 
 	tex->number = number;
@@ -1362,7 +1362,7 @@ void GPU_texture_unbind(GPUTexture *tex)
 	GLenum arbnumber = (GLenum)((GLuint)GL_TEXTURE0 + tex->number);
 	if (tex->number != 0) glActiveTexture(arbnumber);
 	glBindTexture(tex->target_base, 0);
-	if (GPU_texture_unit_fixed_function(tex->number)) glDisable(tex->target_base);
+	if (GPU_texture_unit_fixed_function(tex->number) && tex->target_base != GL_TEXTURE_2D_ARRAY) glDisable(tex->target_base);
 	if (tex->number != 0) glActiveTexture(GL_TEXTURE0);
 	GPU_texture_unit_cache_note(tex->number, 0);
 

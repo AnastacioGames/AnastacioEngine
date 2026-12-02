@@ -62,6 +62,7 @@
 #include "BLI_glsl_annotations.h"
 
 #include "BKE_idprop.h"
+#include "GPU_extensions.h"
 #include "BKE_text.h"
 
 #include "DNA_text_types.h"
@@ -301,6 +302,9 @@ typedef struct HeaderEntry {
 	char choice[512];
 	/* HDR_IMAGE only: 0 = color image, else a MESHMAP_* baked mesh map (read as data). */
 	int mesh;
+	/* "image_array(N)": one Image of N tiles stacked vertically, read as a 2D texture array
+	 * (img_<name>(uv, layer)); 0 = a plain image. */
+	int layers;
 } HeaderEntry;
 
 /* "@param x: meshmap(<type>)": a map baked from the mesh, read by mesh_<name>(uv). */
@@ -335,8 +339,21 @@ typedef struct HeaderInfo {
 	int totimage;
 	struct Image *image_ids[HEADER_MAX_BOUND];
 	bool image_data[HEADER_MAX_BOUND];
+	/* Per bound image: tile count of an image_array param (0 = plain) and whether it is a real
+	 * sampler2DArray (else the strip is read as a sampler2D: the fallback without arrays). */
+	int image_layers[HEADER_MAX_BOUND];
+	bool image_array[HEADER_MAX_BOUND];
 	int totbound;
 } HeaderInfo;
+
+/* An image_array image whose height divides into `layers` tiles (so GPU_image_array can build it). */
+static bool script_image_divides(struct Image *ima, int layers)
+{
+	ImBuf *ibuf = BKE_image_acquire_ibuf(ima, NULL, NULL);
+	const bool ok = ibuf && ibuf->x > 0 && ibuf->y >= layers && (ibuf->y % layers) == 0;
+	BKE_image_release_ibuf(ima, ibuf, NULL);
+	return ok;
+}
 
 static struct Image *header_node_image(const bNode *node, const char *name)
 {
@@ -449,6 +466,15 @@ static bool header_entry(const char *p, bool is_input, HeaderEntry *e)
 	else if (STREQ(type, "image")) {
 		e->kind = HDR_IMAGE;
 		return args[0] == '\0' && def == NULL;
+	}
+	else if (STREQ(type, "image_array")) {
+		float lim[4];
+		e->kind = HDR_IMAGE;
+		if (header_numbers(args, lim) != 1 || lim[0] < 2 || lim[0] > 16) {
+			return false;
+		}
+		e->layers = (int)lim[0];
+		return def == NULL;
 	}
 	else if (STREQ(type, "meshmap")) {
 		e->kind = HDR_IMAGE;
@@ -653,7 +679,7 @@ static char *script_translate_header(const bNode *node, const char *src, HeaderI
 			if (!header_entry(rest, is_input, e)) {
 				header_error(node, line, is_input ? "expected: name: color|gray = default" :
 				             "expected: name: float(min, max) = v | int(min, max) = v | bool = true | "
-				             "color = r, g, b | enum(A, B) = A | image | "
+				             "color = r, g, b | enum(A, B) = A | image | image_array(2-16) | "
 				             "meshmap(ao|curvature|thickness|normal|position)");
 				*r_broken = true;
 				continue;
@@ -876,7 +902,23 @@ static char *script_translate_header(const bNode *node, const char *src, HeaderI
 					                   fallback);
 				}
 			}
-			else if (ima) {
+			else if (ima && e->layers > 0) {
+					/* Tiles stacked vertically: a real texture array when it can be made, else the same strip
+					 * read as a 2D texture (tile edges can bleed a little with filtering). */
+					const int slot = info->totbound;
+					const bool arr = GPU_texture_array_support() && script_image_divides(ima, e->layers);
+					if (arr) {
+						BLI_dynstr_appendf(ds, "vec4 img_%s(vec2 uv, int layer) { return texture(SCRIPT_IMG%d, vec3(uv, float(layer))); }\n", e->name, slot);
+					}
+					else {
+						BLI_dynstr_appendf(ds, "vec4 img_%s(vec2 uv, int layer) { vec2 t = fract(uv); t.y = (t.y * 0.96 + 0.02 + float(layer)) / %d.0; return texture2D(SCRIPT_IMG%d, t); }\n", e->name, e->layers, slot);
+					}
+					info->image_data[slot] = false;
+					info->image_layers[slot] = e->layers;
+					info->image_array[slot] = arr;
+					info->image_ids[info->totbound++] = ima;
+				}
+				else if (ima) {
 				/* img_<name>_lod: explicit mip level, for reads inside loops with break/discard, where the
 				 * derivatives that pick the level of img_<name> are undefined (lines between pixels). */
 				BLI_dynstr_appendf(ds, "vec4 img_%s(vec2 uv) { return texture2D(SCRIPT_IMG%d, uv); }\n", e->name,
@@ -897,7 +939,7 @@ static char *script_translate_header(const bNode *node, const char *src, HeaderI
 	 * read as seen from outside (the sign of the normal flips it), so opposite faces are not mirrored. */
 	for (int i = 0; has_surface && i < tot; i++) {
 		const HeaderEntry *e = &entries[i];
-		if (e->kind == HDR_IMAGE && e->mesh == MESHMAP_NONE) {
+		if (e->kind == HDR_IMAGE && e->mesh == MESHMAP_NONE && e->layers == 0) {
 			BLI_dynstr_appendf(ds,
 			                   "vec4 triplanar_%s(float scale) {\n"
 			                   "\tvec3 n = script_surf_nor; vec3 w = abs(n); w /= max(w.x + w.y + w.z, 1e-8);\n"
@@ -911,7 +953,8 @@ static char *script_translate_header(const bNode *node, const char *src, HeaderI
 	/* Size in texels of the first image the node reads (image param or Image Texture on an input);
 	 * 1024 when it reads none. */
 	if (info->totbound > 0) {
-		BLI_dynstr_append(ds, "vec2 res() { return vec2(textureSize(SCRIPT_IMG0, 0)); }\n#line 1\n");
+		BLI_dynstr_append(ds, info->image_array[0] ? "vec2 res() { return vec2(textureSize(SCRIPT_IMG0, 0).xy); }\n#line 1\n" :
+		                      "vec2 res() { return vec2(textureSize(SCRIPT_IMG0, 0)); }\n#line 1\n");
 	}
 	else {
 		BLI_dynstr_append(ds, "vec2 res() { return vec2(1024.0); }\n#line 1\n");
@@ -1239,7 +1282,8 @@ static const char *script_socket_glsl(int socktype)
 /* SCRIPT_ENTRY(inputs..., [time,] outputs...) calls SCRIPT_MAIN with the parameters in the user
  * order and converts int/vec2 from and to the socket types. The uniforms of the script are globals
  * here, filled from their sockets before the call. */
-static char *script_wrapper(const ScriptParam *params, int tot, bool use_time, int totimage, bool surface)
+static char *script_wrapper(const ScriptParam *params, int tot, bool use_time, int totimage, bool surface,
+                            const HeaderInfo *info)
 {
 	DynStr *ds = BLI_dynstr_new();
 	bool first = true;
@@ -1260,7 +1304,8 @@ static char *script_wrapper(const ScriptParam *params, int tot, bool use_time, i
 		}
 		/* Same order as GPU_link_script; the code reads them as SCRIPT_IMG<i>. */
 		for (int i = 0; pass == 0 && i < totimage; i++) {
-			BLI_dynstr_appendf(ds, "%ssampler2D scr_img%d", first ? "" : ", ", i);
+				BLI_dynstr_appendf(ds, "%s%s scr_img%d", first ? "" : ", ",
+				                   (info && info->image_array[i]) ? "sampler2DArray" : "sampler2D", i);
 			first = false;
 		}
 		/* Same order as the extras of GPU_link_script. */
@@ -1420,7 +1465,11 @@ static int node_shader_gpu_glsl_script(GPUMaterial *mat, bNode *node, bNodeExecD
 		const int totimage = header ? info.totbound : 0;
 		GPUNodeLink *images[HEADER_MAX_BOUND];
 		for (int i = 0; i < totimage; i++) {
-			images[i] = GPU_image(info.image_ids[i], NULL, info.image_data[i]);
+			images[i] = info.image_array[i] ? GPU_image_array(info.image_ids[i], NULL, info.image_layers[i]) :
+			                                  GPU_image(info.image_ids[i], NULL, info.image_data[i]);
+			if (!images[i]) {
+				images[i] = GPU_image(info.image_ids[i], NULL, false);
+			}
 		}
 		/* @surface: the position back to object space; the wrapper scales it and turns the view
 		 * normal with the loc-to-view matrix. */
@@ -1434,7 +1483,7 @@ static int node_shader_gpu_glsl_script(GPUMaterial *mat, bNode *node, bNodeExecD
 			extras[1] = GPU_material_builtin(mat, GPU_VIEW_NORMAL);
 			extras[2] = GPU_material_builtin(mat, GPU_LOC_TO_VIEW_MATRIX);
 		}
-		char *wrapper = script_wrapper(params, tot, use_time, totimage, surface);
+		char *wrapper = script_wrapper(params, tot, use_time, totimage, surface, header ? &info : NULL);
 		ok = GPU_link_script(mat, code, wrapper, in, out, uniform_names, use_time, node->name, images, totimage,
 		                     extras, extra_types, surface ? 3 : 0);
 		MEM_freeN(wrapper);

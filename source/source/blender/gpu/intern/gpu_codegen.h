@@ -57,6 +57,7 @@ typedef enum {
 	GPU_NODE_LINK_IMAGE_BLENDER = 1,
 	GPU_NODE_LINK_IMAGE_PREVIEW = 2,
 	GPU_NODE_LINK_IMAGE_CUBE_MAP = 3,
+	GPU_NODE_LINK_IMAGE_ARRAY = 4,
 } GPUNodeLinkImage;
 
 struct GPUNode {
@@ -97,6 +98,7 @@ struct GPUNodeLink {
 
 	struct GPUTexture *dynamictex;
 	struct GPUTexture **dynamictexptr;
+	struct GPUTexture *ownedtex; /* texture array created for the link, freed with the input */
 
 	GPUBuiltin builtin;
 	GPUOpenGLBuiltin oglbuiltin;

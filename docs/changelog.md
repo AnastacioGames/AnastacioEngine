@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Texture Array no GLSL Script (9a, etapa 2)
+
+`// @param nome: image_array(N)` no cabeçalho de um nó GLSL: uma Image com N tiles empilhados na vertical (camada 0 = tile de baixo) vira `sampler2DArray`, lida por `img_<nome>(uv, camada)`. Sem suporte a arrays (ou imagem que não divide) cai em um sampler 2D com a mesma tira (bordas dos tiles podem vazar um pouco com filtro). Novo tipo `GPU_TEX2DARRAY`, `GPU_image_array()` e `GPU_texture_array_from_image()`; sem mudança de DNA. `triplanar_<nome>` não existe para arrays. A cor é lida crua, como `img_<nome>`. Caso `jogo_texture_array.py` (4 faixas lidas das 4 camadas, conferidas no print). Falta a medição com 8+ materiais de chão para decidir o 9b.
+
 ## 2026-12-02 — Texture Array: base na camada de GPU (9a, etapa 1)
 
 `GPU_texture_create_2D_array` (RGBA8, mipmap opcional, repeat), `GPU_texture_array_support()` (GL 3.0, EXT_texture_array ou WebGL2) e `GPU_max_texture_array_layers()`. Retorna NULL sem suporte, para o fallback de samplers 2D separados. Compila, mas ainda não tem consumidor (nó/material/shader) nem medição: o GLSL 1.20 do gerador não tem `sampler2DArray`.

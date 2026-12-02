@@ -2983,3 +2983,27 @@ int GPU_object_material_bind(int nr, void *attribs)
 	GPU_profile_bind_seconds += PIL_check_seconds_timer() - t0;
 	return result;
 }
+
+/* One Image holding `layers` square-or-not tiles stacked vertically (height divisible by layers)
+ * becomes a 2D texture array; the rows of the image are already the layers one after the other
+ * (layer 0 = bottom tile, as Blender stores images). Returns NULL when arrays are unsupported or
+ * the image does not divide, so the caller falls back to separate 2D samplers. The caller owns it. */
+GPUTexture *GPU_texture_array_from_image(Image *ima, ImageUser *iuser, int layers, bool mipmap)
+{
+	GPUTexture *tex = NULL;
+	if (!ima || layers < 1 || !GPU_texture_array_support()) {
+		return NULL;
+	}
+	ImBuf *ibuf = BKE_image_acquire_ibuf(ima, iuser, NULL);
+	if (ibuf && ibuf->x > 0 && ibuf->y >= layers && (ibuf->y % layers) == 0) {
+		if (!ibuf->rect && ibuf->rect_float) {
+			IMB_rect_from_float(ibuf);
+		}
+		if (ibuf->rect) {
+			tex = GPU_texture_create_2D_array(ibuf->x, ibuf->y / layers, layers,
+			                                  (const unsigned char *)ibuf->rect, mipmap);
+		}
+	}
+	BKE_image_release_ibuf(ima, ibuf, NULL);
+	return tex;
+}
