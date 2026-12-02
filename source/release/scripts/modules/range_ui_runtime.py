@@ -152,8 +152,11 @@ def _saved_microphone():
         except Exception:
             folder = ""
     if not folder:
-        base = os.environ.get("APPDATA") or os.path.expanduser("~/.config")
-        folder = os.path.join(base, "AnastacioEngine", "Blender", "2.79", "config")
+        if os.environ.get("APPDATA"):
+            folder = os.path.join(os.environ["APPDATA"], "AnastacioEngine", "Blender", "2.79", "config")
+        else:
+            base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+            folder = os.path.join(base, "anastacio-engine", "2.79", "config")
     try:
         with open(os.path.join(folder, "anastacio_microphone.txt"), encoding="utf-8") as f:
             return f.read()

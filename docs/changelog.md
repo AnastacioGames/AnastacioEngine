@@ -17,7 +17,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   incompleta é removida para tentar de novo). A antiga não é alterada. `BLENDER_USER_CONFIG` continua tendo prioridade.
 - `range_ui_runtime._saved_microphone` usa `bpy.utils.user_resource('CONFIG')` em vez do caminho fixo.
 - Testado sem janela (`-b`): pasta criada com os 13 itens, `Read prefs` aponta para a nova, antiga intacta. Sem teste com janela.
-  `getSystemDir` (ProgramData) e Linux (`~/.config/range/`) não mudaram.
+  `getSystemDir` (ProgramData) não mudou.
+- Linux (mesmo dia): `GHOST_SystemPathsUnix.cpp` usa `$XDG_CONFIG_HOME` ou `~/.config` + `anastacio-engine/<versão>` e copia
+  `range/<versão>` uma vez (cópia em `<nova>.migrando` + `rename`, links simbólicos ignorados, antiga intacta). Testado no WSL
+  (g++ 15, `-fsyntax-only` no arquivo real + harness com as mesmas funções: copia, não sobrescreve, instalação nova não cria
+  pasta). Sem teste do editor Linux completo.
 
 ## 2026-12-01 — Depth Pre-Pass opt-in (Scene > LoD > Depth Pre-Pass)
 

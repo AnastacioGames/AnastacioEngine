@@ -87,7 +87,7 @@ antes de começar:
   `AnastacioEngine.exe` e `AnastacioRuntime.exe`. Linux, Web/Android e identificadores de
   compatibilidade mantêm os nomes anteriores; projetos antigos aceitam os dois nomes do player Windows.
   Pasta de config (Windows, aprovado 2026-12-02): `%APPDATA%\AnastacioEngine\Blender.79`, separada da Range original
-  (`%APPDATA%\RangeEngine`); na 1ª abertura a antiga é copiada uma vez (`GHOST_SystemPathsWin32.cpp`). Linux ainda usa `~/.config/range/`.
+  (`%APPDATA%\RangeEngine`); na 1ª abertura a antiga é copiada uma vez (`GHOST_SystemPathsWin32.cpp`). Linux (2026-12-02): `~/.config/anastacio-engine/<versão>`, copiando `~/.config/range/<versão>` uma vez (`GHOST_SystemPathsUnix.cpp`).
   Não renomeie esses sem plano de migração aprovado. Links da comunidade Range Engine (site, Discord) são
   créditos ao projeto original e ficam.
 - `docs/roadmap.md` — somente trabalho aberto e validações pendentes.
