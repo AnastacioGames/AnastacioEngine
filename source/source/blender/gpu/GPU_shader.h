@@ -94,6 +94,15 @@ GPUShader *GPU_shader_create(
         const char *libcode,
         const char *defines,
         int input, int output, int number);
+/* Tessellation prototype (NULL if !GPU_tessellation_supported(), always NULL on Web). */
+GPUShader *GPU_shader_create_tess(
+        const char *vertexcode,
+        const char *tesc,
+        const char *tese,
+        const char *fragcode,
+        const char *libcode,
+        const char *defines);
+void GPU_tess_proto_draw(const float mvp[16], const float origin[3], float size, float time, float level);
 GPUShader *GPU_shader_create_ex(
         const char *vertexcode,
         const char *fragcode,

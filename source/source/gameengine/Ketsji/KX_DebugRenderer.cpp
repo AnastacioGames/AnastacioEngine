@@ -29,6 +29,7 @@
 #include "KX_RenderPipeline.h"
 #include "KX_Camera.h"
 #include "KX_Scene.h"
+#include "GPU_shader.h"
 #include "RAS_Rasterizer.h"
 
 #include "PHY_IPhysicsEnvironment.h"
@@ -41,6 +42,31 @@ KX_DebugRenderer::KX_DebugRenderer(KX_KetsjiEngine *engine)
 
 void KX_DebugRenderer::DrawDebugCameraFrustum(KX_Scene *scene, const KX_CameraRenderData& cameraFrameData)
 {
+	/* Tessellation prototype: objects with the game property "range_tess_proto" draw a sine-displaced tessellated plane
+	 * (GPU_tess_proto_draw). Value = patch level (<= 0 means 8). Does nothing if tessellation is unsupported. */
+	if (cameraFrameData.m_renderCamera) {
+		for (KX_GameObject *obj : scene->GetObjectList()) {
+			EXP_Value *prop = obj->GetProperty("range_tess_proto");
+			if (!prop) {
+				continue;
+			}
+			float level = (float)prop->GetNumber();
+			if (level <= 0.0f) {
+				continue; /* 0 = off */
+			}
+			if (level <= 1.0f) {
+				level = 8.0f; /* 1 = default level */
+			}
+			KX_Camera *cam = cameraFrameData.m_renderCamera;
+			const mt::mat4 viewproj = cam->GetProjectionMatrix(cameraFrameData.m_eye) * cam->GetModelviewMatrix(cameraFrameData.m_eye);
+			float mvp[16];
+			viewproj.Pack(mvp);
+			const mt::vec3 pos = obj->NodeGetWorldPosition();
+			const float origin[3] = {pos.x, pos.y, pos.z};
+			GPU_tess_proto_draw(mvp, origin, 4.0f, (float)m_engine->GetClockTime(), level);
+		}
+	}
+
 	RAS_DebugDraw& debugDraw = scene->GetDebugDraw();
 	for (KX_Camera *cam : scene->GetCameraList()) {
 		if (cam != cameraFrameData.m_renderCamera && (m_engine->GetShowCameraFrustum() == KX_DebugOption::FORCE || cam->GetShowCameraFrustum())) {

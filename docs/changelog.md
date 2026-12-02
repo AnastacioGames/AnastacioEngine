@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Tessellation: shaders TCS/TES do protótipo (etapas 2-3)
+
+- Novos `gpu_shader_tess_proto.{vert,tesc,tese,frag}.glsl` (GLSL 400; TCS com `tess_level`, TES com interpolação + deslocamento senoidal `tess_amp` + `tess_mvp`). Ainda não registrados no CMake do gpu; não entram no Web.
+- NO-GO para produção: só protótipo.
+
 ## 2026-12-02 — Tessellation: detecção (protótipo, etapa 1)
 
 - `GPU_tessellation_supported()` (GL 4.0 / `ARB_tessellation_shader`; falso no Web) e `getRenderStats()['tessellationSupported']`. Caso `jogo_tessellation_suporte` (RX 6800M: 1).

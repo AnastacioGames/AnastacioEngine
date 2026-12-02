@@ -81,6 +81,8 @@ EM_JS(void, gpu_shader_web_diagnostic,
 extern char datatoc_gpu_shader_2d_box_vert_glsl[];
 extern char datatoc_gpu_shader_black_frag_glsl[];
 extern char datatoc_gpu_shader_black_vert_glsl[];
+extern char datatoc_gpu_shader_tess_proto_tesc_glsl[];
+extern char datatoc_gpu_shader_tess_proto_tese_glsl[];
 extern char datatoc_gpu_shader_fire_frag_glsl[];
 extern char datatoc_gpu_shader_flat_color_frag_glsl[];
 extern char datatoc_gpu_shader_flat_color_vert_glsl[];
@@ -1196,6 +1198,155 @@ void GPU_shader_unbind(void)
 int GPU_shader_program(GPUShader *shader)
 {
 	return shader->program;
+}
+
+#ifndef __EMSCRIPTEN__
+static GLuint gpu_tess_compile_stage(GLenum type, const char *version, const char *defines, const char *code)
+{
+	GLchar log[5000];
+	GLsizei length = 0;
+	GLint status = 0;
+	GLuint stage = glCreateShader(type);
+	if (!stage) {
+		return 0;
+	}
+	const char *src[3] = {version, defines ? defines : "", code};
+	glShaderSource(stage, 3, src, NULL);
+	glCompileShader(stage);
+	glGetShaderiv(stage, GL_COMPILE_STATUS, &status);
+	if (!status) {
+		glGetShaderInfoLog(stage, sizeof(log), &length, log);
+		shader_print_errors("compile", log, src, 3);
+		glDeleteShader(stage);
+		return 0;
+	}
+	return stage;
+}
+#endif
+
+/* Prototype: vertex + tess control + tess evaluation + fragment (+ optional lib code prepended to
+ * vertex/tese/fragment). Sources are self-contained GLSL without the "#version" line (4.00 is added here).
+ * Returns NULL when tessellation is unsupported (always on Web). */
+GPUShader *GPU_shader_create_tess(const char *vertexcode,
+                                  const char *tesc,
+                                  const char *tese,
+                                  const char *fragcode,
+                                  const char *libcode,
+                                  const char *defines)
+{
+#ifdef __EMSCRIPTEN__
+	UNUSED_VARS(vertexcode, tesc, tese, fragcode, libcode, defines);
+	return NULL;
+#else
+	if (!GPU_tessellation_supported() || !vertexcode || !tesc || !tese || !fragcode) {
+		return NULL;
+	}
+#ifdef WITH_GL_PROFILE_CORE
+	const char *version = "#version 400 core\n";
+#else
+	const char *version = "#version 400 compatibility\n";
+#endif
+	GLint status = 0;
+	GLchar log[5000];
+	GLsizei length = 0;
+	char *vs = NULL, *es = NULL, *fs = NULL;
+	if (libcode) {
+		vs = BLI_strdupcat(libcode, vertexcode);
+		es = BLI_strdupcat(libcode, tese);
+		fs = BLI_strdupcat(libcode, fragcode);
+	}
+	GLuint stages[4];
+	stages[0] = gpu_tess_compile_stage(GL_VERTEX_SHADER, version, defines, vs ? vs : vertexcode);
+	stages[1] = gpu_tess_compile_stage(GL_TESS_CONTROL_SHADER, version, defines, tesc);
+	stages[2] = gpu_tess_compile_stage(GL_TESS_EVALUATION_SHADER, version, defines, es ? es : tese);
+	stages[3] = gpu_tess_compile_stage(GL_FRAGMENT_SHADER, version, defines, fs ? fs : fragcode);
+	MEM_SAFE_FREE(vs);
+	MEM_SAFE_FREE(es);
+	MEM_SAFE_FREE(fs);
+
+	GPUShader *shader = MEM_callocN(sizeof(GPUShader), "GPUShader");
+	shader->program = glCreateProgram();
+	if (!shader->program || !stages[0] || !stages[1] || !stages[2] || !stages[3]) {
+		for (int i = 0; i < 4; i++) {
+			if (stages[i]) glDeleteShader(stages[i]);
+		}
+		GPU_shader_free(shader);
+		return NULL;
+	}
+	for (int i = 0; i < 4; i++) {
+		glAttachShader(shader->program, stages[i]);
+	}
+	glBindAttribLocation(shader->program, 0, "pos");
+	glLinkProgram(shader->program);
+	glGetProgramiv(shader->program, GL_LINK_STATUS, &status);
+	/* Stages are owned by the program from here on. */
+	for (int i = 0; i < 4; i++) {
+		glDetachShader(shader->program, stages[i]);
+		glDeleteShader(stages[i]);
+	}
+	if (!status) {
+		glGetProgramInfoLog(shader->program, sizeof(log), &length, log);
+		const char *code[1] = {""};
+		shader_print_errors("linking", log, code, 1);
+		GPU_shader_free(shader);
+		return NULL;
+	}
+	return shader;
+#endif
+}
+
+/* Prototype draw: a size x size plane (2 triangle patches, patch vertices = 3) centered on origin, drawn with the
+ * tess shaders gpu_shader_tess_proto.{tesc,tese}.glsl. The TES displaces with a sine of time. Uniforms set here:
+ * mat4 mvp (column-major), vec3 origin, float size, float time, float level. Vertex attribute: vec3 pos (location 0).
+ * No-op if tessellation is unsupported or the shaders fail. Call with a bound framebuffer and depth state set. */
+void GPU_tess_proto_draw(const float mvp[16], const float origin[3], float size, float time, float level)
+{
+#ifndef __EMSCRIPTEN__
+	static GPUShader *shader = NULL;
+	static bool failed = false;
+	static GLuint vao = 0, vbo = 0;
+	if (failed || !GPU_tessellation_supported()) {
+		return;
+	}
+	if (!shader) {
+		shader = GPU_shader_create_tess(
+		        "in vec3 pos;\nvoid main() { gl_Position = vec4(pos, 1.0); }\n",
+		        datatoc_gpu_shader_tess_proto_tesc_glsl,
+		        datatoc_gpu_shader_tess_proto_tese_glsl,
+		        "in float fs_height;\nout vec4 fragColor;\nvoid main() { float t = clamp(0.5 + 2.0 * fs_height, 0.0, 1.0); fragColor = vec4(mix(vec3(0.1, 0.2, 0.9), vec3(1.0, 0.8, 0.2), t), 1.0); }\n",
+		        NULL, NULL);
+		if (!shader) {
+			failed = true;
+			return;
+		}
+		static const float quad[6][3] = {
+			{-0.5f, -0.5f, 0.0f}, {0.5f, -0.5f, 0.0f}, {0.5f, 0.5f, 0.0f},
+			{-0.5f, -0.5f, 0.0f}, {0.5f, 0.5f, 0.0f}, {-0.5f, 0.5f, 0.0f},
+		};
+		glGenVertexArrays(1, &vao);
+		glGenBuffers(1, &vbo);
+		glBindVertexArray(vao);
+		glBindBuffer(GL_ARRAY_BUFFER, vbo);
+		glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+		glEnableVertexAttribArray(0);
+		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, NULL);
+		glBindVertexArray(0);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+	}
+	glUseProgram(shader->program);
+	glUniformMatrix4fv(glGetUniformLocation(shader->program, "mvp"), 1, GL_FALSE, mvp);
+	glUniform3fv(glGetUniformLocation(shader->program, "origin"), 1, origin);
+	glUniform1f(glGetUniformLocation(shader->program, "size"), size);
+	glUniform1f(glGetUniformLocation(shader->program, "time"), time);
+	glUniform1f(glGetUniformLocation(shader->program, "level"), level);
+	glPatchParameteri(GL_PATCH_VERTICES, 3);
+	glBindVertexArray(vao);
+	glDrawArrays(GL_PATCHES, 0, 6);
+	glBindVertexArray(0);
+	glUseProgram(0);
+#else
+	UNUSED_VARS(mvp, origin, size, time, level);
+#endif
 }
 
 void GPU_shader_free(GPUShader *shader)
