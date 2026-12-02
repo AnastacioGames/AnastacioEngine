@@ -38,11 +38,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 `GPU_texture_create_2D_array` (RGBA8, mipmap opcional, repeat), `GPU_texture_array_support()` (GL 3.0, EXT_texture_array ou WebGL2) e `GPU_max_texture_array_layers()`. Retorna NULL sem suporte, para o fallback de samplers 2D separados. Compila, mas ainda não tem consumidor (nó/material/shader) nem medição: o GLSL 1.20 do gerador não tem `sampler2DArray`.
 
-## 2026-12-02 — Grass: correção de visibilidade e LOD experimental
+## 2026-12-02 — Grass: correção de visibilidade e LOD por célula
 
 - Correção: as células saíam com `hide_render`, que no jogo as deixa invisíveis; a grama nunca era desenhada e o teste passava só com o chão. Agora o teste esconde o chão e exige células desenhadas.
 - "Fade Distance" só zera o vento da grama além da distância (não a tira do desenho).
-- `lod_distance` (experimental, padrão 0): níveis de LOD nativos por célula (1 de 3 lâminas, depois invisível). Numa cena simples o LOD nativo troca a malha, mas nas células de grama a troca em jogo não foi confirmada (causa não encontrada); não usar ainda.
+- `lod_distance` (padrão 0 = sem LOD): níveis de LOD nativos por célula (malha cheia, 1 de 3 lâminas, invisível além de Fade Distance). A histerese por nível é 0 de propósito: ela é % da distância do nível e empurrava a troca de 102 m para 112 m (achado com revisão do Codex). Caso `jogo_grass_lod.py`: 16 draws sem LOD, 12 com.
 
 ## 2026-12-02 — Grass estático (object.grass_build)
 

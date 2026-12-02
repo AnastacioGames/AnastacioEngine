@@ -76,7 +76,7 @@ def _add_lod(scene, ob, mesh, distance):
         level.object = lod
         level.use_mesh = True
     level.use_object_hysteresis = True
-    level.object_hysteresis_percentage = 10
+    level.object_hysteresis_percentage = 0  # a histerese é % da distância do nível: 10% empurrava a troca de 102 m para 112 m
     level.distance = distance
 
 
@@ -163,8 +163,7 @@ class OBJECT_OT_grass_build(bpy.types.Operator):
                              default=40.0, min=1.0, max=1000.0)
     lod_distance = FloatProperty(name="LOD Distance",
                                  description="Até aqui a célula tem todas as lâminas; depois, 1 de cada 3; "
-                                             "além de Fade Distance a célula sai do desenho. 0 = sem LOD. "
-                                             "EXPERIMENTAL: a troca em jogo ainda não foi confirmada",
+                                             "além de Fade Distance a célula sai do desenho. 0 = sem LOD. ",
                                  default=0.0, min=0.0, max=1000.0)
     seed = IntProperty(name="Seed", default=1, min=0)
     max_blades = IntProperty(name="Max Blades", description="Limite de segurança de lâminas",
