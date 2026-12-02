@@ -47,6 +47,7 @@ _modules = [
     "anastacio_hlod",
     "anastacio_collision_proxy",
     "anastacio_explosive",
+    "anastacio_grass",
     "anastacio_lightmap",
     "anastacio_ssgi",
     "anastacio_text_atlas",

@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Grass estático (object.grass_build)
+
+Operador de editor que espalha grama sobre a malha ativa em células (padrão 16 m), uma malha fundida por célula, com o material de foliage em modo grama e "Stop Beyond Distance". Sem instancing (GL 2.1/WebGL2). Limitações: usa a malha base (sem modificadores) e triangula faces côncavas em leque. Caso: `jogo_grass.py`.
+
 ## 2026-12-02 — Draw calls por passe
 - GPU por passe: `KX_Scene::RenderBuckets` marca estágios `pass.main/shadow/renderer/collision/other` no profiler (`RANGE_PROFILE`), só com o profiler ligado. Compila e não regride `jogo_draw_passes`; a leitura no log ainda não foi confirmada (o jogo do controle não gravou o arquivo).
 
