@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Interior Mapping como nó GLSL (preset)
+
+- `presets/glsl_nodes/interior_mapping.glsl` (categoria Images, `@surface`): janelas de fachada mostram quartos por raio, sem
+  geometria nem UV. Grade de quartos nos eixos do objeto (`room_w`, `room_h`, `room_depth`, deslocamento), eixo da normal dominante
+  = profundidade, Z (ou Y) = para cima; atlas 2x2 (fundo, parede lateral, piso, teto); por quarto sorteia espelhar e apagar
+  (`variation`, `dark_rooms`). Não precisou de tangente nem de mudança no motor (era o risco do plano).
+- Teste: `casos/jogo_interior_mapping.py` (plano de fachada, atlas com 4 cores, jogo em segundo plano, 2 câmeras): as 4 faces aparecem
+  e a imagem lê como cubo de quarto. Limites: fachada plana alinhada aos eixos do objeto; sem mistura com mascara de vidro pronta.
+
 ## 2026-12-02 — Color Grading: 3 presets na faixa de efeitos do compositor
 
 - `node_effects.py`: Grade Warm, Grade Cool e Grade Desaturated (aba Color). Cada um monta Color Balance (Lift/Gamma/Gain) +
