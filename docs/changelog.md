@@ -38,6 +38,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 `GPU_texture_create_2D_array` (RGBA8, mipmap opcional, repeat), `GPU_texture_array_support()` (GL 3.0, EXT_texture_array ou WebGL2) e `GPU_max_texture_array_layers()`. Retorna NULL sem suporte, para o fallback de samplers 2D separados. Compila, mas ainda não tem consumidor (nó/material/shader) nem medição: o GLSL 1.20 do gerador não tem `sampler2DArray`.
 
+## 2026-12-02 — Grass: correção de visibilidade e LOD experimental
+
+- Correção: as células saíam com `hide_render`, que no jogo as deixa invisíveis; a grama nunca era desenhada e o teste passava só com o chão. Agora o teste esconde o chão e exige células desenhadas.
+- "Fade Distance" só zera o vento da grama além da distância (não a tira do desenho).
+- `lod_distance` (experimental, padrão 0): níveis de LOD nativos por célula (1 de 3 lâminas, depois invisível). Numa cena simples o LOD nativo troca a malha, mas nas células de grama a troca em jogo não foi confirmada (causa não encontrada); não usar ainda.
+
 ## 2026-12-02 — Grass estático (object.grass_build)
 
 Operador de editor que espalha grama sobre a malha ativa em células (padrão 16 m), uma malha fundida por célula, com o material de foliage em modo grama e "Stop Beyond Distance". Sem instancing (GL 2.1/WebGL2). Limitações: usa a malha base (sem modificadores) e triangula faces côncavas em leque. Caso: `jogo_grass.py`.

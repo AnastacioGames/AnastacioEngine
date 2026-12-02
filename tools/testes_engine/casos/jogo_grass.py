@@ -20,9 +20,15 @@ bpy.ops.object.camera_add(location=(0, -12, 6), rotation=(1.2, 0, 0))
 bpy.context.scene.camera = bpy.context.object
 '''
 
+ESCONDE = '''
+for o in logic.getCurrentScene().objects:
+    if o.name == 'Plane':
+        o.visible = False
+'''
+
 LER = '''
 s = logic.getRenderStats()
-cel = [o for o in logic.getCurrentScene().objects if o.name.startswith('Grass_')]
+cel = [o for o in logic.getCurrentScene().objects if o.name.startswith('Grass_') and '_LOD' not in o.name]
 resultado = {'celulas': len(cel), 'drawCalls': s['drawCalls'], 'main': s['drawCallsMain']}
 '''
 
@@ -30,10 +36,14 @@ resultado = {'celulas': len(cel), 'drawCalls': s['drawCalls'], 'main': s['drawCa
 def testar(t):
     j = t.jogo(t.gerar(CENA, nome='grass'))
     j.esperar(frames=15)
+    j.py(codigo=ESCONDE)
+    j.esperar(frames=5)
     r = j.py(codigo=LER)
     j.fechar()
     t.nota('grass %s' % (r,))
     # plano 40x40 m de -20 a 20 com c√©lulas de 16 m => √≠ndices -2..1 = 4x4 = 16 c√©lulas
     assert r['celulas'] == 16, r
     # o Auto Static Batch agrupa as c√©lulas; no m√°ximo uma chamada por c√©lula + ch√£o
-    assert 0 < r['main'] <= r['celulas'] + 2, r
+    # com o ch„o escondido sobram sÛ as cÈlulas: precisam estar sendo desenhadas (antes, hide_render
+    # deixava a grama invisÌvel e o teste passava com sÛ o ch„o)
+    assert 1 <= r['main'] <= r['celulas'], r

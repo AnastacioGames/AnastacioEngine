@@ -1,7 +1,8 @@
 """Grass: espalha lâminas de grama sobre uma malha em células estáticas (uma malha por célula).
 
 Cada célula vira um objeto com todas as lâminas fundidas (1 draw call), com o material de
-foliage em modo grama (vento) e "Stop Beyond Distance" (a grama some longe). Células ficam
+foliage em modo grama (vento); além de "Fade Distance" o vento para (a grama continua desenhada;
+quem tira a grama distante do desenho é o LOD, veja lod_distance). Células ficam
 sob um Empty "Grass" e o motor só desenha as que estão no frustum. Não usa instancing,
 então roda em GL 2.1 e WebGL2. A grama não projeta sombra.
 """
@@ -39,8 +40,53 @@ def _blade(rnd, x, y, z, height, width):
     return verts, faces
 
 
-def build_grass(context, ground, density, cell, height, width, distance, seed, max_blades):
-    """Cria as células de grama sobre `ground`. Devolve (empty, número de células, lâminas)."""
+LOD_LAYER = 19  # camada escondida dos objetos de LOD (a mesma do LOD automático)
+
+
+def _cell_mesh(name, pts, cx, cy, rnd, height, width, mat):
+    verts, faces = [], []
+    for pt in pts:
+        vs, fs = _blade(rnd, pt.x - cx, pt.y - cy, pt.z, height, width)
+        base = len(verts)
+        verts += vs
+        faces += [tuple(base + i for i in f) for f in fs]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    mesh.materials.append(mat)
+    return mesh
+
+
+def _add_lod(scene, ob, mesh, distance):
+    """Nível de LOD nativo da engine acima de `distance`: troca a malha da célula, ou, com
+    `mesh` None, deixa a célula invisível (a engine só atualiza o LOD de objetos que ainda passam
+    no culling, então uma malha vazia nunca voltaria; o nível invisível mantém os limites)."""
+    scene.objects.active = ob
+    bpy.ops.object.lod_add()
+    level = ob.lod_levels[len(ob.lod_levels) - 1]
+    if mesh is None:
+        level.use_invisible_mesh = True
+    else:
+        lod = bpy.data.objects.new(mesh.name, mesh)
+        scene.objects.link(lod)
+        lod.layers = [k == LOD_LAYER for k in range(20)]
+        lod.location = ob.location
+        lod.hide_render = True
+        lod.game.physics_type = 'NO_COLLISION'
+        level.object = lod
+        level.use_mesh = True
+    level.use_object_hysteresis = True
+    level.object_hysteresis_percentage = 10
+    level.distance = distance
+
+
+def build_grass(context, ground, density, cell, height, width, distance, seed, max_blades,
+                lod_distance=0.0):
+    """Cria as células de grama sobre `ground`. Devolve (empty, número de células, lâminas).
+
+    `lod_distance` > 0 liga o LOD por célula: até essa distância a célula tem todas as lâminas;
+    entre ela e `distance` ficam 1 de cada 3 (mais largas); depois disso a célula fica invisível
+    (a célula some do desenho, o "streaming" da grama distante)."""
     scene = context.scene
     me = ground.data
     mw = ground.matrix_world
@@ -85,23 +131,18 @@ def build_grass(context, ground, density, cell, height, width, distance, seed, m
 
     ncells = 0
     for (ix, iy), pts in sorted(cells.items()):
-        verts, faces = [], []
         cx, cy = (ix + 0.5) * cell, (iy + 0.5) * cell
-        for pt in pts:
-            vs, fs = _blade(rnd, pt.x - cx, pt.y - cy, pt.z, height, width)
-            base = len(verts)
-            verts += vs
-            faces += [tuple(base + i for i in f) for f in fs]
-        mesh = bpy.data.meshes.new("Grass_%d_%d" % (ix, iy))
-        mesh.from_pydata(verts, [], faces)
-        mesh.update()
-        mesh.materials.append(mat)
+        mesh = _cell_mesh("Grass_%d_%d" % (ix, iy), pts, cx, cy, rnd, height, width, mat)
         ob = bpy.data.objects.new("Grass_%d_%d" % (ix, iy), mesh)
         ob.location = (cx, cy, 0.0)
         ob.parent = root
-        ob.hide_render = True  # sem sombra/render offline pesado; o jogo desenha normalmente
         ob.game.physics_type = 'NO_COLLISION'
         scene.objects.link(ob)
+        if lod_distance > 0.0:
+            _add_lod(scene, ob, _cell_mesh("Grass_%d_%d_LOD1" % (ix, iy), pts[::3], cx, cy,
+                                           random.Random(seed + ix * 131 + iy), height, width * 1.7, mat),
+                     lod_distance)
+            _add_lod(scene, ob, None, distance if distance > lod_distance else lod_distance * 1.5)
         ncells += 1
     return root, ncells, total
 
@@ -118,8 +159,13 @@ class OBJECT_OT_grass_build(bpy.types.Operator):
                               default=16.0, min=2.0, max=200.0)
     height = FloatProperty(name="Height", default=0.5, min=0.02, max=5.0)
     width = FloatProperty(name="Width", default=0.12, min=0.01, max=2.0)
-    distance = FloatProperty(name="Fade Distance", description="A grama some além desta distância da câmera",
+    distance = FloatProperty(name="Fade Distance", description="Além desta distância da câmera o vento da grama para; com LOD Distance a célula também sai do desenho",
                              default=40.0, min=1.0, max=1000.0)
+    lod_distance = FloatProperty(name="LOD Distance",
+                                 description="Até aqui a célula tem todas as lâminas; depois, 1 de cada 3; "
+                                             "além de Fade Distance a célula sai do desenho. 0 = sem LOD. "
+                                             "EXPERIMENTAL: a troca em jogo ainda não foi confirmada",
+                                 default=0.0, min=0.0, max=1000.0)
     seed = IntProperty(name="Seed", default=1, min=0)
     max_blades = IntProperty(name="Max Blades", description="Limite de segurança de lâminas",
                              default=200000, min=100, max=5000000)
@@ -132,7 +178,7 @@ class OBJECT_OT_grass_build(bpy.types.Operator):
     def execute(self, context):
         root, ncells, total = build_grass(context, context.active_object, self.density, self.cell_size,
                                           self.height, self.width, self.distance, self.seed,
-                                          self.max_blades)
+                                          self.max_blades, self.lod_distance)
         if root is None:
             self.report({'WARNING'}, "A malha ativa não tem faces")
             return {'CANCELLED'}
