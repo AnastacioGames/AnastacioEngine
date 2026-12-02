@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Draw Call Debugger
+
+- Caixa "Draw Call Debugger" no HUD (FPS Counter / Profile): janela com slider "Draw up to", o último draw sob o limite e os 5 mais caros na GPU (objeto, material, tipo, triângulos, cena/câmera).
+- Python: `logic.setDrawDebugger(enabled, limit=-1)` e `logic.getDrawCalls()`.
+- Só o passe principal texturizado (sombras, reflexos e render-to-texture intactos). O depth pre-pass fica desligado enquanto o debugger está ligado. Texto conta como um draw; sem tempos no Web ou sem `ARB_timer_query`.
+- Teste: `casos/jogo_draw_debugger.py`.
+
 ## 2026-12-02 — Tessellation: shaders TCS/TES do protótipo (etapas 2-3)
 
 - Novos `gpu_shader_tess_proto.{vert,tesc,tese,frag}.glsl` (GLSL 400; TCS com `tess_level`, TES com interpolação + deslocamento senoidal `tess_amp` + `tess_mvp`). Ainda não registrados no CMake do gpu; não entram no Web.

@@ -59,6 +59,8 @@ extern "C" {
 #include "BLI_task.h"
 
 #include "KX_DebugMode.h"
+#include "KX_ClientObjectInfo.h"
+#include "RAS_DrawDebugger.h"
 #include "KX_KetsjiEngine.h"
 
 #include "BKE_motion_record.h"
@@ -498,8 +500,15 @@ void KX_KetsjiEngine::StartEngine()
 	}
 }
 
+static std::string DrawDebuggerObjectName(void *clientObject)
+{
+	KX_ClientObjectInfo *info = static_cast<KX_ClientObjectInfo *>(clientObject);
+	return (info && info->m_gameobject) ? info->m_gameobject->GetName() : std::string();
+}
+
 void KX_KetsjiEngine::BeginFrame()
 {
+	RAS_DrawDebugger::SetNameResolver(DrawDebuggerObjectName);
 	CM_WorkCountersSwap();
 	CM_WorkAuditFrame(GetClockTime());
 	if (CM_TraceOn(CM_TRACE_WORK)) {
@@ -517,6 +526,7 @@ void KX_KetsjiEngine::BeginFrame()
 	m_logger.StartLog(tc_rasterizer);
 
 	m_rasterizer->BeginFrame(m_logicTime);
+	RAS_DrawDebugger::BeginFrame();
 
 	m_canvas->BeginDraw();
 	UpdateDynamicResolution();
@@ -1319,6 +1329,8 @@ bool KX_KetsjiEngine::IsStaticShadowSettled() const
 
 void KX_KetsjiEngine::StopEngine()
 {
+	/* Static state: the next game (embedded player) starts with it off. */
+	RAS_DrawDebugger::Reset();
 	if (m_networkManager) {
 		// Before the scenes go away: the manager holds pointers to their objects.
 		m_networkManager->Shutdown();

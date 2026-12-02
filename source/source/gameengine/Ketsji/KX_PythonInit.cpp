@@ -133,6 +133,7 @@ extern "C" {
 #include "KX_Globals.h"
 #include "KX_InputSystem.h"
 #include "SCA_LogicManager.h" // Needed for getRenderStats()
+#include "RAS_DrawDebugger.h"
 
 #include "KX_NetworkMessageScene.h" //Needed for sendMessage()
 
@@ -421,6 +422,44 @@ static PyObject *gPyGetRenderStats(PyObject *, PyObject *Py_UNUSED(ignored))
 	}
 
 	return dict;
+}
+
+PyDoc_STRVAR(gPySetDrawDebugger_doc,
+             "setDrawDebugger(enabled, limit=-1)\n"
+             "Draw Call Debugger: records the draw calls of the main camera pass. limit >= 0 draws only\n"
+             "the first `limit` calls. The depth pre-pass is off while it is enabled."
+             );
+static PyObject *gPySetDrawDebugger(PyObject *, PyObject *args, PyObject *kwds)
+{
+	int enabled;
+	int limit = -1;
+	static const char *kwlist[] = {"enabled", "limit", nullptr};
+	if (!PyArg_ParseTupleAndKeywords(args, kwds, "p|i:setDrawDebugger", const_cast<char **>(kwlist), &enabled, &limit)) {
+		return nullptr;
+	}
+	RAS_DrawDebugger::SetEnabled(enabled != 0);
+	RAS_DrawDebugger::SetLimit(limit);
+	Py_RETURN_NONE;
+}
+
+PyDoc_STRVAR(gPyGetDrawCalls_doc,
+             "getDrawCalls()\n"
+             "List of dicts for the main pass draw calls of a recent frame, in draw order: view, material,\n"
+             "object, kind, objects, triangles, skipped, ms (GPU, -1 when not measured). Empty until\n"
+             "setDrawDebugger(True) has run for a few frames."
+             );
+static PyObject *gPyGetDrawCalls(PyObject *, PyObject *Py_UNUSED(ignored))
+{
+	const std::vector<RAS_DrawDebugger::Event>& events = RAS_DrawDebugger::GetEvents();
+	PyObject *list = PyList_New(events.size());
+	for (size_t i = 0; i < events.size(); ++i) {
+		const RAS_DrawDebugger::Event& e = events[i];
+		PyList_SET_ITEM(list, i, Py_BuildValue("{s:s,s:s,s:s,s:s,s:i,s:i,s:N,s:d}",
+		        "view", e.view.c_str(), "material", e.material.c_str(), "object", e.object.c_str(),
+		        "kind", e.kind, "objects", e.objects, "triangles", e.triangles,
+		        "skipped", PyBool_FromLong(e.skipped), "ms", e.ms));
+	}
+	return list;
 }
 
 PyDoc_STRVAR(gPySendMessage_doc,
@@ -1445,6 +1484,8 @@ static struct PyMethodDef game_methods[] = {
 	{"NextFrame", (PyCFunction)gPyNextFrame, METH_NOARGS, (const char *)"Render next frame (if Python has control)"},
 	{"getProfileInfo", (PyCFunction)gPyGetProfileInfo, METH_NOARGS, gPyGetProfileInfo_doc},
 	{"getRenderStats", (PyCFunction)gPyGetRenderStats, METH_NOARGS, gPyGetRenderStats_doc},
+	{"setDrawDebugger", (PyCFunction)gPySetDrawDebugger, METH_VARARGS | METH_KEYWORDS, gPySetDrawDebugger_doc},
+	{"getDrawCalls", (PyCFunction)gPyGetDrawCalls, METH_NOARGS, gPyGetDrawCalls_doc},
 	/* library functions */
 	{"LibLoad", (PyCFunction)gLibLoad, METH_VARARGS | METH_KEYWORDS, (const char *)""},
 	{"setObjectConvert", (PyCFunction)gPySetObjectConvert, METH_VARARGS | METH_KEYWORDS, gPySetObjectConvert_doc},

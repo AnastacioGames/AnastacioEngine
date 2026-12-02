@@ -32,6 +32,7 @@
 #include "KX_RenderProfileSample.h"
 
 #include "RAS_MeshSlot.h"
+#include "RAS_DrawDebugger.h"
 #include "RAS_Deformer.h"
 #include "RAS_MeshUser.h"
 #include "RAS_IMaterial.h"
@@ -157,7 +158,14 @@ void RAS_MeshSlot::RunNode(const RAS_MeshSlotNodeTuple& tuple)
 	}
 
 	if (materialData->m_text) {
-		rasty->IndexPrimitivesText(this);
+		std::string name;
+		if (RAS_DrawDebugger::InMainPass()) {
+			name = materialData->m_material->GetName();
+		}
+		RAS_DrawDebugger::Draw debugDraw("text", 1, 0, &name, m_meshUser->GetClientObject());
+		if (debugDraw.Visible()) {
+			rasty->IndexPrimitivesText(this);
+		}
 	}
 	else {
 		if (displayArrayData->m_applyMatrix) {
@@ -178,7 +186,16 @@ void RAS_MeshSlot::RunNode(const RAS_MeshSlotNodeTuple& tuple)
 		}
 		{
 			RANGE_RENDER_SAMPLE("draw.submit");
-			storage->IndexPrimitives();
+			std::string name;
+			int triangles = 0;
+			if (RAS_DrawDebugger::InMainPass()) {
+				name = materialData->m_material->GetName();
+				triangles = m_displayArrayBucket->GetDisplayArray()->GetPrimitiveIndexCount() / 3;
+			}
+			RAS_DrawDebugger::Draw debugDraw("single", 1, triangles, &name, m_meshUser->GetClientObject());
+			if (debugDraw.Visible()) {
+				storage->IndexPrimitives();
+			}
 		}
 	}
 	{

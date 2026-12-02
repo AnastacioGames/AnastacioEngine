@@ -26,6 +26,7 @@
 #include <cmath>
 
 #include "KX_RenderPipeline.h"
+#include "RAS_DrawDebugger.h"
 #include "KX_KetsjiEngine.h"
 
 #include "EXP_ListValue.h"
@@ -1121,7 +1122,13 @@ void KX_RenderPipeline::RenderCamera(KX_Scene *scene, const KX_CameraRenderData&
 			RAS_BucketManager::BeforeAlphaHook = KX_EarlyCloudsHook;
 			RAS_BucketManager::BeforeAlphaData = &earlyClouds;
 		}
-		scene->RenderBuckets(objects, rasterizer->GetDrawingMode(), rendercam->GetWorldToCamera(), rasterizer, offScreen);
+		{
+			const bool debugDraws = RAS_DrawDebugger::IsEnabled() &&
+			                        rasterizer->GetDrawingMode() == RAS_Rasterizer::RAS_TEXTURED;
+			RAS_DrawDebugger::MainPass debugPass(debugDraws,
+			        debugDraws ? scene->GetName() + "/" + rendercam->GetName() : std::string());
+			scene->RenderBuckets(objects, rasterizer->GetDrawingMode(), rendercam->GetWorldToCamera(), rasterizer, offScreen);
+		}
 		RAS_BucketManager::BeforeAlphaHook = nullptr;
 		RAS_BucketManager::BeforeAlphaData = nullptr;
 	}

@@ -33,6 +33,8 @@
 
 #include "KX_Camera.h"
 #include "KX_DebugMode.h"
+#include "RAS_DrawDebugger.h"
+#include <algorithm>
 #include "KX_EngineProfiler.h"
 #include "BLT_lang.h"
 #include "KX_Globals.h"
@@ -305,6 +307,56 @@ void KX_DebugMode::RenderRecordOverlay()
   ImGui::End();
 }
 
+/* Its own window, opened inside the DebugProperties one. */
+void KX_DebugMode::RenderDrawDebugger()
+{
+	const std::vector<RAS_DrawDebugger::Event>& events = RAS_DrawDebugger::GetEvents();
+	const int total = (int)events.size();
+	/* Beside the HUD (the current window), not on top of it. */
+	const ImVec2 hudPos = ImGui::GetWindowPos();
+	ImGui::SetNextWindowPos(ImVec2(hudPos.x + ImGui::GetWindowWidth() + 8.0f, hudPos.y), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSize(ImVec2(460.0f, 330.0f), ImGuiCond_FirstUseEver);
+	if (ImGui::Begin("Draw Call Debugger", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+		/* Slider at the end = no limit. */
+		int shown = (RAS_DrawDebugger::GetLimit() < 0) ? total : std::min(RAS_DrawDebugger::GetLimit(), total);
+		if (ImGui::SliderInt("Draw up to", &shown, 0, total)) {
+			RAS_DrawDebugger::SetLimit((shown >= total) ? -1 : shown);
+		}
+		auto describe = [&events](int i) {
+			const RAS_DrawDebugger::Event& e = events[i];
+			/* Material ids carry the "MA" prefix. */
+			const char *material = e.material.c_str() + ((e.material.size() > 2) ? 2 : 0);
+			char ms[32] = "-";
+			if (e.ms >= 0.0) {
+				snprintf(ms, sizeof(ms), "%.3f ms", e.ms);
+			}
+			ImGui::Text("#%i  %s  %s / %s", i + 1, ms, e.object.c_str(), material);
+			ImGui::Text("      %s x%i, %i tris, %s", e.kind, e.objects, e.triangles, e.view.c_str());
+		};
+		if (shown > 0 && shown <= total) {
+			ImGui::Separator();
+			ImGui::TextUnformatted("Last drawn:");
+			/* The last call under the limit has the time of the frame it was drawn in. */
+			describe(shown - 1);
+		}
+		std::vector<int> order;
+		for (int i = 0; i < total; ++i) {
+			if (events[i].ms >= 0.0) {
+				order.push_back(i);
+			}
+		}
+		const int top = std::min((int)order.size(), 5);
+		std::partial_sort(order.begin(), order.begin() + top, order.end(),
+		                  [&events](int a, int b) { return events[a].ms > events[b].ms; });
+		ImGui::Separator();
+		ImGui::TextUnformatted("Most expensive (GPU):");
+		for (int i = 0; i < top; ++i) {
+			describe(order[i]);
+		}
+	}
+	ImGui::End();
+}
+
 void KX_DebugMode::RenderDebugProperties()
 {
   ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar |
@@ -374,6 +426,14 @@ void KX_DebugMode::RenderDebugProperties()
 
       ImGui::EndTable();
     }
+
+	bool drawDebugger = RAS_DrawDebugger::IsEnabled();
+	if (ImGui::Checkbox("Draw Call Debugger", &drawDebugger)) {
+		RAS_DrawDebugger::SetEnabled(drawDebugger);
+	}
+	if (drawDebugger) {
+		RenderDrawDebugger();
+	}
 
 	// Show only framerate (no button): FPS Counter adds the draw calls of the last frame.
 	if (!KX_GetActiveEngine()->GetFlag(KX_KetsjiEngine::SHOW_PROFILE)) {

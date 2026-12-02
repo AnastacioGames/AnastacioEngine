@@ -71,6 +71,7 @@ set(SRC
 	RAS_DisplayArray.cpp
 	RAS_DisplayArrayBucket.cpp
 	RAS_DisplayArrayStorage.cpp
+	RAS_DrawDebugger.cpp
 	RAS_FramingManager.cpp
 	RAS_ICanvas.cpp
 	RAS_InstancingBuffer.cpp
@@ -106,6 +107,7 @@ set(SRC
 	RAS_BucketManager.h
 	RAS_CameraData.h
 	RAS_DebugDraw.h
+	RAS_DrawDebugger.h
 	RAS_Deformer.h
 	RAS_DisplayArray.h
 	RAS_DisplayArrayBucket.h

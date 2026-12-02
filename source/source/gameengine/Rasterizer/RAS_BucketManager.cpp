@@ -47,6 +47,7 @@
 #include "GPU_material.h"
 
 #include "RAS_BucketManager.h"
+#include "RAS_DrawDebugger.h"
 
 #include <algorithm>
 
@@ -360,7 +361,8 @@ void RAS_BucketManager::Renderbuckets(RAS_Rasterizer::DrawType drawingMode, cons
 			m_nodeData.m_shaderOverride = false;
 			rasty->SetDepthMask(RAS_Rasterizer::RAS_DEPTHMASK_ENABLED);
 
-			if (m_depthPrepass && (m_buckets[SOLID_BUCKET].size() + m_buckets[SOLID_INSTANCING_BUCKET].size()) > 0) {
+			/* The Draw Call Debugger turns it off: a skipped object must not leave its depth behind. */
+			if (m_depthPrepass && !RAS_DrawDebugger::InMainPass() && (m_buckets[SOLID_BUCKET].size() + m_buckets[SOLID_INSTANCING_BUCKET].size()) > 0) {
 				/* Depth pre-pass: same materials and vertex shaders as the color pass (so the depth is
 				 * identical, the color pass keeps LEQUAL), color writes off. Hidden fragments then
 				 * fail the depth test of the color pass before running the lit shader. Alpha

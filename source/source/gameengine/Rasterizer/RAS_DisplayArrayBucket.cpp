@@ -42,6 +42,7 @@
 #include "RAS_Rasterizer.h"
 #include "RAS_InstancingBuffer.h"
 #include "RAS_BucketManager.h"
+#include "RAS_DrawDebugger.h"
 
 #include <algorithm>
 
@@ -348,7 +349,19 @@ void RAS_DisplayArrayBucket::RunInstancingNode(const RAS_DisplayArrayNodeTuple& 
 	// Unbind the buffer to avoid conflict with the render after.
 	buffer->Unbind();
 
-	m_arrayStorage->IndexPrimitivesInstancing(nummeshslots);
+	{
+		std::string name;
+		int triangles = 0;
+		if (RAS_DrawDebugger::InMainPass()) {
+			name = material->GetName();
+			triangles = (m_displayArray->GetPrimitiveIndexCount() / 3) * nummeshslots;
+		}
+		RAS_DrawDebugger::Draw debugDraw("instancing", nummeshslots, triangles, &name,
+		                                 m_activeMeshSlots.front()->m_meshUser->GetClientObject());
+		if (debugDraw.Visible()) {
+			m_arrayStorage->IndexPrimitivesInstancing(nummeshslots);
+		}
+	}
 
 	// Unbind attributes, both array attributes and instancing attributes.
 	attribStorage->UnbindPrimitives();
@@ -434,7 +447,21 @@ void RAS_DisplayArrayBucket::RunBatchingNode(const RAS_DisplayArrayNodeTuple& tu
 	RAS_AttributeArrayStorage *attribStorage = m_nodeData.m_attribStorage;
 	attribStorage->BindPrimitives();
 
-	m_arrayStorage->IndexPrimitivesBatching(indices, counts);
+	{
+		std::string name;
+		int triangles = 0;
+		if (RAS_DrawDebugger::InMainPass()) {
+			name = material->GetName();
+			for (int count : counts) {
+				triangles += count / 3;
+			}
+		}
+		RAS_DrawDebugger::Draw debugDraw("batch", nummeshslots, triangles, &name,
+		                                 m_activeMeshSlots.front()->m_meshUser->GetClientObject());
+		if (debugDraw.Visible()) {
+			m_arrayStorage->IndexPrimitivesBatching(indices, counts);
+		}
+	}
 
 	attribStorage->UnbindPrimitives();
 }
