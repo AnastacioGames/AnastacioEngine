@@ -6224,3 +6224,6 @@ larguras e pontos escalados por `U.pixelsize`, pontos redondos (`GL_POINT_SMOOTH
   ativo no jogo: um segundo rig de câmera parado longe do carro. `outliner_collection_game_exclude_set()`
   agora desliga a layer 20 quando a última coleção excluída volta ao jogo. Arquivos já salvos com a layer
   presa precisam desligar a layer 20 da cena uma vez (ou excluir e religar uma coleção).
+
+## 2026-12-02 — Grass: painel no Object Properties
+- Painel "Grass" (Object Properties, fechado por padrão) com botão "Build Grass..." que abre o diálogo de propriedades do operador `object.grass_build` (Density, Cell Size, Fade/LOD Distance etc.). Aparece em malhas que não começam com "Grass".

@@ -1082,6 +1082,24 @@ class OBJECT_PT_flat_impostor(ObjectButtonsPanel, Panel):
             row.prop(context.scene, "lod_impostor_bake_resolution", text="")
 
 
+class OBJECT_PT_grass_build(ObjectButtonsPanel, Panel):
+    """anastacio_grass.py: scatters grass over the active mesh in static cells (1 draw call per cell)."""
+    bl_label = "Grass"
+    bl_options = {'DEFAULT_CLOSED'}
+    COMPAT_ENGINES = {'BLENDER_GAME'}
+
+    @classmethod
+    def poll(cls, context):
+        ob = context.object
+        return (super().poll(context) and ob.type == 'MESH' and not ob.name.startswith("Grass"))
+
+    def draw(self, context):
+        layout = self.layout.box()
+        layout.label(text="Scatters blades over this mesh's faces", icon='INFO')
+        layout.operator_context = 'INVOKE_DEFAULT'
+        layout.operator("object.grass_build", text="Build Grass...", icon='PARTICLES')
+
+
 class OBJECT_PT_box_impostor(ObjectButtonsPanel, Panel):
     """anastacio_box_impostor.py: 6 baked views on a camera-facing card with parallax; volume and
     light from any angle, also on objects parented to bones."""

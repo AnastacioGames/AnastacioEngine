@@ -174,6 +174,9 @@ class OBJECT_OT_grass_build(bpy.types.Operator):
         ob = context.active_object
         return ob is not None and ob.type == 'MESH' and not ob.name.startswith("Grass")
 
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
     def execute(self, context):
         root, ncells, total = build_grass(context, context.active_object, self.density, self.cell_size,
                                           self.height, self.width, self.distance, self.seed,
