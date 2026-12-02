@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Color Grading: 3 presets na faixa de efeitos do compositor
+
+- `node_effects.py`: Grade Warm, Grade Cool e Grade Desaturated (aba Color). Cada um monta Color Balance (Lift/Gamma/Gain) +
+  Hue/Saturation + Brightness/Contrast num Frame antes do Composite; só nós que o compositor do jogo já lê (sem matemática nova).
+  Sem miniatura (cai no botão de texto); temperatura/vibrance não existem como nó.
+- Teste: `casos/editor_color_grading.py` (3 presets criados e ligados ao Composite). Visual no jogo não conferido.
+
 ## 2026-12-02 — Ctrl ao abrir um arquivo não grava no histórico de recentes
 
 - Com Ctrl apertado em Open, Open Recent ou no splash, `wm_open_mainfile_exec` liga uma flag de uso único e `WM_file_read`

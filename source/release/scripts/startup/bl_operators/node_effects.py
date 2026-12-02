@@ -124,6 +124,27 @@ def _tune(tree, new, link, image):
     return gamma.outputs[0]
 
 
+def _grade(lift, gamma, gain, saturation=1.0, contrast=0.0):
+    """Color grading preset: Lift/Gamma/Gain + saturation + contrast, all of it nodes the game reads."""
+    def build(tree, new, link, image):
+        cb = new('CompositorNodeColorBalance')
+        _set(cb, correction_method='LIFT_GAMMA_GAIN')
+        _set(cb, lift=lift, gamma=gamma, gain=gain)
+        link(image, cb.inputs[1])
+        out = cb.outputs[0]
+        hs = new('CompositorNodeHueSat')
+        hs.inputs["Saturation"].default_value = saturation
+        link(out, hs.inputs["Image"])
+        out = hs.outputs[0]
+        if contrast:
+            bc = new('CompositorNodeBrightContrast')
+            bc.inputs[2].default_value = contrast
+            link(out, bc.inputs[0])
+            out = bc.outputs[0]
+        return out
+    return build
+
+
 def _glare(kind, **props):
     def build(tree, new, link, image):
         glare = new('CompositorNodeGlare')
@@ -178,6 +199,12 @@ EFFECTS = (
     ('sepia', "Sepia", 'COLOR', _sepia, "Old photo: brown shades"),
     ('split_toning', "Split Toning", 'COLOR', _split_toning, "Blue shadows and warm highlights"),
     ('tune', "Tune Image", 'COLOR', _tune, "More saturation and contrast"),
+    ('grade_warm', "Grade: Warm", 'COLOR', _grade((1.0, 0.98, 0.94), (1.0, 0.98, 0.94), (1.08, 1.0, 0.88), 1.1, 8.0),
+     "Color grading: warm golden tone"),
+    ('grade_cool', "Grade: Cool", 'COLOR', _grade((0.94, 0.98, 1.06), (0.96, 1.0, 1.06), (0.92, 1.0, 1.1), 1.05, 8.0),
+     "Color grading: cold bluish tone"),
+    ('grade_desat', "Grade: Desaturated", 'COLOR', _grade((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 0.45, 15.0),
+     "Color grading: washed colors with more contrast"),
     ('bloom', "Bloom", 'GLOW', _glare('BLOOM', threshold=0.8, size=8, mix=0.0),
      "Wide soft glow around the bright parts"),
     ('sun_beams', "Sun Beams", 'GLOW', _glare('SUN_BEAMS', threshold=0.8, mix=0.0),
