@@ -74,7 +74,9 @@ public:
 		RAS_VISIBLE = (1 << 8),
 		RAS_COLLIDER = (1 << 9),
 		/// Alpha blended caster drawn in the shadow color pass instead of the depth pass.
-		RAS_COLOR_SHADOW = (1 << 10)
+		RAS_COLOR_SHADOW = (1 << 10),
+		/// Clip / Alpha-to-Coverage: the shader discards fragments, so it is kept out of the depth pre-pass.
+		RAS_CUTOUT = (1 << 11)
 	};
 
 	enum DrawingModes
@@ -136,6 +138,7 @@ public:
 	virtual std::string GetName();
 	unsigned int GetFlag() const;
 	bool IsAlphaShadow() const;
+	bool IsCutout() const;
 	bool IsColorShadow() const;
 	bool CastsShadows() const;
 	bool OnlyShadow() const;

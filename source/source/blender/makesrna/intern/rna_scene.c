@@ -5593,6 +5593,14 @@ static void rna_def_scene_game_data(BlenderRNA *brna)
 	                         "together (one draw per material), as if Static Batch was marked on each one");
 	RNA_def_property_update(prop, NC_SCENE, NULL);
 
+	prop = RNA_def_property(srna, "use_depth_prepass", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "lodflag", SCE_DEPTH_PREPASS);
+	RNA_def_property_ui_text(prop, "Depth Pre-Pass",
+	                         "Draw the opaque objects once writing only depth before the lit pass, so hidden "
+	                         "surfaces skip the expensive shading. Helps scenes with heavy shaders and lots of "
+	                         "overlap; can cost more on light scenes");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
 	prop = RNA_def_property(srna, "use_auto_occlusion", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "lodflag", SCE_AUTO_OCCLUSION);
 	RNA_def_property_ui_text(prop, "Automatic Occluders",

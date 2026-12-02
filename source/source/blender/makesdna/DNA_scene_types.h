@@ -1221,6 +1221,9 @@ enum {
 /* Large opaque static meshes become occluders at conversion (keeping their physics) and the game turns
  * occlusion on/off by measuring how many objects it hides (KX_Scene::UpdateAutoOcclusion). */
 #define SCE_AUTO_OCCLUSION		(1 << 3)
+/* Depth pre-pass: the solid buckets are drawn once with only depth written, then again with color
+ * (RAS_BucketManager::Renderbuckets), so hidden fragments skip the expensive shading. Off by default. */
+#define SCE_DEPTH_PREPASS		(1 << 4)
 
 /* GameData.hdr */
 #define GAME_HDR_NONE		0

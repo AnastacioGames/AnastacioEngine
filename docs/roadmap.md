@@ -563,6 +563,8 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 
 - **Game Trace ([game-trace.md](game-trace.md))** — fases 1 a 4 feitas (scripts/runtime no relatório e no
   launcher em 2026-10-24); culpado provável por frame lento no relatório (2026-11-01, falta conferir num trace real). Falta usar num jogo real com som (o `--server` não toca).
+- **Depth Pre-Pass (opt-in, 2026-12-01):** feito e medido numa cena de grama (opaco -25% GPU, Alpha Clip -20% com exclusão); ver
+  [changelog](changelog.md). Falta medir em jogo real (GPU skinning, Static Batch, TAA, A2C), shader mínimo de alfa para Clip e modo automático.
 - **Static Batch:** Auto Static Batch medido em 2026-10-30 no benchmark da Thunder: igual ao manual e empatado
   com a Thunder ([batching estático e culling](batching-estatico-e-culling.md)). Ligado por padrão em cena nova desde 2026-10-30; aceito com janela em 2026-10-30.
 - **Travadas do RolimaRacer (2026-10-10):** `Speed_FX` com Preload/Keep falta aplicar no `.range` do jogo. Abertos:

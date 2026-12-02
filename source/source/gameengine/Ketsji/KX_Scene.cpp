@@ -3213,6 +3213,7 @@ void KX_Scene::RenderBuckets(const std::vector<KX_GameObject *>& objects, RAS_Ra
 
 	/* Between passes 2D filters and others bind textures without telling GPU_texture_bind_cached(). */
 	GPU_texture_unit_cache_reset();
+	m_bucketmanager->SetDepthPrepass((m_blenderScene->gm.lodflag & SCE_DEPTH_PREPASS) != 0);
 	m_bucketmanager->Renderbuckets(drawingMode, cameratransform, rasty, offScreen);
 	KX_BlenderMaterial::EndFrame(rasty);
 }

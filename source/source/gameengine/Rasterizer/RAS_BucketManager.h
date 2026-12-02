@@ -106,6 +106,9 @@ protected:
 	/// Buckets with a visible mesh slot in the current pass (see RAS_MaterialBucket::MarkActive).
 	BucketList m_activeBuckets;
 
+	/// Scene option "Depth Pre-Pass": draw the solid buckets once with depth only before the color pass.
+	bool m_depthPrepass = false;
+
 	RAS_ManagerNodeData m_nodeData;
 	RAS_ManagerDownwardNode m_downwardNode;
 	RAS_ManagerUpwardNode m_upwardNode;
@@ -123,6 +126,8 @@ public:
 	 */
 	RAS_BucketManager(RAS_IMaterial *textMaterial);
 	virtual ~RAS_BucketManager();
+
+	void SetDepthPrepass(bool enable) { m_depthPrepass = enable; }
 
 	void Renderbuckets(RAS_Rasterizer::DrawType drawingMode, const mt::mat3x4& cameratrans, RAS_Rasterizer *rasty,
 			RAS_OffScreen *offScreen);
@@ -143,7 +148,7 @@ public:
 
 private:
 	void PrepareBuckets(RAS_Rasterizer *rasty, BucketType bucketType);
-	void RenderBasicBuckets(RAS_Rasterizer *rasty, BucketType bucketType);
+	void RenderBasicBuckets(RAS_Rasterizer *rasty, BucketType bucketType, bool skipCutout = false);
 	void RenderSortedBuckets(RAS_Rasterizer *rasty, BucketType bucketType);
 };
 

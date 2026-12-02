@@ -143,6 +143,9 @@ class SCENE_PT_game_physics(SceneButtonsPanel, Panel):
             row = box.row()
             row.prop(gs, "use_auto_static_batch")
 
+            row = box.row()
+            row.prop(gs, "use_depth_prepass")
+
         # ---- Python Console ----
         row = main_box.row(align=True)
         row.prop(scene, "show_expanded_game_console", text="Python Console",

@@ -8,6 +8,22 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-01 — Depth Pre-Pass opt-in (Scene > LoD > Depth Pre-Pass)
+
+- Opção `use_depth_prepass` (`SCE_DEPTH_PREPASS`, bit 4 de `gm.lodflag`), desligada por padrão. Em `RAS_BucketManager::Renderbuckets`
+  (`RAS_TEXTURED`) os buckets sólidos (normal e instancing) são desenhados antes do passe de cor só com profundidade
+  (color mask off, mesmo shader do material, o passe de cor segue com LEQUAL); fragmentos escondidos não rodam o shader
+  de iluminação. Sombras, `RAS_RENDERER` (reflexo/probes) e alpha suave não mudam; snapshots de depth/cor ficam depois do passe de cor.
+- Materiais Clip e Alpha-to-Coverage (novo `RAS_CUTOUT`, `IsCutout()`) ficam fora: o `discard` impede o early-Z e o
+  shader rodaria inteiro duas vezes.
+- Medido em `tools/debug/cenas/criar_cena_depth_prepass.py` (grama, 4.524 lâminas em 12 camadas, 1080p, Sun com CSM,
+  GPU `render.cameras`): opaco 11,5 → 8,4–8,9 ms (-25%); Alpha Clip 26,0–26,3 → 20,7–21,6 ms (-20%, só 2 janelas por
+  rodada). Sem a exclusão o Alpha Clip ia de 26 para 43,4 ms (+63%). Só nesta cena; falta jogo real, GPU skinning, instancing
+  real, Static Batch, geometry shaders, TAA e A2C.
+- Revisão do Codex: sem bug bloqueante. Notas: o pre-pass também roda em câmeras de textura (`ImageRender`, `RAS_TEXTURED`) quando
+  a opção está ligada; `SetColorMask(true...)` ao final assume a máscara cheia (ninguém mais a altera). Próximos: shader mínimo
+  de alfa para Clip, `invariant gl_Position`/EQUAL, modo automático.
+
 ## 2026-11-29 — Fogo volumétrico mais vivo e sem branco perto de lâmpadas
 
 - `gpu_shader_vfog_lib.glsl`: emissão da pluma de fogo 0,07 → 0,25 (núcleo amarelo, bordas laranja); lâmpadas

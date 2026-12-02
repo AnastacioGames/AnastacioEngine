@@ -60,6 +60,11 @@ bool RAS_IMaterial::IsAlphaShadow() const
 	return (m_rasMode & RAS_ALPHA_SHADOW);
 }
 
+bool RAS_IMaterial::IsCutout() const
+{
+	return (m_rasMode & RAS_CUTOUT);
+}
+
 bool RAS_IMaterial::IsColorShadow() const
 {
 	return (m_rasMode & RAS_COLOR_SHADOW);
