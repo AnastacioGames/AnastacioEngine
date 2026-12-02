@@ -429,6 +429,16 @@ bool GPU_texture_array_support(void)
 #endif
 }
 
+/* Tessellation shaders (TCS/TES, GL 4.0 / ARB_tessellation_shader). Not in WebGL2 nor GLES 3.0. */
+bool GPU_tessellation_supported(void)
+{
+#ifdef __EMSCRIPTEN__
+	return false;
+#else
+	return GLEW_VERSION_4_0 || GLEW_ARB_tessellation_shader;
+#endif
+}
+
 int GPU_max_texture_array_layers(void)
 {
 	static int layers = -1;

@@ -150,6 +150,9 @@ extern "C" {
 #include "KX_PythonInitTypes.h"
 
 #include "CM_Message.h"
+extern "C" {
+#  include "GPU_extensions.h"
+}
 #include "CM_LogBuffer.h"
 
 /* we only need this to get a list of libraries from the main struct */
@@ -384,6 +387,7 @@ static PyObject *gPyGetRenderStats(PyObject *, PyObject *Py_UNUSED(ignored))
 	setInt("drawCallsRenderer", RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_RENDERER));
 	setInt("drawCallsCollision", RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_COLLISION_DEPTH));
 	setInt("drawCallsOther", RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_DRAW_MAX));
+	setInt("tessellationSupported", GPU_tessellation_supported() ? 1 : 0);
 	setInt("materialBinds", RAS_Rasterizer::GetLastMaterialChanges());
 	setInt("lightBinds", RAS_Rasterizer::GetLastLightBinds());
 

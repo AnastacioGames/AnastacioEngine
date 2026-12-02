@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Tessellation: detecção (protótipo, etapa 1)
+
+- `GPU_tessellation_supported()` (GL 4.0 / `ARB_tessellation_shader`; falso no Web) e `getRenderStats()['tessellationSupported']`. Caso `jogo_tessellation_suporte` (RX 6800M: 1).
+- Ainda sem shader de tessellation; continua NO-GO para produção, só protótipo.
+
 ## 2026-12-02 — Async Conversion por objeto: NO-GO (medição no RolimaRacer)
 
 - Log `[Load]` ao carregar com `addScene` síncrono: Pista_4 converte em 252 ms (objetos 57 ms, malhas 67 ms), Pista_Prologo (1560 objetos) em 288 ms (objetos 88 ms), Pista_5 em 318 ms. Já as texturas somam 574 ms (Pista_4) a 1235 ms (Prólogo) e os shaders 118 a 1014 ms.
