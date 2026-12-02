@@ -41,6 +41,7 @@
 
 #include "CM_WorkCounters.h"
 #include "KX_Scene.h"
+#include "KX_EngineProfiler.h"
 #include "KX_RainAura.h"
 #include "KX_RainSurfaceMask.h"
 #include "KX_RainShelterMap.h"
@@ -3214,7 +3215,20 @@ void KX_Scene::RenderBuckets(const std::vector<KX_GameObject *>& objects, RAS_Ra
 	/* Between passes 2D filters and others bind textures without telling GPU_texture_bind_cached(). */
 	GPU_texture_unit_cache_reset();
 	m_bucketmanager->SetDepthPrepass((m_blenderScene->gm.lodflag & SCE_DEPTH_PREPASS) != 0);
-	m_bucketmanager->Renderbuckets(drawingMode, cameratransform, rasty, offScreen);
+	if (KX_EngineProfiler::Enabled()) {
+		/* GPU time per pass: the span before the pass goes to "pass.other", the pass itself to its own stage. */
+		static const int idOther = KX_EngineProfiler::Register("pass.other");
+		static const int idPass[RAS_Rasterizer::RAS_DRAW_MAX] = {
+			KX_EngineProfiler::Register("pass.wireframe"), KX_EngineProfiler::Register("pass.main"),
+			KX_EngineProfiler::Register("pass.renderer"), KX_EngineProfiler::Register("pass.shadow"),
+			KX_EngineProfiler::Register("pass.collision")};
+		KX_EngineProfiler::GpuStamp(idOther);
+		m_bucketmanager->Renderbuckets(drawingMode, cameratransform, rasty, offScreen);
+		KX_EngineProfiler::GpuStamp(idPass[drawingMode]);
+	}
+	else {
+		m_bucketmanager->Renderbuckets(drawingMode, cameratransform, rasty, offScreen);
+	}
 	KX_BlenderMaterial::EndFrame(rasty);
 }
 

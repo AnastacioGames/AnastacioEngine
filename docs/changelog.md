@@ -9,6 +9,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 ## 2026-12-02 — Draw calls por passe
+- GPU por passe: `KX_Scene::RenderBuckets` marca estágios `pass.main/shadow/renderer/collision/other` no profiler (`RANGE_PROFILE`), só com o profiler ligado. Compila e não regride `jogo_draw_passes`; a leitura no log ainda não foi confirmada (o jogo do controle não gravou o arquivo).
 
 - `RAS_Rasterizer::SetCurrentPass/GetLastPassDrawCalls`: cada draw call vai para o passe (principal, sombra, refletor, colisão, outros) definido em `RAS_BucketManager::Renderbuckets`. HUD (FPS Counter e Debug Mode) e `getRenderStats()` (`drawCallsMain/Shadow/Renderer/Collision/Other`). Teste: `jogo_draw_passes`. Primeiro passo do Draw Call Debugger.
 
