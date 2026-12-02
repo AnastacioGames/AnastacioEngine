@@ -47,6 +47,18 @@ bpy.types.WindowManager.ae_physics_panel_category = EnumProperty(
 )
 
 
+# CCD por objeto: guardado como propriedade do objeto (ID property), lida pelo conversor do jogo.
+bpy.types.Object.ae_ccd_motion_threshold = bpy.props.FloatProperty(
+    name="CCD Motion Threshold",
+    description="Distance moved in one step above which continuous collision is used (0 = off). "
+                "Use a value a little under the body's radius",
+    default=0.0, min=0.0, soft_max=2.0, precision=3)
+bpy.types.Object.ae_ccd_swept_radius = bpy.props.FloatProperty(
+    name="CCD Swept Sphere Radius",
+    description="Radius of the sphere swept between steps; usually a bit under the body's half-size",
+    default=0.0, min=0.0, soft_max=2.0, precision=3)
+
+
 def physics_category_is(context, category):
     return context.window_manager.ae_physics_panel_category == category
 
@@ -175,6 +187,15 @@ class PHYSICS_PT_game_physics(PhysicsButtonsPanel, Panel):
                 box = layout.box()
                 box.label(text="Start Asleep: stays still until an awake body touches it", icon="INFO")
                 box.label(text="Keep pieces touching without overlap, or they jump when they wake")
+
+            box = layout.box()
+            box.label(text="Continuous Collision (CCD):", icon="FORCE_HARMONIC")
+            col = box.column(align=True)
+            col.prop(ob, "ae_ccd_motion_threshold", text="Motion Threshold")
+            sub = col.column(align=True)
+            sub.active = ob.ae_ccd_motion_threshold > 0.0
+            sub.prop(ob, "ae_ccd_swept_radius", text="Swept Sphere Radius")
+            box.label(text="For fast, small bodies passing through thin walls. 0 = off", icon="INFO")
 
             layout.separator()
 

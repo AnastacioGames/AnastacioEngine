@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — CCD por objeto na UI (Physics > Continuous Collision)
+
+- Propriedades `ae_ccd_motion_threshold` e `ae_ccd_swept_radius` no objeto (ID properties, sem DNA), caixa no painel Physics dos corpos Dynamic/Rigid Body. 0 = desligado.
+- `BL_CreatePhysicsObjectNew` aplica os valores via `setCcdMotionThreshold`/`setCcdSweptSphereRadius` ao converter.
+- Teste `jogo_ccd`: bola a 150 m/s contra parede de 2 cm atravessa sem CCD e quica com CCD. Escopo por objeto (a Range usa global); sem teste de CCD aplicado em objeto instanciado/duplicado em runtime.
+
 ## 2026-12-02 — Material Profile Simple (Material > Game > Simple Profile)
 
 - `use_simple_profile` (`MA_SIMPLE_PROFILE`, bit 256 de `shade_flag`; mudança só de macro no DNA). Contrato do Simple: sem PCSS e sem

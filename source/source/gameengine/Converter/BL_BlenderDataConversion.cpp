@@ -2034,6 +2034,23 @@ static void BL_CreatePhysicsObjectNew(KX_GameObject *gameobj, Object *blenderobj
 	phyenv->ConvertObject(converter, gameobj, meshobj, kxscene, motionstate, activeLayerBitInfo,
 	                      isCompoundChild, hasCompoundChildren);
 
+	/* CCD por objeto (propriedades ae_ccd_motion_threshold / ae_ccd_swept_radius, sem DNA). */
+	if (blenderobject->id.properties) {
+		IDProperty *thr = IDP_GetPropertyFromGroup(blenderobject->id.properties, "ae_ccd_motion_threshold");
+		IDProperty *rad = IDP_GetPropertyFromGroup(blenderobject->id.properties, "ae_ccd_swept_radius");
+		float thrv = 0.0f, radv = 0.0f;
+		if (thr) {
+			thrv = (thr->type == IDP_FLOAT) ? IDP_Float(thr) : (thr->type == IDP_DOUBLE) ? (float)IDP_Double(thr) : 0.0f;
+		}
+		if (rad) {
+			radv = (rad->type == IDP_FLOAT) ? IDP_Float(rad) : (rad->type == IDP_DOUBLE) ? (float)IDP_Double(rad) : 0.0f;
+		}
+		if (thrv > 0.0f) {
+			gameobj->setCcdMotionThreshold(thrv);
+			gameobj->setCcdSweptSphereRadius(radv);
+		}
+	}
+
 	bool isActor = (blenderobject->gameflag & OB_ACTOR) != 0;
 	bool isSensor = (blenderobject->gameflag & OB_SENSOR) != 0;
 	gameobj->GetClientInfo().m_type =
