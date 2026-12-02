@@ -385,11 +385,11 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 		any_pcss |= la->shadow_filter == LA_SHADOW_FILTER_PCF_PENUMBRA;
 		any_csm |= la->type == LA_SUN && la->shadow_cascade_count != 0;
 	}
-	stages.shadow_pcss = any_pcss && gpu_pcss_allowed(material->scene);
+	stages.shadow_pcss = any_pcss && gpu_pcss_allowed(material->scene) && !material->use_simple_profile;
 	/* Two more shadow samplers in the Principled loop, on fixed units (csmunit in
 	 * GPU_material_bind_shadow_lamps). With 16 units (Web) those units overlap the material's own
 	 * textures, so there the cascaded sun keeps no shadow in the Principled loop, as before. */
-	stages.shadow_csm = any_csm && GPU_max_textures() >= 32;
+	stages.shadow_csm = any_csm && GPU_max_textures() >= 32 && !material->use_simple_profile;
 	/* Probe Volume GI per pixel: a sampler3D on its own unit (max - 3 * 4 - 2), so only with 32
 	 * units; the Web keeps the per object SH9 (unfprobegridsh). */
 	stages.probe_volume = false;
@@ -397,7 +397,7 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 	IDProperty *pv_preset = (material->scene && material->scene->id.properties) ?
 	        IDP_GetPropertyFromGroup(material->scene->id.properties, "ae_probe_volume_quality") : NULL;
 	const bool pv_off = pv_preset && pv_preset->type == IDP_INT && IDP_Int(pv_preset) < 0;
-	if (!pv_off && GPU_max_textures() >= 32 && material->scene && BKE_scene_use_new_shading_nodes(material->scene)) {
+	if (!pv_off && !material->use_simple_profile && GPU_max_textures() >= 32 && material->scene && BKE_scene_use_new_shading_nodes(material->scene)) {
 		for (Object *ob = G.main ? G.main->object.first : NULL; ob; ob = ob->id.next) {
 			if (ob->type == OB_EMPTY && BKE_bproperty_object_get(ob, "probe_volume")) {
 				stages.probe_volume = true;
@@ -2870,7 +2870,7 @@ static void shade_one_light(GPUShadeInput *shi, GPUShadeResult *shr, GPULamp *la
 		GPU_link(mat, "set_value", GPU_uniform(&one), &shadfac);
 
 	/* Subsurface scattering is diffuse light: lamps with Diffuse off do not add it. */
-	if (ma->sss_flag && !(lamp->mode & LA_NO_DIFF)) {
+	if (ma->sss_flag && !(lamp->mode & LA_NO_DIFF) && !(ma->shade_flag & MA_SIMPLE_PROFILE)) {
 		float lamptype = (lamp->type == LA_SUN) ? 0.0f : 1.0f;
 		GPU_link(mat, "set_sss", energy, visifac, col,
 			GPU_select_uniform(&ma->sss_scale, GPU_DYNAMIC_MAT_SSS_SCALE, ma, ma), GPU_select_uniform((float *)&ma->sss_radius, GPU_DYNAMIC_MAT_SSS_RADIUS, ma, ma),
@@ -5016,6 +5016,7 @@ GPUMaterial *GPU_material_from_blender(Scene *scene, Material *ma, bool use_open
 	mat->use_instancing = is_instancing;
 	mat->use_skinning = is_skinning;
 	mat->use_foliage = (ma->shade_flag & MA_FOLIAGE);
+	mat->use_simple_profile = (ma->shade_flag & MA_SIMPLE_PROFILE) != 0;
 	mat->is_opensubdiv = use_opensubdiv;
 	mat->har = ma->har;
 	mat->values_live = GPU_material_lamp_values_live();

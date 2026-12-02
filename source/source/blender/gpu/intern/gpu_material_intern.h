@@ -131,6 +131,7 @@ struct GPUMaterial {
 	float foliagetime;
 
 	bool use_foliage;
+	bool use_simple_profile; /* Material Profile Simple: skips PCSS, cascaded sun shadow, Probe Volume and SSS */
 
 	/* Shadow data for the fixed-function scene-light loop read by node_bsdf_principled() et al
 	 * (SCENE_LIGHT(i), i < NUM_SHADOW_LIGHTS in gpu_shader_material.glsl) -- resolved once here,

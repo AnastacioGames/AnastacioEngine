@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Material Profile Simple (Material > Game > Simple Profile)
+
+- `use_simple_profile` (`MA_SIMPLE_PROFILE`, bit 256 de `shade_flag`; mudança só de macro no DNA). Contrato do Simple: sem PCSS e sem
+  sol em cascata no loop do Principled, sem Probe Volume por pixel (fica o SH9 por objeto) e sem SSS legado. Colored shadow não mudou.
+- Teste `casos/jogo_perfil_simples.py`: esfera com SSS forte, Standard x Simple desenham diferente e o jogo roda. Ganho de GPU/ms, nº de
+  variantes e tamanho do `.cooked` NÃO medidos.
+
 ## 2026-12-02 — Interior Mapping como nó GLSL (preset)
 
 - `presets/glsl_nodes/interior_mapping.glsl` (categoria Images, `@surface`): janelas de fachada mostram quartos por raio, sem

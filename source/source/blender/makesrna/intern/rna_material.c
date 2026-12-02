@@ -2089,6 +2089,13 @@ void RNA_def_material(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "GPU Skinning", "Use special vertex shader for GPU bone deformation in game engine "
 	                          "(only takes effect on objects whose armature uses the GPU Skinning vertex deform mode)");
 
+	prop = RNA_def_property(srna, "use_simple_profile", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "shade_flag", MA_SIMPLE_PROFILE);
+	RNA_def_property_ui_text(prop, "Simple Profile", "Lighter shader for the game engine (vegetation, props far away): "
+	                          "no PCSS or cascaded sun shadow in the Principled loop, no per pixel Probe Volume "
+	                          "(object SH9 instead) and no subsurface scattering");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
 	prop = RNA_def_property(srna, "use_foliage", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "shade_flag", MA_FOLIAGE);
 	RNA_def_property_ui_text(prop, "Foliage Shader", "Use foliage shader effect");

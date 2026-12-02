@@ -350,6 +350,7 @@ typedef struct Material {
 #define MA_ENERGY_CONSERV	32
 #define MA_FOLIAGE			64
 #define MA_SKINNING			128
+#define MA_SIMPLE_PROFILE	256
 
 /* diff_shader */
 #define MA_DIFF_LAMBERT		0

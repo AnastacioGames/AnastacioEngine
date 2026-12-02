@@ -1156,6 +1156,7 @@ class MATERIAL_PT_game_options(MaterialButtonsPanel, Panel):
         col.prop(mat, "use_object_color")
         col.prop(mat, "use_instancing")
         col.prop(mat, "use_gpu_skinning")
+        col.prop(mat, "use_simple_profile")
         if mat.use_instancing and mat.use_gpu_skinning:
             # BL_BlenderShader::UseInstancing() turns instancing off when skinning is on.
             col.label(text="Instancing is ignored with GPU Skinning", icon='ERROR')
