@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Medição do Texture Array (9a)
+
+- Caso `jogo_texture_array_medir`: plano de 40 m com mistura de 4 materiais de chão, 4 imagens separadas × `image_array(4)` e `image_array(8)`. Imagem final idêntica nos dois modos.
+- Tempo (vsync 60 fps, GPU folgada): MainRender 0,13 ms (array 4), 0,14 ms (array 8) e 0,15 ms (4 separadas). Ganho de desempenho não mensurável nesta cena; o ganho real é passar do limite de 4 imagens por nó GLSL (array 8 custa o mesmo que 4).
+- Consequência para o 9b: o array não justifica quadtree por desempenho sozinho; vale como remoção do limite de samplers.
+
 ## 2026-12-02 — Texture Array no GLSL Script (9a, etapa 2)
 
 `// @param nome: image_array(N)` no cabeçalho de um nó GLSL: uma Image com N tiles empilhados na vertical (camada 0 = tile de baixo) vira `sampler2DArray`, lida por `img_<nome>(uv, camada)`. Sem suporte a arrays (ou imagem que não divide) cai em um sampler 2D com a mesma tira (bordas dos tiles podem vazar um pouco com filtro). Novo tipo `GPU_TEX2DARRAY`, `GPU_image_array()` e `GPU_texture_array_from_image()`; sem mudança de DNA. `triplanar_<nome>` não existe para arrays. A cor é lida crua, como `img_<nome>`. Caso `jogo_texture_array.py` (4 faixas lidas das 4 camadas, conferidas no print). Falta a medição com 8+ materiais de chão para decidir o 9b.
