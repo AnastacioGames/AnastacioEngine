@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Async Conversion por objeto: NO-GO (medição no RolimaRacer)
+
+- Log `[Load]` ao carregar com `addScene` síncrono: Pista_4 converte em 252 ms (objetos 57 ms, malhas 67 ms), Pista_Prologo (1560 objetos) em 288 ms (objetos 88 ms), Pista_5 em 318 ms. Já as texturas somam 574 ms (Pista_4) a 1235 ms (Prólogo) e os shaders 118 a 1014 ms.
+- A conversão inteira é ~15-20% da abertura e a parte adiável (objetos folha) é só uma fração dela (≤90 ms), muito abaixo do corte de 15%. Texturas e shaders é que pesam; o carregamento assíncrono existente já cobre essa parte.
+- Decisão: Async Conversion por objeto (#16) fica fora do plano.
+
 ## 2026-12-02 — Medição do Texture Array (9a)
 
 - Caso `jogo_texture_array_medir`: plano de 40 m com mistura de 4 materiais de chão, 4 imagens separadas × `image_array(4)` e `image_array(8)`. Imagem final idêntica nos dois modos.
