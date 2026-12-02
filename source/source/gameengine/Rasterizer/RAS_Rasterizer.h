@@ -797,6 +797,9 @@ public:
 	static void IncMaterialChangeCount();
 	static void IncLightBindCount();
 	static int GetLastDrawCalls();
+	/** Per pass draw calls (index = DrawType; RAS_DRAW_MAX = outside Renderbuckets). SetCurrentPass returns the old pass. */
+	static int SetCurrentPass(int pass);
+	static int GetLastPassDrawCalls(int pass);
 	static int GetLastMaterialChanges();
 	static int GetLastLightBinds();
 };

@@ -204,6 +204,12 @@ void RAS_BucketManager::Renderbuckets(RAS_Rasterizer::DrawType drawingMode, cons
 	m_nodeData.m_trans = cameratrans;
 	m_nodeData.m_drawingMode = drawingMode;
 
+	struct PassScope {
+		int old;
+		PassScope(int p) : old(RAS_Rasterizer::SetCurrentPass(p)) {}
+		~PassScope() { RAS_Rasterizer::SetCurrentPass(old); }
+	} passScope((int)drawingMode);
+
 	switch (drawingMode) {
 		case RAS_Rasterizer::RAS_SHADOW:
 		{

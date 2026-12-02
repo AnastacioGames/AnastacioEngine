@@ -378,6 +378,12 @@ void KX_DebugMode::RenderDebugProperties()
 	// Show only framerate (no button): FPS Counter adds the draw calls of the last frame.
 	if (!KX_GetActiveEngine()->GetFlag(KX_KetsjiEngine::SHOW_PROFILE)) {
       ImGui::Text("%i draw calls", RAS_Rasterizer::GetLastDrawCalls());
+      ImGui::Text("  main %i | shadow %i | reflect %i | other %i",
+                  RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_TEXTURED),
+                  RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_SHADOW),
+                  RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_RENDERER),
+                  RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_COLLISION_DEPTH) +
+                      RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_DRAW_MAX));
       ImGui::End();
       return;
     }
@@ -435,6 +441,12 @@ void KX_DebugMode::RenderDebugProperties()
         ImGui::TextColored(ImVec4(0, 255, 0, 225), "%i draw calls | %i material binds | %i light binds",
           RAS_Rasterizer::GetLastDrawCalls(), RAS_Rasterizer::GetLastMaterialChanges(),
           RAS_Rasterizer::GetLastLightBinds());
+        ImGui::Text("main %i | shadow %i | reflect %i | collision %i | other %i",
+          RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_TEXTURED),
+          RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_SHADOW),
+          RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_RENDERER),
+          RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_COLLISION_DEPTH),
+          RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_DRAW_MAX));
 
         // Show logic execution counters (last BeginFrame()/UpdateFrame() pass).
         ImGui::Separator();

@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Draw calls por passe
+
+- `RAS_Rasterizer::SetCurrentPass/GetLastPassDrawCalls`: cada draw call vai para o passe (principal, sombra, refletor, colisão, outros) definido em `RAS_BucketManager::Renderbuckets`. HUD (FPS Counter e Debug Mode) e `getRenderStats()` (`drawCallsMain/Shadow/Renderer/Collision/Other`). Teste: `jogo_draw_passes`. Primeiro passo do Draw Call Debugger.
+
 ## 2026-12-02 — CCD por objeto na UI (Physics > Continuous Collision)
 
 - Propriedades `ae_ccd_motion_threshold` e `ae_ccd_swept_radius` no objeto (ID properties, sem DNA), caixa no painel Physics dos corpos Dynamic/Rigid Body. 0 = desligado.

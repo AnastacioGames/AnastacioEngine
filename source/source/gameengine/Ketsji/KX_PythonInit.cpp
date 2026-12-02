@@ -379,6 +379,11 @@ static PyObject *gPyGetRenderStats(PyObject *, PyObject *Py_UNUSED(ignored))
 
 	/* Rasterizer counters are frame-scoped across every pass (main, shadow, filters). */
 	setInt("drawCalls", RAS_Rasterizer::GetLastDrawCalls());
+	setInt("drawCallsMain", RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_TEXTURED));
+	setInt("drawCallsShadow", RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_SHADOW));
+	setInt("drawCallsRenderer", RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_RENDERER));
+	setInt("drawCallsCollision", RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_COLLISION_DEPTH));
+	setInt("drawCallsOther", RAS_Rasterizer::GetLastPassDrawCalls(RAS_Rasterizer::RAS_DRAW_MAX));
 	setInt("materialBinds", RAS_Rasterizer::GetLastMaterialChanges());
 	setInt("lightBinds", RAS_Rasterizer::GetLastLightBinds());
 

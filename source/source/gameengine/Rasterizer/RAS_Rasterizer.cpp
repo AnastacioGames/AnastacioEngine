@@ -221,6 +221,10 @@ int g_lastLightBinds = 0;
 int g_drawCallsThisFrame = 0;
 int g_materialChangesThisFrame = 0;
 int g_lightBindsThisFrame = 0;
+/* Draw calls per pass: index = DrawType, last slot (RAS_DRAW_MAX) = outside Renderbuckets (filters, UI). */
+int g_passDrawsThisFrame[RAS_Rasterizer::RAS_DRAW_MAX + 1] = {0};
+int g_passDrawsLast[RAS_Rasterizer::RAS_DRAW_MAX + 1] = {0};
+int g_currentPass = RAS_Rasterizer::RAS_DRAW_MAX;
 
 /// Calls RAS_Rasterizer::PopMatrix on scope exit, matching a prior PushMatrix.
 class RAS_PopMatrixGuard
@@ -247,11 +251,28 @@ void RAS_Rasterizer::ResetDrawCallCounters()
 	g_drawCallsThisFrame = 0;
 	g_materialChangesThisFrame = 0;
 	g_lightBindsThisFrame = 0;
+	for (int i = 0; i <= RAS_DRAW_MAX; ++i) {
+		g_passDrawsLast[i] = g_passDrawsThisFrame[i];
+		g_passDrawsThisFrame[i] = 0;
+	}
 }
 
 void RAS_Rasterizer::IncDrawCallCount()
 {
 	++g_drawCallsThisFrame;
+	++g_passDrawsThisFrame[g_currentPass];
+}
+
+int RAS_Rasterizer::SetCurrentPass(int pass)
+{
+	const int old = g_currentPass;
+	g_currentPass = (pass >= 0 && pass < RAS_DRAW_MAX) ? pass : (int)RAS_DRAW_MAX;
+	return old;
+}
+
+int RAS_Rasterizer::GetLastPassDrawCalls(int pass)
+{
+	return (pass >= 0 && pass <= RAS_DRAW_MAX) ? g_passDrawsLast[pass] : 0;
 }
 
 void RAS_Rasterizer::IncMaterialChangeCount()
