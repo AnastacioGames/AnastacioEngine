@@ -28,7 +28,7 @@ e hipóteses que precisam de reprodução própria. Nenhuma correção de C++ fo
 | SCN-03 | P2 | Falha reproduzida | Alterar gravidade após o primeiro tick, sem terremoto |
 | SCN-04 | P2 | Falha reproduzida | Renomear template e chamar `addObject` pelo nome novo |
 | SCN-05 | P2 | Desequilíbrio de referências observado no código | Executar callbacks de desenho com câmera |
-| SCN-06 | P2 | Registros ausentes no merge, sem teste de runtime | Transferir cena com culling de atividade/navmesh dinâmico |
+| SCN-06 | P2 | Registros ausentes no merge; culling conferido no player, navmesh sem teste | Transferir cena com culling de atividade/navmesh dinâmico |
 | SCN-07 | P2 | Referência não liberada no código, sem medição | Editar Game Property pelo popup ImGui |
 
 P1 indica encerramento do processo nos casos exercitados. P2 indica comportamento incorreto ou problema
@@ -298,3 +298,9 @@ Linux e Web não foram exercitados.
 Ordem recomendada para correções posteriores: executor de callbacks, entrada `ignore` de explode,
 gravidade e rename; depois posse de referências e merge. Cada correção precisa de validação própria,
 preservando o comportamento dos caminhos válidos.
+
+### SCN-06: culling de atividade conferido após `LibLoad` (2026-12-03)
+
+`tools/debug/cenas/criar_cena_merge_atividade.py` gera uma biblioteca com um contador perto e outro longe da
+câmera. Com `--server`, em 90 ticks o distante ficou em 0 (como o controle da cena principal) e o próximo
+chegou a 87. A navmesh dinâmica e os obstáculos transferidos continuam sem teste.

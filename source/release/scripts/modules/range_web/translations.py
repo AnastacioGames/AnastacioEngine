@@ -156,6 +156,9 @@ translations_dict = {
     lang: {(ctx, msgid): msgstr for msgid, msgstr in table.items() for ctx in _CONTEXTS}
     for lang, table in (("pt_BR", _PT_BR), ("es", _ES), ("ru_RU", _RU))
 }
+# "Play" do jogo (barra da 3D View): contexto proprio, porque o "Play" do catalogo e o de animacao.
+for _lang, _play in (("pt_BR", "Jogar"), ("es", "Jugar"), ("ru_RU", "Играть")):
+    translations_dict[_lang][("Game", "Play")] = _play
 # pt_PT partilha o mesmo texto (o catálogo do Blender também oferece os dois).
 translations_dict["pt_PT"] = translations_dict["pt_BR"]
 

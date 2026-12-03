@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: textos da barra em português e merge do LibLoad conferido
+
+- "  Record  " (com os espaços do layout) ganhou tradução; "Cook" e "Play" da 3D View, desenhados em C,
+  passam pela tradução. "Play" usa o contexto "Game" para virar "Jogar" sem mudar o "Play" de animação.
+  Conferido por print em pt_BR e inglês; es e ru sem conferência. "Standalone" e "Rec Play" ficam como nomes.
+- SCN-06: culling de atividade após `LibLoad` conferido no player (`criar_cena_merge_atividade.py`).
+- Roadmap: SG/CLK constavam como abertos, mas foram corrigidos em outubro.
+
 ## 2026-12-03: correções da revisão de KX_Scene e teste de tema antigo
 
 - Callbacks (`EXP_RunPythonCallBackList`) rodam sobre uma cópia da lista: limpar ou trocar a lista dentro de um

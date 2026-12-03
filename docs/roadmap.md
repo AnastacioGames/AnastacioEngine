@@ -137,9 +137,9 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 ## Revisão de KX_Scene
 
-- [Revisão e correções](revisao-kx-scene.md): SCN-01 a 07 corrigidos em 2026-12-03. Falta conferir em cena com
-  LibLoad o culling de atividade e a navmesh dinâmica após o merge, e a validade de objetos após callbacks de
-  animação (hipótese ainda sem reprodução).
+- [Revisão e correções](revisao-kx-scene.md): SCN-01 a 07 corrigidos em 2026-12-03; culling de atividade
+  após `LibLoad` conferido no player. Falta conferir a navmesh dinâmica após o merge e a validade de objetos
+  após callbacks de animação (hipótese ainda sem reprodução).
 
 ## Revisão de KX_GameObject
 
@@ -153,27 +153,10 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 ## Revisão de SceneGraph e loop
 
-- [Primeira rodada da frente 2](revisao-scenegraph-loop.md): corrigir e validar por integração
-  propagação do vertex parent (SG-01), orientação sob escala singular (SG-02) e movimento global
-  com pai escalado (SG-03). As reproduções atuais compilam os fontes reais em harness serial.
-- Conferir estado inicial de `m_modified` na cópia de nó (SG-05), eliminar sincronização no
-  movimento zero (SG-06) e corrigir guarda de fila secundária no método sem uso atual (SG-04).
-- Segunda rodada no mesmo relatório: definir pausa zero antes da conversão de passos (CLK-01),
-  unificar relógios/delta e desconto de suspensão (CLK-02), validar limite de catch-up (CLK-03),
-  pausar tempo local da cutscene (CLK-04) e conferir contrato de relógio externo (CLK-05).
-  Diagnóstico aritmético compilado/executado; integração na engine ainda pendente.
-- ANI-01 corrigido: ações/poses/eventos por passo elegível e deformação ao fim do catch-up.
-  Quatro casos no player `--server` passaram com armature e filho de osso. Pendentes: skinning
-  e ImageRender no jogo com render, interação com corpos dinâmicos, auditoria em cena parada
-  com render e medição do custo de CPU do catch-up. Nenhuma janela aberta nesta revisão.
-- Validar INP-01/02/03 com controle físico e integração do joystick no jogo. Regressões de
-  zero/um/quatro passos e modo variável passaram, incluindo Evaluate dos sensores e duas cenas
-  simuladas com hardware/pipeline substituídos; editor/player compilados e smoke em segundo plano
-  passaram após a liberação dos testes do Claude.
-- SG-01, SG-02, SG-03 e SG-06 corrigidos (vertex parent avisa os descendentes; escala zero mantém a última orientação; movimento global respeita a escala do pai; movimento zero não atualiza); SG-04/05 aplicados, falta build completo e regressões. Próxima peça: CLK-01, seguida das demais correções SG/CLK por partes.
-  Definir fronteira de aplicação das taxas alteradas por callback antes das correções de relógio.
-  INP-01 corrigido com regressão dos 15 botões e rebuild editor/player; teste físico,
-  concorrência e FPS pendentes.
+- [Relatório](revisao-scenegraph-loop.md): SG-01 a 06, CLK-01 a 05, ANI-01 e INP-01 a 03 corrigidos
+  (2026-10-26 e 27). Falta a conferência com janela: joystick com controle real (INP-01/02/03),
+  `setTimeScale` no RolimaRacer e o render da recuperação de passos atrasados numa cena parada (ANI-01),
+  com skinning, ImageRender e interação com corpos dinâmicos.
 
 ## Atlas de materiais
 

@@ -46,6 +46,8 @@ TABLE = (
     ("Record New Sound", "Gravar som novo", "Grabar sonido nuevo", "Записать новый звук"),
     ("Adjust Sound of Active Strip...", "Ajustar som da faixa ativa...", "Ajustar sonido de la pista activa...", "Настроить звук активной дорожки..."),
     ("Area Reverb", "Reverberação da área", "Reverberación del área", "Реверберация зоны"),
+    # Botao da barra de cima, com os espacos do layout.
+    ("  Record  ", "  Gravar  ", "  Grabar  ", "  Запись  "),
     ("Play Take", "Tocar take", "Reproducir toma", "Проиграть дубль"),
     ("Play Game", "Jogar", "Jugar", "Играть"),
     ("Rec Play", "Rec Play", "Rec Play", "Rec Play"),
