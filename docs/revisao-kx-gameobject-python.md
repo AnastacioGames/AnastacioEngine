@@ -52,6 +52,8 @@ Reproduzido: após `endObject()`, um `obj.particles` guardado pelo script contin
 chamando `burst()` num buffer já destruído, sem erro. O proxy agora guarda o dono e busca o buffer a cada
 acesso; sem dono ou sem buffer, lança `SystemError`. No mesmo teste, 100 leituras de `obj.cullingBox`
 deixavam 100 referências no proxy do objeto (`KX_BoundingBox` não liberava a sua); depois, zero.
+A revisão do Codex apontou o mesmo problema numa view guardada (`obj.cullingBox.min`): os callbacks não
+conferiam o dono. Agora leitura e escrita da view lançam erro depois da remoção.
 `tools/debug/cenas/criar_cena_proxy_particulas.py`, no player com OpenGL em área de trabalho invisível.
 Não exercitados: `particlesMix` e a reconstrução do buffer pelo Live UI do editor.
 

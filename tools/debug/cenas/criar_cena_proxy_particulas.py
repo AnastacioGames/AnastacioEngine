@@ -60,6 +60,9 @@ def tick(cont):
         RESULTS['cullingBox_ref_growth'] = sys.getrefcount(emitter) - before
         particles = emitter.particles
         KEPT.append(particles)
+        view = emitter.cullingBox.min
+        KEPT.append(view)
+        attempt('alive_view', lambda: view.x)
         attempt('alive_size', lambda: particles.size)
         attempt('alive_burst', particles.burst)
         save()
@@ -71,6 +74,9 @@ def tick(cont):
         attempt('removed_set', lambda: setattr(particles, 'size', 0.5))
         save()
         attempt('removed_burst', particles.burst)
+        save()
+        attempt('removed_view_get', lambda: KEPT[1].x)
+        attempt('removed_view_set', lambda: setattr(KEPT[1], 'x', -1.0))
         RESULTS['completed'] = True
         save()
         Range.logic.endGame()

@@ -148,7 +148,8 @@ static unsigned char mathutils_kxboundingbox_vector_cb_index = -1; /* index for 
 static int mathutils_kxboundingbox_generic_check(BaseMathObject *bmo)
 {
 	KX_BoundingBox *self = static_cast<KX_BoundingBox *>EXP_PROXY_REF(bmo->cb_user);
-	if (!self) {
+	// A view may outlive the object: the box proxy stays alive, its owner doesn't.
+	if (!self || !self->IsValidOwner()) {
 		return -1;
 	}
 
@@ -158,7 +159,7 @@ static int mathutils_kxboundingbox_generic_check(BaseMathObject *bmo)
 static int mathutils_kxboundingbox_vector_get(BaseMathObject *bmo, int subtype)
 {
 	KX_BoundingBox *self = static_cast<KX_BoundingBox *>EXP_PROXY_REF(bmo->cb_user);
-	if (!self) {
+	if (!self || !self->IsValidOwner()) {
 		return -1;
 	}
 
@@ -181,7 +182,7 @@ static int mathutils_kxboundingbox_vector_get(BaseMathObject *bmo, int subtype)
 static int mathutils_kxboundingbox_vector_set(BaseMathObject *bmo, int subtype)
 {
 	KX_BoundingBox *self = static_cast<KX_BoundingBox *>EXP_PROXY_REF(bmo->cb_user);
-	if (!self) {
+	if (!self || !self->IsValidOwner()) {
 		return -1;
 	}
 

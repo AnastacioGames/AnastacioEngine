@@ -12,6 +12,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 - `obj.particles` guardado por um script não acessa mais memória liberada depois que o objeto sai da cena:
   atributos e `burst()` lançam `SystemError`.
+- Uma view guardada de `obj.cullingBox.min`/`max` também lança erro depois da remoção do objeto.
 - `obj.cullingBox` não deixa mais uma referência extra no objeto a cada leitura.
 - Detalhes em [revisao-kx-gameobject-python.md](revisao-kx-gameobject-python.md).
 
