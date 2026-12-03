@@ -772,6 +772,14 @@ GPURenderBuffer *GPU_renderbuffer_create(int width, int height, int samples, GPU
 
 	rb->width = width;
 	rb->height = height;
+
+	/* Asking for more samples than the GPU has (16x on AMD, which stops at 8) is a GL error that
+	 * leaves the buffer without storage: the game renders a black screen. */
+	if (samples > 0) {
+		GLint max_samples = samples;
+		glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
+		samples = min_ii(samples, max_samples);
+	}
 	rb->samples = samples;
 
 	glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, rb->bindcode);

@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03 - AA 16x não dá mais tela preta em placas AMD
+
+- `GPU_renderbuffer_create` limita as amostras a `GL_MAX_SAMPLES`. Pedir 16 numa placa que vai até 8 deixava o buffer sem memória e o jogo preto (item #22 da comparação com a Range 1.8).
+- Teste: `tools/debug/cenas/criar_cena_amd_x16.py` (AA 4/8/16 x HDR none/half/full, filtro anisotrópico 16x, player invisível). RX 6800M: antes os três casos de 16x pretos; depois os nove com imagem, 16x igual a 8x, também após recriar os buffers com `setRenderScale`.
+- Não testado: outras GPUs, Web.
+
 ## 2026-12-03: réplicas herdam callbacks de colisão e parâmetros de veículo (OBJ-04/05)
 
 - A cópia criada por `addObject` ou dupligroup recebe sua própria lista `collisionCallbacks`, já registrada
