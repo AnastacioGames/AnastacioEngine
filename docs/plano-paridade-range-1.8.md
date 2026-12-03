@@ -2,7 +2,7 @@
 
 Status: plano de 2026-12-02. Feitos (ver [changelog](changelog.md)): #21, #17, #20, #7 (só presets), #14, #5, #4, #9; Async Conversion NO-GO; Tessellation só protótipo.
 A seguir (prints da Range 1.8 mostrados pelo usuário): painel Color Grading no Post Processing (exposição, gamma, saturação, temperatura, contraste, gain, vibrance, gradiente, lift e tons de sombra/meio-tom/luz) e aviso "Please Wait / Loading scene..." com barra ao carregar a cena.
-Em 2026-12-03: aviso de carregamento feito (falta aceite visual); Fase 0 verificada por leitura (#11 temos, #22/#23 sem como testar aqui); #12 feito (operador Change Script); Terrain Quadtree (9b) NO-GO.
+Em 2026-12-03: aviso de carregamento feito, aceito e enviado; Fase 0 verificada por leitura (#11 temos, #22/#23 sem como testar aqui); #12 feito (operador Change Script); Terrain Quadtree (9b) NO-GO.
 Base: [comparacao-range-1.8.md](comparacao-range-1.8.md) (tabela de 24 itens).
 Objetivo: cobrir o que a Range 1.8 tem e nós não, **sem copiar código deles** (GPL, projeto diferente) e sem perder o que já é
 nosso (Probe Volume, SSGI, HLOD por célula, Smart Components). Cada item é uma ideia nossa para o mesmo resultado para o usuário.
