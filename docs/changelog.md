@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03 — Tela "Please Wait / Loading scene..." no início do jogo
+
+- O player standalone mostra "Please Wait" com barra de progresso enquanto converte a cena inicial (objetos, texturas, shaders), no lugar da janela vazia. Textos em en, pt, es e ru.
+- Ligada por padrão; desliga em Render > System > Loading Screen (`ae_loading_screen`) ou com `-g loading_screen = 0`.
+- Não aparece no player embutido do editor, no Web, em `--server` nem no cozimento/aquecimento de shaders.
+- Limite: a janela não processa eventos durante a conversão (como antes).
+
+## 2026-12-03 — Trocar o script de um Python Component
+
+- Operador `logic.python_component_change_script` (botão no painel de componentes e no FlowMenu) aponta o componente para outro `modulo.Classe` sem removê-lo; propriedades de mesmo nome e tipo mantêm o valor. Se o script não carregar, os nomes antigos voltam. O `on_attach` do script novo não sobrescreve os valores mantidos (campos Object/Scene vazios ele ainda preenche).
+- Correções: `python_component_reload` com índice inválido não acessa mais ponteiro nulo; classe sem `args` deixa de manter os campos antigos. Testado em background (troca, módulo/classe inexistente, erro de sintaxe, classe sem `args`) e o botão no painel; undo não testado.
+
 ## 2026-12-02 — Color Grading no Post Processing
 
 - A caixa "Tonemap" passou a se chamar "Color Grading": Saturation, Temperature, Contrast, Gain, Grading Gamma, Vibrance, Lift e tints de sombra, meio-tom e luz, aplicados depois da curva de tonemap (viewport e jogo). Novo tipo "None": só o grading.

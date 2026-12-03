@@ -628,6 +628,20 @@ TABLE = (
     ('Droplets:', 'Gotas:', 'Gotas:', 'Капли:'),
     ('Dust Cloud Duration', 'Duração da nuvem de poeira', 'Duración de la nube de polvo', 'Длительность облака пыли'),
     ('Mist Duration', 'Duração da névoa', 'Duración de la niebla', 'Длительность дымки'),
+    # Loading screen and Change Component Script
+    ('Loading Screen', 'Tela de carregamento', 'Pantalla de carga', 'Экран загрузки'),
+    ('Show "Please Wait" with a progress bar while the standalone player loads the start scene',
+     'Mostra "Aguarde" com uma barra de progresso enquanto o player standalone carrega a cena inicial',
+     'Muestra "Espere" con una barra de progreso mientras el reproductor independiente carga la escena inicial',
+     'Показывать «Подождите» с индикатором выполнения, пока автономный плеер загружает начальную сцену'),
+    ('Change Component Script', 'Trocar script do componente', 'Cambiar script del componente', 'Сменить скрипт компонента'),
+    ('Point this component to another script, keeping the values of matching properties',
+     'Aponta este componente para outro script, mantendo os valores das propriedades correspondentes',
+     'Apunta este componente a otro script, conservando los valores de las propiedades coincidentes',
+     'Назначить компоненту другой скрипт, сохранив значения совпадающих свойств'),
+    ('The component class name with module (module.ComponentName)', 'Nome da classe do componente com o módulo (modulo.Componente)',
+     'Nombre de la clase del componente con el módulo (módulo.Componente)', 'Имя класса компонента с модулем (модуль.Компонент)'),
+    ('Expected module.ComponentName', 'Esperado modulo.Componente', 'Se esperaba módulo.Componente', 'Ожидается модуль.Компонент'),
 )
 
 PT_BR = {en: pt for en, pt, _es, _ru in TABLE if pt}
