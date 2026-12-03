@@ -1,7 +1,9 @@
 # Resources that are off or different in the Web and Android exports (Android runs the Web runtime or
 # the same GL ES paths). One table for the notes in the editor panels and for the export report.
 # Only what the engine code shows: GPU_material_ssgi_slot, GPU_material_velocity_layout_slot,
-# KX_2DFilterManager, RAS_2DFilterManager, KX_LightProbe and LA_Launcher.
+# KX_2DFilterManager, RAS_2DFilterManager, KX_LightProbe, LA_Launcher, KX_PlanarReflector,
+# KX_PyNetwork and WITH_CODEC_FFMPEG=OFF (CMakePresets.json). The game compositor has no
+# Web branch, so it has no entry.
 
 import re
 
@@ -27,6 +29,14 @@ LIMITS = {
                          "bgl_PreviousTexture is not available on Web and Android.",
                          "Make the filter work without the previous frame."),
     "loading_screen": (SEVERITY_INFO, "Desktop player only", "", ""),
+    "video": (SEVERITY_WARNING, "Web/Android: video does not play",
+              "Video playback is not available on Web and Android.",
+              "Use an image sequence or an animation for those platforms."),
+    "planar": (SEVERITY_INFO, "",
+               "Planar Reflection captures in 8 bit on Web and Android: bright values are clipped.", ""),
+    "steam": (SEVERITY_WARNING, "Web/Android: Steam is not available",
+              "Steam is not available on Web and Android.",
+              "Offer LAN or another way to play on those platforms."),
 }
 
 
@@ -40,6 +50,36 @@ def finding(key, source, evidence=EVIDENCE_CONFIRMED):
     severity, _note, message, fix = LIMITS[key]
     return Finding("WEB-LIMIT-001", severity, evidence, Msg(message), fix=fix,
                    location={"source": source}, capability=key)
+
+
+def component_limit(comp):
+    """Key in LIMITS for a Python component that does not work there, or None."""
+    if comp.module == "anastacio_video":
+        return "video"
+    if comp.module.startswith("anastacio_network"):
+        prop = comp.properties.get("enable_steam")
+        if prop is not None and prop.value:
+            return "steam"
+    return None
+
+
+def _uses_planar(ob):
+    for slot in ob.material_slots:
+        mat = slot.material
+        if mat is None or not mat.use_nodes or mat.node_tree is None:
+            continue
+        # Like the converter: only the top level of the tree, and the first node found.
+        node = next((n for n in mat.node_tree.nodes if n.type == 'PLANAR_REFLECTION'), None)
+        if node is not None and getattr(node.inputs.get("Enable"), "default_value", False):
+            return True
+    return False
+
+
+# Calls in a script that point to a limit: (key, pattern).
+_TEXT_LIMITS = (
+    ("video", r"\b(?:VideoFFmpeg|ImageFFmpeg)\b"),
+    ("steam", r"\bnetwork\.steam\b|\bnetwork[ \t]+import\b.*\bsteam\b"),
+)
 
 
 def check_scenes(scenes, texts):
@@ -63,8 +103,18 @@ def check_scenes(scenes, texts):
                 found.append(finding("dof", "Camera:" + ob.data.name))
             if getattr(ob, "ae_probe_volume", False):
                 found.append(finding("probe_volume", "Object:" + ob.name))
+            if ob.type == 'MESH' and _uses_planar(ob):
+                found.append(finding("planar", "Object:" + ob.name))
+            for comp in ob.game.components:
+                key = component_limit(comp)
+                if key:
+                    found.append(finding(key, "Object:" + ob.name))
     for name in sorted(texts):
         # A text in the file is not proof that the filter runs: potential, and comments do not count.
         if "bgl_PreviousTexture" in re.sub(r"//[^\n]*|/\*.*?\*/", "", texts[name], flags=re.S):
             found.append(finding("previous_texture", "Text:" + name, EVIDENCE_POTENTIAL))
+        code = re.sub(r"#[^\n]*", "", texts[name])
+        for key, pattern in _TEXT_LIMITS:
+            if re.search(pattern, code):
+                found.append(finding(key, "Text:" + name, EVIDENCE_POTENTIAL))
     return found

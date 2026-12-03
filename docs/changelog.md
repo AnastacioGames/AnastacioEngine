@@ -12,7 +12,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 - Ao ligar SSGI, Ambient Occlusion, TAA, DOF, nuvens volumétricas, Light Probe Volume ou a tela de carregamento, o painel mostra uma linha dizendo o que muda na Web e no Android.
 - O relatório de exportação Web lista os mesmos itens (`WEB-LIMIT-001`), mais `bgl_PreviousTexture` nos textos. Tabela única em `range_web/platform_limits.py`: recurso novo que não roda nessas plataformas entra lá.
-- Não auditados: compositor, vídeo, reflexo planar, Steam.
+- Auditados depois: vídeo (Video Player, `VideoFFmpeg`: não toca, o build Web não tem FFmpeg), Steam (indisponível) e Planar Reflection (captura em 8 bits; só no relatório) entraram na tabela. O compositor do jogo não tem ramo Web no código: sem aviso, e sem teste visual.
 
 ## 2026-12-03 — Tela "Please Wait / Loading scene..." no início do jogo
 

@@ -25,6 +25,7 @@ from bpy.types import Panel, Menu, UIList, Operator, AnimationEventTrigger
 from bpy.props import BoolProperty, IntProperty, StringProperty, EnumProperty, FloatProperty
 from mathutils import Vector
 from bpy.app.translations import pgettext_iface as iface_
+from range_web import platform_limits
 
 # Game: Components, Properties and Object tab (LOD, network, culling, animation events).
 # Split out of properties_game.py, which still registers every class in order.
@@ -97,6 +98,9 @@ def draw_component_body(box, ob, c, i):
         row = box.row()
         row.alert = True
         row.label(text=error, icon="CANCEL")
+    limit = platform_limits.component_limit(c)
+    if limit:
+        platform_limits.draw_note(box.box(), limit)
     cbox = box
 
     only_icons = len(c.properties) == 1 and c.properties[0].name == "C_Icons"

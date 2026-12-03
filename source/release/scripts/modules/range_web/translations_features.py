@@ -659,6 +659,13 @@ TABLE = (
     ('bgl_PreviousTexture is not available on Web and Android.', 'bgl_PreviousTexture não existe na Web nem no Android.', 'bgl_PreviousTexture no está disponible en Web ni Android.', 'bgl_PreviousTexture недоступна в Web и на Android.'),
     ('Make the filter work without the previous frame.', 'Faça o filtro funcionar sem o quadro anterior.', 'Haga que el filtro funcione sin el fotograma anterior.', 'Переделайте фильтр так, чтобы он работал без предыдущего кадра.'),
     ('Desktop player only', 'Só no player de desktop', 'Solo en el reproductor de escritorio', 'Только в настольном плеере'),
+    ('Web/Android: video does not play', 'Web/Android: o vídeo não toca', 'Web/Android: el video no se reproduce', 'Web/Android: видео не воспроизводится'),
+    ('Video playback is not available on Web and Android.', 'A reprodução de vídeo não existe na Web e no Android.', 'La reproducción de video no está disponible en Web ni Android.', 'Воспроизведение видео недоступно в Web и Android.'),
+    ('Use an image sequence or an animation for those platforms.', 'Use uma sequência de imagens ou uma animação nessas plataformas.', 'Usa una secuencia de imágenes o una animación en esas plataformas.', 'Для этих платформ используйте последовательность изображений или анимацию.'),
+    ('Planar Reflection captures in 8 bit on Web and Android: bright values are clipped.', 'O Planar Reflection captura em 8 bits na Web e no Android: valores muito claros são cortados.', 'Planar Reflection captura en 8 bits en Web y Android: los valores muy claros se recortan.', 'Planar Reflection в Web и Android захватывает в 8 бит: яркие значения обрезаются.'),
+    ('Web/Android: Steam is not available', 'Web/Android: sem Steam', 'Web/Android: Steam no está disponible', 'Web/Android: Steam недоступен'),
+    ('Steam is not available on Web and Android.', 'O Steam não existe na Web e no Android.', 'Steam no está disponible en Web ni Android.', 'Steam недоступен в Web и Android.'),
+    ('Offer LAN or another way to play on those platforms.', 'Ofereça LAN ou outro modo de jogar nessas plataformas.', 'Ofrece LAN u otra forma de jugar en esas plataformas.', 'Предложите для этих платформ LAN или другой способ игры.'),
     ('Expected module.ComponentName', 'Esperado modulo.Componente', 'Se esperaba módulo.Componente', 'Ожидается модуль.Компонент'),
 )
 
