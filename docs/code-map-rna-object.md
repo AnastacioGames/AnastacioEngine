@@ -22,7 +22,7 @@ não-static e declaradas em `rna_internal.h`.
 ## Receitas
 
 **Propriedade nova de jogo no objeto.** 1) Campo em `DNA_object_types.h`, com default no `do_versions` se
-zero não servir (arquivos da Range original pulam nosso versioning). 2) `RNA_def_property` em
+zero não servir (arquivos da Range original são lidos como 1.6.101: rodam o versioning de 102 em diante). 2) `RNA_def_property` em
 `rna_def_object_game_settings` (`rna_object.c`) ou na `rna_def_object_<domínio>` (`rna_object_game.c`). 3) UI em
 `source/release/scripts/startup/bl_ui/properties_game*.py`. 4) O Converter lê o campo.
 
