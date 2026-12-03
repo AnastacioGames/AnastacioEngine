@@ -98,6 +98,10 @@ unsigned int RAS_DisplayArray::AddVertex(const mt::vec3_packed& pos, const mt::v
 		m_vertexData.boneWeights.push_back(boneWeights);
 	}
 
+	if (m_format.hasTessData) {
+		m_vertexData.tessDirs.push_back(mt::vec3_packed(mt::zero3));
+	}
+
 	m_maxOrigIndex = std::max(m_maxOrigIndex, origIndex);
 	m_vertexInfos.emplace_back(origIndex, flag);
 
@@ -130,6 +134,9 @@ RAS_DisplayArray::VertexSpan RAS_DisplayArray::AppendVertices(unsigned int count
 		m_vertexData.boneIndices.resize(first + count, mt::vec4_packed(mt::zero4));
 		m_vertexData.boneWeights.resize(first + count, mt::vec4_packed(mt::zero4));
 	}
+	if (m_format.hasTessData) {
+		m_vertexData.tessDirs.resize(first + count, mt::vec3_packed(mt::zero3));
+	}
 	return span;
 }
 
@@ -148,6 +155,9 @@ void RAS_DisplayArray::Reserve(unsigned int vertices, unsigned int primitiveIndi
 	if (m_format.hasBoneData) {
 		m_vertexData.boneIndices.reserve(vertices);
 		m_vertexData.boneWeights.reserve(vertices);
+	}
+	if (m_format.hasTessData) {
+		m_vertexData.tessDirs.reserve(vertices);
 	}
 	m_vertexInfos.reserve(vertices);
 	m_primitiveIndices.reserve(m_primitiveIndices.size() + primitiveIndices);
@@ -181,6 +191,9 @@ void RAS_DisplayArray::RemoveVertex(unsigned int start, unsigned int end)
 		removeRange(m_vertexData.boneIndices, start, end);
 		removeRange(m_vertexData.boneWeights, start, end);
 	}
+	if (m_format.hasTessData) {
+		removeRange(m_vertexData.tessDirs, start, end);
+	}
 	removeRange(m_vertexInfos, start, end);
 }
 void RAS_DisplayArray::RemovePrimitiveIndex(unsigned int start, unsigned int end)
@@ -212,6 +225,7 @@ void RAS_DisplayArray::Clear()
 		m_vertexData.boneIndices.clear();
 		m_vertexData.boneWeights.clear();
 	}
+	m_vertexData.tessDirs.clear();
 
 	m_vertexInfos.clear();
 	m_primitiveIndices.clear();
@@ -317,6 +331,9 @@ void RAS_DisplayArray::UpdateFrom(RAS_DisplayArray *other, int flag)
 		m_vertexData.boneIndices = other->m_vertexData.boneIndices;
 		m_vertexData.boneWeights = other->m_vertexData.boneWeights;
 	}
+	if ((flag & POSITION_MODIFIED) && m_format.hasTessData && other->m_format.hasTessData) {
+		m_vertexData.tessDirs = other->m_vertexData.tessDirs;
+	}
 
 	NotifyUpdate(flag);
 }
@@ -358,6 +375,12 @@ RAS_DisplayArrayLayout RAS_DisplayArray::GetLayout() const
 
 		layout.boneWeights = offset;
 		offset += sizeof(mt::vec4_packed) * size;
+	}
+
+	layout.tessDirs = -1;
+	if (m_format.hasTessData) {
+		layout.tessDirs = offset;
+		offset += sizeof(mt::vec3_packed) * size;
 	}
 
 	layout.size = offset;

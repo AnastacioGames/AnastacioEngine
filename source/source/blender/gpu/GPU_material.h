@@ -321,6 +321,11 @@ bool GPU_material_has_error(GPUMaterial *material, const char **r_message, const
 bool GPU_material_node_error(struct Material *ma, const char *node_name, const char **r_message);
 /* The material moves its vertices on the GPU (user vertex/geometry code, vertex or geometry nodes). */
 bool GPU_material_moves_vertices(struct Material *ma);
+
+/* Tessellation (player only, see GPU_tessellation_set_materials). */
+bool GPU_material_wants_tessellation(struct Material *ma);
+void GPU_material_set_tessellation_camera(const float position[3]);
+int GPU_material_tessellation_attrib_location(GPUMaterial *material);
 void GPU_material_enable_alpha(GPUMaterial *material);
 struct GPUNodeLink *GPU_material_world_color(GPUMaterial *mat);
 GPUBuiltin GPU_get_material_builtins(GPUMaterial *material);

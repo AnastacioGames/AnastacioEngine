@@ -94,6 +94,15 @@ GPUShader *GPU_shader_create(
         const char *libcode,
         const char *defines,
         int input, int output, int number);
+/* Material tessellation. Off until GPU_tessellation_set_materials (standalone player only: the other
+ * draw paths send triangles). Set_next: stages added to the next GPU_shader_create_ex*. While such a
+ * shader is bound, meshes have to be drawn as GL_PATCHES. Runtime false keeps the surface flat. */
+void GPU_tessellation_set_materials(bool enable);
+bool GPU_tessellation_materials(void);
+void GPU_tessellation_set_next(const char *tesc, const char *tese);
+bool GPU_tessellation_patches_bound(void);
+void GPU_tessellation_set_runtime(bool enable);
+
 /* Tessellation prototype (NULL if !GPU_tessellation_supported(), always NULL on Web). */
 GPUShader *GPU_shader_create_tess(
         const char *vertexcode,

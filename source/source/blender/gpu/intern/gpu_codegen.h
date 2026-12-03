@@ -216,6 +216,11 @@ typedef struct GPUPassStages {
 	bool probe_volume;                 /* Some Empty has a probe_volume (PROBE_VOLUME_GRID) */
 	int velocity_slot;                 /* TAA motion output (GPU_material_velocity_slot), 0 = none */
 	bool velocity_write;               /* Opaque surface: writes its motion, else leaves the buffer as is */
+	struct GPUNodeLink *tess_height;   /* node_tess_height(uv, image): enables the tessellation stages */
+	float tess_factor;                 /* height in object units */
+	float tess_level;
+	float tess_distance;               /* 0 = no distance falloff */
+	float tess_size[2], tess_ofs[2];   /* texture slot mapping */
 } GPUPassStages;
 
 GPUPass *GPU_generate_pass(ListBase *nodes, struct GPUNodeLink *outlinks[8],

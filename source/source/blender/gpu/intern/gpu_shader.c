@@ -173,7 +173,26 @@ struct GPUShader {
 	/* Profiler: name for the first-bind list, and if it was bound already. */
 	char profile_name[40];
 	bool bound_once;
+
+	bool tessellation;
 };
+
+static bool g_tess_materials = false;
+static bool g_tess_runtime = true;
+static bool g_tess_bound = false;
+static const char *g_tess_next_control = NULL;
+static const char *g_tess_next_eval = NULL;
+
+void GPU_tessellation_set_materials(bool enable) { g_tess_materials = enable; }
+bool GPU_tessellation_materials(void) { return g_tess_materials && GPU_tessellation_supported(); }
+void GPU_tessellation_set_runtime(bool enable) { g_tess_runtime = enable; }
+bool GPU_tessellation_patches_bound(void) { return g_tess_bound; }
+
+void GPU_tessellation_set_next(const char *tesc, const char *tese)
+{
+	g_tess_next_control = tesc;
+	g_tess_next_eval = tese;
+}
 
 /* Last compile/link log, for the editor to pin a failure to the GLSL Script node that caused it
  * (see GPU_shader_get_last_error and "#line 1 <id>" in gpu_codegen.c codegen_print_scripts). Single
@@ -666,6 +685,30 @@ static void pending_add(unsigned long long key, GPUShader *shader)
 	shader->program = shader->vertex = shader->fragment = 0;
 }
 
+#ifndef __EMSCRIPTEN__
+static GLuint gpu_tess_compile_stage(GLenum type, const char *version, const char *defines, const char *code)
+{
+	GLchar log[5000];
+	GLsizei length = 0;
+	GLint status = 0;
+	GLuint stage = glCreateShader(type);
+	if (!stage) {
+		return 0;
+	}
+	const char *src[3] = {version, defines ? defines : "", code};
+	glShaderSource(stage, 3, src, NULL);
+	glCompileShader(stage);
+	glGetShaderiv(stage, GL_COMPILE_STATUS, &status);
+	if (!status) {
+		glGetShaderInfoLog(stage, sizeof(log), &length, log);
+		shader_print_errors("compile", log, src, 3);
+		glDeleteShader(stage);
+		return 0;
+	}
+	return stage;
+}
+#endif
+
 static GPUShader *gpu_shader_create_ex_impl_raw(const char *vertexcode,
                                             const char *fragcode,
                                             const char *geocode,
@@ -942,6 +985,31 @@ static GPUShader *gpu_shader_create_ex_impl_raw(const char *vertexcode,
 		}
 	}
 
+#ifndef __EMSCRIPTEN__
+	if (g_tess_next_control && g_tess_next_eval) {
+#ifdef WITH_GL_PROFILE_CORE
+		const char *version = "#version 400 core\n";
+#else
+		const char *version = "#version 400 compatibility\n";
+#endif
+		GLuint tesc = gpu_tess_compile_stage(GL_TESS_CONTROL_SHADER, version, NULL, g_tess_next_control);
+		GLuint tese = gpu_tess_compile_stage(GL_TESS_EVALUATION_SHADER, version, NULL, g_tess_next_eval);
+		g_tess_next_control = g_tess_next_eval = NULL;
+		if (!tesc || !tese) {
+			if (tesc) glDeleteShader(tesc);
+			if (tese) glDeleteShader(tese);
+			GPU_shader_free(shader);
+			return NULL;
+		}
+		glAttachShader(shader->program, tesc);
+		glAttachShader(shader->program, tese);
+		/* Freed with the program. */
+		glDeleteShader(tesc);
+		glDeleteShader(tese);
+		shader->tessellation = true;
+	}
+#endif
+
 #ifdef WITH_OPENSUBDIV
 	if (use_opensubdiv) {
 		glBindAttribLocation(shader->program, 0, "position");
@@ -1187,6 +1255,13 @@ void GPU_shader_bind(GPUShader *shader)
 	GPU_ASSERT_NO_GL_ERRORS("Pre Shader Bind");
 	glUseProgram(shader->program);
 	GPU_ASSERT_NO_GL_ERRORS("Post Shader Bind");
+	g_tess_bound = shader->tessellation;
+#ifndef __EMSCRIPTEN__
+	if (shader->tessellation) {
+		glPatchParameteri(GL_PATCH_VERTICES, 3);
+		glUniform1f(glGetUniformLocation(shader->program, "unftessenable"), g_tess_runtime ? 1.0f : 0.0f);
+	}
+#endif
 }
 
 void GPU_shader_unbind(void)
@@ -1194,6 +1269,7 @@ void GPU_shader_unbind(void)
 	GPU_ASSERT_NO_GL_ERRORS("Pre Shader Unbind");
 	glUseProgram(0);
 	GPU_ASSERT_NO_GL_ERRORS("Post Shader Unbind");
+	g_tess_bound = false;
 }
 
 int GPU_shader_program(GPUShader *shader)
@@ -1201,29 +1277,6 @@ int GPU_shader_program(GPUShader *shader)
 	return shader->program;
 }
 
-#ifndef __EMSCRIPTEN__
-static GLuint gpu_tess_compile_stage(GLenum type, const char *version, const char *defines, const char *code)
-{
-	GLchar log[5000];
-	GLsizei length = 0;
-	GLint status = 0;
-	GLuint stage = glCreateShader(type);
-	if (!stage) {
-		return 0;
-	}
-	const char *src[3] = {version, defines ? defines : "", code};
-	glShaderSource(stage, 3, src, NULL);
-	glCompileShader(stage);
-	glGetShaderiv(stage, GL_COMPILE_STATUS, &status);
-	if (!status) {
-		glGetShaderInfoLog(stage, sizeof(log), &length, log);
-		shader_print_errors("compile", log, src, 3);
-		glDeleteShader(stage);
-		return 0;
-	}
-	return stage;
-}
-#endif
 
 /* Prototype: vertex + tess control + tess evaluation + fragment (+ optional lib code prepended to
  * vertex/tese/fragment). Sources are self-contained GLSL without the "#version" line (4.00 is added here).

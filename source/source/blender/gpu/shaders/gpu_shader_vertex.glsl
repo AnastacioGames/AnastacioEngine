@@ -65,6 +65,14 @@ uniform float unftime;
 
 out vec3 varposition;
 out vec3 varnormal;
+#ifdef USE_TESSELLATION
+/* Smooth normal of the mesh vertex: copies of a vertex (hard edges, UV seams) move together. */
+in vec3 atttessdir;
+uniform mat4 unftessviewinv;
+uniform vec3 unftesscam;
+out vec3 vartessdir;
+out float vartessdist;
+#endif
 out float varvertexid;
 out vec3 varbarycentric;
 /* Viewport only (unfbaryattrib = 1): triangle corner per loop from the mesh drawing, see attbary in
@@ -375,6 +383,21 @@ void main()
 
 
 	gl_Position = gl_ProjectionMatrix * co;
+
+#ifdef USE_TESSELLATION
+	{
+		vec3 tessdir = atttessdir;
+#ifdef USE_INSTANCING
+		tessdir *= ininstmatrix;
+#endif
+#ifdef USE_SKINNING
+		tessdir = mat3(skinMat) * tessdir;
+#endif
+		/* Meshes without the attribute fall back to the shading normal. */
+		vartessdir = (dot(tessdir, tessdir) > 0.25) ? gl_NormalMatrix * tessdir : varnormal;
+		vartessdist = length((unftessviewinv * vec4(co.xyz, 1.0)).xyz - unftesscam);
+	}
+#endif
 
 #ifdef CLIP_WORKAROUND
 	int i;

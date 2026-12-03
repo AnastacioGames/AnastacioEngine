@@ -85,6 +85,13 @@ unsigned int RAS_BatchDisplayArray::Merge(RAS_DisplayArray *array, const mt::mat
 		m_vertexData.tangents[startvertex + i] = nmat * mt::vec4(array->GetTangent(i));
 	}
 
+	if (m_format.hasTessData) {
+		m_vertexData.tessDirs.resize(totalVertexCount);
+		for (unsigned int i = 0; i < vertexcount; ++i) {
+			m_vertexData.tessDirs[startvertex + i] = nmat * mt::vec3(array->m_vertexData.tessDirs[i]);
+		}
+	}
+
 	for (unsigned short i = 0; i < m_format.uvSize; ++i) {
 		m_vertexData.uvs[i].insert(m_vertexData.uvs[i].end(), array->m_vertexData.uvs[i].begin(), array->m_vertexData.uvs[i].end());
 	}
@@ -136,6 +143,9 @@ void RAS_BatchDisplayArray::Split(unsigned int partIndex)
 	m_vertexData.positions.erase(m_vertexData.positions.begin() + startvertex, m_vertexData.positions.begin() + endvertex);
 	m_vertexData.normals.erase(m_vertexData.normals.begin() + startvertex, m_vertexData.normals.begin() + endvertex);
 	m_vertexData.tangents.erase(m_vertexData.tangents.begin() + startvertex, m_vertexData.tangents.begin() + endvertex);
+	if (m_format.hasTessData) {
+		m_vertexData.tessDirs.erase(m_vertexData.tessDirs.begin() + startvertex, m_vertexData.tessDirs.begin() + endvertex);
+	}
 
 	for (unsigned short i = 0; i < m_format.uvSize; ++i) {
 		m_vertexData.uvs[i].erase(m_vertexData.uvs[i].begin() + startvertex, m_vertexData.uvs[i].begin() + endvertex);

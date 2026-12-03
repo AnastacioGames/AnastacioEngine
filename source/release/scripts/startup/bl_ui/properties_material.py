@@ -21,6 +21,7 @@ import bpy
 from bpy.types import Menu, Panel, UIList
 from rna_prop_ui import PropertyPanel
 from bpy.app.translations import pgettext_iface as iface_
+from range_web import platform_limits
 
 
 def active_node_mat(mat):
@@ -928,6 +929,33 @@ class MATERIAL_PT_flare(MaterialButtonsPanel, Panel):
         col.prop(halo, "flare_subflare_size", text="Subsize")
 
 
+class MATERIAL_PT_game_tessellation(MaterialButtonsPanel, Panel):
+    bl_label = "Tessellation"
+    bl_options = {'DEFAULT_CLOSED'}
+    COMPAT_ENGINES = {'BLENDER_GAME'}
+
+    @classmethod
+    def poll(cls, context):
+        mat = context.material
+        return (mat and mat.type == 'SURFACE' and context.scene.render.engine in cls.COMPAT_ENGINES and
+                material_category_visible(context, 'GAME'))
+
+    def draw(self, context):
+        mat = context.material
+        game = mat.game_settings
+        box = self.layout.box()
+        box.prop(game, "tessellation_level")
+        sub = box.column()
+        sub.active = game.tessellation_level > 0
+        sub.prop(game, "tessellation_distance")
+        if game.tessellation_level > 0:
+            if not any(slot and slot.use_map_tessellation_height and slot.texture_coords == 'UV' and
+                       getattr(slot.texture, "image", None) for slot in mat.texture_slots):
+                box.label(text="Needs an image texture with Tessellation Height (UV)", icon='ERROR')
+            box.label(text="Only in the game; physics keeps the original mesh", icon='INFO')
+            platform_limits.draw_note(box, "tessellation")
+
+
 class MATERIAL_PT_game_settings(MaterialButtonsPanel, Panel):
     bl_label = "Game Settings"
     COMPAT_ENGINES = {'BLENDER_GAME'}
@@ -1599,6 +1627,7 @@ classes = (
     MATERIAL_PT_flare,
     MATERIAL_PT_game_settings,
     MATERIAL_PT_game_foliage,
+    MATERIAL_PT_game_tessellation,
     MATERIAL_PT_strand,
     MATERIAL_PT_options,
     MATERIAL_PT_game_options,

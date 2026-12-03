@@ -135,6 +135,7 @@ public:
 	EXP_PYMETHOD_DOC(KX_2DFilterManager, changeSSRValues);
 	EXP_PYMETHOD_DOC(KX_2DFilterManager, changeSSAOValues);
     EXP_PYMETHOD_DOC(KX_2DFilterManager, changeSSGIValues);
+    EXP_PYMETHOD_DOC(KX_2DFilterManager, changeGlobalIlluminationValues);
 	EXP_PYMETHOD_DOC(KX_2DFilterManager, changeGrainValues);
 
 	/* fxaa* and grain* attributes, one pair dispatched on the attribute name */

@@ -84,13 +84,16 @@ public:
 		uint8_t uvSize;
 		uint8_t colorSize;
 		bool hasBoneData;
+		/// Smooth normal used by tessellated materials.
+		bool hasTessData;
 
 		Format() = default;
 
 		/// Operators used to compare the contents (uv size, color size, ...) of two vertex formats.
 		inline bool operator== (const Format& other) const
 		{
-			return (uvSize == other.uvSize && colorSize == other.colorSize && hasBoneData == other.hasBoneData);
+			return (uvSize == other.uvSize && colorSize == other.colorSize && hasBoneData == other.hasBoneData &&
+			        hasTessData == other.hasTessData);
 		}
 
 		inline bool operator!= (const Format& other) const
@@ -115,6 +118,7 @@ protected:
 		std::vector<mt::vec4_packed> boneIndices;
 		/// Per-vertex bone weights matching boneIndices, renormalized to sum to 1.
 		std::vector<mt::vec4_packed> boneWeights;
+		std::vector<mt::vec3_packed> tessDirs;
 
 		union Color
 		{
@@ -171,6 +175,12 @@ public:
 	inline mt::vec4_packed& GetBoneWeights(const unsigned int index)
 	{
 		return m_vertexData.boneWeights[index];
+	}
+
+	/// Only for formats with hasTessData.
+	inline void SetTessDir(const unsigned int index, const mt::vec3_packed& value)
+	{
+		m_vertexData.tessDirs[index] = value;
 	}
 
 	inline mt::vec2_packed& GetUv(const unsigned int index, const unsigned short layer)

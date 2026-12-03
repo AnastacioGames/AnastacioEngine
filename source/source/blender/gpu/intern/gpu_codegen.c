@@ -3803,7 +3803,79 @@ static void gpu_nodes_tag(GPUNodeLink *link, char stage)
 			gpu_nodes_tag(input->link, stage);
 }
 
-static void gpu_nodes_prune(ListBase *nodes, GPUNodeLink *outlinks[8], GPUNodeLink *vertex_offset)
+/* Tessellation stages of a material: pass the varyings of the vertex shader through and move the new
+ * vertices along the normal by the height texture. Cracks can show where vertices are split. */
+static void code_generate_tessellation(const GeomVarying *list, int tot, const GPUPassStages *stages,
+                                       int uv_attrib, int height_tex, char **r_control, char **r_eval)
+{
+	DynStr *tc = BLI_dynstr_new();
+	DynStr *te = BLI_dynstr_new();
+
+	BLI_dynstr_append(tc, "layout(vertices = 3) out;\nuniform float unftessenable;\n");
+	BLI_dynstr_append(te, "layout(triangles, fractional_odd_spacing, ccw) in;\nuniform float unftessenable;\n");
+	for (int i = 0; i < tot; i++) {
+		const char *flat = list[i].flat ? "flat " : "";
+		BLI_dynstr_appendf(tc, "%sin %s vs_%s[];\n%sout %s tc_%s[];\n",
+		                   flat, list[i].type, list[i].name, flat, list[i].type, list[i].name);
+		BLI_dynstr_appendf(te, "%sin %s tc_%s[];\n%sout %s %s;\n",
+		                   flat, list[i].type, list[i].name, flat, list[i].type, list[i].name);
+	}
+
+	BLI_dynstr_append(tc, "in vec3 vs_vartessdir[];\nin float vs_vartessdist[];\nout vec3 tc_tessdir[];\n");
+	BLI_dynstr_append(te, "in vec3 tc_tessdir[];\n");
+
+	/* Levels depend only on the two ends of each edge, so neighbour patches agree. */
+	BLI_dynstr_appendf(tc,
+	        "float tess_edge(int a, int b)\n{\n"
+	        "\tfloat level = %f;\n"
+	        "\tfloat range = %f;\n"
+	        "\tif (range > 0.0) level = mix(level, 1.0, clamp(0.5 * (vs_vartessdist[a] + vs_vartessdist[b]) / range, 0.0, 1.0));\n"
+	        "\treturn (unftessenable > 0.5) ? max(level, 1.0) : 1.0;\n}\n"
+	        "void main()\n{\n",
+	        stages->tess_level, stages->tess_distance);
+	for (int i = 0; i < tot; i++) {
+		BLI_dynstr_appendf(tc, "\ttc_%s[gl_InvocationID] = vs_%s[gl_InvocationID];\n", list[i].name, list[i].name);
+	}
+	BLI_dynstr_append(tc,
+	        "\ttc_tessdir[gl_InvocationID] = vs_vartessdir[gl_InvocationID];\n"
+	        "\tgl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
+	        "\tgl_out[gl_InvocationID].gl_FrontColor = gl_in[gl_InvocationID].gl_FrontColor;\n"
+	        "\tif (gl_InvocationID == 0) {\n"
+	        "\t\tgl_TessLevelOuter[0] = tess_edge(1, 2);\n"
+	        "\t\tgl_TessLevelOuter[1] = tess_edge(2, 0);\n"
+	        "\t\tgl_TessLevelOuter[2] = tess_edge(0, 1);\n"
+	        "\t\tgl_TessLevelInner[0] = max(max(gl_TessLevelOuter[0], gl_TessLevelOuter[1]), gl_TessLevelOuter[2]);\n"
+	        "\t}\n}\n");
+
+	BLI_dynstr_appendf(te, "uniform sampler2D samp%d;\nvoid main()\n{\n\tvec3 w = gl_TessCoord;\n", height_tex);
+	for (int i = 0; i < tot; i++) {
+		if (list[i].flat) {
+			BLI_dynstr_appendf(te, "\t%s = tc_%s[0];\n", list[i].name, list[i].name);
+		}
+		else {
+			BLI_dynstr_appendf(te, "\t%s = tc_%s[0] * w.x + tc_%s[1] * w.y + tc_%s[2] * w.z;\n",
+			                   list[i].name, list[i].name, list[i].name, list[i].name);
+		}
+	}
+	BLI_dynstr_appendf(te,
+	        "\tvec2 uv = (var%d.xy - 0.5) * vec2(%f, %f) + vec2(%f, %f) + 0.5;\n"
+	        "\tfloat height = textureLod(samp%d, uv, 0.0).r * %f * unftessenable;\n"
+	        "\tvarposition += normalize(tc_tessdir[0] * w.x + tc_tessdir[1] * w.y + tc_tessdir[2] * w.z) * height;\n"
+	        "\tgl_Position = gl_ProjectionMatrix * vec4(varposition, 1.0);\n"
+	        "\tgl_ClipVertex = vec4(varposition, 1.0);\n"
+	        "\tgl_FrontColor = gl_in[0].gl_FrontColor;\n"
+	        "}\n",
+	        uv_attrib, stages->tess_size[0], stages->tess_size[1], stages->tess_ofs[0], stages->tess_ofs[1],
+	        height_tex, stages->tess_factor);
+
+	*r_control = BLI_dynstr_get_cstring(tc);
+	*r_eval = BLI_dynstr_get_cstring(te);
+	BLI_dynstr_free(tc);
+	BLI_dynstr_free(te);
+}
+
+static void gpu_nodes_prune(ListBase *nodes, GPUNodeLink *outlinks[8], GPUNodeLink *vertex_offset,
+                            GPUNodeLink *tess_height)
 {
 	GPUNode *node, *next;
 
@@ -3819,6 +3891,9 @@ static void gpu_nodes_prune(ListBase *nodes, GPUNodeLink *outlinks[8], GPUNodeLi
 	}
 	if (vertex_offset) {
 		gpu_nodes_tag(vertex_offset, GPU_NODE_STAGE_VERTEX);
+	}
+	if (tess_height) {
+		gpu_nodes_tag(tess_height, GPU_NODE_STAGE_VERTEX);
 	}
 
 	for (node = nodes->first; node; node = next) {
@@ -3858,8 +3933,17 @@ GPUPass *GPU_generate_pass(
 	GPUNodeLink *vertex_offset = (mesh_stages && stages->vertex_offset && stages->vertex_offset->output) ?
 	                             stages->vertex_offset : NULL;
 
+	/* Not combined with the vertex nodes nor with a geometry stage. */
+	GPUNodeLink *tess_height = (mesh_stages && !vertex_offset && stages->tess_height && stages->tess_height->output) ?
+	                           stages->tess_height : NULL;
+	if (tess_height && (stages->geomcode || stages->shell_layers > 1 || stages->outline_width != 0.0f ||
+	                    stages->strand_density > 1 || stages->explode_factor != 0.0f))
+	{
+		tess_height = NULL;
+	}
+
 	/* prune unused nodes */
-	gpu_nodes_prune(nodes, outlinks, vertex_offset);
+	gpu_nodes_prune(nodes, outlinks, vertex_offset, tess_height);
 
 	gpu_nodes_get_vertex_attributes(nodes, attribs);
 	gpu_nodes_get_builtin_flag(nodes, builtins);
@@ -3893,16 +3977,16 @@ GPUPass *GPU_generate_pass(
 	const int velocity_slot = (mesh_stages && stages->velocity_slot > 0 && stages->velocity_slot < 8) ?
 	                          stages->velocity_slot : 0;
 	/* Instancing: the instance matrices of the last frame are not kept, so no motion either. */
-	const bool velocity_varying = velocity_slot && stages->velocity_write && !use_geometry && !use_instancing;
+	const bool velocity_varying = velocity_slot && stages->velocity_write && !use_geometry && !use_instancing && !tess_height;
 
 	char *vertex_prefix = NULL;
 	GeomVarying *geom_varyings = NULL;
 	int geom_varyings_len = 0, geom_max_vertices = 0;
-	if (use_geometry) {
+	if (use_geometry || tess_height) {
 		geom_varyings = MEM_mallocN(sizeof(GeomVarying) * GEOM_MAX_VARYINGS, "GeomVarying");
 		geom_varyings_len = geom_collect_varyings(nodes, vertcode, use_instancing, geom_varyings);
 	}
-	if (use_geometry || vertex_offset || velocity_varying) {
+	if (use_geometry || tess_height || vertex_offset || velocity_varying) {
 		DynStr *ds = BLI_dynstr_new();
 		if (vertex_offset) {
 			BLI_dynstr_append(ds, "#define USE_VERTEX_NODES\n");
@@ -3910,7 +3994,11 @@ GPUPass *GPU_generate_pass(
 		if (velocity_varying) {
 			BLI_dynstr_append(ds, "#define USE_VELOCITY\n");
 		}
-		if (use_geometry) {
+		if (tess_height) {
+			BLI_dynstr_append(ds, "#define USE_TESSELLATION\n#define vartessdir vs_vartessdir\n"
+			                      "#define vartessdist vs_vartessdist\n");
+		}
+		if (use_geometry || tess_height) {
 			char *prefix = geom_vertex_prefix(geom_varyings, geom_varyings_len);
 			BLI_dynstr_append(ds, prefix);
 			MEM_freeN(prefix);
@@ -3931,6 +4019,17 @@ GPUPass *GPU_generate_pass(
 	}
 	else {
 		geometrycode = code_generate_geometry(nodes, use_opensubdiv);
+	}
+	char *tess_control = NULL, *tess_eval = NULL;
+	if (tess_height) {
+		/* node_tess_height(uv, image): the ids were set while generating the fragment code. */
+		GPUNode *node = tess_height->output->node;
+		GPUInput *uv = node->inputs.first;
+		GPUInput *image = uv ? uv->next : NULL;
+		if (uv && image && uv->source == GPU_SOURCE_ATTRIB && codegen_input_has_texture(image)) {
+			code_generate_tessellation(geom_varyings, geom_varyings_len, stages, uv->attribid, image->texid,
+			                           &tess_control, &tess_eval);
+		}
 	}
 	MEM_SAFE_FREE(vertex_prefix);
 	MEM_SAFE_FREE(geom_varyings);
@@ -3999,7 +4098,7 @@ GPUPass *GPU_generate_pass(
 		}
 	}
 	const unsigned int hash = shader_cache_hash(vertexcode, fragmentcode, geometrycode, flags);
-	const bool use_cache = shader_cache_enabled();
+	const bool use_cache = shader_cache_enabled() && !tess_control;
 	shader = use_cache ? shader_cache_acquire(vertexcode, fragmentcode, geometrycode, glsl_material_library, flags, hash) :
 	                     NULL;
 	if (shader && GPU_shader_prefetching()) {
@@ -4014,6 +4113,7 @@ GPUPass *GPU_generate_pass(
 	else {
 		const double compile_start = PIL_check_seconds_timer();
 		char *libcode = glsl_lib_strip(fragmentcode);
+		GPU_tessellation_set_next(tess_control, tess_eval);
 		shader = GPU_shader_create_ex_named(vertexcode,
 		                              fragmentcode,
 		                              geometrycode,
@@ -4022,8 +4122,9 @@ GPUPass *GPU_generate_pass(
 		                              use_geometry ? GL_TRIANGLES : 0,
 		                              use_geometry ? GL_TRIANGLE_STRIP : 0,
 		                              use_geometry ? geom_max_vertices : 0,
-		                              flags | GPU_SHADER_FLAGS_BINARY_CACHE,
+		                              flags | (tess_control ? 0 : GPU_SHADER_FLAGS_BINARY_CACHE),
 		                              name);
+		GPU_tessellation_set_next(NULL, NULL);
 		MEM_SAFE_FREE(libcode);
 		if (!GPU_shader_prefetching()) {
 			SHADER_CACHE_STAT_COMPILE_TIME += PIL_check_seconds_timer() - compile_start;
@@ -4033,6 +4134,9 @@ GPUPass *GPU_generate_pass(
 			shader_cache_add(shader, vertexcode, fragmentcode, geometrycode, glsl_material_library, flags, hash);
 		}
 	}
+
+	MEM_SAFE_FREE(tess_control);
+	MEM_SAFE_FREE(tess_eval);
 
 	/* failed? */
 	if (!shader) {

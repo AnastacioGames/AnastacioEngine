@@ -136,6 +136,7 @@
 #include "PIL_time.h"
 
 #include "GPU_texture.h"
+#include "GPU_material.h"
 
 extern "C" {
 #include "BKE_idprop.h"
@@ -802,6 +803,7 @@ KX_Mesh *BL_ConvertMesh(Mesh *me, Object *blenderobj, KX_Scene *scene, BL_SceneC
 		 * measurably slows down the whole scene once any character in it uses GPU skinning. */
 		RAS_DisplayArray::Format matVertformat = vertformat;
 		matVertformat.hasBoneData = bMayHaveBoneData && (ma->shade_flag & MA_SKINNING) != 0;
+		matVertformat.hasTessData = GPU_material_wants_tessellation(ma);
 
 		RAS_MaterialBucket *bucket = BL_ConvertMaterial(ma, scene, converter);
 		RAS_MeshMaterial *meshmat = meshobj->AddMaterial(bucket, i, matVertformat);
@@ -1069,6 +1071,13 @@ static uint64_t BL_CookedMeshKeyFlags(uint64_t loopHash, DerivedMesh *dm, const 
 	return (h == 0) ? 1 : h;
 }
 
+static void BL_SetTessDir(RAS_DisplayArray *array, unsigned int index, const MVert& mvert)
+{
+	float no[3];
+	normal_short_to_float_v3(no, mvert.no);
+	array->SetTessDir(index, mt::vec3_packed(no));
+}
+
 static uint64_t BL_CookedMeshKey(uint64_t loopHash, DerivedMesh *dm, const std::vector<BL_MeshMaterial>& mats,
                                  const RAS_Mesh::LayersInfo& layersInfo, bool withTangents)
 {
@@ -1077,7 +1086,8 @@ static uint64_t BL_CookedMeshKey(uint64_t loopHash, DerivedMesh *dm, const std::
 		const BL_MeshMaterial& mat = mats[i];
 		const BL_CookedSlotFlags slot = {{mat.array != nullptr, mat.visible, mat.twoside, mat.collider, mat.wire, mat.barycentric,
 		                                  mat.array ? mat.array->GetFormat().uvSize | (mat.array->GetFormat().colorSize << 8) |
-		                                  (mat.array->GetFormat().hasBoneData << 16) : 0,
+		                                  (mat.array->GetFormat().hasBoneData << 16) |
+		                                  (mat.array->GetFormat().hasTessData << 17) : 0,
 		                                  mat.bucket ? BL_DrawOrderMatters(mat.bucket->GetMaterial()->GetBlenderMaterial()) : 1}};
 		slots[i] = slot;
 	}
@@ -1388,6 +1398,9 @@ void BL_ConvertDerivedMeshToArray(DerivedMesh *dm, Mesh *me, Object *blenderobj,
 			for (unsigned int i = 0; i < n; ++i) {
 				const unsigned int vertid = mloops[view.loops[i] & ~BL_CookedArrays::flatBit].v;
 				span.positions[i] = mt::vec3_packed(mverts[vertid].co);
+				if (array->GetFormat().hasTessData) {
+					BL_SetTessDir(array, array->GetVertexCount() - n + i, mverts[vertid]);
+				}
 				array->AddVertexInfo(vertid, (view.loops[i] & BL_CookedArrays::flatBit) != 0);
 			}
 			memcpy(span.normals, view.normals, sizeof(float[3]) * n);
@@ -1535,6 +1548,9 @@ void BL_ConvertDerivedMeshToArray(DerivedMesh *dm, Mesh *me, Object *blenderobj,
 					const unsigned int offset = array->AddVertex(mt::vec3_packed(mverts[vertid].co),
 						mt::vec3_packed(normals[loop]), mt::vec4_packed(tangent ? tangent[loop] : dummyTangent),
 						uvs, rgba, vertid, flat, boneIndices, boneWeights);
+					if (array->GetFormat().hasTessData) {
+						BL_SetTessDir(array, offset, mverts[vertid]);
+					}
 #ifdef WITH_BULLET
 					if (recorder) {
 						recorder->Add(matIndex, loop, flat);
@@ -1580,6 +1596,9 @@ void BL_ConvertDerivedMeshToArray(DerivedMesh *dm, Mesh *me, Object *blenderobj,
 					BL_ComputeVertexBoneData(me->dvert[vertid], deformGroups, boneIndices, boneWeights);
 				}
 				offset = array->AddVertex(pos, nor, tan, uvs, rgba, vertid, flat, boneIndices, boneWeights);
+				if (array->GetFormat().hasTessData) {
+					BL_SetTessDir(array, offset, mvert);
+				}
 #ifdef WITH_BULLET
 				if (recorder) {
 					recorder->Add(matIndex, j, flat);

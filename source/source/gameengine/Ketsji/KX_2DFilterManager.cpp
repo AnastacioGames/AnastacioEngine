@@ -1181,6 +1181,7 @@ PyMethodDef KX_2DFilterManager::Methods[] = {
 	EXP_PYMETHODTABLE(KX_2DFilterManager, changeSSRValues),
 	EXP_PYMETHODTABLE(KX_2DFilterManager, changeSSAOValues),
     EXP_PYMETHODTABLE(KX_2DFilterManager, changeSSGIValues),
+    EXP_PYMETHODTABLE(KX_2DFilterManager, changeGlobalIlluminationValues),
 	{nullptr, nullptr} //Sentinel
 };
 
@@ -1695,6 +1696,28 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSGIValues,
         params->ssgi_thickness = thickness;
         params->ssgi_divisor = selectedDivisor;
     }
+    Py_RETURN_NONE;
+}
+
+/* Range 1.8 compatibility: its global illumination maps to our SSGI. Only on/off is applied, so the
+ * scene's SSGI settings are kept; lod and precision have no equivalent. */
+EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeGlobalIlluminationValues,
+    "changeGlobalIlluminationValues(enabled, lod=0, precision=0): toggle the scene's SSGI")
+{
+    int enabled, lod = 0, precision = 0;
+    if (!PyArg_ParseTuple(args, "p|ii:changeGlobalIlluminationValues", &enabled, &lod, &precision)) return nullptr;
+    RAS_2DFilter *trace = GetFilterPass(FILTERPASS_SSGI, true);
+    RAS_2DFilter *image = GetFilterPass(FILTERPASS_SSGI_IMAGE, true);
+    if (!trace || !image) {
+        static bool warned = false;
+        if (!warned) {
+            CM_Warning("changeGlobalIlluminationValues() has no effect: enable Scene > Native SSGI before Play");
+            warned = true;
+        }
+        Py_RETURN_NONE;
+    }
+    trace->SetEnabled(enabled != 0);
+    image->SetEnabled(enabled != 0);
     Py_RETURN_NONE;
 }
 

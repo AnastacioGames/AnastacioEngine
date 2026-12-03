@@ -666,6 +666,22 @@ TABLE = (
     ('Web/Android: Steam is not available', 'Web/Android: sem Steam', 'Web/Android: Steam no está disponible', 'Web/Android: Steam недоступен'),
     ('Steam is not available on Web and Android.', 'O Steam não existe na Web e no Android.', 'Steam no está disponible en Web ni Android.', 'Steam недоступен в Web и Android.'),
     ('Offer LAN or another way to play on those platforms.', 'Ofereça LAN ou outro modo de jogar nessas plataformas.', 'Ofrece LAN u otra forma de jugar en esas plataformas.', 'Предложите для этих платформ LAN или другой способ игры.'),
+    # Material tessellation
+    ('Tess. Height', 'Altura (tess.)', 'Altura (tesel.)', 'Высота (тесс.)'),
+    ('Tessellation Height', 'Altura da tessellation', 'Altura de teselado', 'Высота тесселяции'),
+    ('Tessellation Level', 'Nível de tessellation', 'Nivel de teselado', 'Уровень тесселяции'),
+    ('Tessellation Distance', 'Distância da tessellation', 'Distancia de teselado', 'Дистанция тесселяции'),
+    ('Needs an image texture with Tessellation Height (UV)', 'Precisa de textura de imagem com Altura da tessellation (UV)',
+     'Necesita una textura de imagen con Altura de teselado (UV)', 'Нужна текстура-изображение с высотой тесселяции (UV)'),
+    ('Only in the game; physics keeps the original mesh', 'Só no jogo; a física usa a malha original',
+     'Solo en el juego; la física usa la malla original', 'Только в игре; физика использует исходную сетку'),
+    ('Web/Android: no tessellation', 'Web/Android: sem tessellation', 'Web/Android: sin teselado', 'Web/Android: без тесселяции'),
+    ('Material tessellation is off on Web and Android: the mesh is drawn without relief.',
+     'A tessellation de material fica desligada na Web e no Android: a malha é desenhada sem relevo.',
+     'El teselado de material está apagado en Web y Android: la malla se dibuja sin relieve.',
+     'Тесселяция материала отключена в Web и на Android: сетка рисуется без рельефа.'),
+    ('Model the relief in the mesh for those platforms.', 'Modele o relevo na própria malha nessas plataformas.',
+     'Modele el relieve en la malla en esas plataformas.', 'Для этих платформ смоделируйте рельеф в сетке.'),
     ('Expected module.ComponentName', 'Esperado modulo.Componente', 'Se esperaba módulo.Componente', 'Ожидается модуль.Компонент'),
 )
 

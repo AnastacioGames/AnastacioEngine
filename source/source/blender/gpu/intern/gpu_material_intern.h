@@ -117,6 +117,7 @@ struct GPUMaterial {
 	bool use_instancing;
 
 	int boneindexloc;
+	int tessviewinvloc, tesscamloc, tessdirloc;
 	int boneweightloc;
 	int bonematloc;
 

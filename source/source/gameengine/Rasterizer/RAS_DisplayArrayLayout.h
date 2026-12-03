@@ -12,6 +12,7 @@ struct RAS_DisplayArrayLayout
 	intptr_t colors[RAS_Texture::MaxUnits];
 	intptr_t boneIndices;
 	intptr_t boneWeights;
+	intptr_t tessDirs;
 	intptr_t size;
 };
 

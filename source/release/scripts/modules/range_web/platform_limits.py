@@ -28,6 +28,9 @@ LIMITS = {
     "previous_texture": (SEVERITY_WARNING, "Web/Android: bgl_PreviousTexture is off",
                          "bgl_PreviousTexture is not available on Web and Android.",
                          "Make the filter work without the previous frame."),
+    "tessellation": (SEVERITY_WARNING, "Web/Android: no tessellation",
+                     "Material tessellation is off on Web and Android: the mesh is drawn without relief.",
+                     "Model the relief in the mesh for those platforms."),
     "loading_screen": (SEVERITY_INFO, "Desktop player only", "", ""),
     "video": (SEVERITY_WARNING, "Web/Android: video does not play",
               "Video playback is not available on Web and Android.",
@@ -108,6 +111,9 @@ def check_scenes(scenes, texts):
                 found.append(finding("probe_volume", "Object:" + ob.name))
             if ob.type in {'MESH', 'META'} and _uses_planar(ob):
                 found.append(finding("planar", "Object:" + ob.name))
+            if any(slot.material is not None and slot.material.game_settings.tessellation_level > 0
+                   for slot in ob.material_slots):
+                found.append(finding("tessellation", "Object:" + ob.name))
             for comp in ob.game.components:
                 key = component_limit(comp)
                 if key:

@@ -172,6 +172,11 @@ const RAS_AttributeArray::AttribList BL_BlenderShader::GetAttribs(const RAS_Mesh
 		}
 	}
 
+	const int tessdirloc = GPU_material_tessellation_attrib_location(m_gpuMat);
+	if (tessdirloc != -1) {
+		attribs.push_back({(unsigned short)tessdirloc, RAS_AttributeArray::RAS_ATTRIB_TESS_DIR, false, 0});
+	}
+
 	if (GPU_material_use_skinning(m_gpuMat)) {
 		int boneindexloc, boneweightloc;
 		GPU_material_get_skinning_attrib_locations(m_gpuMat, &boneindexloc, &boneweightloc);
@@ -248,6 +253,9 @@ void BL_BlenderShader::BindProg(RAS_Rasterizer *rasty)
 	// Without an active camera there is no reference, so the distance limit is skipped.
 	GPU_material_set_foliage_reference_position(m_gpuMat, m_scene->GetActiveCamera() ?
 	                                            m_scene->GetOptimizationReferencePosition().Data() : nullptr);
+	if (m_scene->GetActiveCamera()) {
+		GPU_material_set_tessellation_camera(m_scene->GetOptimizationReferencePosition().Data());
+	}
 	GPU_material_bind(m_gpuMat, m_blenderScene->lay, rasty->GetTime(), 1,
 					  rasty->GetViewMatrix().Data(), rasty->GetViewInvMatrix().Data(), nullptr, false,
 					  rasty->GetProjectionMatrix().Data());

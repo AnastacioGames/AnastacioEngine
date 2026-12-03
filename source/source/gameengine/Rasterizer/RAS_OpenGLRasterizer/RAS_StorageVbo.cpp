@@ -25,6 +25,7 @@
  * ***** END GPL LICENSE BLOCK *****
  */
 
+#include "GPU_shader.h"
 #include "RAS_StorageVbo.h"
 #include "RAS_DisplayArray.h"
 
@@ -108,6 +109,10 @@ void RAS_StorageVbo::CopyVertexData(const RAS_DisplayArrayLayout& layout, unsign
 		copySubData(layout.boneIndices, data.boneIndices);
 		copySubData(layout.boneWeights, data.boneWeights);
 	}
+
+	if ((modifiedFlag & RAS_DisplayArray::POSITION_MODIFIED) && format.hasTessData) {
+		copySubData(layout.tessDirs, data.tessDirs);
+	}
 }
 
 void RAS_StorageVbo::UpdateVertexData(unsigned int modifiedFlag)
@@ -146,28 +151,39 @@ bool RAS_StorageVbo::FlushIndexMap()
 	return glUnmapBuffer(GL_ELEMENT_ARRAY_BUFFER) == GL_TRUE;
 }
 
+/* A tessellated material only accepts patches. */
+static GLenum draw_mode(GLenum mode)
+{
+#ifndef __EMSCRIPTEN__
+	if (mode == GL_TRIANGLES && GPU_tessellation_patches_bound()) {
+		return GL_PATCHES;
+	}
+#endif
+	return mode;
+}
+
 void RAS_StorageVbo::IndexPrimitives()
 {
-	glDrawElements(m_mode, m_indices, GL_UNSIGNED_INT, 0);
+	glDrawElements(draw_mode(m_mode), m_indices, GL_UNSIGNED_INT, 0);
 }
 
 void RAS_StorageVbo::IndexPrimitivesInstancing(unsigned int numinstance)
 {
-	glDrawElementsInstancedARB(m_mode, m_indices, GL_UNSIGNED_INT, 0, numinstance);
+	glDrawElementsInstancedARB(draw_mode(m_mode), m_indices, GL_UNSIGNED_INT, 0, numinstance);
 }
 
 void RAS_StorageVbo::IndexPrimitivesBatching(const std::vector<intptr_t>& indices, const std::vector<int>& counts)
 {
 #ifndef __EMSCRIPTEN__
 	if (glMultiDrawElements) {
-		glMultiDrawElements(m_mode, counts.data(), GL_UNSIGNED_INT, (const void **)indices.data(), counts.size());
+		glMultiDrawElements(draw_mode(m_mode), counts.data(), GL_UNSIGNED_INT, (const void **)indices.data(), counts.size());
 		return;
 	}
 #endif
 	// WebGL / GLES have no glMultiDrawElements: one draw per batch part, same indices.
 	for (size_t i = 0; i < counts.size(); ++i) {
 		if (counts[i] > 0) {
-			glDrawElements(m_mode, counts[i], GL_UNSIGNED_INT, (const void *)indices[i]);
+			glDrawElements(draw_mode(m_mode), counts[i], GL_UNSIGNED_INT, (const void *)indices[i]);
 		}
 	}
 }

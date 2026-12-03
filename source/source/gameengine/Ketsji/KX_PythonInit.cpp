@@ -126,6 +126,7 @@ extern "C" {
 #include "RAS_Rasterizer.h"
 #include "RAS_ICanvas.h"
 #include "RAS_BucketManager.h"
+#include "GPU_shader.h"
 #include "RAS_2DFilterManager.h"
 #include "EXP_ListValue.h"
 #include "EXP_InputParser.h"
@@ -1855,6 +1856,12 @@ static PyObject *gPySetGLSLMaterialSetting(PyObject *,
 		return nullptr;
 	}
 
+	/* Range 1.8 compatibility: turns the material tessellation on or off without rebuilding shaders. */
+	if (STREQ(setting, "tessellation")) {
+		GPU_tessellation_set_runtime(enable != 0);
+		Py_RETURN_NONE;
+	}
+
 	flag = getGLSLSettingFlag(setting);
 
 	if (flag == -1) {
@@ -1884,6 +1891,24 @@ static PyObject *gPySetGLSLMaterialSetting(PyObject *,
 					scene->GetBucketManager()->ReloadMaterials();
 				}
 			}
+		}
+	}
+
+	Py_RETURN_NONE;
+}
+
+/* Range 1.8 compatibility. Overrides the scene's Depth Prepass option in every running scene. */
+static PyObject *gPySetDepthPrepass(PyObject *, PyObject *args)
+{
+	int enable;
+
+	if (!PyArg_ParseTuple(args, "i:setDepthPrepass", &enable)) {
+		return nullptr;
+	}
+
+	for (KX_Scene *scene : KX_GetActiveEngine()->CurrentScenes()) {
+		if (scene->GetBucketManager()) {
+			scene->GetBucketManager()->SetDepthPrepass(enable != 0);
 		}
 	}
 
@@ -2328,6 +2353,8 @@ static struct PyMethodDef rasterizer_methods[] = {
 	 METH_VARARGS, "set the state of a GLSL material setting"},
 	{"getGLSLMaterialSetting", (PyCFunction)gPyGetGLSLMaterialSetting,
 	 METH_VARARGS, "get the state of a GLSL material setting"},
+	{"setDepthPrepass", (PyCFunction)gPySetDepthPrepass,
+	 METH_VARARGS, "setDepthPrepass(enable): turn the depth prepass on or off (Range 1.8 compatibility)"},
 	{"setAnisotropicFiltering", (PyCFunction)gPySetAnisotropicFiltering,
 	 METH_VARARGS, "set the anisotropic filtering level (must be one of 1, 2, 4, 8, 16)"},
 	{"getAnisotropicFiltering", (PyCFunction)gPyGetAnisotropicFiltering,

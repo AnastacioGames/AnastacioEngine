@@ -1896,6 +1896,8 @@ int main(int argc,
 
 							GPU_init();
 							gpuInitialized = true;
+							/* Material tessellation only in the standalone player. */
+							GPU_tessellation_set_materials(true);
 
 							if (SYS_GetCommandLineInt(syshandle, "nomipmap", 0)) {
 								GPU_set_mipmap(G.main, 0);

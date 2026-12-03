@@ -310,6 +310,49 @@ static void gpu_material_node_gbuffer0(GPUMaterial *material)
 	}
 }
 
+/* GPU tessellation: material level > 0 and a texture slot with the Tessellation Height influence. */
+static MTex *gpu_material_tessellation_slot(Material *ma)
+{
+	if (!ma || ma->game.tessellation_level <= 0 || !GPU_tessellation_materials()) {
+		return NULL;
+	}
+	for (int i = 0; i < MAX_MTEX; i++) {
+		MTex *mtex = ma->mtex[i];
+		if ((ma->septex & (1 << i)) || !mtex || !(mtex->mapto & MAP_TESS_HEIGHT) || mtex->texco != TEXCO_UV ||
+		    !mtex->tex || mtex->tex->type != TEX_IMAGE || !mtex->tex->ima)
+		{
+			continue;
+		}
+		return mtex;
+	}
+	return NULL;
+}
+
+bool GPU_material_wants_tessellation(Material *ma)
+{
+	return gpu_material_tessellation_slot(ma) != NULL;
+}
+
+static void gpu_material_tessellation(GPUMaterial *mat, GPUPassStages *stages)
+{
+	Material *ma = mat->ma;
+	MTex *mtex = (mat->type == GPU_MATERIAL_TYPE_MESH) ? gpu_material_tessellation_slot(ma) : NULL;
+	if (!mtex) {
+		return;
+	}
+	GPUNodeLink *height = NULL;
+	if (GPU_link(mat, "node_tess_height", GPU_attribute(CD_MTFACE, mtex->uvname),
+	             GPU_image(mtex->tex->ima, &mtex->tex->iuser, false), &height))
+	{
+		stages->tess_height = height;
+		stages->tess_factor = mtex->dispfac;
+		stages->tess_level = (float)min_ii(ma->game.tessellation_level, 64);
+		stages->tess_distance = (float)ma->game.tessellation_distance;
+		copy_v2_v2(stages->tess_size, mtex->size);
+		copy_v2_v2(stages->tess_ofs, mtex->ofs);
+	}
+}
+
 static int gpu_material_construct_end(GPUMaterial *material, const char *passname)
 {
 	gpu_material_node_gbuffer0(material);
@@ -407,6 +450,7 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 	}
 
 	if (used) {
+		gpu_material_tessellation(material, &stages);
 		material->pass = GPU_generate_pass(&material->nodes, material->outlinks,
 			&material->attribs, &material->builtins, fragcode, vertcode, material->type,
 			passname,
@@ -482,6 +526,15 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 		gpu_material_set_attrib_id(material);
 
 		GPUShader *shader = GPU_pass_shader(material->pass);
+
+		material->tessviewinvloc = -1;
+		material->tesscamloc = -1;
+		material->tessdirloc = -1;
+		if (material->type == GPU_MATERIAL_TYPE_MESH && GPU_tessellation_materials()) {
+			material->tessviewinvloc = GPU_shader_get_uniform(shader, "unftessviewinv");
+			material->tesscamloc = GPU_shader_get_uniform(shader, "unftesscam");
+			material->tessdirloc = GPU_shader_get_attribute(shader, "atttessdir");
+		}
 
 		if (material->builtins & GPU_VIEW_MATRIX)
 			material->viewmatloc = GPU_shader_get_uniform(shader, GPU_builtin_name(GPU_VIEW_MATRIX));
@@ -910,6 +963,8 @@ static bool foliage_optimization_active(const GPUMaterial *material)
 	return ma->foliage_optimization && material->foliagecamera_set && ma->foliage_distance > 0.0f;
 }
 
+static float gpu_tess_camera[3];
+
 void GPU_material_bind(
         GPUMaterial *material, int viewlay, double time, int mipmap,
         float viewmat[4][4], float viewinv[4][4], float camerafactors[4], bool scenelock,
@@ -991,6 +1046,13 @@ void GPU_material_bind(
 		}
 		emscripten_glDrawBuffers(material->web_draw_buffer_count, buffers);
 #endif
+
+		/* The tessellation level follows the main camera in every pass (shadow maps included), so the
+		 * shadow and the surface it falls on have the same shape. */
+		if (material->tessviewinvloc > -1) {
+			GPU_shader_uniform_vector(shader, material->tessviewinvloc, 16, 1, (float *)viewinv);
+			GPU_shader_uniform_vector(shader, material->tesscamloc, 3, 1, gpu_tess_camera);
+		}
 
 		/* handle per material built-ins */
 		if (material->builtins & GPU_VIEW_MATRIX) {
@@ -1253,6 +1315,16 @@ void GPU_material_load_images(GPUMaterial *material, double time, int mipmap)
 	if (material && material->pass) {
 		GPU_pass_load_images(material->pass, time, mipmap);
 	}
+}
+
+void GPU_material_set_tessellation_camera(const float position[3])
+{
+	copy_v3_v3(gpu_tess_camera, position);
+}
+
+int GPU_material_tessellation_attrib_location(GPUMaterial *material)
+{
+	return material->tessdirloc;
 }
 
 void GPU_material_set_foliage_reference_position(GPUMaterial *material, const float position[3])
@@ -5166,7 +5238,7 @@ bool GPU_material_moves_vertices(Material *ma)
 	if (!ma) {
 		return false;
 	}
-	if (ma->vertcode || ma->geomcode) {
+	if (ma->vertcode || ma->geomcode || GPU_material_wants_tessellation(ma)) {
 		return true;
 	}
 	return ma->use_nodes && ma->nodetree && gpu_nodetree_moves_vertices(ma->nodetree, 0);

@@ -274,6 +274,14 @@ Functions
    :rtype: KX_TEXFACE_MATERIAL, KX_BLENDER_MULTITEX_MATERIAL, KX_BLENDER_GLSL_MATERIAL
 
 
+.. function:: setDepthPrepass(enable)
+
+   Turn the depth prepass on or off in every running scene, overriding the scene option.
+   Provided for Range 1.8 compatibility.
+
+   :arg enable: True to enable.
+   :type enable: boolean
+
 .. function:: setGLSLMaterialSetting(setting, enable)
 
    Enables or disables a GLSL material setting.

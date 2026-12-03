@@ -46,6 +46,7 @@ public:
 		RAS_ATTRIB_COLOR, // Vertex color.
 		RAS_ATTRIB_BONE_INDEX, // GPU skinning bone deform-group indices.
 		RAS_ATTRIB_BONE_WEIGHT, // GPU skinning bone weights.
+		RAS_ATTRIB_TESS_DIR, // Smooth normal of tessellated materials.
 		RAS_ATTRIB_MAX
 	};
 

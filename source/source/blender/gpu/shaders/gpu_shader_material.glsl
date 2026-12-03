@@ -7836,6 +7836,12 @@ void node_camera_distance(vec3 viewpos, out float dist)
 
 /* Fur Shells / Outline layer: replaced by the code generator with the value of the geometry stage
  * (0 on the base surface, 1 on the outer shell, -1 on the outline hull, 0 without geometry stage). */
+/* Only evaluated by the tessellation stage (gpu_codegen.c reads its inputs). */
+void node_tess_height(vec2 uv, sampler2D ima, out float height)
+{
+	height = texture2D(ima, uv).r;
+}
+
 void node_shell_layer(out float layer)
 {
 	layer = 0.0;

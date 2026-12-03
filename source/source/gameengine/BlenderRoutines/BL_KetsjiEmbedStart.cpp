@@ -49,6 +49,7 @@
 
 extern "C" {
 #  include "DNA_scene_types.h"
+#  include "DNA_material_types.h"
 
 #  include "BKE_global.h"
 #  include "BKE_report.h"
@@ -60,6 +61,7 @@ extern "C" {
 #  include "BLO_readfile.h"
 
 #  include "GPU_material.h"
+#  include "GPU_shader.h"
 
 #  include "WM_api.h"
 #  include "wm_cursors.h"
@@ -127,6 +129,16 @@ extern "C" void StartKetsjiShell(struct bContext *C, struct ARegion *ar, rcti *c
 	std::vector<std::pair<Scene *, short> > aasamplesBackup;
 	for (Scene *sce = (Scene *)maggie1->scene.first; sce; sce = (Scene *)sce->id.next) {
 		aasamplesBackup.emplace_back(sce, sce->gm.aasamples);
+	}
+
+	/* Tessellated materials only exist while the game runs: the viewport draws plain triangles.
+	 * Free the viewport shaders so the game compiles them again with the tessellation stages. */
+	GPU_tessellation_set_materials(true);
+	for (Material *ma = (Material *)maggie1->mat.first; ma; ma = (Material *)ma->id.next) {
+		if (ma->game.tessellation_level > 0) {
+			GPU_materials_free(G.main);
+			break;
+		}
 	}
 
 	do {
@@ -255,6 +267,8 @@ extern "C" void StartKetsjiShell(struct bContext *C, struct ARegion *ar, rcti *c
 	for (const std::pair<Scene *, short>& backup : aasamplesBackup) {
 		backup.first->gm.aasamples = backup.second;
 	}
+	GPU_tessellation_set_materials(false);
+	GPU_tessellation_set_runtime(true);
 	GPU_materials_free(G.main);
 
 	// Restore cursor.

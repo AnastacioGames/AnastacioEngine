@@ -8,6 +8,22 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: compatibilidade com chamadas Python da Range 1.8
+
+- O demo de recursos da Range 1.8 parava em três chamadas dos botões (tecla E). Agora existem:
+  `render.setDepthPrepass(ligado)` (todas as cenas em execução); `filterManager.changeGlobalIlluminationValues(ligado, lod, precision)`
+  liga/desliga o SSGI da cena (`lod` e `precision` ignorados; sem Native SSGI só avisa);
+  `render.setGLSLMaterialSetting("tessellation", x)` liga/desliga a tessellation dos materiais (abaixo).
+- Tessellation de material (GL 4.0, player e jogo com `P`; a viewport não): painel Material > Game > Tessellation e
+  influência "Tess. Height" na textura; campos `Material.game_settings.tessellation_level/distance` e
+  `use_map_tessellation_height` (os mesmos da Range 1.8). Deslocamento pela normal suave do vértice (sem frestas em
+  arestas duras); nível por distância à câmera principal em todos os passes; sombra simples/PCF e Depth Prepass
+  seguem o relevo. Testado numa cena de cubo com sombra e no demo (`MACliff`), RX 6800M.
+- Limites: sombra Variance (VSM) usa a malha original; a iluminação não recalcula a normal (use normal map);
+  costuras de UV podem abrir; não combina com vertex/geometry nodes, pelos nem outline; física usa a malha original;
+  sem Web/Android (aviso no painel e no relatório). Não testados: custo de GPU, outras placas, rochas LOD e terreno
+  do demo em separado, skinning, instancing e batching com tessellation.
+
 ## 2026-12-03: Web reinicia e troca de jogo sem congelar
 
 - `restartGame()`, `startGame()` e o atuador Game congelavam o pacote Web (e o APK): o laço do navegador era

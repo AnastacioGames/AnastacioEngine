@@ -135,6 +135,8 @@ def setFullScreen(enable) -> Any:
 
     :param enable: True to set full screen, False to set windowed.
     """
+def setDepthPrepass(enable) -> Any:
+    """Turns the depth prepass on or off (Range 1.8 compatibility)."""
 def setGLSLMaterialSetting(setting, enable) -> Any:
     """Enables or disables a GLSL material setting."""
 def setMasterVolume() -> Any:

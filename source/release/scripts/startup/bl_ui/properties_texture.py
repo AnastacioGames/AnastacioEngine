@@ -1359,6 +1359,7 @@ class TEXTURE_PT_game_influence(TextureSlotPanel, Panel):
             sub_tmp = factor_but(col, "use_map_normal", "normal_factor", "Normal")
             sub_tmp.active = (tex.use_map_normal or tex.use_map_displacement)
             # END XXX
+            factor_but(col, "use_map_tessellation_height", "displacement_factor", "Tess. Height")
 
             sub = col.column()
             sub.active = (tex.texture_coords in {"REFLECTION", "WINDOW"})

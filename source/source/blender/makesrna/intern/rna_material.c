@@ -696,6 +696,12 @@ static void rna_def_material_mtex(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Displacement", "Let the texture displace the surface");
 	RNA_def_property_update(prop, 0, "rna_Material_update");
 
+	prop = RNA_def_property(srna, "use_map_tessellation_height", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "mapto", MAP_TESS_HEIGHT);
+	RNA_def_property_ui_text(prop, "Tessellation Height",
+	                         "Height of the GPU tessellation; the Displacement factor is the height in object units");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
 	prop = RNA_def_property(srna, "use_map_warp", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "mapto", MAP_WARP);
 	RNA_def_property_ui_text(prop, "Warp", "Let the texture warp texture coordinates of next channels");
@@ -1023,6 +1029,20 @@ static void rna_def_material_gamesettings(BlenderRNA *brna)
 	RNA_def_struct_sdna(srna, "GameSettings");
 	RNA_def_struct_nested(brna, srna, "Material");
 	RNA_def_struct_ui_text(srna, "Material Game Settings", "Game Engine settings for a Material data-block");
+
+	prop = RNA_def_property(srna, "tessellation_level", PROP_INT, PROP_NONE);
+	RNA_def_property_int_sdna(prop, NULL, "tessellation_level");
+	RNA_def_property_range(prop, 0, 64);
+	RNA_def_property_ui_text(prop, "Tessellation Level",
+	                         "Maximum subdivisions per triangle edge in the standalone player (0 disables tessellation)");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "tessellation_distance", PROP_INT, PROP_NONE);
+	RNA_def_property_int_sdna(prop, NULL, "tessellation_distance");
+	RNA_def_property_range(prop, 0, 10000);
+	RNA_def_property_ui_text(prop, "Tessellation Distance",
+	                         "Camera distance where the subdivision reaches 1 (0 keeps the level at any distance)");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
 
 	prop = RNA_def_property(srna, "use_backface_culling", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "flag", GEMAT_BACKCULL); /* use bitflags */

@@ -57,6 +57,7 @@ static const AttribData attribData[RAS_AttributeArray::RAS_ATTRIB_MAX] = {
 	{4, GL_UNSIGNED_BYTE, true}, // RAS_ATTRIB_COLOR
 	{4, GL_FLOAT, false}, // RAS_ATTRIB_BONE_INDEX
 	{4, GL_FLOAT, false} // RAS_ATTRIB_BONE_WEIGHT
+	, {3, GL_FLOAT, false}, // RAS_ATTRIB_TESS_DIR
 };
 
 RAS_StorageVao::RAS_StorageVao(const RAS_DisplayArrayLayout &layout, RAS_DisplayArrayStorage *arrayStorage,
@@ -128,11 +129,22 @@ RAS_StorageVao::RAS_StorageVao(const RAS_DisplayArrayLayout &layout, RAS_Display
 				offset = layout.boneWeights;
 				break;
 			}
+			case RAS_AttributeArray::RAS_ATTRIB_TESS_DIR:
+			{
+				offset = layout.tessDirs;
+				break;
+			}
 			default:
 			{
 				BLI_assert(false);
 				break;
 			}
+		}
+
+		/* Mesh without the smooth normals (built at runtime): leave the attribute off, the shader
+		 * falls back to the vertex normal. */
+		if (type == RAS_AttributeArray::RAS_ATTRIB_TESS_DIR && offset < 0) {
+			continue;
 		}
 
 		const unsigned short loc = attrib.m_loc;

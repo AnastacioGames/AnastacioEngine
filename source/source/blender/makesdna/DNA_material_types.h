@@ -73,7 +73,9 @@ typedef struct GameSettings {
 	int flag;
 	int alpha_blend;
 	int face_orientation;
-	int pad;
+	/* GPU tessellation (same names as Range 1.8): maximum level (0 = off) and distance of the last level. */
+	short tessellation_level;
+	short tessellation_distance;
 } GameSettings;
 
 typedef struct TexPaintSlot {
@@ -441,6 +443,7 @@ typedef struct Material {
 #define MAP_WARP        (1 << 13)
 #define MAP_ROUGHNESS   (1 << 14)
 #define MAP_PARALLAX	(1 << 15)
+#define MAP_TESS_HEIGHT	(1 << 18)  /* height of the GPU tessellation (same bit as Range 1.8) */
 #define MAP_METALLIC    (1 << 16)
 #define MAP_SSS         (1 << 17)
 
