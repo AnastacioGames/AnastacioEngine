@@ -20,6 +20,7 @@
 import bpy
 from bpy.types import Panel, Menu
 from rna_prop_ui import PropertyPanel
+from range_web import platform_limits
 
 
 class CameraButtonsPanel:
@@ -365,6 +366,7 @@ class DATA_PT_camera_game_effects(CameraButtonsPanel, Panel):
         box = layout.box()
         box.prop(fx, "use_dof")
         if fx.use_dof:
+            platform_limits.draw_note(box, "dof")
             row = box.row()
             row.prop(fx, "dof_quality", expand=True)
             col = box.column(align=True)

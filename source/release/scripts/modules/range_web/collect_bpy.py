@@ -9,6 +9,7 @@ import os
 import bpy
 
 from . import collect
+from . import platform_limits
 from . import rules_files
 from .i18n import Msg
 from .results import Report
@@ -296,6 +297,7 @@ def collect_report(scenes=None, stdlib=None, touch_layout=None):
     # Asset fora da pasta do projeto (ou symlink que escapa) nao entra no pacote: PKG-005.
     report.extend(collect.check_assets(assets, os.path.isfile, roots=(project_root(),)))
     report.extend(_check_package_files(project_root(), assets, file_hashes))
+    report.extend(platform_limits.check_scenes(scenes, snapshot.texts))
     if touch_layout is not None:
         from . import touch
         report.extend(touch.check_touch(touch_layout, collect_input_sensors(scenes),

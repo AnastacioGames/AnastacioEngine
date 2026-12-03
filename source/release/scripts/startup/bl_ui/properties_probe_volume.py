@@ -8,6 +8,7 @@ import time
 import bpy
 from bpy.types import Operator, Panel
 from bpy.props import EnumProperty
+from range_web import platform_limits
 
 # Same numbers as KX_ProbeVolume.cpp (probes per quality) and the default spacing (0 = 4 m).
 MAX_PROBES = (64, 128, 256)
@@ -350,6 +351,7 @@ class DATA_PT_probe_volume(EmptyProbePanel, Panel):
         props = ob.game.properties
 
         box = layout.box()
+        platform_limits.draw_note(box, "probe_volume")
         box.label(text="Grid:", icon='MESH_GRID')
         row = box.row(align=True)
         current = _quality(ob)

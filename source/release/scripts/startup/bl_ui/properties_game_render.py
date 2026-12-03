@@ -25,6 +25,7 @@ from bpy.types import Panel, Menu, UIList, Operator, AnimationEventTrigger
 from bpy.props import IntProperty, StringProperty, EnumProperty
 from mathutils import Vector
 from bpy.app.translations import pgettext_iface as iface_
+from range_web import platform_limits
 
 # Game: Render tab (resolution, cooking, shading, SSGI, baked lighting, post-process, system).
 # Split out of properties_game.py, which still registers every class in order.
@@ -432,6 +433,7 @@ class RENDER_PT_game_ssgi(RenderButtonsPanel, Panel):
 
         # Only problems that actually block the effect are shown, each with its fix.
         if scene.ae_ssgi_use:
+            platform_limits.draw_note(settings_box, "ssgi")
             if not scene.game_settings.use_shading_nodes:
                 row = settings_box.row()
                 row.label(text="PBR Shading Nodes is off", icon='ERROR')
@@ -610,6 +612,8 @@ class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
         row.prop(scenefx_settings, "show_expanded_ssao", text="Ambient Occlusion", emboss=True)
         row.prop(scenefx_settings, "render_editor_ssao", text="", icon="RESTRICT_RENDER_OFF", emboss=True)
         row.prop(scenefx_settings, "use_ssao", text="")
+        if scenefx_settings.use_ssao:
+            platform_limits.draw_note(layout, "ssao")
         
         if (scenefx_settings.show_expanded_ssao and scenefx_settings.ssao):
             ssao_settings = scenefx_settings.ssao
@@ -697,6 +701,8 @@ class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
         row = layout.row(align=True)
         row.prop(scenefx_settings, "show_expanded_taa", text="TAA (Temporal Anti-Aliasing)", emboss=True)
         row.prop(scenefx_settings, "use_taa", text="")
+        if scenefx_settings.use_taa:
+            platform_limits.draw_note(layout, "taa")
 
         if scenefx_settings.show_expanded_taa:
             sub = layout.column(align=True)
@@ -746,6 +752,8 @@ class RENDER_PT_game_system(RenderButtonsPanel, Panel):
         col.prop(gs, "use_frame_rate")
         col.prop(gs, "use_deprecation_warnings")
         col.prop(context.scene, "ae_loading_screen")
+        if context.scene.ae_loading_screen:
+            platform_limits.draw_note(col, "loading_screen")
 
         box = split.box()
         box.label(text="Game Exit Key:", icon="QUIT")

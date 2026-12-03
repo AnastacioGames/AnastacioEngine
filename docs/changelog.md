@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03 — Avisos de Web/Android no editor
+
+- Ao ligar SSGI, Ambient Occlusion, TAA, DOF, nuvens volumétricas, Light Probe Volume ou a tela de carregamento, o painel mostra uma linha dizendo o que muda na Web e no Android.
+- O relatório de exportação Web lista os mesmos itens (`WEB-LIMIT-001`), mais `bgl_PreviousTexture` nos textos. Tabela única em `range_web/platform_limits.py`: recurso novo que não roda nessas plataformas entra lá.
+- Não auditados: compositor, vídeo, reflexo planar, Steam.
+
 ## 2026-12-03 — Tela "Please Wait / Loading scene..." no início do jogo
 
 - O player standalone mostra "Please Wait" com barra de progresso enquanto converte a cena inicial (objetos, texturas, shaders), no lugar da janela vazia. Textos em en, pt, es e ru.

@@ -2,6 +2,7 @@ import bpy
 from bpy.types import Menu, Panel, Operator
 from bpy.props import StringProperty, EnumProperty, BoolProperty, IntProperty
 from bpy.app.translations import pgettext_iface as iface_
+from range_web import platform_limits
 
 
 def not_live_layout(layout):
@@ -790,6 +791,8 @@ class CUSTOM_PT_game_weather(CustomWorldButtonsPanel, Panel):
         row.prop(weather, "show_expanded_vclouds", text="Clouds - Volumetric", emboss=True)
         row.prop(weather, "show_viewport_vclouds", text="", icon="RESTRICT_RENDER_OFF", emboss=True)
         not_live_layout(row).prop(weather, "use_volumetric_clouds", text="")
+        if weather.use_volumetric_clouds:
+            platform_limits.draw_note(main_box, "clouds")
 
         if weather.show_expanded_vclouds:
             col = main_box.column()
