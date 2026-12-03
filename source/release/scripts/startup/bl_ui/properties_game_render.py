@@ -593,6 +593,22 @@ class RENDER_PT_game_baked_lighting(RenderButtonsPanel, Panel):
         row.operator("scene.ae_lightmap_clear", text="Clear Baked Lighting", icon='X')
 
 
+def _screen_view3ds():
+    screen = bpy.context.screen
+    return [area.spaces.active for area in screen.areas if area.type == 'VIEW_3D'] if screen else []
+
+
+def _taa_preview_get(self):
+    views = _screen_view3ds()
+    return bool(views) and all(view.fx_settings.use_game_taa for view in views)
+
+
+def _taa_preview_set(self, value):
+    # Same option as the 3D View's Game Preview > TAA, in every 3D View of this screen.
+    for view in _screen_view3ds():
+        view.fx_settings.use_game_taa = value
+
+
 class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
     bl_label = "Post Processing Shaders"
     COMPAT_ENGINES = {'BLENDER_GAME'}
@@ -697,9 +713,11 @@ class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
             subcol.prop(scenefx_settings, "fxaa_subpix")
             subcol.prop(scenefx_settings, "fxaa_search_steps")
 
-        # TAA runs only in the game (no viewport toggle): it needs the jittered camera of the game render.
         row = layout.row(align=True)
         row.prop(scenefx_settings, "show_expanded_taa", text="TAA (Temporal Anti-Aliasing)", emboss=True)
+        sub = row.row(align=True)
+        sub.enabled = bool(_screen_view3ds())
+        sub.prop(context.window_manager, "ae_taa_viewport", text="", icon="RESTRICT_RENDER_OFF", emboss=True)
         row.prop(scenefx_settings, "use_taa", text="")
         if scenefx_settings.use_taa:
             platform_limits.draw_note(layout, "taa")
@@ -714,7 +732,7 @@ class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
                     sub.label(text="Dynamic Resolution picks the scale instead", icon='INFO')
                 elif scene.game_settings.stereo != 'NONE':
                     sub.label(text="Stereo falls back to FSR 1 upscaling", icon='INFO')
-            sub.label(text="Game only. Objects moving with the camera may blur", icon='INFO')
+            sub.label(text="Objects moving with the camera may blur", icon='INFO')
             if scenefx_settings.use_taa and scenefx_settings.use_fxaa:
                 warn = layout.box()
                 warn.label(text="FXAA on top of TAA softens the image more", icon='ERROR')

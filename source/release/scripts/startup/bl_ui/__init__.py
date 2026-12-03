@@ -186,6 +186,15 @@ def register():
     )
     # done...
     
+    # Camera icon of TAA in Post Processing Shaders (the others are saved in the scene; TAA's is per 3D View).
+    from . import properties_game_render
+    WindowManager.ae_taa_viewport = BoolProperty(
+        name="Render TAA",
+        description="Render TAA in Viewport",
+        get=properties_game_render._taa_preview_get,
+        set=properties_game_render._taa_preview_set,
+    )
+
     ########### Range Input System ###########
     blender_to_ge_conversion_table = {
         "NOKEY": "0",
@@ -322,6 +331,9 @@ def register():
 
 def unregister():
     from bpy.types import Scene
+
+    if hasattr(bpy.types.WindowManager, "ae_taa_viewport"):
+        del bpy.types.WindowManager.ae_taa_viewport
 
     if hasattr(Scene, "range_android"):
         del Scene.range_android
