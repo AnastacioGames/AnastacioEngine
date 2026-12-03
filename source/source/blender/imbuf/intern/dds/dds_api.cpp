@@ -211,7 +211,7 @@ bool imb_dds_decode_rect(struct ImBuf *ibuf)
 				memcpy(&ati, src, sizeof(ati));
 				ati.decodeBlock(&block);
 				/* X/Y in red/green: rebuild the unit Z the RGB normal map had */
-				for (unsigned int k = 0; k < 16; k++) {
+				for (unsigned int k = 0; k < 16 && !ibuf->dds_data.data_rg; k++) {
 					Color32 &c = block.color(k);
 					const float x = c.r / 127.5f - 1.0f, y = c.g / 127.5f - 1.0f;
 					const float z = sqrtf(MAX2(0.0f, 1.0f - x * x - y * y));
@@ -269,6 +269,7 @@ static struct ImBuf *dds_load_blocks_only(DirectDrawSurface &dds)
 	FlipDXTCImage(width, height, levels, fourcc, data);
 	ibuf->ftype = IMB_FTYPE_DDS;
 	ibuf->dds_data.fourcc = fourcc;
+	ibuf->dds_data.data_rg = dds.isDataRG();
 	ibuf->dds_data.nummipmaps = levels;
 	ibuf->dds_data.data = data;
 	ibuf->dds_data.size = datasize;
@@ -346,6 +347,7 @@ struct ImBuf *imb_load_dds(const unsigned char *mem, size_t size, int flags, cha
 
 	ibuf->ftype = IMB_FTYPE_DDS;
 	ibuf->dds_data.fourcc = dds.fourCC();
+	ibuf->dds_data.data_rg = dds.isDataRG();
 	ibuf->dds_data.nummipmaps = dds.mipmapCount();
 
 	if ((flags & IB_test) == 0) {

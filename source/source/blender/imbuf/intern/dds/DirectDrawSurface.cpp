@@ -76,6 +76,7 @@ static const uint FOURCC_DXT5 = DDS_MAKEFOURCC('D', 'X', 'T', '5');
 static const uint FOURCC_RXGB = DDS_MAKEFOURCC('R', 'X', 'G', 'B');
 static const uint FOURCC_ATI1 = DDS_MAKEFOURCC('A', 'T', 'I', '1');
 static const uint FOURCC_ATI2 = DDS_MAKEFOURCC('A', 'T', 'I', '2');
+static const uint FOURCC_BC5U = DDS_MAKEFOURCC('B', 'C', '5', 'U');
 
 //static const uint FOURCC_A2XY = DDS_MAKEFOURCC('A', '2', 'X', 'Y');
 
@@ -880,6 +881,13 @@ DirectDrawSurface::DirectDrawSurface(unsigned char *mem, uint size) : stream(mem
 	// normal flag set, so force it here (the original nvtt don't do
 	// this, but the decompressor has a -forcenormal flag)
 	if (header.pf.fourcc == FOURCC_ATI2) header.setNormalFlag(true);
+
+	/* BC5U is the same layout as ATI2. It is also used for data textures (AO/roughness/metal),
+	 * so it does not get the forced normal flag. */
+	if (header.pf.fourcc == FOURCC_BC5U) {
+		header.pf.fourcc = FOURCC_ATI2;
+		data_rg = true;
+	}
 }
 
 DirectDrawSurface::~DirectDrawSurface()

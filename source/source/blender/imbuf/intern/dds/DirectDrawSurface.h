@@ -149,6 +149,7 @@ public:
 
 	uint mipmapCount() const;
 	uint fourCC() const;
+	bool isDataRG() const { return data_rg; }
 	uint width() const;
 	uint height() const;
 	uint depth() const;
@@ -183,6 +184,7 @@ private:
 private:
 	Stream stream; // memory where DDS file resides
 	DDSHeader header;
+	bool data_rg = false;
 };
 
 void mem_read(Stream & mem, DDSPixelFormat & pf);

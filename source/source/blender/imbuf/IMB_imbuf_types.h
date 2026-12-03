@@ -50,6 +50,7 @@ typedef struct DDSData {
 	/* KTX2 source (malloc'd), kept when only GPU blocks were transcoded: decodes pixels on demand */
 	unsigned char *ktx2;
 	unsigned int ktx2_size;
+	unsigned int data_rg; /* two channel data (BC5U), not a normal map: pixel decode leaves blue at 0 */
 } DDSData;
 
 /**

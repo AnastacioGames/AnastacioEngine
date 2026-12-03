@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Céu atmosférico nos objetos, highlight em roughness 0 e DDS BC5U
+
+- Luz ambiente do céu atmosférico: abaixo do horizonte não bate mais no "chão" (linha dura e parte de baixo escura em materiais foscos); amostra o horizonte e escurece até o nadir. Reflexos quase espelho mantêm o horizonte nítido. O céu visível não muda. Vale também para arquivos existentes.
+- Phong, CookTorr e Blinn: o highlight da lâmpada some quando o roughness é ~0 (transição até 0,05), em vez de virar um ponto branco.
+- DDS `BC5U` (dados em dois canais, ex. AO/rough/metal) passa a carregar como ATI2, sem a flag de normal map.
+
 ## 2026-12-02 — Draw Call Debugger
 
 - Caixa "Draw Call Debugger" no HUD (FPS Counter / Profile): janela com slider "Draw up to", o último draw sob o limite e os 5 mais caros na GPU (objeto, material, tipo, triângulos, cena/câmera).

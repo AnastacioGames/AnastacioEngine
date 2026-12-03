@@ -289,6 +289,8 @@ void color_to_blender_normal_new_shading(vec3 color, out vec3 normal)
  * Limitamos a nitidez a esse piso para o highlight ficar sempre visivel, como o
  * "mais brilhante" classico do BGE. So afeta o specular, nunca o difuso. */
 #define RANGE_SPEC_MIN_ROUGHNESS 0.1
+/* roughness ~0: no lamp highlight, instead of a lone white dot */
+#define RANGE_SPEC_FADE_ROUGHNESS 0.05
 
 /*********** SHADER NODES ***************/
 
@@ -3262,6 +3264,7 @@ vec3 linePlaneIntersect(in vec3 lp, in vec3 lv, in vec3 pc, in vec3 pn)
 
 void shade_phong_spec(float nl, vec3 n, vec3 l, vec3 v, float rough, out float specfac)
 {
+	float fade = smoothstep(0.0, RANGE_SPEC_FADE_ROUGHNESS, rough);
 	rough = max(rough, RANGE_SPEC_MIN_ROUGHNESS);
 	float hard = 1.0 / max(rough * rough, 0.001);
 	hard *= hard;
@@ -3269,10 +3272,12 @@ void shade_phong_spec(float nl, vec3 n, vec3 l, vec3 v, float rough, out float s
 	float i = max(dot(v, reflect(-l, n)), 0.0);
 
 	specfac = pow(i, max(hard, 1.0)) * hard * nl * M_1_PI;
+	specfac *= fade;
 }
 
 void shade_cooktorr_spec(vec3 n, vec3 l, vec3 v, float rough, out float specfac)
 {
+	float fade = smoothstep(0.0, RANGE_SPEC_FADE_ROUGHNESS, rough);
 	/* rough == 0 (comum) dava 1/0 = inf e depois 0 * inf = NaN; o desktop absorve o NaN no max(),
 	 * mas ANGLE/WebGL propaga e o pixel fica preto. Mesmo piso de shade_phong_spec. */
 	rough = max(rough, RANGE_SPEC_MIN_ROUGHNESS);
@@ -3287,10 +3292,12 @@ void shade_cooktorr_spec(vec3 n, vec3 l, vec3 v, float rough, out float specfac)
 	float i = pow(nh, max(hard, 1.0)) / (0.1 + nv);
 
 	specfac = i * hard * nl * M_1_PI;
+	specfac *= fade;
 }
 
 void shade_blinn_spec(vec3 n, vec3 l, vec3 v, float spec, float rough, out float specfac)
 {
+	float fade = smoothstep(0.0, RANGE_SPEC_FADE_ROUGHNESS, rough);
 	rough = max(rough, RANGE_SPEC_MIN_ROUGHNESS);
 	float hard = (1.008-rough) * 512.0;
 	float refrac = mix(4.0, 10.0, spec);
@@ -3312,6 +3319,7 @@ void shade_blinn_spec(vec3 n, vec3 l, vec3 v, float spec, float rough, out float
 			  mix(M_PI * 12.25, 1.0, rough);
 
 	specfac = max(F * G * D, 0.0) * nl;
+	specfac *= fade;
 }
 
 void shade_wardiso_spec(vec3 n, vec3 l, vec3 v, float rough, float fiber, out float specfac)
@@ -3454,23 +3462,53 @@ void env_sky(vec4 hor, vec4 zen, vec4 nad, float ground, float rough, float turb
 	do_sky_simple(wv, sundir, suncol, energy, size, turbid, ground, 0.0, 0.01, 0.25, rough, hor, zen, nad, 1.0, transmit);
 }
 
+/* Atmospheric sky as seen by objects. The visible sky stays as it is: below the horizon its ray stops
+ * at the planet and returns almost no light, which drew a hard line and a dark underside on matte
+ * surfaces. soft = 1 samples no lower than the horizon and fades by a ground bounce factor towards
+ * the nadir; soft = 0 (mirror like reflections) keeps the sharp horizon. */
+#define SKY_ENV_GROUND 0.45
+
+void env_atmo_sample(vec3 dir, float rough, float soft, vec3 sundir, vec4 rlh, vec4 atmo, float energy,
+                     float sunsize, vec3 suncol, float env_sky, out vec4 col)
+{
+	vec3 d = normalize(dir);
+	vec4 sharp = vec4(0.0);
+	vec4 filled = vec4(0.0);
+	if (d.z >= 0.0) {
+		soft = 0.0; /* above the horizon both samples are the same: one raymarch */
+	}
+	if (soft < 1.0) {
+		do_sky_atmospheric(d, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, sharp);
+	}
+	if (soft > 0.0) {
+		/* fixed azimuth when looking straight down (a zero vector would give NaN); no sun disc,
+		 * it would draw a bright band under the horizon at sunset */
+		vec3 up = (length(d.xy) > 1e-4) ? vec3(d.xy, 0.0) : vec3(1.0, 0.0, 0.0);
+		do_sky_atmospheric(up, rlh, atmo, sundir, suncol, energy, 0.0, 0.0, 0.01, 0.25, env_sky, rough, filled);
+		filled.rgb *= mix(1.0, SKY_ENV_GROUND, smoothstep(0.0, 1.0, -d.z));
+	}
+	col = mix(sharp, filled, soft);
+}
+
 void env_sky_atmospheric(vec3 wv, vec3 wn, vec3 wr, vec3 sundir, float rough,
 						vec4 rlh, vec4 atmo, float energy, float sunsize, vec3 suncol, float env_sky,
 						out vec4 mirror, out vec4 diffibl, out vec4 transmit)
 {
+	float soft = smoothstep(0.05, 0.4, rough);
 #ifdef SKY_VERY_LOW
 	// Very Low: um raymarch por pixel de objeto. Antes o ambiente copiava o reflexo (direcao wr, sem o
 	// achatamento do rough 1.831), entao a sombra pegava o chao/horizonte do reflexo e ficava esverdeada.
 	// Agora a amostra unica e a do ambiente (igual aos outros niveis) e o reflexo reaproveita ela.
-	do_sky_atmospheric(-wn, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, 1.831, diffibl);
+	env_atmo_sample(-wn, 1.831, 1.0, sundir, rlh, atmo, energy, sunsize, suncol, env_sky, diffibl);
 	mirror = diffibl;
 #else
-	do_sky_atmospheric(wr, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, mirror);
-	do_sky_atmospheric(-wn, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, 1.831, diffibl);
+	env_atmo_sample(wr, rough, soft, sundir, rlh, atmo, energy, sunsize, suncol, env_sky, mirror);
+	env_atmo_sample(-wn, 1.831, 1.0, sundir, rlh, atmo, energy, sunsize, suncol, env_sky, diffibl);
 #endif
 #ifdef SKY_LOW
 	transmit = mirror; // celular: um raymarch a menos por pixel (transmissao so vale em refracao)
 #else
+	/* refraction looks through the surface: unchanged */
 	do_sky_atmospheric(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
 #endif
 }
