@@ -1474,8 +1474,9 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeFxaaValues, "changeFxaaValues(enab
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeTonemapValues, "changeTonemapValues(enabled, exposure, gamma)")
 {
 	int enabled;
+	// -1 keeps the current value: exposure and gamma are independent.
 	float exposure = -1;
-	float gamma;
+	float gamma = -1;
 
 	if (!PyArg_ParseTuple(args, "i|ff:changeTonemapValues", &enabled, &exposure, &gamma)) {
 		return nullptr;
@@ -1488,19 +1489,20 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeTonemapValues, "changeTonemapValue
 		// Create it now with the requested (or default) parameters instead of
 		// silently doing nothing.
 		BuildInFilters defaultFilters = {};
-		defaultFilters.tonemap_exposure = (exposure == -1) ? 2.2f : exposure;
-		defaultFilters.tonemap_gamma = (exposure == -1) ? 1.0f : gamma;
+		defaultFilters.tonemap_exposure = 2.2f;
+		defaultFilters.tonemap_gamma = 1.0f;
 		Tonemap = EnsureTonemapFilter(defaultFilters);
 	}
 
 	Tonemap->SetEnabled(enabled);
 
-	if (exposure == -1)
-		Py_RETURN_NONE;
-
 	BuildInFilters *filterParams = Tonemap->GetBuildInFilters();
-	filterParams->tonemap_exposure = exposure;
-	filterParams->tonemap_gamma = gamma;
+	if (exposure != -1) {
+		filterParams->tonemap_exposure = exposure;
+	}
+	if (gamma != -1) {
+		filterParams->tonemap_gamma = gamma;
+	}
 
 	Py_RETURN_NONE;
 }
@@ -1525,8 +1527,9 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeGrainValues, "changeGrainValues(en
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeBloomValues, "changeBloomValues(enabled, intensity, threshold)")
 {
 	int enabled;
+	// -1 keeps the current value: intensity and threshold are independent.
 	float intensity = -1;
-	float threshold;
+	float threshold = -1;
 
 	if (!PyArg_ParseTuple(args, "i|ff:changeBloomValues", &enabled, &intensity, &threshold)) {
 		return nullptr;
@@ -1539,7 +1542,7 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeBloomValues, "changeBloomValues(en
 		BuildInFilters defaultFilters = {};
 		defaultFilters.useBloom = true;
 		defaultFilters.bloom_intensity = (intensity == -1) ? 2.0f : intensity;
-		defaultFilters.bloom_threshold = (intensity == -1) ? 0.75f : threshold;
+		defaultFilters.bloom_threshold = (threshold == -1) ? 0.75f : threshold;
 		EnsureBloomFilters(defaultFilters);
 	}
 
@@ -1549,9 +1552,11 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeBloomValues, "changeBloomValues(en
 			continue;
 		}
 		pass->SetEnabled(enabled);
+		BuildInFilters *filterParams = pass->GetBuildInFilters();
 		if (intensity != -1) {
-			BuildInFilters *filterParams = pass->GetBuildInFilters();
 			filterParams->bloom_intensity = intensity;
+		}
+		if (threshold != -1) {
 			filterParams->bloom_threshold = threshold;
 		}
 	}
