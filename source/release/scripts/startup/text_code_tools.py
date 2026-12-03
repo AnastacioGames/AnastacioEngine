@@ -76,8 +76,9 @@ class TEXT_PT_outline(bpy.types.Panel):
             for _ in range(min(depth, 4)):
                 row.label(text="", icon='BLANK1')  # methods under their class
             label = name + ("()" if kind == "def" else "")
+            is_class = kind == "class"
             op = row.operator("text.jump", text=label, emboss=item is here,
-                              icon='OBJECT_DATA' if kind == "class" else 'SCRIPT')
+                              icon='OBJECT_DATA' if is_class else 'SCRIPT')
             op.line = line
         if len(items) > 300:
             box.label("... %d more" % (len(items) - 300))
