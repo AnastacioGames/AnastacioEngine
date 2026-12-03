@@ -53,6 +53,7 @@ void RAS_2DFilter::SetSSGIStrengthScale(float scale)
 
 extern "C" {
 extern char datatoc_RAS_VertexShader2DFilter_glsl[];
+extern char datatoc_gpu_shader_color_grade_lib_glsl[];
 #ifdef __EMSCRIPTEN__
 extern char datatoc_RAS_Fxaa2DFilter_glsl[];
 extern char datatoc_RAS_Rain2DFilter_glsl[];
@@ -123,6 +124,7 @@ static std::string predefinedUniformsName[RAS_2DFilter::MAX_PREDEFINED_UNIFORM_T
 
 	"ge_BloomParams", // GE_BLOOM_PARAMETERS_UNIFORM
 	"ge_TonemapParams", // GE_TONEMAP_PARAMETERS_UNIFORM
+	"ge_ColorGrade", // GE_COLOR_GRADE_UNIFORM
 	"ge_LightScatterSunPos", // GE_LIGHTSCATTERING_SUNPOS_UNIFORM
 	"ge_LightScatterParams", // GE_LIGHTSCATTERING_PARAMETERS_UNIFORM
 	"ge_ssrparams", // GE_SSR_PARAMETERS_UNIFORM
@@ -414,7 +416,16 @@ RAS_OffScreen *RAS_2DFilter::Render(RAS_Rasterizer *rasty, RAS_ICanvas *canvas, 
 
 bool RAS_2DFilter::LinkProgram()
 {
-	if (!RAS_Shader::LinkProgram()) {
+	/* Built-in filters share GLSL with the editor: the marker is replaced only for the compile. */
+	const std::string source = m_progs[FRAGMENT_PROGRAM];
+	const std::string marker = "//#COLOR_GRADE_LIB";
+	const size_t at = source.find(marker);
+	if (at != std::string::npos) {
+		m_progs[FRAGMENT_PROGRAM].replace(at, marker.size(), datatoc_gpu_shader_color_grade_lib_glsl);
+	}
+	const bool linked = RAS_Shader::LinkProgram();
+	m_progs[FRAGMENT_PROGRAM] = source;
+	if (!linked) {
 		m_compileLog = GPU_shader_last_error_log();
 		if (!m_sourceName.empty()) {
 			CM_Error("2D filter \"" << m_sourceName << "\" failed to compile, the line numbers below are the lines of the text:\n"
@@ -874,6 +885,11 @@ void RAS_2DFilter::BindUniforms(RAS_Rasterizer *rasty, RAS_ICanvas *canvas, cons
 	if (m_predefinedUniforms[GE_TONEMAP_PARAMETERS_UNIFORM] != -1) {
 		float params[3] = {m_buildInFilters.tonemap_type, m_buildInFilters.tonemap_exposure, m_buildInFilters.tonemap_gamma};
 		SetUniformfv(m_predefinedUniforms[GE_TONEMAP_PARAMETERS_UNIFORM], RAS_Uniform::UNI_FLOAT3, params, sizeof(float) * 3, 1);
+	}
+
+	if (m_predefinedUniforms[GE_COLOR_GRADE_UNIFORM] != -1) {
+		SetUniformfv(m_predefinedUniforms[GE_COLOR_GRADE_UNIFORM], RAS_Uniform::UNI_FLOAT4,
+		             m_buildInFilters.color_grade, sizeof(float) * 24, 6);
 	}
 
 	if (m_predefinedUniforms[GE_LIGHTSCATTERING_SUNPOS_UNIFORM] != -1) {

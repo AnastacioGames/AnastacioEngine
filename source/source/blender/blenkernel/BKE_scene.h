@@ -30,6 +30,7 @@ extern "C" {
 #endif
 
 struct AviCodecData;
+struct GPUTONEMAPSettings;
 struct Base;
 struct CutsceneSettings;
 struct EvaluationContext;
@@ -214,6 +215,10 @@ struct TransformOrientation* BKE_scene_transform_orientation_find(
 	const struct Scene* scene, const int index);
 int BKE_scene_transform_orientation_get_index(
 	const struct Scene* scene, const struct TransformOrientation* orientation);
+
+/* Color grading of the tonemap settings: neutral values, and the vec4[6] the shaders read. */
+void BKE_scene_color_grade_init(struct GPUTONEMAPSettings *settings);
+void BKE_scene_color_grade_pack(const struct GPUTONEMAPSettings *settings, float r_grade[24]);
 
 #ifdef __cplusplus
 }

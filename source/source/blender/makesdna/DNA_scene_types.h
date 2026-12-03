@@ -858,9 +858,15 @@ typedef struct GPUBLOOMSettings {
 
 /* properties for TONEMAP effect */
 typedef struct GPUTONEMAPSettings {
-  short shadertype, pad;
+  short shadertype;
+  short grade_version; /* 0 = no color grading values yet (old file), set to neutral on load. */
   float exposure;
   float gamma;
+  /* Color grading, applied after the tonemap curve. */
+  float saturation, temperature, contrast, vibrance;
+  float gain, grade_gamma, tint_intensity;
+  float lift[3];
+  float shadow_tint[3], midtone_tint[3], highlight_tint[3]; /* 0.5 = neutral */
 } GPUTONEMAPSettings;
 
 /* properties for Light Scatter effect */

@@ -59,6 +59,8 @@ typedef struct BuildInFilters {
 	float tonemap_type;
 	float tonemap_exposure;
 	float tonemap_gamma;
+	/* BKE_scene_color_grade_pack(); all zero = no grading. */
+	float color_grade[24];
 
 	/* Light Scaterring */
 	bool useLightScatter;

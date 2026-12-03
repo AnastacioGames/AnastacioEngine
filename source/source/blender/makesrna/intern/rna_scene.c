@@ -5802,6 +5802,7 @@ static void rna_def_scene_gpu_tonemap_fx(BlenderRNA *brna)
 		{1, "ACES", 0, "ACES", "ACES custom shader"},
 		{2, "AGX", 0, "AGX", "AGX custom shader"},
 		{3, "Filmic", 0, "Filmic", "Filmic custom shader"},
+		{4, "NONE", 0, "None", "No tonemap curve, only the color grading"},
 		{0, NULL, 0, NULL, NULL}
 	};
 
@@ -5810,7 +5811,7 @@ static void rna_def_scene_gpu_tonemap_fx(BlenderRNA *brna)
 	RNA_def_struct_ui_icon(srna, ICON_RENDERLAYERS);
 
 	prop = RNA_def_property(srna, "shadertype", PROP_ENUM, PROP_NONE);
-	RNA_def_property_ui_text(prop, "shader type", "Tonemap shader type");
+	RNA_def_property_ui_text(prop, "Tonemap Type", "Tonemap curve applied before the color grading");
 	RNA_def_property_enum_bitflag_sdna(prop, NULL, "shadertype");
 	RNA_def_property_enum_items(prop, custom_tonemap_items);
 	RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
@@ -5822,8 +5823,71 @@ static void rna_def_scene_gpu_tonemap_fx(BlenderRNA *brna)
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
 
 	prop = RNA_def_property(srna, "gamma", PROP_FLOAT, PROP_NONE);
-	RNA_def_property_ui_text(prop, "Gamma", "Tonemap gamma");
+	RNA_def_property_ui_text(prop, "Tonemap Gamma", "Tonemap gamma");
 	RNA_def_property_range(prop, 0.0f, 10.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "saturation", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_ui_text(prop, "Saturation", "Color intensity (1 = unchanged, 0 = gray)");
+	RNA_def_property_range(prop, 0.0f, 2.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "temperature", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_ui_text(prop, "Temperature", "Negative is cooler (blue), positive is warmer (orange)");
+	RNA_def_property_range(prop, -1.0f, 1.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "contrast", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_ui_text(prop, "Contrast", "Contrast around middle gray (0 = unchanged)");
+	RNA_def_property_range(prop, -1.0f, 1.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "gain", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_ui_text(prop, "Gain", "Brightness multiplier (1 = unchanged)");
+	RNA_def_property_range(prop, 0.0f, 4.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "grade_gamma", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_ui_text(prop, "Grading Gamma", "Midtone brightness after the tonemap (1 = unchanged)");
+	RNA_def_property_range(prop, 0.1f, 4.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "vibrance", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_ui_text(prop, "Vibrance", "Saturates the weak colors more than the strong ones");
+	RNA_def_property_range(prop, -1.0f, 1.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "tint_intensity", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_ui_text(prop, "Tint Intensity", "Strength of the shadow, midtone and highlight tints");
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "lift", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "lift");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Lift", "Color added to the dark areas");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "shadow_tint", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "shadow_tint");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Shadow Tint", "Tint of the shadows (middle gray = neutral)");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "midtone_tint", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "midtone_tint");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Midtone Tint", "Tint of the midtones (middle gray = neutral)");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "highlight_tint", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "highlight_tint");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Highlight Tint", "Tint of the highlights (middle gray = neutral)");
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
 }
 

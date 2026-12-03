@@ -517,6 +517,7 @@ KX_Scene::KX_Scene(SCA_IInputDevice *inputDevice,
 		filters.tonemap_type = settings.tonemap->shadertype;
 		filters.tonemap_exposure = settings.tonemap->exposure;
 		filters.tonemap_gamma = settings.tonemap->gamma;
+		BKE_scene_color_grade_pack(settings.tonemap, filters.color_grade);
 	}
 
 	m_useLightScattering = false;

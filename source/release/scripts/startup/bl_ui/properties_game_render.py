@@ -627,7 +627,7 @@ class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
             subcol.prop(bloom_settings, "quality")
             
         row = layout.row(align=True)
-        row.prop(scenefx_settings, "show_expanded_tonemap", text="Tonemap", emboss=True)
+        row.prop(scenefx_settings, "show_expanded_tonemap", text="Color Grading", emboss=True)
         row.prop(scenefx_settings, "render_editor_tonemap", text="", icon="RESTRICT_RENDER_OFF", emboss=True)
         row.prop(scenefx_settings, "use_tonemap", text="")
             
@@ -636,8 +636,11 @@ class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
             subcol = layout.column(align=True)
             subcol.active = scenefx_settings.use_tonemap
             subcol.prop(tonemap_settings, "shadertype")
-            subcol.prop(tonemap_settings, "exposure")
-            subcol.prop(tonemap_settings, "gamma")
+            for name in ("exposure", "gamma", "saturation", "temperature", "contrast", "gain",
+                         "grade_gamma", "vibrance", "tint_intensity"):
+                subcol.prop(tonemap_settings, name)
+            for name in ("lift", "shadow_tint", "midtone_tint", "highlight_tint"):
+                subcol.prop(tonemap_settings, name)
             
         row = layout.row(align=True)
         row.prop(scenefx_settings, "show_expanded_lightscatter", text="Light Scattering", emboss=True)

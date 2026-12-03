@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-02 — Color Grading no Post Processing
+
+- A caixa "Tonemap" passou a se chamar "Color Grading": Saturation, Temperature, Contrast, Gain, Grading Gamma, Vibrance, Lift e tints de sombra, meio-tom e luz, aplicados depois da curva de tonemap (viewport e jogo). Novo tipo "None": só o grading.
+- Valores neutros mantêm a imagem igual; arquivos antigos recebem os neutros ao abrir.
+- Teste: `casos/jogo_color_grading_painel.py`.
+
 ## 2026-12-02 — Céu atmosférico nos objetos, highlight em roughness 0 e DDS BC5U
 
 - Luz ambiente do céu atmosférico: abaixo do horizonte não bate mais no "chão" (linha dura e parte de baixo escura em materiais foscos); amostra o horizonte e escurece até o nadir. Reflexos quase espelho mantêm o horizonte nítido. O céu visível não muda. Vale também para arquivos existentes.

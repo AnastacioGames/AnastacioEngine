@@ -140,6 +140,41 @@ static void remove_sequencer_fcurves(Scene *sce)
 	}
 }
 
+void BKE_scene_color_grade_init(GPUTONEMAPSettings *settings)
+{
+	settings->grade_version = 1;
+	settings->saturation = settings->gain = settings->grade_gamma = 1.0f;
+	settings->temperature = settings->contrast = settings->vibrance = settings->tint_intensity = 0.0f;
+	copy_v3_fl(settings->lift, 0.0f);
+	copy_v3_fl(settings->shadow_tint, 0.5f);
+	copy_v3_fl(settings->midtone_tint, 0.5f);
+	copy_v3_fl(settings->highlight_tint, 0.5f);
+}
+
+void BKE_scene_color_grade_pack(const GPUTONEMAPSettings *settings, float r_grade[24])
+{
+	const float values[8] = {settings->saturation, settings->temperature, settings->contrast, settings->vibrance,
+	                         settings->gain, settings->grade_gamma, settings->tint_intensity, 1.0f /* enabled */};
+	const float *colors[4] = {settings->lift, settings->shadow_tint, settings->midtone_tint, settings->highlight_tint};
+	int i;
+	memcpy(r_grade, values, sizeof(values));
+	for (i = 0; i < 4; i++) {
+		copy_v3_v3(&r_grade[8 + i * 4], colors[i]);
+		r_grade[11 + i * 4] = 0.0f;
+	}
+
+	/* All neutral: keep the grading off, so its clamp does not touch values outside 0..1. */
+	GPUTONEMAPSettings neutral;
+	BKE_scene_color_grade_init(&neutral);
+	if (settings->saturation == neutral.saturation && settings->temperature == neutral.temperature &&
+	    settings->contrast == neutral.contrast && settings->vibrance == neutral.vibrance &&
+	    settings->gain == neutral.gain && settings->grade_gamma == neutral.grade_gamma &&
+	    settings->tint_intensity == neutral.tint_intensity && equals_v3v3(settings->lift, neutral.lift))
+	{
+		r_grade[7] = 0.0f;
+	}
+}
+
 // Range: Init Scene Shader Effects, only for Range legacy
 void BKE_scene_fx_validate(Scene *scene)
 {
@@ -165,6 +200,7 @@ void BKE_scene_fx_validate(Scene *scene)
 		fx_tonemap->shadertype = 0.0f;
 		fx_tonemap->exposure = 2.2f;
 		fx_tonemap->gamma = 1.0f;
+		BKE_scene_color_grade_init(fx_tonemap);
 	}
 	if ((fx_settings.scatter == NULL) &&
 	    (fx_settings.scenefx_flag & SCENE_FX_FLAG_LIGHTSCATTER))

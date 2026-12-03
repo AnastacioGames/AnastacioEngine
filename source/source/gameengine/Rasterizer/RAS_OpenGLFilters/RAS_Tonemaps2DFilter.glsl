@@ -9,6 +9,8 @@ uniform sampler2D bgl_RenderedTexture;
 
 uniform vec3 ge_TonemapParams; // tonemap type, shader exposure, gamma
 
+//#COLOR_GRADE_LIB
+
 /* Uncharted Tonemap */
 const vec4 TonemapParams = vec4(0.15, 0.55, 0.15, 0.25); // A, B, C, D
 const vec2 TonemapExtras = vec2(0.05, 0.30); // E, F
@@ -118,6 +120,8 @@ void main() {
 	else {
 		gl_FragColor = color;
 	}
+
+	gl_FragColor = vec4(colorGrade(gl_FragColor.rgb), color.a);
 
 	/* Triangular dither (+-1/255) against banding after the 8-bit quantization. */
 	vec2 px = gl_FragCoord.xy;

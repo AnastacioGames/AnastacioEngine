@@ -111,4 +111,8 @@ void main() {
 	else if (tonemapParams.x == 3.0) {
 		FINAL_COLOR = vec4(filmicTonemap(color.rgb), color.a);
 	}
+	else {
+		FINAL_COLOR = color;
+	}
+	FINAL_COLOR = vec4(colorGrade(FINAL_COLOR.rgb), color.a);
 }

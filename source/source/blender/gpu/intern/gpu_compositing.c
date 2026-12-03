@@ -42,6 +42,7 @@
 #include "DNA_lamp_types.h"
 #include "DNA_property_types.h"
 
+#include "BKE_scene.h"
 #include "BKE_property.h"
 
 #include "GPU_material.h"
@@ -2321,6 +2322,11 @@ bool GPU_fx_do_composite_pass(
 			GPU_shader_uniform_texture(tonemap_shader, interface->color_uniform, src);
 
 			GPU_shader_uniform_vector(tonemap_shader, interface->tonemapParams_uniform, 3, 1, params);
+			{
+				float grade[24];
+				BKE_scene_color_grade_pack(fx_tonemap, grade);
+				GPU_shader_uniform_vector(tonemap_shader, GPU_shader_get_uniform(tonemap_shader, "ge_ColorGrade"), 4, 6, grade);
+			}
 
 			/* draw */
 			gpu_fx_bind_render_target(&passes_left, fx, ofs, target);

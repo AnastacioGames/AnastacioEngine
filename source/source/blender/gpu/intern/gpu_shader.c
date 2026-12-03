@@ -101,6 +101,7 @@ extern char datatoc_gpu_shader_fx_vert_glsl[];
 extern char datatoc_gpu_shader_fx_ssao_frag_glsl[];
 extern char datatoc_gpu_shader_fx_bloom_frag_glsl[];
 extern char datatoc_gpu_shader_fx_tonemap_frag_glsl[];
+extern char datatoc_gpu_shader_color_grade_lib_glsl[];
 extern char datatoc_gpu_shader_fx_light_scatter_frag_glsl[];
 extern char datatoc_gpu_shader_fx_ssr_frag_glsl[];
 extern char datatoc_gpu_shader_fx_fxaa_frag_glsl[];
@@ -1879,8 +1880,12 @@ GPUShader *GPU_shader_get_builtin_fx_shader(int effect, bool persp)
 				break;
 
 			case GPU_SHADER_FX_TONEMAP:
-				shader = GPU_shader_create(datatoc_gpu_shader_fx_vert_glsl, datatoc_gpu_shader_fx_tonemap_frag_glsl, NULL, datatoc_gpu_shader_fx_lib_glsl, defines, 0, 0, 0);
+			{
+				char *libcode = BLI_strdupcat(datatoc_gpu_shader_fx_lib_glsl, datatoc_gpu_shader_color_grade_lib_glsl);
+				shader = GPU_shader_create(datatoc_gpu_shader_fx_vert_glsl, datatoc_gpu_shader_fx_tonemap_frag_glsl, NULL, libcode, defines, 0, 0, 0);
+				MEM_freeN(libcode);
 				break;
+			}
 
 			case GPU_SHADER_FX_LIGHTSCATTER:
 				shader = GPU_shader_create(datatoc_gpu_shader_fx_vert_glsl, datatoc_gpu_shader_fx_light_scatter_frag_glsl, NULL, datatoc_gpu_shader_fx_lib_glsl, defines, 0, 0, 0);

@@ -6606,6 +6606,8 @@ static void direct_link_scene(FileData *fd, Scene *sce)
 		sce->scenefx_settings.bloom = newdataadr(fd, sce->scenefx_settings.bloom);
 	if (sce->scenefx_settings.tonemap)
 		sce->scenefx_settings.tonemap = newdataadr(fd, sce->scenefx_settings.tonemap);
+	if (sce->scenefx_settings.tonemap && sce->scenefx_settings.tonemap->grade_version == 0)
+		BKE_scene_color_grade_init(sce->scenefx_settings.tonemap);
 	if (sce->scenefx_settings.scatter)
 		sce->scenefx_settings.scatter = newdataadr(fd, sce->scenefx_settings.scatter);
 	if (sce->scenefx_settings.ssr)
