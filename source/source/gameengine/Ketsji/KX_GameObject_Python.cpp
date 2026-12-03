@@ -2377,6 +2377,7 @@ int KX_GameObject::pyattr_set_localTransform(EXP_PyObjectPlus *self_v, const EXP
   self->NodeSetLocalPosition(mt::vec3(position));
   self->NodeSetLocalOrientation(mt::mat3(rotation));
   self->NodeSetLocalScale(mt::vec3(size));
+  self->NodeUpdate();
 
 	return PY_SET_ATTR_SUCCESS;
 }
@@ -2408,6 +2409,7 @@ int KX_GameObject::pyattr_set_worldTransform(EXP_PyObjectPlus *self_v, const EXP
   self->NodeSetWorldPosition(mt::vec3(position));
   self->NodeSetGlobalOrientation(mt::mat3(rotation));
   self->NodeSetWorldScale(mt::vec3(size));
+  self->NodeUpdate();
 
 	return PY_SET_ATTR_SUCCESS;
 }

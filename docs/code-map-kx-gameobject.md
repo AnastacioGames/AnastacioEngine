@@ -7,7 +7,7 @@ Python em [`KX_GameObject_Python.cpp`](../source/source/gameengine/Ketsji/KX_Gam
 (tabelas, tipo e atributos) e
 [`KX_GameObject_PyMethods.cpp`](../source/source/gameengine/Ketsji/KX_GameObject_PyMethods.cpp) (métodos).
 
-**Linhas conferidas em 2026-12-03 (`HEAD` `4ab9e2ff`).** Números de linha são aproximados e envelhecem a cada
+**Linhas conferidas em 2026-12-03 (`HEAD` `fd7e9b09`).** Números de linha são aproximados e envelhecem a cada
 edição: use-os como ponto de partida e confirme com `grep -n "KX_GameObject::NomeDoMetodo"`.
 
 Para a declaração das classes e membros, o header é
@@ -41,7 +41,7 @@ Os métodos de um mesmo domínio **não são contíguos**: por exemplo, animaç�
 | Componentes Python | `SetComponents` 2732, `UpdateComponents` 2737 (runtime; ficam no núcleo apesar do `#ifdef WITH_PYTHON`) |
 | Helpers `static` do núcleo | `setGraphicController_recursive` 955, `walk_children`/`walk_parent` 2691–2713 (servem a `GetChildren*`) |
 
-## `Ketsji/KX_GameObject_Python.cpp` (2.892 linhas)
+## `Ketsji/KX_GameObject_Python.cpp` (2.894 linhas)
 
 Bindings Python, parte 1. Tudo dentro de `#ifdef WITH_PYTHON`. Ordem do arquivo:
 

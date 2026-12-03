@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: `worldTransform` e `localTransform` atualizam na hora
+
+- Depois de atribuir a matriz inteira, `worldPosition`, `worldOrientation` e `worldScale` do objeto e dos
+  filhos já mostram o novo valor no mesmo frame, como nos setters separados. Antes mostravam o antigo.
+
 ## 2026-12-03: proxy de partículas depois da remoção do objeto
 
 - `obj.particles` guardado por um script não acessa mais memória liberada depois que o objeto sai da cena:

@@ -97,8 +97,9 @@ de destruição, com offsets e tipos declarados em tabela.
 
 Vetores e matrizes mathutils podem ser views com callback: ler consulta o objeto atual e escrever
 encaminha ao setter C++. Uma view não é um snapshot independente. As operações sobre posição,
-orientação e escala chamam a sincronização apropriada; atribuições de matrizes completas seguem
-outro caminho e merecem teste específico de sincronização imediata, ainda não realizado aqui.
+orientação e escala chamam a sincronização apropriada. Atribuir `worldTransform` ou `localTransform`
+não chamava `NodeUpdate()`: no mesmo frame, o objeto e os filhos ainda mostravam os valores antigos
+(reproduzido e corrigido em 2026-12-03; cena em `tools/debug/cenas/criar_cena_matriz_imediata.py`).
 
 Propriedades usam dois armazenamentos: `EXP_Value` para valores compatíveis e `m_attr_dict` para
 objetos Python. Acesso, atribuição, exclusão, pertencimento e `get` precisam concordar sobre a chave
