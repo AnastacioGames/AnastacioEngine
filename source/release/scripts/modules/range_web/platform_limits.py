@@ -75,6 +75,9 @@ def _uses_planar(ob):
     return False
 
 
+# A Python comment, skipping strings (group 1) so a "#" inside one does not cut the line.
+_COMMENT = re.compile(r'''("""(?:\\[\s\S]|[^\\])*?"""|\'\'\'(?:\\[\s\S]|[^\\])*?\'\'\'|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|#[^\n]*''')
+
 # Calls in a script that point to a limit: (key, pattern).
 _TEXT_LIMITS = (
     ("video", r"\b(?:VideoFFmpeg|ImageFFmpeg)\b"),
@@ -103,7 +106,7 @@ def check_scenes(scenes, texts):
                 found.append(finding("dof", "Camera:" + ob.data.name))
             if getattr(ob, "ae_probe_volume", False):
                 found.append(finding("probe_volume", "Object:" + ob.name))
-            if ob.type == 'MESH' and _uses_planar(ob):
+            if ob.type in {'MESH', 'META'} and _uses_planar(ob):
                 found.append(finding("planar", "Object:" + ob.name))
             for comp in ob.game.components:
                 key = component_limit(comp)
@@ -113,7 +116,7 @@ def check_scenes(scenes, texts):
         # A text in the file is not proof that the filter runs: potential, and comments do not count.
         if "bgl_PreviousTexture" in re.sub(r"//[^\n]*|/\*.*?\*/", "", texts[name], flags=re.S):
             found.append(finding("previous_texture", "Text:" + name, EVIDENCE_POTENTIAL))
-        code = re.sub(r"#[^\n]*", "", texts[name])
+        code = _COMMENT.sub(lambda m: m.group(1) or "", texts[name])
         for key, pattern in _TEXT_LIMITS:
             if re.search(pattern, code):
                 found.append(finding(key, "Text:" + name, EVIDENCE_POTENTIAL))

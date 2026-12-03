@@ -13,7 +13,7 @@ O arquivo tem duas metades: callbacks `rna_*` (get, set, update) antes do `#else
 
 **Game Setting novo (`scene.game_settings`).** 1) Campo em `GameData` (`DNA_scene_types.h`). 2) Default em
 `BKE_scene_init` (`blenkernel/intern/scene.c`) e, se zero não servir em arquivo antigo,
-`blenloader/intern/versioning_range.c` (arquivos da Range original pulam nosso versioning). 3)
+`blenloader/intern/versioning_range.c` (arquivos da Range original contam como 1.6.101 e também passam por ele). 3)
 `RNA_def_property` em `rna_def_scene_game_data`. 4) UI em
 `source/release/scripts/startup/bl_ui/properties_game_*.py`. 5) Quem lê: Converter, `LA_Launcher.cpp` ou Ketsji.
 
