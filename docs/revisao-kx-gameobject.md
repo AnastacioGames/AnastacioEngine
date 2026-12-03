@@ -149,6 +149,10 @@ esse caminho foi identificado por leitura, sem reprodução separada nesta rodad
 
 ## Comportamentos de réplica que exigem decisão de contrato
 
+**Decidido e corrigido em 2026-12-03:** a réplica herda do original (cópia própria da lista, registrada na
+física, e parâmetros de veículo sem o handle físico).
+[Reprodução](../tools/debug/cenas/criar_cena_replica_heranca.py). O texto abaixo descreve o estado anterior.
+
 **OBJ-04:** o [construtor de cópia](../source/source/gameengine/Ketsji/KX_GameObject.cpp#L165)
 reutiliza `m_collisionCallbacks` e incrementa sua referência Python. As listas de callbacks de quebra,
 explosão e deformação recebem cópias de lista. No teste, um template inativo com callback e suas duas

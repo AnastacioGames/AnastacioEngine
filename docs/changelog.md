@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: réplicas herdam callbacks de colisão e parâmetros de veículo (OBJ-04/05)
+
+- A cópia criada por `addObject` ou dupligroup recebe sua própria lista `collisionCallbacks`, já registrada
+  na física: antes a lista era compartilhada e não disparava na réplica. Mexer na lista de uma cópia não
+  afeta o original.
+- Torque, RPM, relações e tipo de câmbio e o nome do volante passam para a réplica (o veículo físico não é
+  copiado). `getVehicleSteeringWheel()` procura primeiro entre os filhos do próprio objeto.
+
 ## 2026-12-03: objetos destruídos durante um Animation Event
 
 - Um callback de Animation Event que destruía objetos na hora (`endObject()` seguido de

@@ -999,7 +999,17 @@ PyObject *KX_GameObject::PyGetVehicle()
 PyObject *KX_GameObject::PyGetVehicleSteeringWheel()
 {
 	if (!m_vehicleSteeringWheelName.empty() && GetScene()) {
-		KX_GameObject *wheelObj = GetScene()->GetObjectList()->FindValue(m_vehicleSteeringWheelName);
+		// Prefer the own child: replicas share names, the scene lookup would give another vehicle's wheel.
+		KX_GameObject *wheelObj = nullptr;
+		for (KX_GameObject *child : GetChildrenRecursive()) {
+			if (child->GetName() == m_vehicleSteeringWheelName) {
+				wheelObj = child;
+				break;
+			}
+		}
+		if (!wheelObj) {
+			wheelObj = GetScene()->GetObjectList()->FindValue(m_vehicleSteeringWheelName);
+		}
 		if (wheelObj) {
 			return wheelObj->GetProxy();
 		}

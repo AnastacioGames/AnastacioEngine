@@ -221,10 +221,13 @@ KX_GameObject::KX_GameObject(const KX_GameObject& other)
 	m_debugProfilingData(other.m_debugProfilingData),
 	m_physicsController(nullptr),
 	m_graphicController(nullptr),
+	// The physics vehicle belongs to the original; the replica only inherits the settings.
 	m_vehicleConstraintId(-1),
-	m_vehicleMaxTorque(0.0f),
-	m_vehicleMaxRPM(0.0f),
-	m_vehicleGearboxType(0),
+	m_vehicleSteeringWheelName(other.m_vehicleSteeringWheelName),
+	m_vehicleMaxTorque(other.m_vehicleMaxTorque),
+	m_vehicleMaxRPM(other.m_vehicleMaxRPM),
+	m_vehicleGearRatios(other.m_vehicleGearRatios),
+	m_vehicleGearboxType(other.m_vehicleGearboxType),
 	m_sgNode(nullptr),
 	m_components(nullptr),
 	m_instanceObjects(nullptr),
@@ -234,7 +237,7 @@ KX_GameObject::KX_GameObject(const KX_GameObject& other)
 	m_collisionGroundObject(nullptr)
 #ifdef WITH_PYTHON
 	, m_attr_dict(other.m_attr_dict),
-	m_collisionCallbacks(other.m_collisionCallbacks),
+	m_collisionCallbacks(nullptr),
 	m_breakCallbacks(nullptr),
 	m_explodeCallbacks(nullptr),
 	m_dentCallbacks(nullptr)
@@ -254,9 +257,11 @@ KX_GameObject::KX_GameObject(const KX_GameObject& other)
 		m_attr_dict = PyDict_Copy(m_attr_dict);
 	}
 
-	Py_XINCREF(m_collisionCallbacks);
-
 	// Own lists: a callback added to one replica doesn't reach its siblings.
+	// KX_Scene registers the collision ones once the replica has its physics controller.
+	if (other.m_collisionCallbacks) {
+		m_collisionCallbacks = PyList_GetSlice(other.m_collisionCallbacks, 0, PY_SSIZE_T_MAX);
+	}
 	if (other.m_breakCallbacks) {
 		m_breakCallbacks = PyList_GetSlice(other.m_breakCallbacks, 0, PY_SSIZE_T_MAX);
 	}
@@ -2563,6 +2568,15 @@ void KX_GameObject::ResumeAnimations()
 	if (m_actionManager) {
 		m_actionManager->Resume();
 	}
+}
+
+void KX_GameObject::RegisterReplicaCollisionCallbacks()
+{
+#ifdef WITH_PYTHON
+	if (m_collisionCallbacks) {
+		RegisterCollisionCallbacks();
+	}
+#endif
 }
 
 void KX_GameObject::UnregisterCollisionCallbacks()

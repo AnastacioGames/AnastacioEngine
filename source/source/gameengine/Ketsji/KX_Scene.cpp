@@ -1405,6 +1405,8 @@ KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *game
 		if (parent) {
 			newctrl->SuspendDynamics();
 		}
+
+		newobj->RegisterReplicaCollisionCallbacks();
 	}
 
 	// Needs the replicated physics controller for the collision callbacks.

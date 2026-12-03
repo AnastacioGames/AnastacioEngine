@@ -1132,6 +1132,8 @@ public:
 	 */
 
 	void RegisterCollisionCallbacks();
+	/// Subscribe the callbacks a replica inherited, after its physics controller is set.
+	void RegisterReplicaCollisionCallbacks();
 	void UnregisterCollisionCallbacks();
 	void RunCollisionCallbacks(KX_GameObject *collider, KX_CollisionContactPointList& contactPointList);
 	/// The object just broke into fragments (still in the scene, removed at the end of the frame).

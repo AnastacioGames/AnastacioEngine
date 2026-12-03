@@ -143,8 +143,8 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 ## Revisão de KX_GameObject
 
-- Definir contratos de herança das listas de callbacks de colisão e parâmetros armazenados de veículo.
-  Chão das partículas removido e `LibFree` com LOD corrigidos em 2026-12-03;
+- Réplicas herdam callbacks de colisão e parâmetros de veículo; chão das partículas removido e `LibFree`
+  com LOD corrigidos (2026-12-03);
   [análise e correções do núcleo](revisao-kx-gameobject.md).
 - Helper comum de parsing corrigido e 25 usos conferidos; [revisão](revisao-parser-python.md).
   Editor/player compilados e validados; regressões passaram.
