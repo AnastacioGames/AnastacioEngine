@@ -32,6 +32,7 @@
 #ifndef __KX_BLENDERCONVERTER_H__
 #define __KX_BLENDERCONVERTER_H__
 
+#include <functional>
 #include <map>
 #include <set>
 #include <vector>
@@ -155,6 +156,8 @@ private:
 	std::unordered_map<Main *, std::unique_ptr<KX_LibLoadStatus> > m_libloadStatus;
 
 	KX_KetsjiEngine *m_ketsjiEngine;
+	/// Progress (0..1) of the synchronous ConvertScene(), empty outside the game start.
+	std::function<void(float)> m_loadProgress;
 	bool m_alwaysUseExpandFraming;
 	float m_camZoom;
 
@@ -230,6 +233,11 @@ public:
 	 * \param compileShaders False leaves the material shaders to CompileSceneShaders() (asynchronous addScene).
 	 */
 	void ConvertScene(KX_Scene *scene, bool compileShaders = true);
+	/// Loading screen of the game start. Set only around a ConvertScene() on the GL thread.
+	void SetLoadProgressCallback(const std::function<void(float)>& callback)
+	{
+		m_loadProgress = callback;
+	}
 	/// Apply the scene's world to GPUWorld before compiling its shaders in a later frame.
 	void UseSceneWorld(KX_Scene *scene);
 	/** Compile the shaders of a scene converted without them, from material next, until the deadline (PIL

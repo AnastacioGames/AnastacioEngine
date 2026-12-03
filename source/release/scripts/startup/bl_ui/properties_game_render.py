@@ -29,6 +29,13 @@ from bpy.app.translations import pgettext_iface as iface_
 # Game: Render tab (resolution, cooking, shading, SSGI, baked lighting, post-process, system).
 # Split out of properties_game.py, which still registers every class in order.
 
+bpy.types.Scene.ae_loading_screen = bpy.props.BoolProperty(
+    name="Loading Screen",
+    description="Show \"Please Wait\" with a progress bar while the standalone player loads the start scene",
+    default=True,
+)
+
+
 class RenderButtonsPanel:
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
@@ -738,6 +745,7 @@ class RENDER_PT_game_system(RenderButtonsPanel, Panel):
         col = box.column()
         col.prop(gs, "use_frame_rate")
         col.prop(gs, "use_deprecation_warnings")
+        col.prop(context.scene, "ae_loading_screen")
 
         box = split.box()
         box.label(text="Game Exit Key:", icon="QUIT")

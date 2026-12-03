@@ -146,6 +146,11 @@ protected:
 	virtual void InitCamera() = 0;
 
 	virtual void SetWindowOrder(short order) = 0;
+	/// The game owns the whole window, so the start load may draw over it (not the embedded player).
+	virtual bool UseLoadingScreen() const
+	{
+		return false;
+	}
 
 public:
 	LA_Launcher(GHOST_ISystem *system, Main *maggie, Scene *scene, GlobalSettings *gs,

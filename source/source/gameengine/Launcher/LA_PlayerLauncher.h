@@ -58,6 +58,10 @@ protected:
 	virtual void InitCamera();
 
 	virtual void SetWindowOrder(short order);
+	virtual bool UseLoadingScreen() const
+	{
+		return true;
+	}
 
 public:
 	LA_PlayerLauncher(GHOST_ISystem *system, GHOST_IWindow *window, Main *maggie, Scene *scene, GlobalSettings *gs,

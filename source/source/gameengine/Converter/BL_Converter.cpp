@@ -689,11 +689,24 @@ Object *BL_Converter::GetFlashLamp(Scene *blenderscene)
 	return ob;
 }
 
+/// Start load progress of a scene: objects, textures, then the material shaders.
+static const float progress_load_converted = 0.6f;
+static const float progress_load_textures = 0.7f;
+
 void BL_Converter::ConvertScene(KX_Scene *scene, bool compileShaders)
 {
 	Object *flashLamp = GetFlashLamp(scene->GetBlenderScene());
 	BL_SceneConverter converter(scene, BL_Resource::Library(m_maggie));
+	if (m_loadProgress) {
+		converter.SetProgressCallback([this](float fraction) {
+			m_loadProgress(fraction * progress_load_converted);
+		});
+	}
 	ConvertScene(converter, false, true);
+	converter.SetProgressCallback(nullptr);
+	if (m_loadProgress) {
+		m_loadProgress(progress_load_converted);
+	}
 	if (flashLamp) {
 		KX_GameObject *light = converter.FindGameObject(flashLamp);
 		if (light && light->GetGameObjectType() == SCA_IObject::OBJ_LIGHT) {
@@ -703,6 +716,9 @@ void BL_Converter::ConvertScene(KX_Scene *scene, bool compileShaders)
 	const double texturesStart = PIL_check_seconds_timer();
 	PostConvertScene(converter);
 	const double texturesEnd = PIL_check_seconds_timer();
+	if (m_loadProgress) {
+		m_loadProgress(progress_load_textures);
+	}
 	/* An Add Object actuator can convert an external object into this scene while
 	 * its regular conversion is still in progress. That merge creates the scene
 	 * slot first, so append the local conversion instead of silently discarding
@@ -2033,8 +2049,13 @@ void BL_Converter::ReloadShaders(KX_Scene *scene)
 	if (world) {
 		world->PrepareShader();
 	}
-	for (std::unique_ptr<KX_BlenderMaterial>& mat : m_sceneSlots[scene].m_materials) {
-		mat->ReloadMaterial();
+	UniquePtrList<KX_BlenderMaterial>& materials = m_sceneSlots[scene].m_materials;
+	for (size_t i = 0; i < materials.size(); ++i) {
+		materials[i]->ReloadMaterial();
+		if (m_loadProgress) {
+			m_loadProgress(progress_load_textures +
+			               (1.0f - progress_load_textures) * (float)(i + 1) / (float)materials.size());
+		}
 	}
 	GPU_shader_prefetch_clear();
 }

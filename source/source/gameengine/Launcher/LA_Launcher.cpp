@@ -87,6 +87,7 @@ extern "C" {
 #  include "GPU_extensions.h"
 #  include "GPU_material.h"
 
+#  include "BKE_idprop.h"
 #  include "BKE_sound.h"
 #  include "BKE_main.h"
 
@@ -202,6 +203,109 @@ static void DrawWarmUpScreen(RAS_ICanvas *canvas)
 	glDisable(GL_BLEND);
 #endif
 	canvas->SwapBuffers();
+}
+
+#if defined(WITH_GL_PROFILE_COMPAT) && !defined(__EMSCRIPTEN__)
+static void DrawLoadingText(const char *text, int size, float center, float y)
+{
+	BLF_size(blf_mono_font, size, 72);
+	const float width = BLF_width(blf_mono_font, text, strlen(text));
+	BLF_position(blf_mono_font, center - width * 0.5f, y, 0.0f);
+	BLF_draw(blf_mono_font, text, strlen(text));
+}
+
+static void FillLoadingRect(int x, int y, int width, int height, float gray)
+{
+	glScissor(x, y, width, height);
+	glClearColor(gray, gray, gray, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT);
+}
+
+/** "Please Wait" screen with a progress bar, drawn in the middle of the scene conversion: every GL state
+ * it changes is restored, the converter must not notice it. */
+static void DrawLoadingScreen(RAS_ICanvas *canvas, float progress)
+{
+	const int width = canvas->GetWidth();
+	const int height = canvas->GetHeight();
+
+	const char *lang = BLT_lang_get();
+	const char *title = "Please Wait";
+	const char *text = "Loading scene...";
+	if (lang && strncmp(lang, "pt", 2) == 0) {
+		title = "Aguarde";
+		text = "Carregando a cena...";
+	}
+	else if (lang && strncmp(lang, "es", 2) == 0) {
+		title = "Espere";
+		text = "Cargando la escena...";
+	}
+	else if (lang && strncmp(lang, "ru", 2) == 0) {
+		title = "Подождите";
+		text = "Загрузка сцены...";
+	}
+
+	GLint drawFramebuffer, readFramebuffer, program;
+	glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer);
+	glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer);
+	glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+	glPushAttrib(GL_ALL_ATTRIB_BITS);
+	glPushClientAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadIdentity();
+	glOrtho(0, width, 0, height, -100, 100);
+	glMatrixMode(GL_MODELVIEW);
+	glPushMatrix();
+	glLoadIdentity();
+
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	glUseProgram(0);
+	glDrawBuffer(GL_BACK);
+	glViewport(0, 0, width, height);
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	glDisable(GL_SCISSOR_TEST);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_CULL_FACE);
+	glDisable(GL_LIGHTING);
+	glClearColor(0.05f, 0.05f, 0.06f, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT);
+
+	const int barWidth = width * 2 / 5;
+	const int barHeight = std::max(4, height / 90);
+	const int barX = (width - barWidth) / 2;
+	const int barY = height / 2 - barHeight * 4;
+	glEnable(GL_SCISSOR_TEST);
+	FillLoadingRect(barX, barY, barWidth, barHeight, 0.2f);
+	FillLoadingRect(barX, barY, (int)(barWidth * std::min(std::max(progress, 0.0f), 1.0f)), barHeight, 0.85f);
+	glDisable(GL_SCISSOR_TEST);
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glColor4f(0.9f, 0.9f, 0.9f, 1.0f);
+	const int size = std::max(12, height / 40);
+	DrawLoadingText(title, size * 3 / 2, width * 0.5f, height * 0.5f + size * 1.8f);
+	DrawLoadingText(text, size, width * 0.5f, height * 0.5f);
+
+	canvas->SwapBuffers();
+
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glMatrixMode(GL_MODELVIEW);
+	glPopMatrix();
+	glPopClientAttrib();
+	glUseProgram(program);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFramebuffer);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, readFramebuffer);
+	glPopAttrib();
+}
+#endif
+
+/// Scene property ae_loading_screen (Render > System), on when the scene never saved it.
+static bool LA_SceneLoadingScreen(Scene *scene)
+{
+	IDProperty *group = IDP_GetProperties(&scene->id, false);
+	IDProperty *prop = group ? IDP_GetPropertyFromGroup(group, "ae_loading_screen") : nullptr;
+	return !prop || prop->type != IDP_INT || IDP_Int(prop) != 0;
 }
 
 /* The SSR filter reads the compact G-buffer (GBUFF0). Scene FX > SSR creates that attachment
@@ -518,7 +622,25 @@ void LA_Launcher::InitEngine()
 #endif  // WITH_AUDASPACE
 
 	// Convert scene data.
+#if defined(WITH_GL_PROFILE_COMPAT) && !defined(__EMSCRIPTEN__)
+	// Not while cooking: the warm-up has its own still screen.
+	if (UseLoadingScreen() && !m_serverMode && !BL_CookAll() && LA_SceneLoadingScreen(m_startScene) &&
+	    SYS_GetCommandLineInt(syshandle, "loading_screen", 1) != 0)
+	{
+		double lastDraw = PIL_check_seconds_timer();
+		DrawLoadingScreen(m_canvas, 0.0f);
+		m_converter->SetLoadProgressCallback([this, lastDraw](float progress) mutable {
+			const double now = PIL_check_seconds_timer();
+			// Redraw at 10 Hz at most: a swap can wait for the vertical sync.
+			if (now - lastDraw >= 0.1) {
+				lastDraw = now;
+				DrawLoadingScreen(m_canvas, progress);
+			}
+		});
+	}
+#endif
 	m_converter->ConvertScene(m_kxStartScene);
+	m_converter->SetLoadProgressCallback(nullptr);
 	m_converter->ConvertCustomMouseCursor(m_kxStartScene, gm.cursorimage_path);
 
 	BL_LoadLog::Add(m_kxStartScene->GetName(), "start scene total", PIL_check_seconds_timer() - sceneLoadStart, "", true);
