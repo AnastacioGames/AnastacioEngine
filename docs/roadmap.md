@@ -5,6 +5,47 @@ concluídos estão resumidos em [`../relatorio-melhorias-anastacioengine.md`](..
 e detalhados no [`changelog.md`](changelog.md) (histórico antigo em [`changelog-arquivo.md`](changelog-arquivo.md)).
 Ao concluir um item, apague-o daqui e registre no changelog.
 
+## Sumário
+
+- [IA para criadores de jogos (MCP)](#ia-para-criadores-de-jogos-mcp)
+- [Nodes GLSL por arquivo](#nodes-glsl-por-arquivo)
+- [Mind Map](#mind-map)
+- [Microfone](#microfone)
+- [Track Tool](#track-tool-pistas-e-vias)
+- [Probe Volume GI](#probe-volume-gi-luz-indireta-por-grade-de-sondas)
+- [Água realista](#água-realista-estudo-do-water-099)
+- [TAA e upscaling](#taa-e-upscaling)
+- [Efeitos pré-calculados](#efeitos-pré-calculados)
+- [Scene Doctor](#scene-doctor-colisao-simplificada-fase-1)
+- [Segunda revisão da frente 8](#segunda-revisão-da-frente-8)
+- [Revisão de KX_Scene](#revisão-de-kx_scene)
+- [Revisão de KX_GameObject](#revisão-de-kx_gameobject)
+- [Revisão de SceneGraph e loop](#revisão-de-scenegraph-e-loop)
+- [Atlas de materiais](#atlas-de-materiais)
+- [Prioridade atual](#prioridade-atual)
+  - [Carregamento mais rápido ("Cozinhar")](#carregamento-mais-rápido-cozinhar)
+  - [Multiplayer nativo](#multiplayer-nativo)
+  - [Web (WebGL/WebAssembly)](#web-webglwebassembly)
+  - [VR no celular (Web, estilo Cardboard)](#vr-no-celular-web-estilo-cardboard)
+  - [Idioma (English, Português, Español, Русский)](#idioma-english-português-español-русский)
+  - [Linux x86_64](#linux-x86_64)
+  - [Cutscene nativo](#cutscene-nativo)
+  - [World Status](#world-status)
+  - [World Sound (gerenciador de áudio nativo)](#world-sound-gerenciador-de-áudio-nativo)
+  - [Animation Events](#animation-events)
+  - [Vehicle System / Vehicle Lab](#vehicle-system--vehicle-lab)
+  - [Destruição e explosões](#destruição-e-explosões)
+  - [Deformação por impacto](#deformação-por-impacto)
+  - [Câmera: foco, rastreio e Camera FX](#câmera-foco-rastreio-e-camera-fx)
+  - [Logic Bricks → Python Component](#logic-bricks--python-component)
+  - [Logic Tree (lógica por nós)](#logic-tree-lógica-por-nós)
+  - [Android / iOS](#android--ios)
+  - [Outros](#outros)
+- [Performance](#performance)
+- [Iluminação e gráficos](#iluminação-e-gráficos)
+- [Validações manuais pendentes](#validações-manuais-pendentes)
+- [Fora do escopo atual](#fora-do-escopo-atual)
+
 ## IA para criadores de jogos (MCP)
 
 Fora da engine, no repo `anastacio-docs` (já no `main`):
@@ -89,46 +130,6 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 - Pendente: conferir contatos/folgas e medir custo de fisica em um jogo com objetos elegiveis.
   As 30 cenas do RolimaRacer auditadas nao tiveram sugestoes; o arquivo permaneceu intacto.
 - Proxy de colisao e mudancas no `.cooked` continuam fora desta fase.
-
-## Sumário
-
-- [Mind Map](#mind-map)
-- [Microfone](#microfone)
-- [Track Tool](#track-tool-pistas-e-vias)
-- [Probe Volume GI](#probe-volume-gi-luz-indireta-por-grade-de-sondas)
-- [Água realista](#água-realista-estudo-do-water-099)
-- [TAA e upscaling](#taa-e-upscaling)
-- [Efeitos pré-calculados](#efeitos-pré-calculados)
-- [Scene Doctor](#scene-doctor-colisao-simplificada-fase-1)
-- [Segunda revisão da frente 8](#segunda-revisão-da-frente-8)
-- [Revisão de KX_Scene](#revisão-de-kx_scene)
-- [Revisão de KX_GameObject](#revisão-de-kx_gameobject)
-- [Revisão de SceneGraph e loop](#revisão-de-scenegraph-e-loop)
-
-- [Atlas de materiais](#atlas-de-materiais)
-- [Prioridade atual](#prioridade-atual)
-  - [Carregamento mais rápido ("Cozinhar")](#carregamento-mais-rápido-cozinhar)
-  - [Multiplayer nativo](#multiplayer-nativo)
-  - [Web (WebGL/WebAssembly)](#web-webglwebassembly)
-  - [VR no celular (Web, estilo Cardboard)](#vr-no-celular-web-estilo-cardboard)
-  - [Idioma (English, Português, Español, Русский)](#idioma-english-português-español-русский)
-  - [Linux x86_64](#linux-x86_64)
-  - [Cutscene nativo](#cutscene-nativo)
-  - [World Status](#world-status)
-  - [World Sound (gerenciador de áudio nativo)](#world-sound-gerenciador-de-áudio-nativo)
-  - [Animation Events](#animation-events)
-  - [Vehicle System / Vehicle Lab](#vehicle-system--vehicle-lab)
-  - [Destruição e explosões](#destruição-e-explosões)
-  - [Deformação por impacto](#deformação-por-impacto)
-  - [Câmera: foco, rastreio e Camera FX](#câmera-foco-rastreio-e-camera-fx)
-  - [Logic Bricks → Python Component](#logic-bricks--python-component)
-  - [Logic Tree (lógica por nós)](#logic-tree-lógica-por-nós)
-  - [Android / iOS](#android--ios)
-  - [Outros](#outros)
-- [Performance](#performance)
-- [Iluminação e gráficos](#iluminação-e-gráficos)
-- [Validações manuais pendentes](#validações-manuais-pendentes)
-- [Fora do escopo atual](#fora-do-escopo-atual)
 
 ## Segunda revisão da frente 8
 

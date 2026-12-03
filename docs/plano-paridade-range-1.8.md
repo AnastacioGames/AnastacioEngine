@@ -30,7 +30,7 @@ nosso (Probe Volume, SSGI, HLOD por célula, Smart Components). Cada item é uma
 
 Achados da exploração do pacote deles (2026-12-02, nomes de propriedades no `RangeEngine.exe` e UI nos scripts):
 - #17 CCD: a Range expõe no Game Settings da cena `use_ccd_rigid_body`, `ccd_motion_threshold`, `ccd_swept_sphere_radius`
-  ([properties_game.py:396](D:/RangeEngine1.8_stable_windows_weekly_build_29_11/Release_Weekly/2.79/scripts/startup/bl_ui/properties_game.py)).
+  ([properties_game.py da Range, linha 396](D:/RangeEngine1.8_stable_windows_weekly_build_29_11/Release_Weekly/2.79/scripts/startup/bl_ui/properties_game.py)).
   No nosso RNA não achei nenhum dos três, mas o `KX_GameObject` já tem `setCcdMotionThreshold`/`setCcdSweptSphereRadius` em Python
   ([KX_GameObject_Python.cpp:436](../source/source/gameengine/Ketsji/KX_GameObject_Python.cpp#L436)). Falta persistência e UI.
 - #2 Tessellation: `use_glsl_tessellation` (cena) e `tessellation_level`/`tessellation_distance` (material).

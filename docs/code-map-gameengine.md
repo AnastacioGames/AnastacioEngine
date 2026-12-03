@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-11-29 (`HEAD` `cdfd479e`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-03 (`HEAD` `eb4ce363`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -13,36 +13,36 @@ Caminhos abaixo relativos a `source/source/gameengine/`.
 
 ---
 
-## `Ketsji/KX_Scene.cpp` (5.098 linhas)
+## `Ketsji/KX_Scene.cpp` (5.136 linhas)
 
 Cena em execução: dona dos objetos, listas de render, câmera ativa e bindings Python. Cutscene e Trace Rail ficam em
 `Ketsji/KX_SceneCutscene.cpp` (mesma classe `KX_Scene`). O header é
-`Ketsji/KX_Scene.h` (954 linhas).
+`Ketsji/KX_Scene.h` (957 linhas).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
 | Ciclo de vida da cena | funções `static` de réplica/destruição/atualização do SceneGraph 127–150, construtor 162, destrutor 334 |
-| Acessores e listas | `GetName`/`SetName` 824–829, managers e listas (`GetObjectList`, `GetLightList`, `GetCameraList`, `GetRenderList`, `GetLogicManager`…) 884–949, framing 515–520 |
-| Mundo, sol e terremoto | `Set/GetWorldInfo` 525–530, `SetWorldSun`/`GetWorldSun`/`SetAutoWorldSun`/`UpdateAutoWorldSun` 945–966, `UpdateEarthquake` 1062 |
-| Suspensão e culling (config) | `Suspend`/`Resume`/`IsSuspended` 1171–1186, `SetActivityCulling` 1166, `Set/GetDbvtCulling` e oclusão 719–734 |
-| Objetos: criação/réplica/grupos | `AddNodeReplicaObject` 1239, `ReplicateLogic` 1441, `DupliGroupRecurse` 1527, `IsObjectInGroup` 1669, `FindInactiveObjectAcrossScenes` 1674, `AddReplicaObject` 1721 |
-| Objetos: remoção | `RemoveNodeDestructObject` 1229, `RemoveObject` 1819, `RemoveDupliGroup` 1832, `DelayedRemoveObject` 1841, `RemoveEuthanasyObjects` 1848, `NewRemoveObject` 1868 |
-| Câmera e estatísticas de culling | `Get/SetActiveCamera` 1450–1468, contadores `GetLast*` 1474–1504, `Get/SetOverrideCullingCamera` 1511–1516, `SetCameraOnTop` 2263 |
-| Culling e listas visíveis | `PhysicsCullingCallback` 2300, `CalculateVisibleMeshes` 2319–2342, `UpdateObjectActivity` 3659; Automatic Occluders: `CountCullingCallback` 2291 e liga/desliga dentro de `CalculateVisibleMeshes` 2426 |
-| Debug (desenho e ImGui) | `GetDebugDraw` 2562, `DrawDebug` 2567, `RenderDebugProperties` 2604, `RenderDebugPropertiesImGui` 2657, `FlushDebugDraw` 2803, `AddObjectDebugProperties` 1211 |
-| Frame lógico | `LogicBeginFrame` 2808, `LogicUpdateFrame` 3133, `LogicEndFrame` 3159, `UpdateParents` 3182 |
-| Animação | `AddAnimatedObject` 2825, `UpdateAnimPoseTask` 2913, `UpdateAnimDeformTask` 2943, `UpdateAnimations` 2911, `UpdateAnimationDeformers` 3124 |
-| Render | `RenderBuckets` 3205, `RenderTextureRenderers` 3220, `Get2DFilterManager` 3970, `Render2DFilters` 3975 |
-| LOD | `UpdateObjectLods` 3226, hysteresis 2185–2200 |
-| Partículas GPU | `UpdateGpuParticleEmitters` 3347, listas de emissores/colisores 2219–2250 |
+| Acessores e listas | `GetName`/`SetName` 837–842, managers e listas (`GetObjectList`, `GetLightList`, `GetCameraList`, `GetRenderList`, `GetLogicManager`…) 897–962, framing 515–520 |
+| Mundo, sol e terremoto | `Set/GetWorldInfo` 525–530, `SetWorldSun`/`GetWorldSun`/`SetAutoWorldSun`/`UpdateAutoWorldSun` 958–979, `UpdateEarthquake` 1082 |
+| Suspensão e culling (config) | `Suspend`/`Resume`/`IsSuspended` 1191–1206, `SetActivityCulling` 1186, `Set/GetDbvtCulling` e oclusão 719–734 |
+| Objetos: criação/réplica/grupos | `AddNodeReplicaObject` 1259, `ReplicateLogic` 1462, `DupliGroupRecurse` 1548, `IsObjectInGroup` 1690, `FindInactiveObjectAcrossScenes` 1695, `AddReplicaObject` 1742 |
+| Objetos: remoção | `RemoveNodeDestructObject` 1249, `RemoveObject` 1840, `RemoveDupliGroup` 1853, `DelayedRemoveObject` 1862, `RemoveEuthanasyObjects` 1869, `NewRemoveObject` 1889 |
+| Câmera e estatísticas de culling | `Get/SetActiveCamera` 1450–1468, contadores `GetLast*` 1474–1504, `Get/SetOverrideCullingCamera` 1511–1516, `SetCameraOnTop` 2285 |
+| Culling e listas visíveis | `PhysicsCullingCallback` 2322, `CalculateVisibleMeshes` 2341–2364, `UpdateObjectActivity` 3695; Automatic Occluders: `CountCullingCallback` 2313 e liga/desliga dentro de `CalculateVisibleMeshes` 2448 |
+| Debug (desenho e ImGui) | `GetDebugDraw` 2584, `DrawDebug` 2589, `RenderDebugProperties` 2626, `RenderDebugPropertiesImGui` 2679, `FlushDebugDraw` 2825, `AddObjectDebugProperties` 1231 |
+| Frame lógico | `LogicBeginFrame` 2830, `LogicUpdateFrame` 3155, `LogicEndFrame` 3181, `UpdateParents` 3204 |
+| Animação | `AddAnimatedObject` 2847, `UpdateAnimPoseTask` 2935, `UpdateAnimDeformTask` 2965, `UpdateAnimations` 2933, `UpdateAnimationDeformers` 3146 |
+| Render | `RenderBuckets` 3227, `RenderTextureRenderers` 3256, `Get2DFilterManager` 4008, `Render2DFilters` 4013 |
+| LOD | `UpdateObjectLods` 3262, hysteresis 2185–2200 |
+| Partículas GPU | `UpdateGpuParticleEmitters` 3383, listas de emissores/colisores 2219–2250 |
 | Sombras (listas) | casters estáticos/dinâmicos e flag "dirty" 2255–2298 |
 | Física e rede | `Get/SetPhysicsEnvironment` 2339–2344, gravidade 2353–2358, `Get/SetNetworkMessageScene` 2329–2334, `Get/SetSuspendedDelta` 2363–2368 |
-| Merge de cenas | `MergeScene_LogicBrick` 3734, `MergeScene_GameObject` 3757, `MergeScene` 3832 |
+| Merge de cenas | `MergeScene_LogicBrick` 3770, `MergeScene_GameObject` 3793, `MergeScene` 3868 |
 | Iluminação (flag) | `Get/SetUseLightScatter` 2582–2587 |
 | Cutscene e Trace Rail (em `Ketsji/KX_SceneCutscene.cpp`, 901 linhas) | `SetCutsceneManager` 153, `StopCutscene` 164, `RestartCutscene` 174, `UpdateCutscene` 185, `StartTraceRail` 241, `StartTraceRailOrigin` 295, `UpdateTraceRail` 361, `UpdateCutscenePaths` 467, `TakePendingCutsceneEvents` 518, `DispatchCutsceneEvents` 574 (~300 linhas), `ClearCutsceneSpawnedObjects` 877, `GetCutsceneManager` 893 |
 | Busca e texto (`static`, em `KX_SceneCutscene.cpp`) | `FindObjectWithComponent` 526, `FindGameObject` 548, `GetLocalizedText` 566 |
-| Callbacks de Python | `RunDrawingCallbacks` 4048, `RunOnRemoveCallbacks` 4064 |
-| Bindings Python (3014–fim) | `Type` 3043, `Methods[]` 3068, `Attributes[]` 3441, `Map_*`/`Seq_Contains` (`static`) 3085–3186, `pyattr_*` 3225–3428, métodos (`addObject` 3466, `end`, `restart`, `replace`, `suspend`, `resume`, `play_cutscene`, `get`…) 3466–3692, `ConvertPythonToScene` 5042 |
+| Callbacks de Python | `RunDrawingCallbacks` 4086, `RunOnRemoveCallbacks` 4102 |
+| Bindings Python (3014–fim) | `Type` 3043, `Methods[]` 3068, `Attributes[]` 3441, `Map_*`/`Seq_Contains` (`static`) 3085–3186, `pyattr_*` 3225–3428, métodos (`addObject` 3466, `end`, `restart`, `replace`, `suspend`, `resume`, `play_cutscene`, `get`…) 3466–3692, `ConvertPythonToScene` 5080 |
 
 Observações: `DispatchCutsceneEvents` e `AddReplicaObject` são as funções mais longas; a remoção de objetos tem
 cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`, `NewRemoveObject`,
@@ -50,7 +50,7 @@ cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`,
 
 ---
 
-## `Ketsji/KX_PythonInit.cpp` (3.947 linhas)
+## `Ketsji/KX_PythonInit.cpp` (3.997 linhas)
 
 Bootstrap do Python embutido e módulos `Range`/`bge`. O registro dos **tipos** (`KX_GameObject`, `KX_Scene`…)
 não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específico de Web (`__EMSCRIPTEN__`) em 69,
@@ -61,22 +61,22 @@ não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específic
 | Utilitários do módulo `Range` (funções globais `gPy*`) | aleatório/gravidade/caminho 214–243, `gPyStartGame`/`EndGame`/`RestartGame` 261–289, `SaveGlobalDict`/`LoadGlobalDict` 300–318, `GetProfileInfo` 336, `SendMessage` 349, `GetSpectrum` 372 |
 | Taxas e relógio | tic rate, render rate, animation rate, exit key, max frames, clock/time scale 384–602 |
 | Lista de arquivos e cenas | `.blend`/`.range`/`.rasec` 607–660, `AddScene`/`GetCurrentScene`/`GetSceneList` 671–707 |
-| Informação de sistema | `pyPrintStats` 895, GPU vendor/renderer 722–735, CPU 749–759, `pyPrintExt` 977 |
-| Bibliotecas externas | `gLibLoad` 996, `gLibNew` 1221, `gLibFree` 1275, `gLibList` 1291, `gPyNextFrame` 1317 |
+| Informação de sistema | `pyPrintStats` 943, GPU vendor/renderer 722–735, CPU 749–759, `pyPrintExt` 1025 |
+| Bibliotecas externas | `gLibLoad` 1044, `gLibNew` 1269, `gLibFree` 1323, `gLibList` 1339, `gPyNextFrame` 1365 |
 | Tabela `game_methods[]` | 997 |
-| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1455–1649 |
-| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 1960, janela/fullscreen 1507–1524 |
+| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1505–1699 |
+| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2010, janela/fullscreen 1507–1524 |
 | Áudio e debug na tela | `MasterVolume` 1585–1597, `ShowFramerate`/`ShowProfile`/`ShowProperties`/`AutoDebugList` 1606–1650, `GetDisplayDimensions` 1660 |
 | Tabela `rasterizer_methods[]` | 1679 |
-| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2329 (~430 linhas, constantes de tipos/estados) |
-| Ambiente `sys` e caminhos | `backupPySysObjects` 2772 … `restorePySysObjects` 2847, `appendPythonPath` 2875, `addImportMain`/`removeImportMain` 2886–2891 |
-| Módulo `Range` e compatibilidade | `addSubModule` 2908, `initRANGE` 2916, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 2955, `installLegacyAudFactoryAlias` 3009 (alias `bge`/`aud`) |
-| Init/saída do Python | `initPlayerPython` 3057, `exitPlayerPython` 3097, console 2528–2595, `initGamePython` 3188, `exitGamePython` 3285 |
-| Console e joystick | `createPythonConsole` 3308, `getPythonJoystick` 3320, `updatePythonJoysticks` 3325 |
-| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3366 |
-| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3500 (~190 linhas de constantes) |
-| Módulo `Application` | `initApplicationPythonBinding` 3695 |
-| Config persistente do jogo | `saveGamePythonConfig` 3757, `loadGamePythonConfig` 3836, `pathGamePythonConfig` 3913 (contém código Web/IDBFS) |
+| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2379 (~430 linhas, constantes de tipos/estados) |
+| Ambiente `sys` e caminhos | `backupPySysObjects` 2822 … `restorePySysObjects` 2897, `appendPythonPath` 2925, `addImportMain`/`removeImportMain` 2936–2941 |
+| Módulo `Range` e compatibilidade | `addSubModule` 2958, `initRANGE` 2966, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3005, `installLegacyAudFactoryAlias` 3059 (alias `bge`/`aud`) |
+| Init/saída do Python | `initPlayerPython` 3107, `exitPlayerPython` 3147, console 2528–2595, `initGamePython` 3238, `exitGamePython` 3335 |
+| Console e joystick | `createPythonConsole` 3358, `getPythonJoystick` 3370, `updatePythonJoysticks` 3375 |
+| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3416 |
+| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3550 (~190 linhas de constantes) |
+| Módulo `Application` | `initApplicationPythonBinding` 3745 |
+| Config persistente do jogo | `saveGamePythonConfig` 3807, `loadGamePythonConfig` 3886, `pathGamePythonConfig` 3963 (contém código Web/IDBFS) |
 
 Observação: `initPlayerPython` (editor não usa) é o caminho do standalone; o editor entra por `BPY_python_start`.
 
@@ -134,7 +134,7 @@ Um corpo físico (rigid/soft/personagem) e seus motion states. O header é `CcdP
 
 ---
 
-## `Converter/BL_BlenderDataConversion.cpp` (4.285 linhas)
+## `Converter/BL_BlenderDataConversion.cpp` (4.303 linhas)
 
 Conversão do `.blend` para objetos do runtime. O header é `BL_BlenderDataConversion.h` (101 linhas).
 
@@ -144,51 +144,51 @@ Conversão do `.blend` para objetos do runtime. O header é `BL_BlenderDataConve
 | Materiais e malhas | `BL_ConvertMaterial` 505, `BL_ConvertMesh` 703, `BL_ComputeVertexBoneData` 865, `BL_ConvertDerivedMeshToArray` 1228 |
 | Deformers e ações | `BL_ConvertDeformer` 1789, `BL_ConvertAction(s)` 834–843 |
 | Física e gráfico | `BL_IsAutoOccluder` 1921 (Automatic Occluders), `BL_CreateGraphicObjectNew` 1967, `BL_CreatePhysicsObjectNew` 1995 |
-| LOD, animação, culling | `BL_LodManagerFromBlenderObject` 2044, `BL_AnimationEventManagerFromBlenderObject` 2060, `activityCullingInfoFromBlenderObject` 2074 |
-| Luz, câmera, speaker | `BL_GameLightFromBlenderLamp` 2107, `BL_GameCameraFromBlenderCamera` 2177, `BL_SpeakerFromBlenderSpeaker` 2258 |
-| Objeto de jogo | `BL_GameObjectFromBlenderObject` 2355 (~180 linhas) |
-| Pose, constraints, fundo | `BL_GetActivePoseChannel` 2586, `BL_GetActiveConstraint` 2601, `BL_SetBlenderSceneBackground` 2624 |
-| Componentes e cutscene | `BL_ConvertComponentsObject` 2635, `BL_ConvertCutscene` 2858 |
-| Conversão de objeto único | `bl_ConvertBlenderObject_Single` 2720 |
-| **Passagem principal** | `BL_ConvertBlenderObjects` 2935–3634 (**uma função de ~700 linhas** que converte os objetos da cena) |
-| Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4003, `BL_ConvertCustomMouseCursor` 4264 |
+| LOD, animação, culling | `BL_LodManagerFromBlenderObject` 2062, `BL_AnimationEventManagerFromBlenderObject` 2078, `activityCullingInfoFromBlenderObject` 2092 |
+| Luz, câmera, speaker | `BL_GameLightFromBlenderLamp` 2125, `BL_GameCameraFromBlenderCamera` 2195, `BL_SpeakerFromBlenderSpeaker` 2276 |
+| Objeto de jogo | `BL_GameObjectFromBlenderObject` 2373 (~180 linhas) |
+| Pose, constraints, fundo | `BL_GetActivePoseChannel` 2604, `BL_GetActiveConstraint` 2619, `BL_SetBlenderSceneBackground` 2642 |
+| Componentes e cutscene | `BL_ConvertComponentsObject` 2653, `BL_ConvertCutscene` 2876 |
+| Conversão de objeto único | `bl_ConvertBlenderObject_Single` 2738 |
+| **Passagem principal** | `BL_ConvertBlenderObjects` 2953–3652 (**uma função de ~700 linhas** que converte os objetos da cena) |
+| Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4021, `BL_ConvertCustomMouseCursor` 4282 |
 
 Observação: `BL_ConvertBlenderObjects` concentra a conversão numa só função; mudanças aqui exigem ler o
 trecho inteiro, não só um método.
 
 ---
 
-## `Ketsji/KX_KetsjiEngine.cpp` (1.848 linhas)
+## `Ketsji/KX_KetsjiEngine.cpp` (1.864 linhas)
 
 Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `KX_RenderPipeline.cpp` (abaixo).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
-| Construção e serviços | `KX_KetsjiEngine` 194, `SetCanvas` 334, `SetRasterizer` 340, `SetConverter` 428, `StartEngine` 460, `StopEngine` 1320 |
-| Frame | `BeginFrame` 501, `EndFrame` 528, `UpdateDynamicResolution` 617, **`NextFrame`** 750 (lógica, física, animação), `Render` 1153 |
-| Tempo e espera | `ServerSleep` 987, `SleepUnderRate` 921, `UpdateSleepTime` 1058, `ClockTiming` 1366, `FrameTiming` 1402, `AdvanceStepTime` 1415 |
-| Animação e sombra | `UpdateAnimations` 1306, `IsStaticShadowSettled` 1315 |
-| Cenas | `AddScene` 1360, `ConvertAndAddScene` 1462, `PreloadScene` 1467, `RemoveScene` 1472, `ReplaceScene` 1487, `SuspendScene` 1492, `ResumeScene` 1497 |
-| Taxas e flags | `SetTicRate` 1523, `SetUseFixedTimestep` 1616, `SetShadowCulling` 1643, `SetDynamicResolution` 1648 |
+| Construção e serviços | `KX_KetsjiEngine` 196, `SetCanvas` 336, `SetRasterizer` 342, `SetConverter` 430, `StartEngine` 462, `StopEngine` 1334 |
+| Frame | `BeginFrame` 509, `EndFrame` 538, `UpdateDynamicResolution` 627, **`NextFrame`** 760 (lógica, física, animação), `Render` 1163 |
+| Tempo e espera | `ServerSleep` 997, `SleepUnderRate` 921, `UpdateSleepTime` 1068, `ClockTiming` 1382, `FrameTiming` 1418, `AdvanceStepTime` 1431 |
+| Animação e sombra | `UpdateAnimations` 1320, `IsStaticShadowSettled` 1329 |
+| Cenas | `AddScene` 1376, `ConvertAndAddScene` 1478, `PreloadScene` 1483, `RemoveScene` 1488, `ReplaceScene` 1503, `SuspendScene` 1508, `ResumeScene` 1513 |
+| Taxas e flags | `SetTicRate` 1539, `SetUseFixedTimestep` 1632, `SetShadowCulling` 1659, `SetDynamicResolution` 1664 |
 
-## `Ketsji/KX_RenderPipeline.cpp` (1.459 linhas)
+## `Ketsji/KX_RenderPipeline.cpp` (1.466 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Névoa volumétrica | `KX_FillVolumetricFog` 225 |
-| Frame | **`Render`** 475 (sombras, câmeras, filtros), `RenderCollisionDepthBuffer` 752 |
-| Câmeras e visibilidade | `GetCameraRenderData` 795, `GetRenderData` 841, `GetVisibleMeshes` 939, `RenderCamera` 984 |
-| Pós-render | `PostRenderScene` 1186 (2D filters, offscreen final) |
+| Névoa volumétrica | `KX_FillVolumetricFog` 226 |
+| Frame | **`Render`** 476 (sombras, câmeras, filtros), `RenderCollisionDepthBuffer` 753 |
+| Câmeras e visibilidade | `GetCameraRenderData` 796, `GetRenderData` 842, `GetVisibleMeshes` 940, `RenderCamera` 985 |
+| Pós-render | `PostRenderScene` 1193 (2D filters, offscreen final) |
 
-## `Converter/BL_Converter.cpp` (2.150 linhas)
+## `Converter/BL_Converter.cpp` (2.182 linhas)
 
 Conversão de cenas e LibLoad (síncrono e assíncrono). A conversão objeto a objeto fica em
 `BL_BlenderDataConversion.cpp` (acima).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
-| Cena | `ConvertScene` 690, `CompileSceneShaders` 729, `ConvertScene` 940, `PostConvertScene` 1047, `RemoveScene` 1052 |
-| Objetos sob demanda | `FindOrConvertMainObject` 255, `FindSceneObject` 300, `ConvertSceneObject` 312, `FreeUnconvertedData` 472 |
-| LibLoad | `LinkBlendFileMemory` 1450, `LinkBlendFilePath` 1458, **`LinkBlendFile`** 1487, `FreeBlendFileData` 1654, `FreeBlendFile` 1777 |
-| Merge e assíncrono | `StepMerge` 1170, `StepReloads` 1297, `ProcessScheduledLibraries` 1338, `FinalizeAsyncLoads` 1379, `AsyncConvertTask` 1410, `MergeSceneData` 1956, `MergeScene` 1970 |
-| Shaders e malhas | `ReloadShaders` 2004, `ConvertMeshSpecial` 2042 |
+| Cena | `ConvertScene` 696, `CompileSceneShaders` 747, `ConvertScene` 958, `PostConvertScene` 1065, `RemoveScene` 1070 |
+| Objetos sob demanda | `FindOrConvertMainObject` 257, `FindSceneObject` 302, `ConvertSceneObject` 314, `FreeUnconvertedData` 474 |
+| LibLoad | `LinkBlendFileMemory` 1468, `LinkBlendFilePath` 1476, **`LinkBlendFile`** 1505, `FreeBlendFileData` 1672, `FreeBlendFile` 1804 |
+| Merge e assíncrono | `StepMerge` 1188, `StepReloads` 1315, `ProcessScheduledLibraries` 1356, `FinalizeAsyncLoads` 1397, `AsyncConvertTask` 1428, `MergeSceneData` 1983, `MergeScene` 1997 |
+| Shaders e malhas | `ReloadShaders` 2031, `ConvertMeshSpecial` 2074 |
