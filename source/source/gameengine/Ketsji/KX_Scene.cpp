@@ -90,6 +90,8 @@
 #include "RAS_BoundingBoxManager.h"
 #include "RAS_BucketManager.h"
 #include "RAS_Deformer.h"
+#include "RAS_MeshUser.h"
+#include "RAS_BatchGroup.h"
 
 #include "EXP_FloatValue.h"
 #include "EXP_IntValue.h"
@@ -726,6 +728,15 @@ KX_Scene::~KX_Scene()
 	RemoveAllDebugProperties();
 	ClearCutsceneSpawnedObjects();
 	m_cutsceneManager.reset();
+
+	/* Undo the static batches at once: removing the members one by one moves the rest of the
+	 * merged array every time (quadratic, minutes with thousands of objects). */
+	for (KX_GameObject *gameobj : m_objectlist) {
+		RAS_MeshUser *meshUser = gameobj->GetMeshUser();
+		if (meshUser && meshUser->GetBatchGroup()) {
+			meshUser->GetBatchGroup()->Destruct();
+		}
+	}
 
 	while (GetRootParentList()->GetCount() > 0) {
 		KX_GameObject *parentobj = GetRootParentList()->GetValue(0);

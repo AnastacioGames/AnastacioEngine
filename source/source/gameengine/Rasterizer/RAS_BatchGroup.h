@@ -36,7 +36,7 @@ class RAS_BatchGroup
 {
 private:
 	/// The reference counter.
-	short m_users;
+	int m_users;
 	/// Reference object used to retrieve layer and color.
 	RAS_MeshUser *m_referenceMeshUser;
 	/// First color given to a member: members with another first color leave the batch.
@@ -62,6 +62,9 @@ private:
 
 	/// The batch per material.
 	std::map<RAS_IMaterial *, Batch> m_batchs;
+
+	/// Delete the merged arrays and their buckets.
+	void FreeBatches();
 
 	/** Notify the engine layer after a mesh user has been split from this group. */
 	virtual void OnMeshUserSplit(RAS_MeshUser *meshUser) {}

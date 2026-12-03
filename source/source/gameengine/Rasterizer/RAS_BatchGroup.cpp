@@ -51,10 +51,18 @@ RAS_BatchGroup::RAS_BatchGroup()
 
 RAS_BatchGroup::~RAS_BatchGroup()
 {
+	FreeBatches();
+}
+
+void RAS_BatchGroup::FreeBatches()
+{
 	for (const auto& pair : m_batchs) {
 		const Batch& batch = pair.second;
+		// The bucket first: it is registered as an update client of the array.
 		delete batch.m_displayArrayBucket;
+		delete batch.m_displayArray;
 	}
+	m_batchs.clear();
 }
 
 RAS_BatchGroup *RAS_BatchGroup::AddMeshUser()
@@ -237,7 +245,7 @@ void RAS_BatchGroup::Destruct()
 		}
 	}
 
-	m_batchs.clear();
+	FreeBatches();
 
 	// Release here and destruct the batch group.
 	RemoveMeshUser();

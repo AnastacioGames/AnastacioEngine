@@ -191,7 +191,7 @@ static PyObject *py_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
 
 	std::vector<KX_GameObject *> objects;
 
-	for (unsigned short i = 0; i < PyList_GET_SIZE(pylist); ++i) {
+	for (Py_ssize_t i = 0; i < PyList_GET_SIZE(pylist); ++i) {
 		PyObject *pyobj = PyList_GET_ITEM(pylist, i);
 		KX_GameObject *gameobj;
 
@@ -298,7 +298,7 @@ EXP_PYMETHODDEF_DOC(KX_BatchGroup, merge, "merge(objects)")
 
 	std::vector<KX_GameObject *> objects;
 
-	for (unsigned short i = 0; i < PyList_GET_SIZE(pylist); ++i) {
+	for (Py_ssize_t i = 0; i < PyList_GET_SIZE(pylist); ++i) {
 		PyObject *pyobj = PyList_GET_ITEM(pylist, i);
 		KX_GameObject *gameobj;
 
@@ -328,7 +328,7 @@ EXP_PYMETHODDEF_DOC(KX_BatchGroup, split, "split(objects)")
 
 	std::vector<KX_GameObject *> objects;
 
-	for (unsigned short i = 0; i < PyList_GET_SIZE(pylist); ++i) {
+	for (Py_ssize_t i = 0; i < PyList_GET_SIZE(pylist); ++i) {
 		PyObject *pyobj = PyList_GET_ITEM(pylist, i);
 		KX_GameObject *gameobj;
 

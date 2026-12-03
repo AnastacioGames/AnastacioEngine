@@ -20,6 +20,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Phong, CookTorr e Blinn: o highlight da lâmpada some quando o roughness é ~0 (transição até 0,05), em vez de virar um ponto branco.
 - DDS `BC5U` (dados em dois canais, ex. AO/rough/metal) passa a carregar como ATI2, sem a flag de normal map.
 
+## 2026-12-02 — Auto Static Batch: fechar a cena não trava mais
+
+- Fechar a cena (ou trocar de cena) com milhares de objetos em lote levava minutos: cada objeto destruído saía do lote deslocando os vértices dos que sobravam (custo quadrático, 97% do tempo em `RAS_BatchDisplayArray::Split`). O lote agora é desfeito de uma vez antes de destruir os objetos; o `LibFree` faz o mesmo com os lotes automáticos. Execução completa do teste (carga + 10 s + fechamento): 2 mil árvores de ~26 s para ~14 s; 10 mil de mais de 300 s para ~15 s.
+- O array de vértices fundido do lote não era liberado (vazamento a cada cena destruída).
+- Contadores `short` do lote viraram `int` (estouravam acima de 32.767 objetos) e os laços de lista do `KX_BatchGroup` em Python não usam mais `unsigned short`.
+- Continua como antes: destruir ou mover muitos objetos em lote um a um durante o jogo tem o mesmo custo quadrático.
+
 ## 2026-12-02 — Custo por objeto em cenas grandes
 
 - Interpolação de render: o estado anterior fica no próprio `KX_GameObject` (com carimbo), sem `unordered_map` realocado por objeto; objeto parado sai antes de qualquer cópia.

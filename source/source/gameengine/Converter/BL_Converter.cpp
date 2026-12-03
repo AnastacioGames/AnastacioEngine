@@ -35,6 +35,8 @@
 
 #include "KX_Scene.h"
 #include "KX_GameObject.h"
+#include "KX_BatchGroup.h"
+#include "RAS_MeshUser.h"
 #include "KX_LightObject.h"
 #include "SCA_LogicManager.h"
 #include "KX_Mesh.h"
@@ -1690,6 +1692,15 @@ bool BL_Converter::FreeBlendFileData(Main *maggie)
 				if (info->Belong(libraryId)) {
 					if (gameobj->GetGameObjectType() == SCA_IObject::OBJ_LIGHT) {
 						removedLights = true;
+					}
+					/* The automatic batch of the library goes away whole: splitting its members one
+					 * by one is quadratic. */
+					RAS_MeshUser *meshUser = gameobj->GetMeshUser();
+					if (meshUser && meshUser->GetBatchGroup()) {
+						KX_BatchGroup *batchGroup = static_cast<KX_BatchGroup *>(meshUser->GetBatchGroup());
+						if (batchGroup->IsAutomatic()) {
+							batchGroup->Destruct();
+						}
 					}
 					scene->DelayedRemoveObject(gameobj);
 				}

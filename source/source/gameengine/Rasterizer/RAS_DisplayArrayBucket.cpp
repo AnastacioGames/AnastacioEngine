@@ -398,14 +398,14 @@ void RAS_DisplayArrayBucket::RunBatchingNode(const RAS_DisplayArrayNodeTuple& tu
 
 		std::sort(sortedMeshSlots.begin(), sortedMeshSlots.end(), RAS_BucketManager::backtofront());
 		for (unsigned int i = 0; i < nummeshslots; ++i) {
-			const short index = sortedMeshSlots[i].m_ms->m_batchPartIndex;
+			const int index = sortedMeshSlots[i].m_ms->m_batchPartIndex;
 			indices[i] = batchArray->GetPartIndexOffset(index);
 			counts[i] = batchArray->GetPartIndexCount(index);
 		}
 	}
 	else {
 		for (unsigned int i = 0; i < nummeshslots; ++i) {
-			const short index = m_activeMeshSlots[i]->m_batchPartIndex;
+			const int index = m_activeMeshSlots[i]->m_batchPartIndex;
 			indices[i] = batchArray->GetPartIndexOffset(index);
 			counts[i] = batchArray->GetPartIndexCount(index);
 		}
