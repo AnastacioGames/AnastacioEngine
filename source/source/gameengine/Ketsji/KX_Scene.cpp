@@ -410,7 +410,7 @@ KX_Scene::KX_Scene(SCA_IInputDevice *inputDevice,
 	m_autoWorldSunInitialCameraHeight(0.0f),
 	m_autoWorldSunReferenceCamera(nullptr),
 	m_earthquakeBaseGravity(mt::zero3),
-	m_earthquakeBaseGravityInitialized(false),
+	m_earthquakeGravityDisplaced(false),
 	m_earthquakeCameraShaking(false),
 	m_activeCamera(nullptr),
 	m_optimizationReferencePosition(mt::zero3),
@@ -1084,19 +1084,10 @@ void KX_Scene::UpdateEarthquake(double curtime)
 	World *world = m_blenderScene->world;
 	const bool active = world && (world->weather_flag & WO_WEATHER_EARTHQUAKE) && world->earthquake_level > 0;
 
-	if (!m_earthquakeBaseGravityInitialized) {
-		m_earthquakeBaseGravity = GetGravity();
-		m_earthquakeBaseGravityInitialized = true;
-	}
-
 	if (!active) {
-		// Only reset if the effect had actually displaced gravity (avoid
-		// clobbering gravity changes made by the user/logic while off).
-		const mt::vec3 currentGravity = GetGravity();
-		if (currentGravity.x != m_earthquakeBaseGravity.x ||
-		    currentGravity.y != m_earthquakeBaseGravity.y ||
-		    currentGravity.z != m_earthquakeBaseGravity.z)
-		{
+		// Only restore what the effect itself displaced: gravity set by the game must survive.
+		if (m_earthquakeGravityDisplaced) {
+			m_earthquakeGravityDisplaced = false;
 			SetGravity(m_earthquakeBaseGravity);
 		}
 		if (m_earthquakeCameraShaking) {
@@ -1142,7 +1133,13 @@ void KX_Scene::UpdateEarthquake(double curtime)
 	if (physics) {
 		physics->WakeAllBodies();
 	}
-	SetGravity(mt::vec3(m_earthquakeBaseGravity.x + gx, m_earthquakeBaseGravity.y + gy, m_earthquakeBaseGravity.z + gz));
+	if (!m_earthquakeGravityDisplaced) {
+		m_earthquakeBaseGravity = GetGravity();
+		m_earthquakeGravityDisplaced = true;
+	}
+	// Written straight to physics: SetGravity() would take the shaken value as the new base.
+	m_physicsEnvironment->SetGravity(m_earthquakeBaseGravity.x + gx, m_earthquakeBaseGravity.y + gy,
+	                                 m_earthquakeBaseGravity.z + gz);
 
 	// Camera tremor through the lens shift of the active camera.
 	KX_Camera *camera = GetActiveCamera();
@@ -1719,6 +1716,32 @@ void KX_Scene::IndexInactiveObject(KX_GameObject *gameobj)
 	// emplace() never overwrites an existing key, matching the "first match in list order"
 	// behaviour of the old linear FindValue() scan when two inactive objects share a name.
 	m_inactiveNameIndex.emplace(gameobj->GetName(), gameobj);
+}
+
+void KX_Scene::RenameObject(KX_GameObject *gameobj, const std::string& name)
+{
+	bool inactive = false;
+	for (KX_GameObject *other : m_inactivelist) {
+		if (other == gameobj) {
+			inactive = true;
+			break;
+		}
+	}
+
+	if (!inactive) {
+		gameobj->SetName(name);
+		return;
+	}
+
+	// The template index is keyed by name: drop the old key before the name changes.
+	UnindexInactiveObject(gameobj);
+	gameobj->SetName(name);
+	for (KX_GameObject *other : m_inactivelist) {
+		if (other->GetName() == name) {
+			m_inactiveNameIndex[name] = other;
+			break;
+		}
+	}
 }
 
 void KX_Scene::UnindexInactiveObject(KX_GameObject *gameobj)
@@ -2782,6 +2805,7 @@ void KX_Scene::RenderDebugPropertiesImGui(int sceneIndex) {
 				if (ImGui::Checkbox(id.c_str(), &oldprop)) {
 					EXP_Value *newval = new EXP_BoolValue(oldprop);
 					gameobj->SetProperty(propname, newval);
+					newval->Release();
 				}
 				break;
 			}
@@ -2791,6 +2815,7 @@ void KX_Scene::RenderDebugPropertiesImGui(int sceneIndex) {
 				if (ImGui::InputFloat(id.c_str(), &oldprop, 0.01f, 1.0f, "%.3f")) {
 					EXP_Value *newval = new EXP_FloatValue(oldprop);
 					gameobj->SetProperty(propname, newval);
+					newval->Release();
 				}
 				break;
 			}
@@ -2800,6 +2825,7 @@ void KX_Scene::RenderDebugPropertiesImGui(int sceneIndex) {
 				if (ImGui::InputInt(id.c_str(), &oldprop, 1, 10)) {
 					EXP_Value *newval = new EXP_IntValue(oldprop);
 					gameobj->SetProperty(propname, newval);
+					newval->Release();
 				}
 				break;
 			}
@@ -2814,6 +2840,7 @@ void KX_Scene::RenderDebugPropertiesImGui(int sceneIndex) {
 				if (ImGui::InputText(id.c_str(), oldprop, sizeof(oldprop))) {
 					EXP_Value *newval = new EXP_StringValue(oldprop, oldprop);
 					gameobj->SetProperty(propname, newval);
+					newval->Release();
 				}
 				break;
 			}
@@ -3745,6 +3772,8 @@ void KX_Scene::SetPhysicsEnvironment(PHY_IPhysicsEnvironment *physEnv)
 void KX_Scene::SetGravity(const mt::vec3& gravity)
 {
 	m_physicsEnvironment->SetGravity(gravity[0], gravity[1], gravity[2]);
+	// A change made during an earthquake becomes its new rest value.
+	m_earthquakeBaseGravity = gravity;
 }
 
 mt::vec3 KX_Scene::GetGravity() const
@@ -3984,6 +4013,14 @@ bool KX_Scene::MergeScene(KX_Scene *other)
 	m_dynamicShadowCasterObjects.insert(m_dynamicShadowCasterObjects.end(), other->m_dynamicShadowCasterObjects.begin(), other->m_dynamicShadowCasterObjects.end());
 	other->m_dynamicShadowCasterObjects.clear();
 
+	// Activity culling and dynamic navigation loop over their own registries.
+	m_cullinglist.insert(m_cullinglist.end(), other->m_cullinglist.begin(), other->m_cullinglist.end());
+	other->m_cullinglist.clear();
+	m_navObstacles.insert(m_navObstacles.end(), other->m_navObstacles.begin(), other->m_navObstacles.end());
+	other->m_navObstacles.clear();
+	m_dynamicNavMeshes.insert(m_dynamicNavMeshes.end(), other->m_dynamicNavMeshes.begin(), other->m_dynamicNavMeshes.end());
+	other->m_dynamicNavMeshes.clear();
+
 	// Grab any timer properties from the other scene.
 	SCA_TimeEventManager *timemgr_other = other->GetTimeEventManager();
 	std::vector<EXP_Value *> times = timemgr_other->GetTimeValues();
@@ -4093,6 +4130,7 @@ void KX_Scene::RunDrawingCallbacks(DrawingCallbackType callbackType, KX_Camera *
 	if (camera) {
 		PyObject *args[1] = {camera->GetProxy()};
 		EXP_RunPythonCallBackList(list, args, 0, 1);
+		Py_DECREF(args[0]);
 	}
 	else {
 		EXP_RunPythonCallBackList(list, nullptr, 0, 0);
@@ -4108,6 +4146,7 @@ void KX_Scene::RunOnRemoveCallbacks()
 
 	PyObject *args[1] = { GetProxy() };
 	EXP_RunPythonCallBackList(list, args, 0, 1);
+	Py_DECREF(args[0]);
 }
 
 PyTypeObject KX_Scene::Type = {
@@ -5030,8 +5069,15 @@ EXP_PYMETHODDEF_DOC(KX_Scene, explode,
 		KX_GameObject *gameobj;
 		// A name is a sequence too.
 		if (!PyObject_TypeCheck(pyignore, &KX_GameObject::Type) && !PyUnicode_Check(pyignore) && PySequence_Check(pyignore)) {
-			for (Py_ssize_t i = 0, size = PySequence_Size(pyignore); i < size; ++i) {
+			const Py_ssize_t size = PySequence_Size(pyignore);
+			if (size < 0) {
+				return nullptr;
+			}
+			for (Py_ssize_t i = 0; i < size; ++i) {
 				PyObject *item = PySequence_GetItem(pyignore, i);
+				if (!item) {
+					return nullptr;
+				}
 				const bool ok = ConvertPythonToGameObject(m_logicmgr, item, &gameobj, false, "scene.explode(): KX_Scene, ignore: ");
 				Py_DECREF(item);
 				if (!ok) {

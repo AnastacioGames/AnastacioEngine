@@ -2,8 +2,8 @@
 
 AnastacioEngine.exe -b --factory-startup --python este_script -- <pasta> [inspect]
 AnastacioRuntime.exe --server <pasta>/revisao_kx_scene.range
-SCENE_REVIEW_CASE: basic (padrao), callback_mutation ou explode_sequence.
-Os dois ultimos exercitam entradas que podem encerrar o processo nativo.
+SCENE_REVIEW_CASE: basic (padrao), earthquake, callback_mutation ou explode_sequence.
+Os dois ultimos exercitam entradas que derrubavam o processo antes da correcao.
 """
 import json
 import os
@@ -124,6 +124,17 @@ def tick(cont):
                     clone.endObject()
                 except Exception as error:
                     RESULTS['add_' + name] = type(error).__name__ + ': ' + str(error)
+        if MODE == 'earthquake':
+            world = scene.world
+            if FRAME == 2:
+                world.setWeather('earthquake_level', 3)
+                world.setWeather('earthquake', True)
+            elif FRAME == 4:
+                RESULTS['gravity_shaking'] = list(scene.gravity)
+                scene.gravity = (0, 0, -5.0)
+            elif FRAME == 6:
+                RESULTS['gravity_shaking_after_set'] = list(scene.gravity)
+                world.setWeather('earthquake', False)
         if FRAME >= 4:
             RESULTS['gravity_next_tick'] = list(scene.gravity)
         if FRAME >= 8:

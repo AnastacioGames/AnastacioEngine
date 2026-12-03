@@ -303,7 +303,8 @@ private:
 	/// Scene gravity as authored (World > Weather > Earthquake shakes around
 	/// this instead of replacing it), captured on first earthquake update.
 	mt::vec3 m_earthquakeBaseGravity;
-	bool m_earthquakeBaseGravityInitialized;
+	/// True while the earthquake effect holds gravity away from m_earthquakeBaseGravity.
+	bool m_earthquakeGravityDisplaced;
 	/// True while a shake offset is applied to cameras, so it can be cleared when the quake ends.
 	bool m_earthquakeCameraShaking;
 
@@ -512,6 +513,8 @@ public:
 	/// m_inactivelist->Add()/RemoveValue() so the index never goes stale.
 	void IndexInactiveObject(KX_GameObject *gameobj);
 	void UnindexInactiveObject(KX_GameObject *gameobj);
+	/// Rename an object keeping the inactive template index in sync.
+	void RenameObject(KX_GameObject *gameobj, const std::string& name);
 
 	KX_Scene(SCA_IInputDevice *inputDevice,
 	         const std::string& scenename,

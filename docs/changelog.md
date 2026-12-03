@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: correções da revisão de KX_Scene e teste de tema antigo
+
+- Callbacks (`EXP_RunPythonCallBackList`) rodam sobre uma cópia da lista: limpar ou trocar a lista dentro de um
+  callback não derruba mais o jogo. Vale também para os callbacks de colisão e outros que usam o mesmo executor.
+- `scene.explode(ignore=...)` repassa a exceção da sequência em vez de fechar o processo.
+- `scene.gravity` não é mais anulada quando não há terremoto; trocada durante o efeito, vira o novo repouso.
+- Renomear um template inativo atualiza a busca de `addObject`.
+- Referências liberadas nos callbacks de desenho/remoção e na edição de propriedade pelo ImGui; o merge de cenas
+  leva os registros de culling de atividade, obstáculos e navmesh dinâmica (esses três só compilados).
+- Paridade Range 1.8, #23: temas e `userpref.blend` de 2.67 a 4.3 salvam e recarregam sem crash (em background).
+
 ## 2026-12-03 — Traduções dos textos de outubro a dezembro e textos fixos em português
 
 `range_web/translations_recent.py` (pt_BR, es, ru) cobre o que as auditorias `i18n_audit`/`i18n_scan_*` acharam

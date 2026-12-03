@@ -3,6 +3,12 @@
 Data: 2026-10-26. Frente escolhida: cenas e objetos, primeira prioridade do
 [levantamento](levantamento-modulos-criticos.md).
 
+## Estado (2026-12-03)
+
+SCN-01 a SCN-07 corrigidos. SCN-01 a 04 conferidos no `AnastacioRuntime --server` (inclusive o caso novo
+`earthquake`); SCN-05 a 07 só compilados (sem medição de memória, interação no popup ou cena com LibLoad).
+O texto abaixo descreve o estado anterior à correção.
+
 ## Escopo e resultado
 
 Leitura integral, em ordem, de `KX_Scene.cpp` (4.698 linhas) e `KX_Scene.h` (862 linhas), com

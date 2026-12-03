@@ -137,11 +137,9 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 ## Revisão de KX_Scene
 
-- [Revisão integral e reproduções](revisao-kx-scene.md): corrigir crashes por mutação de lista de callbacks
-  e falha no acesso à sequência `explode(ignore=...)`, restauração indevida da gravidade sem terremoto
-  e índice de templates desatualizado após rename. Os quatro casos foram reproduzidos no standalone.
-- Conferir também posse de referências Python/EXP_Value, transferência de registros no merge e validade
-  de objetos após callbacks de animação; resultados e limites estão no relatório. Sem correções nesta rodada.
+- [Revisão e correções](revisao-kx-scene.md): SCN-01 a 07 corrigidos em 2026-12-03. Falta conferir em cena com
+  LibLoad o culling de atividade e a navmesh dinâmica após o merge, e a validade de objetos após callbacks de
+  animação (hipótese ainda sem reprodução).
 
 ## Revisão de KX_GameObject
 

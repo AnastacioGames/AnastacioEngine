@@ -31,7 +31,7 @@ O código deles é GPL e o nosso é outro projeto: serve para comparar a experi�
 | 20 | Material Profile (Standard/Simple) | Shader leve para vegetação | Não achado | `use_simple_profile` em Material > Game (sem medição de GPU) | Temos (não medido) |
 | 21 | Abrir projeto sem entrar no histórico (Ctrl) | Só Windows | Não achado | Ctrl ao abrir não grava no histórico (Windows e Linux) | Temos |
 | 22 | Fix x16 preto na AMD | Corrigido | Não testável sem GPU AMD | Não verificado |
-| 23 | Fix crash do tema antigo | Corrigido | Salvar tema não testado | Não verificado |
+| 23 | Fix crash do tema antigo | Corrigido | Salvar tema testado em background (2026-12-03), sem crash | Temos |
 | 24 | Build Linux completo | Corrigido | Linux compila e roda, pacote Universal | Temos |
 
 **Resumo:** 17 temos, 3 parciais, 2 faltam, 2 não verificados (atualizado em 2026-12-03) (11 e 17 reclassificados após revisão do Codex em 2026-12-02).

@@ -1491,7 +1491,7 @@ int KX_GameObject::pyattr_set_name(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBU
 	}
 
 	// Change the name
-	self->SetName(newname);
+	self->GetScene()->RenameObject(self, newname);
 
 	return PY_SET_ATTR_SUCCESS;
 }

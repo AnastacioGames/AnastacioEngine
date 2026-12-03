@@ -196,10 +196,18 @@ void EXP_RunPythonCallback(PyObject *value, PyObject **arglist, unsigned int min
 
 void EXP_RunPythonCallBackList(PyObject *functionlist, PyObject **arglist, unsigned int minargcount, unsigned int maxargcount)
 {
-	const unsigned int size = PyList_Size(functionlist);
+	/* Run a snapshot: a callback may clear, replace or edit the list being run. Callbacks added
+	 * now run on the next call, removed ones still run in this one. */
+	PyObject *snapshot = PyList_GetSlice(functionlist, 0, PyList_Size(functionlist));
+	if (!snapshot) {
+		PyErr_Print();
+		return;
+	}
 
-	for (unsigned int i = 0; i < size; ++i) {
-		PyObject *item = PyList_GET_ITEM(functionlist, i);
+	const Py_ssize_t size = PyList_GET_SIZE(snapshot);
+	for (Py_ssize_t i = 0; i < size; ++i) {
+		PyObject *item = PyList_GET_ITEM(snapshot, i);
 		EXP_RunPythonCallback(item, arglist, minargcount, maxargcount);
 	}
+	Py_DECREF(snapshot);
 }
