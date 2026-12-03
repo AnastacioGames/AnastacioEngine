@@ -1928,6 +1928,13 @@ bool KX_Scene::NewRemoveObject(KX_GameObject *gameobj)
 	// Remove property from debug list.
 	RemoveObjectDebugProperties(gameobj);
 
+	// Particle emitters may use this object as their ground plane.
+	for (EXP_ListValue<KX_GameObject> *list : {m_objectlist, m_inactivelist}) {
+		for (KX_GameObject *other : list) {
+			other->ForgetCollisionGroundObject(gameobj);
+		}
+	}
+
 	/* Invalidate the python reference, since the object may exist in script lists
 	 * its possible that it wont be automatically invalidated, so do it manually here,
 	 *

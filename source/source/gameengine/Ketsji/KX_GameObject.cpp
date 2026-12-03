@@ -1013,6 +1013,20 @@ EXP_Value *KX_GameObject::GetReplica()
 	return replica;
 }
 
+/// True if the mesh or one of its materials comes from the library.
+static bool meshUsesLibrary(KX_Mesh *mesh, const BL_Resource::Library& libraryId)
+{
+	if (mesh->Belong(libraryId)) {
+		return true;
+	}
+	for (RAS_MeshMaterial *meshmat : mesh->GetMeshMaterialList()) {
+		if (static_cast<KX_BlenderMaterial *>(meshmat->GetBucket()->GetMaterial())->Belong(libraryId)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void KX_GameObject::RemoveRessources(const BL_Resource::Library& libraryId)
 {
 	// If the object is using actions, try remove actions from this library.
@@ -1020,19 +1034,24 @@ void KX_GameObject::RemoveRessources(const BL_Resource::Library& libraryId)
 		m_actionManager->RemoveActions(libraryId);
 	}
 
+	/* The LOD levels keep their meshes even when another one is displayed: drop the whole manager
+	 * (restoring the first level) before testing the current meshes. */
+	if (m_lodManager) {
+		for (unsigned int i = 0, count = m_lodManager->GetLevelCount(); i < count; ++i) {
+			KX_Mesh *mesh = m_lodManager->GetLevel(i).GetMesh();
+			if (mesh && meshUsesLibrary(mesh, libraryId)) {
+				SetLodManager(nullptr);
+				break;
+			}
+		}
+	}
+
 	for (KX_Mesh *mesh : m_meshes) {
-		// If the mesh comes from this lirbary, remove all meshes.
+		// If the mesh or a material of it comes from this library, remove all meshes.
 		// RemoveMeshes() clears m_meshes, so return right away instead of continuing the loop.
-		if (mesh->Belong(libraryId)) {
+		if (meshUsesLibrary(mesh, libraryId)) {
 			RemoveMeshes();
 			return;
-		}
-		// If one of the material used by the mesh comes from this library, remove all meshes too.
-		for (RAS_MeshMaterial *meshmat : mesh->GetMeshMaterialList()) {
-			if (static_cast<KX_BlenderMaterial *>(meshmat->GetBucket()->GetMaterial())->Belong(libraryId)) {
-				RemoveMeshes();
-				return;
-			}
 		}
 	}
 }

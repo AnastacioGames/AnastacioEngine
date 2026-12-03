@@ -6,6 +6,15 @@ após a [revisão de KX_Scene](revisao-kx-scene.md). A frente 8, dados/editor/ex
 Continuação: a [revisão dos bindings Python](revisao-kx-gameobject-python.md) cobre integralmente
 os dois arquivos de bindings e registra os testes posteriores. O escopo abaixo descreve a primeira rodada.
 
+## Correções posteriores validadas em 2026-12-03
+
+OBJ-06 e OBJ-07 foram reproduzidos e corrigidos. `KX_Scene::NewRemoveObject` esquece o chão removido nos
+emissores ativos e inativos; `KX_GameObject::RemoveRessources` examina as malhas e materiais de todos os
+níveis do LOD e retira o manager antes de testar as malhas atuais. O teste
+[criar_cena_chao_lod_removidos.py](../tools/debug/cenas/criar_cena_chao_lod_removidos.py) falhava antes e
+passa depois no player com OpenGL. Não coberto: um script que guarde só o `lodManager` da biblioteca, sem
+nenhum objeto usando, ainda alcança malhas destruídas depois do `LibFree`.
+
 ## Correções posteriores validadas em 2026-10-26
 
 OBJ-01, OBJ-02 e OBJ-03 foram corrigidos no núcleo, sem alterar o header:

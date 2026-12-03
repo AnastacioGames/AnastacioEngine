@@ -470,6 +470,13 @@ public:
 
 	/// Sets the Ground Plane collision height reference object, resolved at scene conversion time.
 	void SetCollisionGroundObject(KX_GameObject *ob) { m_collisionGroundObject = ob; }
+	/// Forget a ground object being removed; the particles keep the last height.
+	void ForgetCollisionGroundObject(const KX_GameObject *ob)
+	{
+		if (m_collisionGroundObject == ob) {
+			m_collisionGroundObject = nullptr;
+		}
+	}
 
 	/**
 	 * Construct a game object. This class also inherits the 

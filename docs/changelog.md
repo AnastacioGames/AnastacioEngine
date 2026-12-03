@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: chão das partículas removido e `LibFree` com LOD (OBJ-06/07)
+
+- Remover o objeto usado como chão das partículas não deixa mais o emissor lendo um objeto destruído; o
+  chão fica na última altura e `particles.collisionHeight` volta a aceitar o valor do script.
+- `LibFree` remove o `lodManager` de objetos cujos níveis usam malhas ou materiais da biblioteca liberada,
+  mesmo quando o nível não é o exibido. Antes o manager continuava apontando para malhas destruídas.
+
 ## 2026-12-03: `worldTransform` e `localTransform` atualizam na hora
 
 - Depois de atribuir a matriz inteira, `worldPosition`, `worldOrientation` e `worldScale` do objeto e dos
