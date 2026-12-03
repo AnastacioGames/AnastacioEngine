@@ -172,10 +172,11 @@ que a propriedade ainda existe. Remover objeto/propriedade enquanto o popup est�
 
 ### Hipóteses que ainda precisam de reprodução
 
-- Eventos de animação retêm ponteiros de objetos/eventos em `eventCalls`; o cache da deformação também
-  retém ponteiros até o fim do tick. Um callback que força remoção imediata por outro caminho, como
-  `LibFree` ou `stop_cutscene`, pode invalidá-los. `endObject` sozinho é adiado e não basta para provar
-  esse problema. Montar reprodução específica antes de classificar como use-after-free confirmado.
+- Eventos de animação: **confirmado e corrigido** em 2026-12-03. `endObject()` seguido de
+  `stop_cutscene()` dentro de um callback destruía os objetos na hora e o player caía na chamada seguinte
+  da fila; a lista de visíveis do `ImageRender` também ficaria pendente (por leitura). Durante esses
+  callbacks a remoção agora fica na fila ([reprodução](../tools/debug/cenas/criar_cena_evento_remove_objeto.py)). `LibFree` é adiado e não
+  causa esse problema; o cache da deformação já é limpo por `NewRemoveObject`.
 - `trace_visible` mantém conjuntos estáticos de endereços e nomes durante a vida do processo, sem
   limpeza por cena/sessão de trace. Reutilização de endereços pode suprimir evidência de novos objetos;
   investigar separadamente de qualquer alegação de vazamento do jogo.

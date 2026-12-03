@@ -481,6 +481,9 @@ private:
 	/// Poses changed since the last deformation; maintained only on the main thread.
 	std::unordered_set<KX_GameObject *> m_pendingAnimationDeformers;
 
+	/// Animation Event callbacks are running: object removal must stay queued, its callers hold pointers.
+	bool m_runningAnimationEvents = false;
+
 	/// Animation task-pool callbacks. Static members (not free functions) because they need access to
 	/// m_animNeedsUpdateCache above. See KX_Scene.cpp for the pose/deform split this implements.
 	static void UpdateAnimPoseTask(TaskPool *pool, void *taskdata, int threadid);

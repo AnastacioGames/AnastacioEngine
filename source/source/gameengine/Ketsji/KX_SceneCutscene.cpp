@@ -1408,7 +1408,11 @@ void KX_Scene::ClearCutsceneSpawnedObjects()
 			DelayedRemoveObject(spawned.m_primary);
 		}
 	}
-	RemoveEuthanasyObjects();
+	/* stop_cutscene() from an Animation Event: this event queue and ImageRender's visible list still
+	 * point at the objects, so LogicEndFrame() removes them. */
+	if (!m_runningAnimationEvents) {
+		RemoveEuthanasyObjects();
+	}
 }
 
 KX_CutsceneManager *KX_Scene::GetCutsceneManager()

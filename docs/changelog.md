@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: objetos destruídos durante um Animation Event
+
+- Um callback de Animation Event que destruía objetos na hora (`endObject()` seguido de
+  `scene.stop_cutscene()`) derrubava o jogo quando havia outros eventos na fila no mesmo frame. Dentro
+  desses callbacks a remoção agora espera o fim do próximo passo de lógica, como no `endObject()`.
+
 ## 2026-12-03: Steering Actuator depois de `LibLoad`
 
 - O Steering Actuator de um objeto carregado por `LibLoad` continuava usando a simulação de obstáculos da

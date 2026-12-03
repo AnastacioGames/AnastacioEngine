@@ -3137,6 +3137,10 @@ bool KX_Scene::UpdateAnimations(double curtime, bool restrict)
 	if (!eventCalls.empty()) {
 		PyGILState_STATE gilstate = PyGILState_Ensure();
 
+		// Nested when a callback renders to a texture, which updates the animations again.
+		const bool wasRunning = m_runningAnimationEvents;
+		m_runningAnimationEvents = true;
+
 		for (const std::pair<KX_GameObject *, KX_AnimationEventManager::EventCall>& item : eventCalls) {
 			KX_GameObject *gameobj = item.first;
 			PyObject *function = item.second.first->GetPyEventFunction();
@@ -3160,6 +3164,7 @@ bool KX_Scene::UpdateAnimations(double curtime, bool restrict)
 			}
 		}
 
+		m_runningAnimationEvents = wasRunning;
 		PyGILState_Release(gilstate);
 	}
 #endif  // WITH_PYTHON
