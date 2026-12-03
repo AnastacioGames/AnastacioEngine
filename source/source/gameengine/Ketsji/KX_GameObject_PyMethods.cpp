@@ -949,7 +949,7 @@ PyObject *KX_GameObject::PyLookAt(PyObject *args, PyObject *kwds)
 	int axis = 2; //z axis is the default
 	float fac = 1.0f;
 
-	if (EXP_ParseTupleArgsAndKeywords(args, kwds, "O|if:alignAxisToVect", {"vect", "axis", "factor", 0},
+	if (EXP_ParseTupleArgsAndKeywords(args, kwds, "O|if:lookAt", {"vect", "axis", "factor", 0},
 	                                  &pyvect, &axis, &fac)) {
 		mt::vec3 vect;
 		if (PyVecTo(pyvect, vect)) {

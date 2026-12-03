@@ -1055,13 +1055,16 @@ static PyObject *gLibLoad(PyObject *, PyObject *args, PyObject *kwds)
 	short options = 0;
 	int load_actions = 0, verbose = 0, load_scripts = 1, asynchronous = 0;
 
-	if (!EXP_ParseTupleArgsAndKeywords(args, kwds, "ss|y*iiIiO:LibLoad",
+	if (!EXP_ParseTupleArgsAndKeywords(args, kwds, "ss|y*iiiiO:LibLoad",
 	                                   {"path", "group", "buffer", "load_actions", "verbose", "load_scripts", "asynchronous", "scene", 0},
 	                                   &path, &group, &py_buffer, &load_actions, &verbose, &load_scripts, &asynchronous, &pyscene)) {
 		return nullptr;
 	}
 
 	if (!ConvertPythonToScene(pyscene, &kx_scene, true, "invalid scene")) {
+		if (py_buffer.buf) {
+			PyBuffer_Release(&py_buffer);
+		}
 		return nullptr;
 	}
 	if (!kx_scene) {

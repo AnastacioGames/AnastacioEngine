@@ -17,6 +17,8 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Renomear um template inativo atualiza a busca de `addObject`.
 - Referências liberadas nos callbacks de desenho/remoção e na edição de propriedade pelo ImGui; o merge de cenas
   leva os registros de culling de atividade, obstáculos e navmesh dinâmica (esses três só compilados).
+- `LibLoad` libera o buffer quando `scene` é inválida e lê `load_scripts` como inteiro com sinal; erros de
+  `lookAt` citam `lookAt`.
 - Paridade Range 1.8, #23: temas e `userpref.blend` de 2.67 a 4.3 salvam e recarregam sem crash (em background).
 
 ## 2026-12-03 — Traduções dos textos de outubro a dezembro e textos fixos em português

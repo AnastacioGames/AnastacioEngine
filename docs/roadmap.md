@@ -148,8 +148,6 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
   [análise e correções do núcleo](revisao-kx-gameobject.md).
 - Helper comum de parsing corrigido e 25 usos conferidos; [revisão](revisao-parser-python.md).
   Editor/player compilados e validados; regressões passaram.
-  Reproduzir o caminho de buffer não liberado em erro de `LibLoad`, conferir signedness de
-  `load_scripts` e ajustar o nome informado em erros de argumentos de `lookAt`.
 - Validar o wrapper de partículas retido após remoção/reconstrução do buffer e sincronização imediata
   após atribuição de matrizes completas; [análise e correções dos bindings](revisao-kx-gameobject-python.md).
 

@@ -135,6 +135,21 @@ def tick(cont):
             elif FRAME == 6:
                 RESULTS['gravity_shaking_after_set'] = list(scene.gravity)
                 world.setWeather('earthquake', False)
+        if MODE == 'basic' and FRAME == 2:
+            data = bytearray(b'not a file')
+            try:
+                Range.logic.LibLoad('x', 'Scene', data, scene='NoSuchScene')
+            except Exception as error:
+                RESULTS['libload_error'] = type(error).__name__
+            try:
+                data.append(0)  # BufferError while the buffer is still exported
+                RESULTS['libload_buffer_released'] = True
+            except BufferError:
+                RESULTS['libload_buffer_released'] = False
+            try:
+                scene.active_camera.lookAt()
+            except Exception as error:
+                RESULTS['lookat_error'] = str(error)
         if FRAME >= 4:
             RESULTS['gravity_next_tick'] = list(scene.gravity)
         if FRAME >= 8:

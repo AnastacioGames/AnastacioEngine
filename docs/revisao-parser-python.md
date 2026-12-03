@@ -53,6 +53,7 @@ nesses 25 usos. A correção comum não altera seus contratos.
 
 ## Pendências encontradas no limite desta revisão
 
+- Corrigidos em 2026-12-03: os três itens abaixo (`load_scripts`, buffer do `LibLoad` e nome de `lookAt`).
 - `LibLoad`: o formato `I` de `load_scripts` recebe `int *`; conferir o contrato e os limites de
   entrada antes de padronizar signedness. Não foi demonstrada falha prática dessa diferença.
 - `LibLoad`: depois de adquirir um `Py_buffer` com `y*`, o retorno antecipado por erro em
