@@ -47,6 +47,7 @@
 #include "BKE_sca.h"
 #include "BKE_python_component.h"
 #include "BKE_property.h"
+#include "BKE_report.h"
 #include "BKE_text.h"
 
 #include "ED_logic.h"
@@ -1036,21 +1037,14 @@ static void LOGIC_OT_python_component_remove(wmOperatorType *ot)
 static int component_reload_exec(bContext *C, wmOperator *op)
 {
 	Object *ob = CTX_data_active_object(C);
-	PythonComponent *pc = NULL, *prev_pc = NULL;
+	PythonComponent *pc = NULL;
 	int index = RNA_int_get(op->ptr, "index");
 
 	if(!ob) {
 		return OPERATOR_CANCELLED;
 	}
 
-	if (index > 0) {
-		prev_pc = BLI_findlink(&ob->components, index-1);
-		pc = prev_pc->next;
-	}
-	else {
-		/* pc is at the head */
-		pc = BLI_findlink(&ob->components, index);
-	}
+	pc = BLI_findlink(&ob->components, index);
 
 	if(!pc) {
 		return OPERATOR_CANCELLED;
@@ -1078,6 +1072,130 @@ static void LOGIC_OT_python_component_reload(wmOperatorType *ot)
 
 	/* properties */
 	RNA_def_int(ot->srna, "index", 0, 0, INT_MAX, "Index", "Component index to reload", 0, INT_MAX);
+}
+
+/* on_attach of the new script may fill fields, but must not overwrite the values
+ * kept from the old one. Empty Object/Scene fields are left for it to fill. */
+static void component_attach_keeping_values(Object *ob, PythonComponent *pc, const ListBase *old_props)
+{
+	ListBase kept;
+	PythonComponentProperty *prop, *keep;
+
+	BLI_duplicatelist(&kept, &pc->properties); /* Shallow: only scalar values are read. */
+	BKE_python_component_attached(ob, pc);
+
+	for (keep = kept.first; keep; keep = keep->next) {
+		if (!BLI_findstring(old_props, keep->name, offsetof(PythonComponentProperty, name)) ||
+		    (ELEM(keep->type, CPROP_TYPE_OBJECT, CPROP_TYPE_SCENE) && keep->strval[0] == '\0'))
+		{
+			continue;
+		}
+		prop = BLI_findstring(&pc->properties, keep->name, offsetof(PythonComponentProperty, name));
+		if (prop && prop->type == keep->type) {
+			prop->boolval = keep->boolval;
+			prop->intval = keep->intval;
+			prop->floatval = keep->floatval;
+			prop->itemval = keep->itemval;
+			BLI_strncpy(prop->strval, keep->strval, sizeof(prop->strval));
+			copy_v4_v4(prop->vec, keep->vec);
+		}
+	}
+	BLI_freelistN(&kept);
+}
+
+static int component_change_script_exec(bContext *C, wmOperator *op)
+{
+	Object *ob = CTX_data_active_object(C);
+	PythonComponent *pc;
+	char import[FILE_MAX];
+	char old_module[sizeof(pc->module)], old_name[sizeof(pc->name)];
+	char *classname;
+	ListBase old_props;
+
+	if (!ob) {
+		return OPERATOR_CANCELLED;
+	}
+
+	pc = BLI_findlink(&ob->components, RNA_int_get(op->ptr, "index"));
+
+	if (!pc) {
+		return OPERATOR_CANCELLED;
+	}
+
+	RNA_string_get(op->ptr, "component_name", import);
+	classname = strrchr(import, '.');
+
+	if (!classname || classname == import || classname[1] == '\0') {
+		BKE_report(op->reports, RPT_ERROR_INVALID_INPUT, "Expected module.ComponentName");
+		return OPERATOR_CANCELLED;
+	}
+	*classname++ = '\0';
+
+	BLI_strncpy(old_module, pc->module, sizeof(old_module));
+	BLI_strncpy(old_name, pc->name, sizeof(old_name));
+	BLI_strncpy(pc->module, import, sizeof(pc->module));
+	BLI_strncpy(pc->name, classname, sizeof(pc->name));
+
+	/* Only the names are needed; reload frees the original list items. */
+	BLI_duplicatelist(&old_props, &pc->properties);
+
+	/* Properties with the same name and type keep their values. */
+	if (!BKE_python_component_reload(pc, op->reports, C)) {
+		BLI_freelistN(&old_props);
+		BLI_strncpy(pc->module, old_module, sizeof(pc->module));
+		BLI_strncpy(pc->name, old_name, sizeof(pc->name));
+		return OPERATOR_CANCELLED;
+	}
+
+	/* A different script: apply its "requires" and Editor.on_attach. */
+	if (!STREQ(old_module, pc->module) || !STREQ(old_name, pc->name)) {
+		component_attach_keeping_values(ob, pc, &old_props);
+	}
+	BLI_freelistN(&old_props);
+	WM_event_add_notifier(C, NC_LOGIC, NULL);
+
+	return OPERATOR_FINISHED;
+}
+
+static int component_change_script_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+	Object *ob = CTX_data_active_object(C);
+	PythonComponent *pc = ob ? BLI_findlink(&ob->components, RNA_int_get(op->ptr, "index")) : NULL;
+	char import[FILE_MAX];
+
+	if (!pc) {
+		return OPERATOR_CANCELLED;
+	}
+
+	BLI_snprintf(import, sizeof(import), "%s.%s", pc->module, pc->name);
+	RNA_string_set(op->ptr, "component_name", import);
+
+	return component_new_invoke(C, op, event);
+}
+
+static void LOGIC_OT_python_component_change_script(wmOperatorType *ot)
+{
+	PropertyRNA *prop;
+
+	/* identifiers */
+	ot->name = "Change Component Script";
+	ot->description = "Point this component to another script, keeping the values of matching properties";
+	ot->idname = "LOGIC_OT_python_component_change_script";
+
+	/* api callbacks */
+	ot->exec = component_change_script_exec;
+	ot->invoke = component_change_script_invoke;
+	ot->poll = ED_operator_object_active_editable;
+
+	/* flags */
+	ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+
+	/* properties */
+	prop = RNA_def_int(ot->srna, "index", 0, 0, INT_MAX, "Index", "Component index to change", 0, INT_MAX);
+	RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+	prop = RNA_def_string(ot->srna, "component_name", "module.Component", FILE_MAX, "Component",
+	                      "The component class name with module (module.ComponentName)");
+	RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 }
 
 static int component_move_up_exec(bContext* C, wmOperator* op)
@@ -1337,6 +1455,7 @@ void ED_operatortypes_logic(void)
 	WM_operatortype_append(LOGIC_OT_python_component_create);
 	WM_operatortype_append(LOGIC_OT_python_component_remove);
 	WM_operatortype_append(LOGIC_OT_python_component_reload);
+	WM_operatortype_append(LOGIC_OT_python_component_change_script);
 	WM_operatortype_append(LOGIC_OT_python_component_move_up);
 	WM_operatortype_append(LOGIC_OT_python_component_move_down);
 	WM_operatortype_append(LOGIC_OT_view_all);

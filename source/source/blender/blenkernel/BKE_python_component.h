@@ -23,6 +23,8 @@
 #ifndef __BKE_PYTHON_COMPONENT_H__
 #define __BKE_PYTHON_COMPONENT_H__
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -34,7 +36,8 @@ struct PythonComponent *BKE_python_component_new(char *import, struct ReportList
 struct PythonComponent *BKE_python_component_create_file(char *import, struct ReportList *reports, struct bContext *context);
 /* Call the Smart Component editor side (requires, Editor.on_attach) after pc was added to ob. */
 void BKE_python_component_attached(struct Object *ob, struct PythonComponent *pc);
-void BKE_python_component_reload(struct PythonComponent *pc, struct ReportList *reports, struct bContext *context);
+/* False if the module or class could not be loaded (pc properties are then untouched). */
+bool BKE_python_component_reload(struct PythonComponent *pc, struct ReportList *reports, struct bContext *context);
 void BKE_python_component_copy_list(struct ListBase *lbn, const struct ListBase *lbo);
 void BKE_python_component_free(struct PythonComponent *pc);
 void BKE_python_component_free_list(struct ListBase *base);

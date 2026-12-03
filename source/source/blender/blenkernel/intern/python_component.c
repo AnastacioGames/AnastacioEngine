@@ -272,6 +272,9 @@ static void create_properties(PythonComponent *pycomp, PyObject *cls)
 	// If there is no args dict, then we are already done
 	if (!args_dict || !PyDict_Check(args_dict)) {
 		Py_XDECREF(args_dict);
+		/* The class may have lost its args (reload or script change). */
+		PyErr_Clear();
+		free_properties(&pycomp->properties);
 		return;
 	}
 
@@ -853,9 +856,9 @@ PythonComponent *BKE_python_component_create_file(char *import, ReportList *repo
 	return pc;
 }
 
-void BKE_python_component_reload(PythonComponent *pc, ReportList *reports, bContext *context)
+bool BKE_python_component_reload(PythonComponent *pc, ReportList *reports, bContext *context)
 {
-	load_component(pc, reports, CTX_data_main(context));
+	return load_component(pc, reports, CTX_data_main(context));
 }
 
 static PythonComponent *copy_component(PythonComponent *comp)

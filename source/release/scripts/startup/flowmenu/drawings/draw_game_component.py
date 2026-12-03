@@ -37,6 +37,9 @@ def draw_game_component(self, context, layout):
     row_actions.operator("wm.flowmenu_python_component_reload_new",
                          text="Reload", icon="FILE_REFRESH")
 
+    row_actions.operator("logic.python_component_change_script",
+                         text="", icon="FILE_SCRIPT").index = component_active
+
     op_remove = row_actions.operator("logic.python_component_remove",
                                      text="", icon="X")  # Texto vazio para economizar espaço, só icone
     op_remove.index = component_active

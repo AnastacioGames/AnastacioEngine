@@ -67,6 +67,7 @@ class GAME_PT_game_components(GameButtonsPanel, Panel):
             else:
                 row.label(c.name)
             
+            row.operator("logic.python_component_change_script", icon="FILE_SCRIPT", text="").index = i
             row.operator("logic.python_component_reload", icon="RECOVER_LAST", text="").index = i
             # Joint components written before the Smart Component version keep a
             # name list as Target; the refresh rewrites the module in the new form.

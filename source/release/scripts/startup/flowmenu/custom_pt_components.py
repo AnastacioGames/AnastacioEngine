@@ -136,6 +136,7 @@ class CUSTOM_PT_game_object_components(PropertyPanel, Panel):
             
             row.operator("wm.flowmenu_open_external_editor", text="", icon="FILE_TEXT").index = i
 
+            row.operator("logic.python_component_change_script", icon="FILE_SCRIPT", text="").index = i
             row.operator("logic.python_component_reload", icon="RECOVER_LAST", text="").index = i
             row.operator("logic.python_component_move_up", icon="TRIA_UP", text="").index = i
             row.operator("logic.python_component_move_down", icon="TRIA_DOWN", text="").index = i

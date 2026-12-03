@@ -454,6 +454,8 @@ def _attached(obj_ptr, comp_ptr):
     """Entry point from C (BKE_python_component_attached)."""
     obj, comp = _find(obj_ptr, comp_ptr)
     if obj and comp:
+        # Also called on a script change: drop the old script's errors/warnings.
+        _states.pop(comp.as_pointer(), None)
         attach(obj, comp)
 
 
