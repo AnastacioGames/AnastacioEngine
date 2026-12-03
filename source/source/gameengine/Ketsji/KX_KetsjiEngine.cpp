@@ -1176,14 +1176,15 @@ static bool InterpolationEnabled()
 
 void KX_KetsjiEngine::SnapshotInterpolation()
 {
-	m_interpPrevious.clear();
+	++m_interpStamp;  // Invalidates every previous snapshot.
 	if (!m_useFixedTimestep || !InterpolationEnabled()) {
 		return;
 	}
 	for (KX_Scene *scene : m_scenes) {
 		for (KX_GameObject *gameobj : *scene->GetObjectList()) {
 			SG_Node *node = gameobj->GetNode();
-			m_interpPrevious[node] = {node->GetWorldPosition(), node->GetWorldOrientation(), node->GetWorldScaling()};
+			gameobj->m_interpPrevious = {node->GetWorldPosition(), node->GetWorldOrientation(), node->GetWorldScaling()};
+			gameobj->m_interpStamp = m_interpStamp;
 		}
 	}
 }
@@ -1204,7 +1205,7 @@ static void SyncInterpolatedCulling(KX_GameObject *gameobj)
 void KX_KetsjiEngine::ApplyInterpolation()
 {
 	m_interpSaved.clear();
-	if (!m_useFixedTimestep || m_interpPrevious.empty() || m_framestep <= 0.0) {
+	if (!m_useFixedTimestep || m_interpStamp == 0 || m_framestep <= 0.0) {
 		return;
 	}
 	// Drawn one step behind: alpha 0 shows the state before the last step, 1 the current one.
@@ -1214,21 +1215,24 @@ void KX_KetsjiEngine::ApplyInterpolation()
 	}
 	for (KX_Scene *scene : m_scenes) {
 		for (KX_GameObject *gameobj : *scene->GetObjectList()) {
-			SG_Node *node = gameobj->GetNode();
-			const auto it = m_interpPrevious.find(node);
-			if (it == m_interpPrevious.end()) {
+			if (gameobj->m_interpStamp != m_interpStamp) {
 				continue;  // Added during the last step.
 			}
-			const InterpTransform& prev = it->second;
-			const InterpTransform cur = {node->GetWorldPosition(), node->GetWorldOrientation(), node->GetWorldScaling()};
+			SG_Node *node = gameobj->GetNode();
+			const KX_InterpTransform& prev = gameobj->m_interpPrevious;
+			// Static objects leave before anything is copied.
+			if (node->GetWorldPosition() == prev.position && node->GetWorldScaling() == prev.scaling) {
+				const mt::mat3& orientation = node->GetWorldOrientation();
+				int k = 0;
+				while (k < 9 && orientation(k / 3, k % 3) == prev.orientation(k / 3, k % 3)) {
+					++k;
+				}
+				if (k == 9) {
+					continue;
+				}
+			}
+			const KX_InterpTransform cur = {node->GetWorldPosition(), node->GetWorldOrientation(), node->GetWorldScaling()};
 			const mt::vec3 move = cur.position - prev.position;
-			bool turned = false;
-			for (int k = 0; k < 9 && !turned; ++k) {
-				turned = cur.orientation(k / 3, k % 3) != prev.orientation(k / 3, k % 3);
-			}
-			if (move == mt::zero3 && !turned && cur.scaling == prev.scaling) {
-				continue;
-			}
 			// A jump of more than 10 m in one step is a teleport (setWorldPosition, respawn): no blend.
 			if (move.LengthSquared() > 100.0f) {
 				continue;

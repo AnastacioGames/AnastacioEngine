@@ -50,6 +50,7 @@
 
 #include <memory>
 #include <string>
+#include "KX_InterpTransform.h"
 #include <unordered_map>
 #include <vector>
 
@@ -294,13 +295,9 @@ private:
 	/// Render interpolation (fixed timestep): world transforms before the last step, drawn blended
 	/// with the current ones by the time left in the accumulator, so a frame between steps moves
 	/// smoothly instead of 0/1/2 steps. m_interpSaved holds the real transforms while drawing.
-	struct InterpTransform {
-		mt::vec3 position;
-		mt::mat3 orientation;
-		mt::vec3 scaling;
-	};
-	std::unordered_map<SG_Node *, InterpTransform> m_interpPrevious;
-	std::vector<std::pair<SG_Node *, InterpTransform>> m_interpSaved;
+	/// The previous transform lives in each KX_GameObject, valid while its stamp equals m_interpStamp.
+	unsigned int m_interpStamp = 0;
+	std::vector<std::pair<SG_Node *, KX_InterpTransform>> m_interpSaved;
 	/// Deprecated: legacy Python-facing catch-up limit (getMaxPhysicsFrame/setMaxPhysicsFrame).
 	/// No longer consumed anywhere; kept only for that API's backward compatibility. Shadow
 	/// culling has its own state, m_shadowCullingEnabled, below.

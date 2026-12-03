@@ -251,6 +251,7 @@ set(SRC
 	KX_FontObject.h
 	KX_GameActuator.h
 	KX_GameObject.h
+	KX_InterpTransform.h
 	KX_Globals.h
 	KX_DentDeformer.h
 	KX_ImpostorAtlasDeformer.h

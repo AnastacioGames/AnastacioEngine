@@ -45,8 +45,10 @@ void KX_DebugRenderer::DrawDebugCameraFrustum(KX_Scene *scene, const KX_CameraRe
 	/* Tessellation prototype: objects with the game property "range_tess_proto" draw a sine-displaced tessellated plane
 	 * (GPU_tess_proto_draw). Value = patch level (<= 0 means 8). Does nothing if tessellation is unsupported. */
 	if (cameraFrameData.m_renderCamera) {
+		// Built once: a literal here would allocate a std::string per object per camera.
+		static const std::string tessProperty = "range_tess_proto";
 		for (KX_GameObject *obj : scene->GetObjectList()) {
-			EXP_Value *prop = obj->GetProperty("range_tess_proto");
+			EXP_Value *prop = obj->GetProperty(tessProperty);
 			if (!prop) {
 				continue;
 			}

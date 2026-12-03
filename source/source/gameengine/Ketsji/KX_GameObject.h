@@ -50,6 +50,7 @@
 #include "KX_Scene.h"
 #include "KX_KetsjiEngine.h" /* for m_anim_framerate */
 #include "KX_ClientObjectInfo.h"
+#include "KX_InterpTransform.h"
 #include "DNA_constraint_types.h" /* for constraint replication */
 #include "DNA_object_types.h"
 #include "SCA_LogicManager.h" /* for ConvertPythonToGameObject to search object names */
@@ -733,6 +734,10 @@ public:
 
 	/// True when the Blender object has a force field with the Game Engine opt-in (PFIELD_GAME).
 	bool IsGameField() const;
+
+	/// Written and read by KX_KetsjiEngine, valid only while the stamp matches the engine's.
+	KX_InterpTransform m_interpPrevious;
+	unsigned int m_interpStamp = 0;
 
 	/// Multiplayer id assigned by KX_NetworkManager; 0 when the object is not replicated.
 	unsigned int GetNetId() const;

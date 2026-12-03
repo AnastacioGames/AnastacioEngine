@@ -652,6 +652,9 @@ public:
 
 	/// Collects the objects with a Game Engine force field (PFIELD_GAME) and hands them to physics.
 	void UpdateGameFields();
+	/// Objects of m_objectlist that are force fields, rebuilt when the object list changes.
+	std::vector<KX_GameObject *> m_gameFieldObjects;
+	int m_gameFieldCount = -1;
 
 	std::vector<KX_GameObject *> CalculateVisibleMeshes(KX_Camera *cam, RAS_Rasterizer::StereoEye eye, int layer, bool is_shadowbuf);
 	std::vector<KX_GameObject *> CalculateVisibleMeshes(KX_Camera *cam, const SG_Frustum& frustum, int layer, bool is_shadowbuf);

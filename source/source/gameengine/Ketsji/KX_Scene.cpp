@@ -1020,10 +1020,17 @@ void KX_Scene::UpdateGameFields()
 	}
 	std::vector<PHY_GameField> fields;
 	EXP_ListValue<KX_GameObject> *objects = GetObjectList();
-	for (KX_GameObject *gameobj : *objects) {
-		if (!gameobj->IsGameField()) {
-			continue;
+	// -1 marks a change made here; the count catches objects added elsewhere (conversion, camera).
+	if (m_gameFieldCount != objects->GetCount()) {
+		m_gameFieldCount = objects->GetCount();
+		m_gameFieldObjects.clear();
+		for (KX_GameObject *gameobj : *objects) {
+			if (gameobj->IsGameField()) {
+				m_gameFieldObjects.push_back(gameobj);
+			}
 		}
+	}
+	for (KX_GameObject *gameobj : m_gameFieldObjects) {
 		const PartDeflect *pd = gameobj->GetBlenderObject()->pd;
 		if ((pd->forcefield != PFIELD_FORCE && pd->forcefield != PFIELD_WIND &&
 		     pd->forcefield != PFIELD_VORTEX && pd->forcefield != PFIELD_TURBULENCE) || !(pd->flag & PFIELD_DO_LOCATION)) {
@@ -1300,6 +1307,7 @@ KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *game
 
 	// This is the list of object that are send to the graphics pipeline.
 	m_objectlist->Add(CM_AddRef(newobj));
+	m_gameFieldCount = -1;
 
 	if (gameobj->GetVisible()) {
 		m_renderlist->Add(CM_AddRef(newobj));
@@ -1976,6 +1984,7 @@ bool KX_Scene::NewRemoveObject(KX_GameObject *gameobj)
 	if (m_lightlist->RemoveValue(gameobj)) {
 		ret = (gameobj->Release() != nullptr);
 	}
+	m_gameFieldCount = -1;
 	if (m_objectlist->RemoveValue(gameobj)) {
 		ret = (gameobj->Release() != nullptr);
 	}
@@ -3904,6 +3913,8 @@ bool KX_Scene::MergeScene(KX_Scene *other)
 
 	m_objectlist->MergeList(other->GetObjectList());
 	other->GetObjectList()->ReleaseAndRemoveAll();
+	m_gameFieldCount = -1;
+	other->m_gameFieldCount = -1;
 
 	m_inactivelist->MergeList(other->GetInactiveList());
 	other->GetInactiveList()->ReleaseAndRemoveAll();

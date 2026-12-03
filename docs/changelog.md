@@ -14,6 +14,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Phong, CookTorr e Blinn: o highlight da lâmpada some quando o roughness é ~0 (transição até 0,05), em vez de virar um ponto branco.
 - DDS `BC5U` (dados em dois canais, ex. AO/rough/metal) passa a carregar como ATI2, sem a flag de normal map.
 
+## 2026-12-02 — Custo por objeto em cenas grandes
+
+- Interpolação de render: o estado anterior fica no próprio `KX_GameObject` (com carimbo), sem `unordered_map` realocado por objeto; objeto parado sai antes de qualquer cópia.
+- Force fields: lista em cache na cena, refeita quando a lista de objetos muda. Trocar `forcefield`/`PFIELD_GAME` de um objeto já na cena durante o jogo não é detectado.
+- Protótipo de tessellation: o nome da propriedade não aloca mais uma `std::string` por objeto por câmera.
+- 10 mil árvores com instancing (`tools/debug/cenas/criar_cena_floresta.py`, perfil com `tools/debug/amostrar_pilha.py`): folga do frame de ~1,2 para ~6 ms. Sem instancing (20 mil draws) o frame ficou igual, ~29 ms.
+
 ## 2026-12-02 — Draw Call Debugger
 
 - Caixa "Draw Call Debugger" no HUD (FPS Counter / Profile): janela com slider "Draw up to", o último draw sob o limite e os 5 mais caros na GPU (objeto, material, tipo, triângulos, cena/câmera).
