@@ -74,7 +74,23 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
 
 ### Novembro 2026
 
-- Editor Mind Map: mapas FreeMind `.mm` em datablocks `Text`, com edição por teclado e mouse.
+- **Render:** TAA com movimento por objeto e upscaling temporal, Probe Volume GI, Impostor de Caixa, Automatic
+  Occluders, Nodes GLSL por arquivo (biblioteca, Node Groups, presets), névoa/fogo volumétricos revistos.
+- **Jogo:** microfone e ações de voz, Rec Play (gravação de movimento), Track Tool, minimapa na UI Tree, campos de
+  força no jogo (Force, Wind, Vortex, Turbulence), vibração do celular na Web e no APK.
+- **Editor:** Mind Map (mapas FreeMind `.mm` em datablocks `Text`), tutoriais interativos e botão Help, Text Editor
+  (autocompletar, erros ao vivo, editor externo), Material Browser com prévias, complemento "Controle por IA",
+  Export to Desktop.
+- **Releases** 0.7.0 a 0.7.2.
+
+### Dezembro 2026 (ainda sem versão publicada)
+
+- **Performance:** Depth Pre-Pass opcional, menos CPU por objeto em cenas grandes, Draw Call Debugger, draw calls
+  e tempo de GPU por passe, Auto Static Batch sem travar ao fechar a cena.
+- **Render:** painel Color Grading, Material Profile Simple, Texture Array e Interior Mapping no GLSL Script, grama
+  estática (`object.grass_build`), céu atmosférico nos objetos, DDS BC5U.
+- **Jogo e editor:** CCD por objeto na UI, tela "Please Wait" no início do jogo, troca do script de um Python
+  Component, Ctrl ao abrir não grava nos recentes, pasta de configuração própria (Windows e Linux).
 
 ## Capacidades herdadas que não devem ser reimplementadas
 

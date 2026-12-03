@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03 — Traduções dos textos de outubro a dezembro e textos fixos em português
+
+`range_web/translations_recent.py` (pt_BR, es, ru) cobre o que as auditorias `i18n_audit`/`i18n_scan_*` acharam
+desde 01/10; sobram nomes próprios, atalhos e tamanhos. `anastacio_sound_record.py` e mensagens soltas
+(motion record, Logic to Python, Logic Tree, UI Tree) passaram do português fixo para o inglês com `tip_()`.
+Mapas de código realinhados. es/ru pedem revisão nativa. Falta conferir com janela.
+
 ## 2026-12-03 — Avisos de Web/Android no editor
 
 - Ao ligar SSGI, Ambient Occlusion, TAA, DOF, nuvens volumétricas, Light Probe Volume ou a tela de carregamento, o painel mostra uma linha dizendo o que muda na Web e no Android.

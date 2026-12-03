@@ -1167,7 +1167,7 @@ def _bounds(objects, margin=0.0):
 
 # O jogo lê o PNG do disco: sem .range salvo ele iria para a pasta temporária,
 # que some ao fechar o editor, e o mapa ficaria branco.
-UNSAVED_MAP_ERROR = "Salve o .range antes: a imagem do mapa fica ao lado dele"
+UNSAVED_MAP_ERROR = "Save the .range first: the map image is stored next to it"
 
 
 def bake_minimap_image(scene, node, size=1024):
@@ -1177,7 +1177,7 @@ def bake_minimap_image(scene, node, size=1024):
     Devolve o caminho salvo ou levanta RuntimeError."""
     import os
     if not bpy.data.filepath:
-        raise RuntimeError(UNSAVED_MAP_ERROR)
+        raise RuntimeError(bpy.app.translations.pgettext_tip(UNSAVED_MAP_ERROR))
     objects = _map_objects(scene, node)
     # Sem margem: a borda da foto é o chão, e o clamp da textura o estende
     # para fora em vez de mostrar uma faixa transparente.
@@ -1276,7 +1276,7 @@ class RANGE_OT_ui_tree_minimap_bake_image(Operator):
         except RuntimeError as exc:
             self.report({'ERROR'}, str(exc))
             return {'CANCELLED'}
-        self.report({'INFO'}, "Mapa salvo em %s" % path)
+        self.report({'INFO'}, bpy.app.translations.pgettext_tip("Map saved to %s") % path)
         return {'FINISHED'}
 
 
@@ -1369,7 +1369,7 @@ class RANGE_OT_add_minimap(Operator):
 
     def execute(self, context):
         if self.bake_image and not bpy.data.filepath:
-            self.report({'ERROR'}, UNSAVED_MAP_ERROR)
+            self.report({'ERROR'}, bpy.app.translations.pgettext_tip(UNSAVED_MAP_ERROR))
             return {'CANCELLED'}
         try:
             node = add_minimap(context, context.active_object, self.style, self.bake_image)

@@ -26,6 +26,7 @@ import tempfile
 import time
 
 import bpy
+from bpy.app.translations import pgettext_tip as tip_
 import bpy.utils.previews
 from bpy.types import Operator
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
@@ -110,11 +111,11 @@ def _device_names():
 
 
 def _device_label(name):
-    return name.replace("OpenAL Soft on ", "") if name else "Padrão do sistema"
+    return name.replace("OpenAL Soft on ", "") if name else "System default"
 
 
 def _device_items(self, context):
-    items = [("DEFAULT", "Padrão do sistema", "Microfone padrão do Windows")]
+    items = [("DEFAULT", "System default", "Default microphone of the system")]
     for i, name in enumerate(_device_names()):
         items.append(("D%d" % i, _device_label(name), name))
     _device_cache[:] = items
@@ -200,7 +201,7 @@ def _aud_of(sound):
         return aud.Sound.file(tmp)
     path = bpy.path.abspath(sound.filepath, library=sound.library)
     if not os.path.exists(path):
-        raise RuntimeError("Arquivo do som não encontrado: %s" % path)
+        raise RuntimeError(tip_("Sound file not found: %s") % path)
     return aud.Sound.file(path)
 
 
@@ -230,12 +231,12 @@ def play_preview(snd):
 
 
 TARGETS = (
-    ('NEW', "New Sound", "Só cria o Sound"),
-    ('SEQUENCER', "Sequencer", "Cria um strip de som no frame atual"),
-    ('ACTUATOR', "Actuator", "Coloca no atuador Sound (object + brick)"),
-    ('NODE', "Node", "Coloca no nó Sound da Logic Tree (tree + node)"),
-    ('REPLACE', "Replace", "Regravar: troca o arquivo do Sound (sound)"),
-    ('DIALOG', "Cutscene Dialog", "Áudio de um evento Dialog da cutscene"),
+    ('NEW', "New Sound", "Only create the Sound"),
+    ('SEQUENCER', "Sequencer", "Create a sound strip at the current frame"),
+    ('ACTUATOR', "Actuator", "Put it in the Sound actuator (object + brick)"),
+    ('NODE', "Node", "Put it in the Sound node of the Logic Tree (tree + node)"),
+    ('REPLACE', "Replace", "Record again: replace the Sound's file (sound)"),
+    ('DIALOG', "Cutscene Dialog", "Audio of a cutscene Dialog event"),
 )
 
 
@@ -270,14 +271,14 @@ def _assign(context, op, snd):
         ob = bpy.data.objects.get(op.object)
         act = ob.game.actuators.get(op.brick) if ob else None
         if act is None or not hasattr(act, "sound"):
-            op.report({'WARNING'}, "Atuador não encontrado; o Sound '%s' foi criado" % snd.name)
+            op.report({'WARNING'}, tip_("Actuator not found; the Sound '%s' was created") % snd.name)
             return
         act.sound = snd
     elif t == 'NODE':
         tree = bpy.data.node_groups.get(op.tree)
         node = tree.nodes.get(op.node) if tree else None
         if node is None or not hasattr(node, "sound"):
-            op.report({'WARNING'}, "Nó não encontrado; o Sound '%s' foi criado" % snd.name)
+            op.report({'WARNING'}, tip_("Node not found; the Sound '%s' was created") % snd.name)
             return
         node.sound = snd
         if hasattr(node, "update"):
@@ -285,7 +286,7 @@ def _assign(context, op, snd):
 
 
 class SOUND_OT_record_microphone(Operator):
-    """Grava do microfone (Esc, Enter ou clique: salvar; botão direito: cancelar). Ctrl+clique: escolher o microfone"""
+    """Record from the microphone (Esc, Enter or click: save; right button: cancel). Ctrl+click: choose the microphone"""
     bl_idname = "sound.record_microphone"
     bl_label = "Record Sound (Microphone)"
     bl_options = {'REGISTER', 'UNDO'}
@@ -295,10 +296,10 @@ class SOUND_OT_record_microphone(Operator):
     brick = StringProperty(name="Actuator", options={'SKIP_SAVE'})
     tree = StringProperty(name="Node Tree", options={'SKIP_SAVE'})
     node = StringProperty(name="Node", options={'SKIP_SAVE'})
-    sound = StringProperty(name="Sound", description="Sound a regravar (Replace)", options={'SKIP_SAVE'})
+    sound = StringProperty(name="Sound", description="Sound to record again (Replace)", options={'SKIP_SAVE'})
     sequence_index = IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     event_index = IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
-    countdown = IntProperty(name="Countdown", description="Contagem antes de gravar (s)",
+    countdown = IntProperty(name="Countdown", description="Countdown before recording (s)",
                             default=0, min=0, max=5)
     max_seconds = FloatProperty(name="Max Seconds", default=120.0, min=1.0, max=600.0)
 
@@ -312,7 +313,7 @@ class SOUND_OT_record_microphone(Operator):
 
     def invoke(self, context, event):
         if self.target == 'DIALOG' and not bpy.data.filepath:
-            self.report({'ERROR'}, "Salve o arquivo antes de gravar a fala da cutscene")
+            self.report({'ERROR'}, tip_("Save the file before recording the cutscene line"))
             return {'CANCELLED'}
         device = saved_device()
         names = _device_names()
@@ -320,17 +321,17 @@ class SOUND_OT_record_microphone(Operator):
             bpy.ops.sound.select_microphone('INVOKE_DEFAULT')
             return {'CANCELLED'}
         if device and device not in names:
-            self.report({'WARNING'}, "Microfone escolhido não encontrado; usando o padrão")
+            self.report({'WARNING'}, tip_("Chosen microphone not found; using the default"))
             device = ""
         self._device = device or ""
         device = device or None
         try:
             self._mic = aud.Microphone(device=device, rate=RATE, channels=1, seconds=2.0)
         except Exception as e:
-            self.report({'ERROR'}, "Microfone: %s" % e)
+            self.report({'ERROR'}, tip_("Microphone: %s") % e)
             return {'CANCELLED'}
         if not self._mic.start():
-            self.report({'ERROR'}, "Microfone: %s" % (self._mic.error or "não abriu"))
+            self.report({'ERROR'}, tip_("Microphone: %s") % (self._mic.error or tip_("did not open")))
             return {'CANCELLED'}
         stop_preview()
         self._begin = time.time() + self.countdown
@@ -347,8 +348,8 @@ class SOUND_OT_record_microphone(Operator):
             if state in {'denied', 'error'}:
                 self._finish(context)
                 mic.stop()
-                msg = "Microfone bloqueado: libere nas configurações" if state == 'denied' else \
-                    "Microfone: %s" % (mic.error or "erro")
+                msg = tip_("Microphone blocked: allow it in the settings") if state == 'denied' else \
+                    tip_("Microphone: %s") % (mic.error or "error")
                 self.report({'ERROR'}, msg)
                 return {'CANCELLED'}
             now = time.time()
@@ -375,7 +376,7 @@ class SOUND_OT_record_microphone(Operator):
             if self._recording:
                 mic.record_stop()
             mic.stop()
-            self.report({'INFO'}, "Gravação cancelada")
+            self.report({'INFO'}, tip_("Recording canceled"))
             return {'CANCELLED'}
         if event.type in {'ESC', 'RET', 'NUMPAD_ENTER', 'LEFTMOUSE', 'SPACE'}:
             if not self._recording:
@@ -392,7 +393,7 @@ class SOUND_OT_record_microphone(Operator):
         mic.stop()
         self._finish(context)
         if aud.duration(rec) < 0.05:
-            self.report({'WARNING'}, "Gravação vazia")
+            self.report({'WARNING'}, tip_("Empty recording"))
             return {'CANCELLED'}
         silent = aud.peak(rec) <= 0.0
         folder, saved = _sounds_dir()
@@ -401,7 +402,7 @@ class SOUND_OT_record_microphone(Operator):
         try:
             aud.save_wav(rec, path)
         except Exception as e:
-            self.report({'ERROR'}, "Não deu para salvar o WAV: %s" % e)
+            self.report({'ERROR'}, tip_("Could not save the WAV: %s") % e)
             return {'CANCELLED'}
 
         if self.target == 'REPLACE' and self.sound in bpy.data.sounds:
@@ -412,14 +413,14 @@ class SOUND_OT_record_microphone(Operator):
             snd.name = os.path.splitext(name)[0]
             _assign(context, self, snd)
         if silent:
-            self.report({'WARNING'}, "Gravou silêncio: Ctrl+clique no botão de gravar para trocar o microfone")
+            self.report({'WARNING'}, tip_("Recorded silence: Ctrl+click the record button to change the microphone"))
         else:
-            self.report({'INFO'}, "Gravado %s (%s)" % (snd.name, _fmt(aud.duration(rec))))
+            self.report({'INFO'}, tip_("Recorded %s (%s)") % (snd.name, _fmt(aud.duration(rec))))
         return {'FINISHED'}
 
 
 class SOUND_OT_select_microphone(Operator):
-    """Escolhe o microfone usado pelos botões de gravar do editor e pela UI Tree no jogo"""
+    """Choose the microphone used by the editor's record buttons and by the UI Tree in the game"""
     bl_idname = "sound.select_microphone"
     bl_label = "Select Microphone"
 
@@ -438,31 +439,31 @@ class SOUND_OT_select_microphone(Operator):
 
     def draw(self, context):
         self.layout.prop(self, "device")
-        self.layout.label(text="Depois clique em gravar. Ctrl+clique troca de novo.", icon='INFO')
+        self.layout.label(text="Then click record. Ctrl+click changes it again.", icon='INFO')
 
     def execute(self, context):
         name = ""
         if self.device != 'DEFAULT':
             name = _device_names()[int(self.device[1:])]
         save_device(name)
-        self.report({'INFO'}, "Microfone: %s" % _device_label(name))
+        self.report({'INFO'}, tip_("Microphone: %s") % _device_label(name))
         return {'FINISHED'}
 
 
 class _FxProps:
     sound = StringProperty(name="Sound", options={'SKIP_SAVE'})
-    start = FloatProperty(name="Start", description="Início (s)", default=0.0, min=0.0)
-    end = FloatProperty(name="End", description="Fim (s); 0 = até o fim", default=0.0, min=0.0)
+    start = FloatProperty(name="Start", description="Start (s)", default=0.0, min=0.0)
+    end = FloatProperty(name="End", description="End (s); 0 = to the end", default=0.0, min=0.0)
     fade_in = FloatProperty(name="Fade In", default=0.0, min=0.0, max=30.0)
     fade_out = FloatProperty(name="Fade Out", default=0.0, min=0.0, max=30.0)
-    normalize = BoolProperty(name="Normalize", description="Volume pelo pico", default=False)
+    normalize = BoolProperty(name="Normalize", description="Volume by the peak", default=False)
     effect = EnumProperty(name="Effect", items=_preset_items)
     amount = FloatProperty(name="Amount", default=1.0, min=0.0, max=1.0, subtype='FACTOR')
 
     def build(self):
         snd = bpy.data.sounds.get(self.sound)
         if snd is None:
-            raise RuntimeError("Sound '%s' não existe" % self.sound)
+            raise RuntimeError(tip_("Sound '%s' does not exist") % self.sound)
         a = _aud_of(snd)
         end = self.end if self.end > self.start else -1.0
         a = aud.edit(a, self.start, end, self.fade_in, self.fade_out, self.normalize)
@@ -472,7 +473,7 @@ class _FxProps:
 
 
 class SOUND_OT_preview_fx(_FxProps, Operator):
-    """Ouve o som com o corte e o efeito (clique de novo para parar)"""
+    """Listen to the sound with the trim and effect (click again to stop)"""
     bl_idname = "sound.preview_fx"
     bl_label = "Preview"
 
@@ -496,7 +497,7 @@ class SOUND_OT_preview_fx(_FxProps, Operator):
 
 
 class SOUND_OT_adjust(_FxProps, Operator):
-    """Ajustar Som: corte, fades, normalizar e efeito de voz, gravados num WAV novo"""
+    """Adjust Sound: trim, fades, normalize and voice effect, written to a new WAV"""
     bl_idname = "sound.adjust"
     bl_label = "Adjust Sound"
     bl_options = {'REGISTER', 'UNDO'}
@@ -511,18 +512,18 @@ class SOUND_OT_adjust(_FxProps, Operator):
     def invoke(self, context, event):
         if self.event_index >= 0:
             if not bpy.data.filepath:
-                self.report({'ERROR'}, "Salve o arquivo antes de ajustar a fala")
+                self.report({'ERROR'}, tip_("Save the file before adjusting the line"))
                 return {'CANCELLED'}
             path = _dialog_event(context.scene, self).dialog_audio_path
             abspath = bpy.path.abspath(path)
             if not os.path.exists(abspath):
-                self.report({'ERROR'}, "Arquivo do áudio não encontrado: %s" % path)
+                self.report({'ERROR'}, tip_("Audio file not found: %s") % path)
                 return {'CANCELLED'}
             self.sound = bpy.data.sounds.load(path, check_existing=True).name
         if not self.sound:
             snd = getattr(getattr(context.scene.sequence_editor, "active_strip", None), "sound", None)
             if snd is None:
-                self.report({'ERROR'}, "Escolha um Sound")
+                self.report({'ERROR'}, tip_("Choose a Sound"))
                 return {'CANCELLED'}
             self.sound = snd.name
         return context.window_manager.invoke_props_dialog(self, width=340)
@@ -533,7 +534,7 @@ class SOUND_OT_adjust(_FxProps, Operator):
         layout.label(text=self.sound, icon='SOUND')
         if snd is not None and aud is not None:
             try:
-                layout.label(text="Duração: %.2f s" % aud.duration(_aud_of(snd)))
+                layout.label(text=tip_("Duration: %.2f s") % aud.duration(_aud_of(snd)))
             except Exception:
                 pass
         row = layout.row(align=True)
@@ -551,7 +552,7 @@ class SOUND_OT_adjust(_FxProps, Operator):
         for k in ("sound", "start", "end", "fade_in", "fade_out", "normalize", "effect", "amount"):
             setattr(op, k, getattr(self, k))
         row.operator("sound.preview_fx", text="", icon='PAUSE').stop = True
-        layout.label(text="OK grava um WAV novo e troca o arquivo do Sound", icon='INFO')
+        layout.label(text="OK records a new WAV and replaces the Sound file", icon='INFO')
 
     def execute(self, context):
         stop_preview()
@@ -568,18 +569,18 @@ class SOUND_OT_adjust(_FxProps, Operator):
         try:
             aud.save_wav(a, path)
         except Exception as e:
-            self.report({'ERROR'}, "Não deu para salvar o WAV: %s" % e)
+            self.report({'ERROR'}, tip_("Could not save the WAV: %s") % e)
             return {'CANCELLED'}
         # O arquivo antigo fica no disco; só o Sound passa a apontar para o novo.
         _repoint(snd, path, saved)
         if self.event_index >= 0:
             _dialog_event(context.scene, self).dialog_audio_path = snd.filepath
-        self.report({'INFO'}, "Som ajustado: %s" % os.path.basename(path))
+        self.report({'INFO'}, tip_("Sound adjusted: %s") % os.path.basename(path))
         return {'FINISHED'}
 
 
 class SEQUENCER_OT_bake_sound_strip(Operator):
-    """Aplica corte, volume e pitch do strip num WAV novo (strip novo no canal de cima, o antigo fica mudo)"""
+    """Apply the strip's trim, volume and pitch to a new WAV (new strip on the channel above, the old one is muted)"""
     bl_idname = "sequencer.bake_sound_strip"
     bl_label = "Apply Edit to Sound"
     bl_options = {'REGISTER', 'UNDO'}
@@ -616,7 +617,7 @@ class SEQUENCER_OT_bake_sound_strip(Operator):
         try:
             aud.save_wav(a, path)
         except Exception as e:
-            self.report({'ERROR'}, "Não deu para salvar o WAV: %s" % e)
+            self.report({'ERROR'}, tip_("Could not save the WAV: %s") % e)
             return {'CANCELLED'}
         snd = _load_sound(path, saved)
         snd.name = os.path.splitext(name)[0]
@@ -631,13 +632,13 @@ class SEQUENCER_OT_bake_sound_strip(Operator):
         strip.select = False
         new.select = True
         sed.active_strip = new
-        self.report({'INFO'}, "Novo strip %s (o original ficou mudo)" % new.name)
+        self.report({'INFO'}, tip_("New strip %s (the original was muted)") % new.name)
         return {'FINISHED'}
 
 
 
 class SOUND_OT_recording_status(Operator):
-    """Gravando: clique para salvar, botão direito para cancelar"""
+    """Recording: click to save, right button to cancel"""
     bl_idname = "sound.recording_status"
     bl_label = "Recording"
 
@@ -647,7 +648,7 @@ class SOUND_OT_recording_status(Operator):
 
 
 class SOUND_OT_open_sequencer_window(Operator):
-    """Abre uma janela nova com o Video Sequencer"""
+    """Open a new window with the Video Sequencer"""
     bl_idname = "sound.open_sequencer_window"
     bl_label = "Open Video Sequencer Window"
 
@@ -660,14 +661,14 @@ class SOUND_OT_open_sequencer_window(Operator):
         bpy.ops.screen.area_dupli(override, 'INVOKE_DEFAULT')
         novas = [w for w in wm.windows if w.as_pointer() not in antes]
         if not novas:
-            self.report({'ERROR'}, "Não deu para abrir a janela")
+            self.report({'ERROR'}, tip_("Could not open the window"))
             return {'CANCELLED'}
         novas[0].screen.areas[0].type = 'SEQUENCE_EDITOR'
         return {'FINISHED'}
 
 
 class INFO_PT_record(bpy.types.Panel):
-    """Gravação de áudio: tudo num lugar só, na barra superior"""
+    """Audio recording: everything in one place, on the top bar"""
     bl_space_type = 'INFO'
     bl_region_type = 'HEADER'
     bl_label = "Record"

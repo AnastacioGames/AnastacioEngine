@@ -27,6 +27,7 @@ import re
 from collections import OrderedDict
 
 import bpy
+from bpy.app.translations import pgettext_tip as tip_
 from bpy.types import Operator
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
@@ -3213,7 +3214,7 @@ class LOGIC_OT_convert_to_component(Operator):
         _reactivate(ob)
         code, converted, todos = convert_object(ob, classname, component)
         if not converted:
-            self.report({'WARNING'}, "Nenhum controller suportado; nada convertido")
+            self.report({'WARNING'}, tip_("No supported controller; nothing converted"))
             return {'CANCELLED'}
 
         filename = module + ".py"

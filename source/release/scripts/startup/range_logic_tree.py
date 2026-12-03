@@ -13,6 +13,7 @@ import re
 import unicodedata
 
 import bpy
+from bpy.app.translations import pgettext_tip as tip_
 import nodeitems_utils
 from bpy.props import (BoolProperty, BoolVectorProperty, EnumProperty, FloatProperty,
                        FloatVectorProperty, IntProperty, IntVectorProperty, PointerProperty,
@@ -178,8 +179,7 @@ class BrickNode(LogicNode):
 
     range_logic_break = BoolProperty(
         name="Pause When Fired",
-        description="Depuração: com o Debug Mode da cena ligado, pausa o jogo quando este nó dispara "
-                    "(o botão de pausa da janela de depuração continua)")
+        description="Debug: with the scene's Debug Mode on, pause the game when this node fires (the pause button of the debug window keeps working)")
 
     def fields(self):
         return self.main + self.extra
@@ -404,7 +404,7 @@ class RunPythonNode(ActionNode, Node):
     brick_type = 'PYTHON'
     base_color = GATE_COLOR
     module = StringProperty(name="Module", description="modulo.funcao (texto interno ou arquivo .py)")
-    use_debug = BoolProperty(name="D (Debug)", description="Recarrega o módulo a cada execução")
+    use_debug = BoolProperty(name="D (Debug)", description="Reload the module on every run")
     main = ("module",)
     extra = ("use_debug",)
     required = ("module",)
@@ -1682,7 +1682,7 @@ class RANGE_OT_logic_tree_import(Operator):
         for w in warnings:
             self.report({'WARNING'}, w)
         if not n:
-            self.report({'INFO'}, "Nenhum brick para importar")
+            self.report({'INFO'}, tip_("No bricks to import"))
             return {'CANCELLED'}
         errors = compile_object(ob)
         for err in errors:

@@ -182,7 +182,7 @@ class OBJECT_OT_grass_build(bpy.types.Operator):
                                           self.height, self.width, self.distance, self.seed,
                                           self.max_blades, self.lod_distance)
         if root is None:
-            self.report({'WARNING'}, "A malha ativa não tem faces")
+            self.report({'WARNING'}, bpy.app.translations.pgettext_tip("The active mesh has no faces"))
             return {'CANCELLED'}
         self.report({'INFO'}, "Grass: %d lâminas em %d células" % (total, ncells))
         return {'FINISHED'}
