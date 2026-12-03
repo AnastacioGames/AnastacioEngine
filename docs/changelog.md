@@ -13,7 +13,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - A altura do relevo passa a ser em unidades do objeto: objeto ou instância com escala 0,5 tem metade do relevo
   (antes a altura era fixa no espaço da câmera). Em escala não uniforme vale a espessura ao longo da normal.
 - `setGLSLMaterialSetting("tessellation", False)` não persiste mais depois de `restartGame()`/`startGame()`.
-- Testado no player desktop (diferença de pixels); Web não recompilada. Aguarda aceite visual.
+- Testado no player desktop (diferença de pixels); O player Web compila (não executado no navegador).
 
 ## 2026-12-03: tessellation acompanha deformação e malhas de runtime
 
@@ -26,7 +26,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Testado no player desktop (RX 6800M) por comparação de pixels. Soft body, dent, destruição e edição por
   `KX_VertexProxy` continuam com a direção antiga.
 
-## 2026-12-03: tessellation com normal recalculada e sombra Variance (aguarda aceite visual)
+## 2026-12-03: tessellation com normal recalculada e sombra Variance
 
 - A normal passa a seguir o relevo: o estágio de avaliação inclina a normal de iluminação pelo gradiente da altura
   (diferenças centrais em UV, levadas ao plano do triângulo) e reortogonaliza as tangentes, mantendo o normal map.
