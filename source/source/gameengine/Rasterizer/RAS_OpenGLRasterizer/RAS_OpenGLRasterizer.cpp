@@ -343,7 +343,12 @@ void RAS_OpenGLRasterizer::SetClearColor(float r, float g, float b, float a)
 
 void RAS_OpenGLRasterizer::SetClearDepth(float d)
 {
+#ifdef __EMSCRIPTEN__
+	/* GLES nao tem glClearDepth (ponteiro nulo): so o encerramento do jogo passava por aqui. */
+	glClearDepthf(d);
+#else
 	glClearDepth(d);
+#endif
 }
 
 void RAS_OpenGLRasterizer::SetColorMask(bool r, bool g, bool b, bool a)

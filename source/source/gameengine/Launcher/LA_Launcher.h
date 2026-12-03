@@ -34,6 +34,7 @@
 #include "SCA_IInputDevice.h"
 
 #include <atomic>
+#include <functional>
 #include <string>
 
 /** Set by the process's SIGTERM handler (GPG_Ghost.cpp); checked once per
@@ -122,6 +123,11 @@ protected:
 #ifdef __EMSCRIPTEN__
 	/// Estado de saída atualizado a cada frame pelo callback do emscripten_set_main_loop.
 	KX_ExitInfo m_emscriptenExitInfo;
+
+	/// Reinicio/troca de arquivo: o laco do navegador chama isto no lugar do do-while do player.
+	static std::function<void(const KX_ExitInfo&)> s_webNextGame;
+	static bool s_webLoopRunning;
+	static bool s_webLoopStarted;
 #endif  // __EMSCRIPTEN__
 
 #ifdef WITH_PYTHON
@@ -184,6 +190,12 @@ public:
 	virtual KX_ExitInfo EngineNextFrame();
 	/// Execute the loop of the engine, return when receive a exit request from the engine.
 	KX_ExitInfo EngineMainLoop();
+
+#ifdef __EMSCRIPTEN__
+	static void SetWebNextGame(std::function<void(const KX_ExitInfo&)> nextGame);
+	/// Verdadeiro quando EngineMainLoop só registrou o laço no navegador e o jogo segue rodando.
+	static bool WebLoopRunning();
+#endif  // __EMSCRIPTEN__
 
 #ifdef WITH_PYTHON
 	static int PythonEngineNextFrame(void *state);

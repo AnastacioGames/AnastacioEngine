@@ -35,6 +35,10 @@
 #include <fstream>
 #include <csignal>
 #include <exception>
+#include <functional>
+#ifdef __EMSCRIPTEN__
+#  include <emscripten.h>
+#endif
 
 #ifdef WIN32
 #  include <io.h>
@@ -1642,7 +1646,8 @@ int main(int argc,
 				// those may change during the game and persist after using Game Actuator
 				GlobalSettings gs;
 
-				do {
+				/* Um jogo por chamada: carrega o arquivo, roda e encerra. */
+				std::function<void()> runGame = [&]() {
 					// Read the Blender file
 					BlendFileData *bfd;
 
@@ -1696,6 +1701,12 @@ int main(int argc,
 						}
 						error = true;
 						exitInfo.m_code = KX_ExitInfo::QUIT_GAME;
+#ifdef __EMSCRIPTEN__
+						/* Troca para um arquivo que nao esta no pacote: avisa a pagina em vez de congelar. */
+						if (!firstTimeRunning) {
+							EM_ASM({ if (Module.onRangeQuit) Module.onRangeQuit(); });
+						}
+#endif
 					}
 					else {
 						/* Setting options according to the blend file if not overriden in the command line */
@@ -1896,8 +1907,16 @@ int main(int argc,
 						}
 
 						// This argc cant be argc_py_clamped, since python uses it.
+#ifdef __EMSCRIPTEN__
+						/* No heap: o laco do navegador usa o launcher depois que esta funcao sai. */
+						LA_PlayerLauncher *webLauncher = new LA_PlayerLauncher(system, window, maggie, scene, &gs,
+						                                                       stereomode, aasamples, argc, argv,
+						                                                       pythonControllerFile);
+						LA_PlayerLauncher &launcher = *webLauncher;
+#else
 						LA_PlayerLauncher launcher(system, window, maggie, scene, &gs, stereomode, aasamples,
 						                           argc, argv, pythonControllerFile);
+#endif
 						launcher.SetServerMode(serverMode);
 
 #ifdef WITH_PYTHON
@@ -1906,17 +1925,49 @@ int main(int argc,
 
 						launcher.InitEngine();
 
+#ifdef __EMSCRIPTEN__
+						/* O navegador nao deixa EngineMainLoop bloquear: quando o jogo pede reinicio ou outro
+						 * arquivo, o proprio quadro chama isto. As variaveis capturadas por referencia sao da
+						 * pilha de main(), que o "unwind" do primeiro laco nao libera. */
+						LA_Launcher::SetWebNextGame([&, webLauncher, bfd](const KX_ExitInfo &info) {
+							exitInfo = info;
+							gs = *webLauncher->GetGlobalSettings();
+							webLauncher->ExitEngine();
+							delete webLauncher;
+							BLO_blendfiledata_free(bfd);
+							G.main = nullptr;
+							/* Jogo com loop principal em Python retorna sem registrar o laco: repetir como no desktop. */
+							do {
+								runGame();
+							} while (!LA_Launcher::WebLoopRunning() &&
+							         ELEM(exitInfo.m_code, KX_ExitInfo::RESTART_GAME, KX_ExitInfo::START_OTHER_GAME));
+						});
+#endif
+
 						// Enter main loop
 						exitInfo = launcher.EngineMainLoop();
+
+#ifdef __EMSCRIPTEN__
+						if (LA_Launcher::WebLoopRunning()) {
+							return;
+						}
+#endif
 
 						gs = *launcher.GetGlobalSettings();
 
 						launcher.ExitEngine();
+#ifdef __EMSCRIPTEN__
+						delete webLauncher;
+#endif
 
 						BLO_blendfiledata_free(bfd);
 						/* G.main == bfd->main, it gets referenced in free_nodesystem so we can't have a dangling pointer */
 						G.main = nullptr;
 					}
+				};
+
+				do {
+					runGame();
 				} while (ELEM(exitInfo.m_code, KX_ExitInfo::RESTART_GAME, KX_ExitInfo::START_OTHER_GAME));
 			}
 

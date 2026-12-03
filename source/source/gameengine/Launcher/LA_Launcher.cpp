@@ -861,6 +861,22 @@ void LA_Launcher::RunPythonMainLoop(const std::string& pythonCode)
 
 #endif  // WITH_PYTHON
 
+#ifdef __EMSCRIPTEN__
+std::function<void(const KX_ExitInfo&)> LA_Launcher::s_webNextGame;
+bool LA_Launcher::s_webLoopRunning = false;
+bool LA_Launcher::s_webLoopStarted = false;
+
+void LA_Launcher::SetWebNextGame(std::function<void(const KX_ExitInfo&)> nextGame)
+{
+	s_webNextGame = std::move(nextGame);
+}
+
+bool LA_Launcher::WebLoopRunning()
+{
+	return s_webLoopRunning;
+}
+#endif  // __EMSCRIPTEN__
+
 KX_ExitInfo LA_Launcher::EngineNextFrame()
 {
 #ifdef WITH_PYTHON
@@ -967,6 +983,11 @@ KX_ExitInfo LA_Launcher::EngineMainLoop()
 	 * callback por frame (via requestAnimationFrame) e retorna imediatamente,
 	 * deixando o navegador seguir rodando. Ver docs/web-export-plan.md. */
 	m_emscriptenExitInfo = KX_ExitInfo();
+	s_webLoopRunning = true;
+	/* So o primeiro registro "simula o laco infinito" (segura a pilha de main); os seguintes vem de
+	 * dentro de um quadro e precisam retornar. */
+	const bool simulateInfiniteLoop = !s_webLoopStarted;
+	s_webLoopStarted = true;
 	emscripten_set_main_loop_arg(
 		[](void *launcher) {
 			LA_Launcher *self = static_cast<LA_Launcher *>(launcher);
@@ -1004,6 +1025,7 @@ KX_ExitInfo LA_Launcher::EngineMainLoop()
 			self->m_emscriptenExitInfo = self->EngineNextFrame();
 			if (self->m_emscriptenExitInfo.m_code != KX_ExitInfo::NO_REQUEST) {
 				emscripten_cancel_main_loop();
+				s_webLoopRunning = false;
 				/* Quit Game: avisa a página (index.html fecha o app no Android
 				 * ou mostra "jogo encerrado" no navegador). */
 				/* Qualquer saída que pare o laço (fim das cenas, Rec Play, janela) também avisa: antes só o
@@ -1012,9 +1034,16 @@ KX_ExitInfo LA_Launcher::EngineMainLoop()
 				    self->m_emscriptenExitInfo.m_code != KX_ExitInfo::START_OTHER_GAME) {
 					EM_ASM({ if (Module.onRangeQuit) Module.onRangeQuit(); });
 				}
+				else if (s_webNextGame) {
+					/* O gancho apaga este launcher e registra o proximo: copiar antes e nao tocar em self depois. */
+					const KX_ExitInfo exitInfo = self->m_emscriptenExitInfo;
+					std::function<void(const KX_ExitInfo&)> nextGame = std::move(s_webNextGame);
+					s_webNextGame = nullptr;
+					nextGame(exitInfo);
+				}
 			}
 		},
-		this, 0, 1);
+		this, 0, simulateInfiniteLoop);
 
 	return m_emscriptenExitInfo;
 #else

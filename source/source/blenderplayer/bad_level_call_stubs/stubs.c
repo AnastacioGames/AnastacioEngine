@@ -944,6 +944,12 @@ void ED_fsmenu_entry_set_name(struct FSMenuEntry *fsentry, const char *name) RET
 #ifndef WITH_BLENDER /* duplicate: real impl now linked (ED_fileselect_set_browse_mode) */
 void ED_fileselect_set_browse_mode(struct bContext *C, struct ScrArea *sa, const int mode) RET_NONE
 #endif
+#ifndef WITH_BLENDER /* duplicate: real impl now linked (ED_fileselect_browse_mode_params_ensure) */
+void ED_fileselect_browse_mode_params_ensure(struct SpaceFile *sfile) RET_NONE
+#endif
+#ifndef WITH_BLENDER /* duplicate: real impl now linked (ED_fileselect_set_asset_current_file) */
+void ED_fileselect_set_asset_current_file(struct bContext *C, struct ScrArea *sa, const bool enable) RET_NONE
+#endif
 #ifndef WITH_BLENDER /* duplicate: real impl now linked (ED_fileselect_asset_library_active_index) */
 int ED_fileselect_asset_library_active_index(const char *dir) RET_ZERO
 #endif

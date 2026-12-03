@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: Web reinicia e troca de jogo sem congelar
+
+- `restartGame()`, `startGame()` e o atuador Game congelavam o pacote Web (e o APK): o laço do navegador era
+  cancelado e o `do ... while` do player nunca continuava. Agora o próprio quadro encerra o jogo e carrega o
+  próximo; o `globalDict` sobrevive. Arquivo fora do pacote avisa a página (`onRangeQuit`).
+- Encerrar o jogo na Web quebrava em `glClearDepth` (não existe em GLES): usa `glClearDepthf`.
+- O runtime Web da `main` não linkava: faltavam dois stubs do file browser (Asset Browser, e3aad37d7).
+- Testes (Chrome headless): `tools/web/verify-restart.cjs` com as cenas de `tools/create_web_restart_scene.py`;
+  30 reinícios seguidos com cena com luz, física e som, memória estável em 40 MB. Player Windows: mesma
+  sequência em 8 execuções (uma anterior teve uma carga extra de A, não reproduzida).
+- Não testado: celular/APK, jogo real, troca com loop principal em Python.
+
 ## 2026-12-03 - AA 16x não dá mais tela preta em placas AMD
 
 - `GPU_renderbuffer_create` limita as amostras a `GL_MAX_SAMPLES`. Pedir 16 numa placa que vai até 8 deixava o buffer sem memória e o jogo preto (item #22 da comparação com a Range 1.8).
