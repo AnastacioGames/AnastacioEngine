@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: Steering Actuator depois de `LibLoad`
+
+- O Steering Actuator de um objeto carregado por `LibLoad` continuava usando a simulação de obstáculos da
+  cena temporária, já destruída: não desviava dos obstáculos e lia memória liberada. Agora usa a simulação
+  da cena de destino, e os obstáculos e paredes de navmesh carregados entram nela.
+- Navmesh dinâmica conferida após `LibLoad`/`LibFree` no player, sem necessidade de correção.
+
 ## 2026-12-03: chão das partículas removido e `LibFree` com LOD (OBJ-06/07)
 
 - Remover o objeto usado como chão das partículas não deixa mais o emissor lendo um objeto destruído; o

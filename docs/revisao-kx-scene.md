@@ -28,7 +28,7 @@ e hipóteses que precisam de reprodução própria. Nenhuma correção de C++ fo
 | SCN-03 | P2 | Falha reproduzida | Alterar gravidade após o primeiro tick, sem terremoto |
 | SCN-04 | P2 | Falha reproduzida | Renomear template e chamar `addObject` pelo nome novo |
 | SCN-05 | P2 | Desequilíbrio de referências observado no código | Executar callbacks de desenho com câmera |
-| SCN-06 | P2 | Registros ausentes no merge; culling conferido no player, navmesh sem teste | Transferir cena com culling de atividade/navmesh dinâmico |
+| SCN-06 | P2 | Registros ausentes no merge; culling e navmesh dinâmica conferidos no player | Transferir cena com culling de atividade/navmesh dinâmico |
 | SCN-07 | P2 | Referência não liberada no código, sem medição | Editar Game Property pelo popup ImGui |
 
 P1 indica encerramento do processo nos casos exercitados. P2 indica comportamento incorreto ou problema
@@ -303,4 +303,9 @@ preservando o comportamento dos caminhos válidos.
 
 `tools/debug/cenas/criar_cena_merge_atividade.py` gera uma biblioteca com um contador perto e outro longe da
 câmera. Com `--server`, em 90 ticks o distante ficou em 0 (como o controle da cena principal) e o próximo
-chegou a 87. A navmesh dinâmica e os obstáculos transferidos continuam sem teste.
+chegou a 87. Em 2026-12-03, `criar_cena_merge_navmesh.py` confirmou a navmesh dinâmica e os obstáculos transferidos:
+recorte na navmesh principal e na carregada, obstáculo movido e `LibFree`.
+
+No mesmo exame, a simulação de obstáculos (RVO) não era transferida: o Steering Actuator carregado guardava
+o ponteiro da simulação da cena temporária. Corrigido em `KX_Scene::MergeScene`; o teste
+`criar_cena_merge_steering.py` falhava (o agente atravessava o obstáculo) e passa.

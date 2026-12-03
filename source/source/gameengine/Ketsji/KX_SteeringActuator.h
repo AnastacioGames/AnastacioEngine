@@ -86,6 +86,9 @@ public:
 			KX_ObstacleSimulation *simulation, short facingmode, bool normalup, bool enableVisualization, bool lockzvel);
 	virtual ~KX_SteeringActuator();
 
+	/// Use another scene's obstacle simulation (LibLoad merge), may be nullptr.
+	void SetObstacleSimulation(KX_ObstacleSimulation *simulation);
+
 	virtual bool Update(double curtime);
 
 	virtual EXP_Value *GetReplica();

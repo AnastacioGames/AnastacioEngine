@@ -97,6 +97,12 @@ KX_SteeringActuator::~KX_SteeringActuator()
 	}
 }
 
+void KX_SteeringActuator::SetObstacleSimulation(KX_ObstacleSimulation *simulation)
+{
+	m_simulation = simulation;
+	m_obstacle = simulation ? simulation->GetObstacle(static_cast<KX_GameObject *>(m_gameobj)) : nullptr;
+}
+
 EXP_Value *KX_SteeringActuator::GetReplica()
 {
 	KX_SteeringActuator *replica = new KX_SteeringActuator(*this);

@@ -138,8 +138,8 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 ## Revisão de KX_Scene
 
 - [Revisão e correções](revisao-kx-scene.md): SCN-01 a 07 corrigidos em 2026-12-03; culling de atividade
-  após `LibLoad` conferido no player. Falta conferir a navmesh dinâmica após o merge e a validade de objetos
-  após callbacks de animação (hipótese ainda sem reprodução).
+  após `LibLoad` conferido no player, assim como a navmesh dinâmica; o Steering Actuator após o merge foi
+  corrigido. Falta conferir a validade de objetos após callbacks de animação (hipótese ainda sem reprodução).
 
 ## Revisão de KX_GameObject
 

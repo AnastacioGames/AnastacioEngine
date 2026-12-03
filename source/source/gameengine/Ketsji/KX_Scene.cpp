@@ -61,6 +61,7 @@
 #include "SCA_LogicManager.h"
 #include "SCA_TimeEventManager.h"
 #include "SCA_2DFilterActuator.h"
+#include "KX_SteeringActuator.h"
 #include "SCA_PythonController.h"
 #include "KX_CollisionEventManager.h"
 #include "KX_CutsceneManager.h"
@@ -3824,6 +3825,12 @@ static void MergeScene_LogicBrick(SCA_ILogicBrick *brick, KX_Scene *from, KX_Sce
 	if (filter_actuator) {
 		filter_actuator->SetScene(to, to->Get2DFilterManager());
 	}
+
+	// The source scene's obstacle simulation is destroyed with it.
+	KX_SteeringActuator *steering_actuator = dynamic_cast<KX_SteeringActuator *>(brick);
+	if (steering_actuator) {
+		steering_actuator->SetObstacleSimulation(to->GetObstacleSimulation());
+	}
 }
 
 static void MergeScene_GameObject(KX_GameObject *gameobj, KX_Scene *to, KX_Scene *from)
@@ -3917,6 +3924,23 @@ bool KX_Scene::MergeScene(KX_Scene *other)
 	m_rendererManager->Merge(other->GetTextureRendererManager());
 	m_componentManager.Merge(other->GetPythonComponentManager());
 	m_destructionManager.Merge(other->GetDestructionManager());
+
+	/* Register the merged objects in this scene's obstacle simulation, as the conversion does.
+	 * Before the logic bricks: the steering actuators look their obstacle up there. */
+	if (m_obstacleSimulation) {
+		for (KX_GameObject *gameobj : *other->GetObjectList()) {
+			Object *blenderobject = gameobj->GetBlenderObject();
+			if (!blenderobject) {
+				continue;
+			}
+			if (blenderobject->gameflag & OB_HASOBSTACLE) {
+				m_obstacleSimulation->AddObstacleForObj(gameobj);
+			}
+			if (blenderobject->type == OB_MESH && (blenderobject->gameflag & OB_NAVMESH)) {
+				m_obstacleSimulation->AddObstaclesForNavMesh(static_cast<KX_NavMeshObject *>(gameobj));
+			}
+		}
+	}
 
 	bool occlusion = false;
 	for (KX_GameObject *gameobj : *other->GetObjectList()) {
