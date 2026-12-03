@@ -8,6 +8,38 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: altura da tessellation segue a escala; reinício restaura o ajuste
+
+- A altura do relevo passa a ser em unidades do objeto: objeto ou instância com escala 0,5 tem metade do relevo
+  (antes a altura era fixa no espaço da câmera). Em escala não uniforme vale a espessura ao longo da normal.
+- `setGLSLMaterialSetting("tessellation", False)` não persiste mais depois de `restartGame()`/`startGame()`.
+- Testado no player desktop (diferença de pixels); Web não recompilada. Aguarda aceite visual.
+
+## 2026-12-03: tessellation acompanha deformação e malhas de runtime
+
+- Skinning e shape keys em CPU recalculam a direção do deslocamento (`BL_MeshDeformer::ComputeTessDirs`); antes o
+  relevo ficava na direção da pose de repouso.
+- `KX_Mesh.transform()` transforma essa direção (inversa transposta).
+- `KX_MeshBuilder` cria o atributo em slots de triângulos com material tessellado e calcula a direção suave por
+  posição no `finish()`; arestas duras não abrem mais.
+- Instancing com escala não uniforme usa a inversa transposta no vertex shader.
+- Testado no player desktop (RX 6800M) por comparação de pixels. Soft body, dent, destruição e edição por
+  `KX_VertexProxy` continuam com a direção antiga.
+
+## 2026-12-03: tessellation com normal recalculada e sombra Variance (aguarda aceite visual)
+
+- A normal passa a seguir o relevo: o estágio de avaliação inclina a normal de iluminação pelo gradiente da altura
+  (diferenças centrais em UV, levadas ao plano do triângulo) e reortogonaliza as tangentes, mantendo o normal map.
+  O passo é o mesmo em todos os patches (`0.25 / nível` em UV, mínimo 1 texel). A geometria não muda.
+- Sombra Variance (VSM): material tessellado opaco sai do shader de override (`RAS_MaterialBucket::BindNode`) e o
+  próprio fragment shader grava os momentos (`unftessvsm`); a sombra segue o relevo.
+- Testado em cena de dois cubos (com e sem normal map, sombra simples e VSM) e no demo da Range 1.8, RX 6800M.
+- Limites: normal map gerado da mesma altura soma o relevo duas vezes; em malha curva ou com UV distorcida o relevo
+  pode mostrar facetas por triângulo; costuras de UV podem mudar o tom; a variação da direção de deslocamento dentro do
+  triângulo é ignorada na normal; material com alpha blend mantém a sombra VSM da malha original. Não testados:
+  instancing, batching, skinning, CSM com VSM, custo de GPU e outras placas.
+- Substitui os dois primeiros limites da entrada de compatibilidade abaixo.
+
 ## 2026-12-03: compatibilidade com chamadas Python da Range 1.8
 
 - O demo de recursos da Range 1.8 parava em três chamadas dos botões (tecla E). Agora existem:

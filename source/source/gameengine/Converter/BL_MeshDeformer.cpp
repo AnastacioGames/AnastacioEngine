@@ -148,6 +148,44 @@ void BL_MeshDeformer::RecalcNormals()
 	}
 }
 
+std::vector<mt::vec3_packed> BL_MeshDeformer::ComputeTessDirs() const
+{
+	std::vector<mt::vec3_packed> dirs;
+	bool used = false;
+	for (const DisplayArraySlot& slot : m_slots) {
+		used |= slot.m_displayArray->GetFormat().hasTessData;
+	}
+	if (!used) {
+		return dirs;
+	}
+	dirs.resize(m_transverts.size(), mt::vec3_packed(mt::zero3));
+
+	/* Faces of every material count: vertices on a material border share one direction. */
+	for (const DisplayArraySlot& slot : m_slots) {
+		RAS_DisplayArray *array = slot.m_displayArray;
+
+		for (unsigned int i = 0, size = array->GetTriangleIndexCount(); i < size; i += 3) {
+			unsigned int orig[3];
+			for (unsigned short j = 0; j < 3; ++j) {
+				orig[j] = array->GetVertexInfo(array->GetTriangleIndex(i + j)).GetOrigIndex();
+			}
+
+			float fno[3];
+			normal_tri_v3(fno, m_transverts[orig[0]].data, m_transverts[orig[1]].data, m_transverts[orig[2]].data);
+			/* Angle weighted like the mesh vertex normals, so the rest pose matches the converter. */
+			accumulate_vertex_normals_tri_v3(
+			        dirs[orig[0]].data, dirs[orig[1]].data, dirs[orig[2]].data, fno,
+			        m_transverts[orig[0]].data, m_transverts[orig[1]].data, m_transverts[orig[2]].data);
+		}
+	}
+
+	for (mt::vec3_packed& dir : dirs) {
+		normalize_v3(dir.data);
+	}
+
+	return dirs;
+}
+
 void BL_MeshDeformer::VerifyStorage()
 {
 	/* Ensure that we have the right number of verts assigned */

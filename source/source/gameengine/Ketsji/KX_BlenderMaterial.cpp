@@ -414,6 +414,13 @@ void KX_BlenderMaterial::ActivateInstancing(RAS_Rasterizer *rasty, RAS_Instancin
 	}
 }
 
+bool KX_BlenderMaterial::CastsOwnVarianceShadow() const
+{
+	/* Only opaque: the alpha ones keep the override (their shader would blend the moments). */
+	return !(m_shader && m_shader->Ok()) && m_blenderShader && m_blenderShader->Ok() &&
+	       m_blenderShader->UseTessellation() && !IsAlpha();
+}
+
 bool KX_BlenderMaterial::UsesLighting() const
 {
 	if (!RAS_IMaterial::UsesLighting()) {

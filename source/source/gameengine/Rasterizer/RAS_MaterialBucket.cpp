@@ -36,6 +36,9 @@
 #include "RAS_MeshUser.h"
 #include "RAS_Deformer.h"
 
+#include "GPU_material.h"
+#include "GPU_shader.h"
+
 #include "CM_List.h"
 
 #ifdef _MSC_VER
@@ -160,6 +163,20 @@ void RAS_MaterialBucket::BindNode(const RAS_MaterialNodeTuple& tuple)
 	/* Slope term alone does nothing on faces seen head-on (decals): add constant depth steps too. */
 	rasty->SetPolygonOffset(managerData->m_drawingMode, -m_nodeData.m_zoffset, -m_nodeData.m_zoffset * 8.0f);
 
+	/* Variance shadow of a tessellated material: leave the override until UnbindNode, so the shadow
+	 * has the displaced shape. */
+	if (managerData->m_shaderOverride && managerData->m_drawingMode == RAS_Rasterizer::RAS_SHADOW &&
+	    rasty->GetShadowMode() == RAS_Rasterizer::RAS_SHADOW_VARIANCE && m_material->CastsOwnVarianceShadow())
+	{
+		m_savedOverride = rasty->GetOverrideShader();
+		rasty->SetOverrideShader(RAS_Rasterizer::RAS_OVERRIDE_SHADER_NONE);
+		managerData->m_shaderOverride = false;
+		m_ownVarianceShadow = true;
+		GPU_tessellation_set_variance_pass(true);
+		/* PrepareBuckets skips override passes: refresh the textures (the height one among them). */
+		m_material->Prepare(rasty);
+	}
+
 	if (!managerData->m_shaderOverride) {
 		ActivateMaterial(managerData->m_rasty);
 	}
@@ -170,6 +187,15 @@ void RAS_MaterialBucket::UnbindNode(const RAS_MaterialNodeTuple& tuple)
 	RAS_ManagerNodeData *managerData = tuple.m_managerData;
 	if (!managerData->m_shaderOverride) {
 		DesactivateMaterial(managerData->m_rasty);
+	}
+
+	if (m_ownVarianceShadow) {
+		GPU_tessellation_set_variance_pass(false);
+		/* The override materials drawn next write alpha 0: no alpha test or blend left behind. */
+		managerData->m_rasty->SetAlphaBlend(GPU_BLEND_SOLID);
+		managerData->m_rasty->SetOverrideShader((RAS_Rasterizer::OverrideShaderType)m_savedOverride);
+		managerData->m_shaderOverride = true;
+		m_ownVarianceShadow = false;
 	}
 }
 

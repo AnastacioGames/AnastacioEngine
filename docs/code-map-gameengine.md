@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-03 (`HEAD` `0ca5f22c`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-03 (`HEAD` `dc1c41a7`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -50,7 +50,7 @@ cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`,
 
 ---
 
-## `Ketsji/KX_PythonInit.cpp` (4.002 linhas)
+## `Ketsji/KX_PythonInit.cpp` (4.029 linhas)
 
 Bootstrap do Python embutido e módulos `Range`/`bge`. O registro dos **tipos** (`KX_GameObject`, `KX_Scene`…)
 não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específico de Web (`__EMSCRIPTEN__`) em 69,
@@ -61,22 +61,22 @@ não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específic
 | Utilitários do módulo `Range` (funções globais `gPy*`) | aleatório/gravidade/caminho 214–243, `gPyStartGame`/`EndGame`/`RestartGame` 261–289, `SaveGlobalDict`/`LoadGlobalDict` 300–318, `GetProfileInfo` 336, `SendMessage` 349, `GetSpectrum` 372 |
 | Taxas e relógio | tic rate, render rate, animation rate, exit key, max frames, clock/time scale 384–602 |
 | Lista de arquivos e cenas | `.blend`/`.range`/`.rasec` 607–660, `AddScene`/`GetCurrentScene`/`GetSceneList` 671–707 |
-| Informação de sistema | `pyPrintStats` 943, GPU vendor/renderer 722–735, CPU 749–759, `pyPrintExt` 1025 |
-| Bibliotecas externas | `gLibLoad` 1044, `gLibNew` 1274, `gLibFree` 1328, `gLibList` 1344, `gPyNextFrame` 1370 |
+| Informação de sistema | `pyPrintStats` 944, GPU vendor/renderer 722–735, CPU 749–759, `pyPrintExt` 1026 |
+| Bibliotecas externas | `gLibLoad` 1045, `gLibNew` 1275, `gLibFree` 1329, `gLibList` 1345, `gPyNextFrame` 1371 |
 | Tabela `game_methods[]` | 997 |
-| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1510–1704 |
-| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2015, janela/fullscreen 1507–1524 |
+| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1511–1705 |
+| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2040, janela/fullscreen 1507–1524 |
 | Áudio e debug na tela | `MasterVolume` 1585–1597, `ShowFramerate`/`ShowProfile`/`ShowProperties`/`AutoDebugList` 1606–1650, `GetDisplayDimensions` 1660 |
 | Tabela `rasterizer_methods[]` | 1679 |
-| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2384 (~430 linhas, constantes de tipos/estados) |
-| Ambiente `sys` e caminhos | `backupPySysObjects` 2827 … `restorePySysObjects` 2902, `appendPythonPath` 2930, `addImportMain`/`removeImportMain` 2941–2946 |
-| Módulo `Range` e compatibilidade | `addSubModule` 2963, `initRANGE` 2971, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3010, `installLegacyAudFactoryAlias` 3064 (alias `bge`/`aud`) |
-| Init/saída do Python | `initPlayerPython` 3112, `exitPlayerPython` 3152, console 2528–2595, `initGamePython` 3243, `exitGamePython` 3340 |
-| Console e joystick | `createPythonConsole` 3363, `getPythonJoystick` 3375, `updatePythonJoysticks` 3380 |
-| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3421 |
-| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3555 (~190 linhas de constantes) |
-| Módulo `Application` | `initApplicationPythonBinding` 3750 |
-| Config persistente do jogo | `saveGamePythonConfig` 3812, `loadGamePythonConfig` 3891, `pathGamePythonConfig` 3968 (contém código Web/IDBFS) |
+| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2411 (~430 linhas, constantes de tipos/estados) |
+| Ambiente `sys` e caminhos | `backupPySysObjects` 2854 … `restorePySysObjects` 2929, `appendPythonPath` 2957, `addImportMain`/`removeImportMain` 2968–2973 |
+| Módulo `Range` e compatibilidade | `addSubModule` 2990, `initRANGE` 2998, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3037, `installLegacyAudFactoryAlias` 3091 (alias `bge`/`aud`) |
+| Init/saída do Python | `initPlayerPython` 3139, `exitPlayerPython` 3179, console 2528–2595, `initGamePython` 3270, `exitGamePython` 3367 |
+| Console e joystick | `createPythonConsole` 3390, `getPythonJoystick` 3402, `updatePythonJoysticks` 3407 |
+| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3448 |
+| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3582 (~190 linhas de constantes) |
+| Módulo `Application` | `initApplicationPythonBinding` 3777 |
+| Config persistente do jogo | `saveGamePythonConfig` 3839, `loadGamePythonConfig` 3918, `pathGamePythonConfig` 3995 (contém código Web/IDBFS) |
 
 Observação: `initPlayerPython` (editor não usa) é o caminho do standalone; o editor entra por `BPY_python_start`.
 
@@ -134,24 +134,24 @@ Um corpo físico (rigid/soft/personagem) e seus motion states. O header é `CcdP
 
 ---
 
-## `Converter/BL_BlenderDataConversion.cpp` (4.303 linhas)
+## `Converter/BL_BlenderDataConversion.cpp` (4.322 linhas)
 
 Conversão do `.blend` para objetos do runtime. O header é `BL_BlenderDataConversion.h` (101 linhas).
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Utilitários | `BL_ConvertKeyCode` 460, `BL_GetUvRgba` 465 |
-| Materiais e malhas | `BL_ConvertMaterial` 505, `BL_ConvertMesh` 703, `BL_ComputeVertexBoneData` 865, `BL_ConvertDerivedMeshToArray` 1228 |
-| Deformers e ações | `BL_ConvertDeformer` 1789, `BL_ConvertAction(s)` 834–843 |
-| Física e gráfico | `BL_IsAutoOccluder` 1921 (Automatic Occluders), `BL_CreateGraphicObjectNew` 1967, `BL_CreatePhysicsObjectNew` 1995 |
-| LOD, animação, culling | `BL_LodManagerFromBlenderObject` 2062, `BL_AnimationEventManagerFromBlenderObject` 2078, `activityCullingInfoFromBlenderObject` 2092 |
-| Luz, câmera, speaker | `BL_GameLightFromBlenderLamp` 2125, `BL_GameCameraFromBlenderCamera` 2195, `BL_SpeakerFromBlenderSpeaker` 2276 |
-| Objeto de jogo | `BL_GameObjectFromBlenderObject` 2373 (~180 linhas) |
-| Pose, constraints, fundo | `BL_GetActivePoseChannel` 2604, `BL_GetActiveConstraint` 2619, `BL_SetBlenderSceneBackground` 2642 |
-| Componentes e cutscene | `BL_ConvertComponentsObject` 2653, `BL_ConvertCutscene` 2876 |
-| Conversão de objeto único | `bl_ConvertBlenderObject_Single` 2738 |
-| **Passagem principal** | `BL_ConvertBlenderObjects` 2953–3652 (**uma função de ~700 linhas** que converte os objetos da cena) |
-| Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4021, `BL_ConvertCustomMouseCursor` 4282 |
+| Utilitários | `BL_ConvertKeyCode` 461, `BL_GetUvRgba` 466 |
+| Materiais e malhas | `BL_ConvertMaterial` 506, `BL_ConvertMesh` 704, `BL_ComputeVertexBoneData` 867, `BL_ConvertDerivedMeshToArray` 1238 |
+| Deformers e ações | `BL_ConvertDeformer` 1808, `BL_ConvertAction(s)` 834–843 |
+| Física e gráfico | `BL_IsAutoOccluder` 1940 (Automatic Occluders), `BL_CreateGraphicObjectNew` 1986, `BL_CreatePhysicsObjectNew` 2014 |
+| LOD, animação, culling | `BL_LodManagerFromBlenderObject` 2081, `BL_AnimationEventManagerFromBlenderObject` 2097, `activityCullingInfoFromBlenderObject` 2111 |
+| Luz, câmera, speaker | `BL_GameLightFromBlenderLamp` 2144, `BL_GameCameraFromBlenderCamera` 2214, `BL_SpeakerFromBlenderSpeaker` 2295 |
+| Objeto de jogo | `BL_GameObjectFromBlenderObject` 2392 (~180 linhas) |
+| Pose, constraints, fundo | `BL_GetActivePoseChannel` 2623, `BL_GetActiveConstraint` 2638, `BL_SetBlenderSceneBackground` 2661 |
+| Componentes e cutscene | `BL_ConvertComponentsObject` 2672, `BL_ConvertCutscene` 2895 |
+| Conversão de objeto único | `bl_ConvertBlenderObject_Single` 2757 |
+| **Passagem principal** | `BL_ConvertBlenderObjects` 2972–3671 (**uma função de ~700 linhas** que converte os objetos da cena) |
+| Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4040, `BL_ConvertCustomMouseCursor` 4301 |
 
 Observação: `BL_ConvertBlenderObjects` concentra a conversão numa só função; mudanças aqui exigem ler o
 trecho inteiro, não só um método.

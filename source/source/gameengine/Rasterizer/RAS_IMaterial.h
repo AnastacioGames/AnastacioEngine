@@ -150,6 +150,8 @@ public:
 	virtual Scene *GetBlenderScene() const = 0;
 	virtual SCA_IScene *GetScene() const = 0;
 	virtual bool UseInstancing() const = 0;
+	/// The variance shadow override can't follow this surface: draw it with its own shader.
+	virtual bool CastsOwnVarianceShadow() const { return false; }
 	virtual void ReloadMaterial() = 0;
 	virtual void GetRGBAColor(unsigned char *rgba) const;
 	virtual bool UsesLighting() const;

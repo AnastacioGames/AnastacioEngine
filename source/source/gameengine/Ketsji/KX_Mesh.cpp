@@ -380,6 +380,14 @@ PyObject *KX_Mesh::PyTransform(PyObject *args, PyObject *kwds)
 
 	mt::mat4 ntransform = transform;
 	ntransform(0, 3) = ntransform(1, 3) = ntransform(2, 3) = 0.0f;
+	/* Tessellation directions are true normals: inverse transpose under non uniform scale. */
+	mt::mat3 dirtransform;
+	for (unsigned short row = 0; row < 3; ++row) {
+		for (unsigned short col = 0; col < 3; ++col) {
+			dirtransform(row, col) = transform(row, col);
+		}
+	}
+	dirtransform = dirtransform.Inverse().Transpose();
 
 	/* transform mesh verts */
 	for (unsigned short i = 0, num = m_materials.size(); i < num; ++i) {
@@ -401,6 +409,10 @@ PyObject *KX_Mesh::PyTransform(PyObject *args, PyObject *kwds)
 			array->SetPosition(j, transform * mt::vec3(array->GetPosition(j)));
 			array->SetNormal(j, ntransform * mt::vec3(array->GetNormal(j)));
 			array->SetTangent(j, ntransform * mt::vec4(array->GetTangent(j)));
+			if (array->GetFormat().hasTessData) {
+				const mt::vec3 dir = dirtransform * mt::vec3(array->GetTessDir(j));
+				array->SetTessDir(j, mt::vec3_packed(dir.SafeNormalized(mt::zero3)));
+			}
 		}
 
 		array->NotifyUpdate(RAS_DisplayArray::POSITION_MODIFIED |

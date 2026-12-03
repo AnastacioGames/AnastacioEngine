@@ -220,6 +220,11 @@ RAS_InstancingBuffer::Attrib BL_BlenderShader::GetInstancingAttribs() const
 	return attrib;
 }
 
+bool BL_BlenderShader::UseTessellation() const
+{
+	return GPU_material_has_tessellation(m_gpuMat);
+}
+
 bool BL_BlenderShader::Ok() const
 {
 	return (m_gpuMat != nullptr);

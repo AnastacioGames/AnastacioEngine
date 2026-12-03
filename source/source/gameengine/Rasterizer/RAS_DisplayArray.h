@@ -178,6 +178,12 @@ public:
 	}
 
 	/// Only for formats with hasTessData.
+	inline const mt::vec3_packed& GetTessDir(const unsigned int index) const
+	{
+		return m_vertexData.tessDirs[index];
+	}
+
+	/// Only for formats with hasTessData.
 	inline void SetTessDir(const unsigned int index, const mt::vec3_packed& value)
 	{
 		m_vertexData.tessDirs[index] = value;

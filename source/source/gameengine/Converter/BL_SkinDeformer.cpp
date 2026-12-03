@@ -384,6 +384,8 @@ void BL_SkinDeformer::UpdateTransverts()
 
 	const bool autoUpdate = m_gameobj->GetAutoUpdateBounds();
 
+	const std::vector<mt::vec3_packed> tessDirs = ComputeTessDirs();
+
 	// the vertex cache is unique to this deformer, no need to update it
 	// if it wasn't updated! We must update all the materials at once
 	// because we will not get here again for the other material
@@ -405,6 +407,12 @@ void BL_SkinDeformer::UpdateTransverts()
 			for (unsigned int i = 0, size = array->GetVertexCount(); i < size; ++i) {
 				const RAS_VertexInfo& vinfo = array->GetVertexInfo(i);
 				array->SetNormal(i, m_transnors[vinfo.GetOrigIndex()]);
+			}
+		}
+
+		if (array->GetFormat().hasTessData) {
+			for (unsigned int i = 0, size = array->GetVertexCount(); i < size; ++i) {
+				array->SetTessDir(i, tessDirs[array->GetVertexInfo(i).GetOrigIndex()]);
 			}
 		}
 

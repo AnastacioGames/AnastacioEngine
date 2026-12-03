@@ -69,6 +69,8 @@ public:
 	virtual ~BL_BlenderShader();
 
 	bool Ok() const;
+	/// The program has tessellation stages (displaced surface).
+	bool UseTessellation() const;
 
 	void BindProg(RAS_Rasterizer *rasty);
 	void UnbindProg();

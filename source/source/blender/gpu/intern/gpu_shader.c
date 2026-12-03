@@ -180,6 +180,7 @@ struct GPUShader {
 static bool g_tess_materials = false;
 static bool g_tess_runtime = true;
 static bool g_tess_bound = false;
+static bool g_tess_variance = false;
 static const char *g_tess_next_control = NULL;
 static const char *g_tess_next_eval = NULL;
 
@@ -187,6 +188,8 @@ void GPU_tessellation_set_materials(bool enable) { g_tess_materials = enable; }
 bool GPU_tessellation_materials(void) { return g_tess_materials && GPU_tessellation_supported(); }
 void GPU_tessellation_set_runtime(bool enable) { g_tess_runtime = enable; }
 bool GPU_tessellation_patches_bound(void) { return g_tess_bound; }
+void GPU_tessellation_set_variance_pass(bool enable) { g_tess_variance = enable; }
+bool GPU_shader_has_tessellation(const GPUShader *shader) { return shader && shader->tessellation; }
 
 void GPU_tessellation_set_next(const char *tesc, const char *tese)
 {
@@ -1260,6 +1263,7 @@ void GPU_shader_bind(GPUShader *shader)
 	if (shader->tessellation) {
 		glPatchParameteri(GL_PATCH_VERTICES, 3);
 		glUniform1f(glGetUniformLocation(shader->program, "unftessenable"), g_tess_runtime ? 1.0f : 0.0f);
+		glUniform1f(glGetUniformLocation(shader->program, "unftessvsm"), g_tess_variance ? 1.0f : 0.0f);
 	}
 #endif
 }

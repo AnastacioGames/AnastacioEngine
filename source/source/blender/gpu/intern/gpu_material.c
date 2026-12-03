@@ -1322,6 +1322,11 @@ void GPU_material_set_tessellation_camera(const float position[3])
 	copy_v3_v3(gpu_tess_camera, position);
 }
 
+bool GPU_material_has_tessellation(GPUMaterial *material)
+{
+	return material && material->pass && GPU_shader_has_tessellation(GPU_pass_shader(material->pass));
+}
+
 int GPU_material_tessellation_attrib_location(GPUMaterial *material)
 {
 	return material->tessdirloc;

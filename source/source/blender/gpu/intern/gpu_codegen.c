@@ -1488,7 +1488,8 @@ static void codegen_print_scripts(DynStr *ds, ListBase *nodes, ListBase *scripts
 }
 
 static char *code_generate_fragment(ListBase *nodes, const char *usercode, const GPUMatType type, GPUNodeLink *outputs[8],
-                                    bool shell_varying, ListBase *scripts, int velocity_slot, bool velocity_varying)
+                                    bool shell_varying, ListBase *scripts, int velocity_slot, bool velocity_varying,
+                                    bool variance_pass)
 {
 	DynStr *ds = BLI_dynstr_new();
 	char *code;
@@ -1546,7 +1547,22 @@ static char *code_generate_fragment(ListBase *nodes, const char *usercode, const
 		BLI_dynstr_appendf(ds, "/* %s */\n", name);
 #endif
 
+	if (variance_pass) {
+		BLI_dynstr_append(ds, "uniform float unftessvsm;\n");
+	}
+
 	BLI_dynstr_append(ds, "void main()\n{\n");
+
+	/* Variance shadow pass of a tessellated material: same moments as gpu_shader_vsm_store_frag.glsl. */
+	if (variance_pass) {
+		BLI_dynstr_appendf(ds,
+		        "\tif (unftessvsm > 0.5) {\n"
+		        "\t\tfloat vsmdepth = gl_FragCoord.z;\n"
+		        "\t\tfloat vsmdx = dFdx(vsmdepth), vsmdy = dFdy(vsmdepth);\n"
+		        "\t\t%s = vec4(vsmdepth, vsmdepth * vsmdepth + 0.25 * (vsmdx * vsmdx + vsmdy * vsmdy), 0.0, 1.0);\n"
+		        "\t\treturn;\n\t}\n",
+		        GPU_CODEGEN_USE_MODERN_QUALIFIERS ? "fragData0" : "gl_FragData[0]");
+	}
 
 	BLI_dynstr_append(ds, (builtins & GPU_VIEW_POSITION) ? "\tgpu_fragpos = varposition;\n" :
 	                                                       "\tgpu_fragpos = vec3(0.0);\n");
@@ -3805,8 +3821,8 @@ static void gpu_nodes_tag(GPUNodeLink *link, char stage)
 
 /* Tessellation stages of a material: pass the varyings of the vertex shader through and move the new
  * vertices along the normal by the height texture. Cracks can show where vertices are split. */
-static void code_generate_tessellation(const GeomVarying *list, int tot, const GPUPassStages *stages,
-                                       int uv_attrib, int height_tex, char **r_control, char **r_eval)
+static void code_generate_tessellation(ListBase *nodes, const GeomVarying *list, int tot,
+                                       const GPUPassStages *stages, int uv_attrib, int height_tex, char **r_control, char **r_eval)
 {
 	DynStr *tc = BLI_dynstr_new();
 	DynStr *te = BLI_dynstr_new();
@@ -3860,13 +3876,59 @@ static void code_generate_tessellation(const GeomVarying *list, int tot, const G
 	BLI_dynstr_appendf(te,
 	        "\tvec2 uv = (var%d.xy - 0.5) * vec2(%f, %f) + vec2(%f, %f) + 0.5;\n"
 	        "\tfloat height = textureLod(samp%d, uv, 0.0).r * %f * unftessenable;\n"
-	        "\tvarposition += normalize(tc_tessdir[0] * w.x + tc_tessdir[1] * w.y + tc_tessdir[2] * w.z) * height;\n"
+	        "\tvec3 dir = normalize(tc_tessdir[0] * w.x + tc_tessdir[1] * w.y + tc_tessdir[2] * w.z);\n"
+	        /* The normal matrix leaves 1 / scale in the length of each direction (gpu_shader_vertex.glsl). */
+	        "\tfloat hscale = dot(w, 1.0 / max(vec3(length(tc_tessdir[0]), length(tc_tessdir[1]),\n"
+	        "\t                                    length(tc_tessdir[2])), vec3(1e-6)));\n"
+	        "\tvarposition += dir * height * hscale;\n",
+	        uv_attrib, stages->tess_size[0], stages->tess_size[1], stages->tess_ofs[0], stages->tess_ofs[1],
+	        height_tex, stages->tess_factor);
+
+	/* Normal of the displaced surface: tilt the shading normal by the surface gradient of the height
+	 * (central differences in UV, carried to the patch plane through its edges). The step is the same for
+	 * every patch (from the material level, not the distance one; at least one texel): neighbours that
+	 * share a UV edge then compute the same derivative. */
+	BLI_dynstr_appendf(te,
+	        "\tvec3 e1 = tc_varposition[1] - tc_varposition[0];\n"
+	        "\tvec3 e2 = tc_varposition[2] - tc_varposition[0];\n"
+	        "\tvec3 facenor = cross(e1, e2);\n"
+	        "\tfloat area = dot(facenor, facenor);\n"
+	        "\tif (unftessenable > 0.5 && area > 1e-30) {\n"
+	        "\t\tvec2 size = vec2(%f, %f);\n"
+	        "\t\tvec2 duv1 = (tc_var%d[1].xy - tc_var%d[0].xy) * size;\n"
+	        "\t\tvec2 duv2 = (tc_var%d[2].xy - tc_var%d[0].xy) * size;\n"
+	        "\t\tvec2 delta = max(1.0 / vec2(textureSize(samp%d, 0)), vec2(0.25 / %f));\n"
+	        "\t\tfloat dhdu = (textureLod(samp%d, uv + vec2(delta.x, 0.0), 0.0).r -\n"
+	        "\t\t              textureLod(samp%d, uv - vec2(delta.x, 0.0), 0.0).r) / (2.0 * delta.x);\n"
+	        "\t\tfloat dhdv = (textureLod(samp%d, uv + vec2(0.0, delta.y), 0.0).r -\n"
+	        "\t\t              textureLod(samp%d, uv - vec2(0.0, delta.y), 0.0).r) / (2.0 * delta.y);\n"
+	        "\t\tvec3 b1 = cross(e2, facenor) / area;\n"
+	        "\t\tvec3 b2 = cross(facenor, e1) / area;\n"
+	        "\t\tvec3 grad = ((b1 * duv1.x + b2 * duv2.x) * dhdu + (b1 * duv1.y + b2 * duv2.y) * dhdv) * %f * hscale;\n"
+	        "\t\tvec3 nor = normalize(varnormal);\n"
+	        "\t\tgrad -= nor * dot(grad, nor);\n"
+	        "\t\tvarnormal = normalize(nor - grad * max(dot(dir, nor), 0.0));\n",
+	        stages->tess_size[0], stages->tess_size[1], uv_attrib, uv_attrib, uv_attrib, uv_attrib,
+	        height_tex, max_ff(stages->tess_level, 1.0f), height_tex, height_tex, height_tex, height_tex,
+	        stages->tess_factor);
+	/* Tangents of normal maps follow the new normal (Gram-Schmidt), the sign in w is kept. */
+	for (GPUNode *node = nodes->first; node; node = node->next) {
+		for (GPUInput *input = node->inputs.first; input; input = input->next) {
+			if (input->source == GPU_SOURCE_ATTRIB && input->attribfirst && input->attribtype == CD_TANGENT) {
+				const int id = input->attribid;
+				BLI_dynstr_appendf(te,
+				        "\t\tvec3 tang%d = var%d.xyz - varnormal * dot(var%d.xyz, varnormal);\n"
+				        "\t\tif (dot(tang%d, tang%d) > 1e-12) var%d.xyz = normalize(tang%d);\n",
+				        id, id, id, id, id, id, id);
+			}
+		}
+	}
+	BLI_dynstr_append(te,
+	        "\t}\n"
 	        "\tgl_Position = gl_ProjectionMatrix * vec4(varposition, 1.0);\n"
 	        "\tgl_ClipVertex = vec4(varposition, 1.0);\n"
 	        "\tgl_FrontColor = gl_in[0].gl_FrontColor;\n"
-	        "}\n",
-	        uv_attrib, stages->tess_size[0], stages->tess_size[1], stages->tess_ofs[0], stages->tess_ofs[1],
-	        height_tex, stages->tess_factor);
+	        "}\n");
 
 	*r_control = BLI_dynstr_get_cstring(tc);
 	*r_eval = BLI_dynstr_get_cstring(te);
@@ -4009,7 +4071,7 @@ GPUPass *GPU_generate_pass(
 
 	/* generate code and compile with opengl */
 	fragmentcode = code_generate_fragment(nodes, fragcode, type, outlinks, use_shells || use_strands, stages ? stages->scripts : NULL,
-	                                      velocity_slot, velocity_varying);
+	                                      velocity_slot, velocity_varying, tess_height != NULL);
 	vertexcode = code_generate_vertex(nodes, vertcode, type, use_instancing, vertex_prefix, vertex_offset,
 	                                  stages ? stages->scripts : NULL);
 	if (use_geometry) {
@@ -4027,7 +4089,7 @@ GPUPass *GPU_generate_pass(
 		GPUInput *uv = node->inputs.first;
 		GPUInput *image = uv ? uv->next : NULL;
 		if (uv && image && uv->source == GPU_SOURCE_ATTRIB && codegen_input_has_texture(image)) {
-			code_generate_tessellation(geom_varyings, geom_varyings_len, stages, uv->attribid, image->texid,
+			code_generate_tessellation(nodes, geom_varyings, geom_varyings_len, stages, uv->attribid, image->texid,
 			                           &tess_control, &tess_eval);
 		}
 	}

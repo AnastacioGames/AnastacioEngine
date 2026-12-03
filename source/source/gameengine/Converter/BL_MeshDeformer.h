@@ -51,6 +51,8 @@ class BL_MeshDeformer : public RAS_Deformer
 public:
 	void VerifyStorage();
 	void RecalcNormals();
+	/// Smooth normals of m_transverts per original vertex, used by tessellation. Empty if unused.
+	std::vector<mt::vec3_packed> ComputeTessDirs() const;
 
 	BL_MeshDeformer(KX_GameObject *gameobj, Object *obj, RAS_Mesh *meshobj);
 	virtual ~BL_MeshDeformer();

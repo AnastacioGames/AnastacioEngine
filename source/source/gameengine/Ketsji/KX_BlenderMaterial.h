@@ -52,6 +52,7 @@ public:
 	virtual const std::string GetTextureName() const;
 	virtual Material *GetBlenderMaterial() const;
 	virtual bool UsesLighting() const;
+	virtual bool CastsOwnVarianceShadow() const;
 	virtual void GetRGBAColor(unsigned char *rgba) const;
 	virtual Scene *GetBlenderScene() const;
 	virtual SCA_IScene *GetScene() const;

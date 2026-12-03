@@ -387,14 +387,26 @@ void main()
 #ifdef USE_TESSELLATION
 	{
 		vec3 tessdir = atttessdir;
+		/* Meshes without the attribute read zero and fall back to the shading normal. Tested
+		 * before the instance matrix, whose scale changes the length. */
+		bool hastessdir = dot(tessdir, tessdir) > 0.25;
+		/* The length of vartessdir carries 1 / object scale to the evaluation stage, so the height is
+		 * in object units: start from a unit vector in mesh space. */
+#ifdef USE_CORE_PROFILE
+		tessdir = normalize(hastessdir ? tessdir : att_Normal);
+#else
+		tessdir = normalize(hastessdir ? tessdir : gl_Normal);
+#endif
 #ifdef USE_INSTANCING
-		tessdir *= ininstmatrix;
+		/* Inverse transpose of the instance matrix, like gl_NormalMatrix does for non uniform scale. */
+		tessdir = inverse(ininstmatrix) * tessdir;
 #endif
 #ifdef USE_SKINNING
-		tessdir = mat3(skinMat) * tessdir;
+		/* Bones turn the direction but do not change the height (as with CPU skinning). */
+		tessdir = normalize(mat3(skinMat) * tessdir) * length(tessdir);
 #endif
-		/* Meshes without the attribute fall back to the shading normal. */
-		vartessdir = (dot(tessdir, tessdir) > 0.25) ? gl_NormalMatrix * tessdir : varnormal;
+		tessdir = gl_NormalMatrix * tessdir;
+		vartessdir = hastessdir ? tessdir : varnormal * length(tessdir);
 		vartessdist = length((unftessviewinv * vec4(co.xyz, 1.0)).xyz - unftesscam);
 	}
 #endif

@@ -98,6 +98,9 @@ public:
 
 private:
 	RAS_IMaterial *m_material;
+	/// Override shader left by BindNode (tessellation in a variance shadow pass).
+	bool m_ownVarianceShadow = false;
+	int m_savedOverride = 0;
 	bool m_hasActive = false;
 	unsigned int m_typeMask = 0;
 	std::vector<RAS_MaterialBucket *> *m_activeList = nullptr;

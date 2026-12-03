@@ -326,6 +326,8 @@ bool GPU_material_moves_vertices(struct Material *ma);
 bool GPU_material_wants_tessellation(struct Material *ma);
 void GPU_material_set_tessellation_camera(const float position[3]);
 int GPU_material_tessellation_attrib_location(GPUMaterial *material);
+/* The compiled shader of the material really has the tessellation stages. */
+bool GPU_material_has_tessellation(GPUMaterial *material);
 void GPU_material_enable_alpha(GPUMaterial *material);
 struct GPUNodeLink *GPU_material_world_color(GPUMaterial *mat);
 GPUBuiltin GPU_get_material_builtins(GPUMaterial *material);
