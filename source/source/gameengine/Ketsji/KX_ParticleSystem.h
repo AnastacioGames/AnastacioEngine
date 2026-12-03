@@ -39,22 +39,32 @@
 #include "EXP_Value.h"
 
 class RAS_ParticleBuffer;
+class KX_GameObject;
 
 /** \brief Temporary python proxy exposing an object's RAS_ParticleBuffer. Any instance of this
- * class is owned by python; the wrapped RAS_ParticleBuffer is owned by the KX_GameObject.
+ * class is owned by python; the wrapped RAS_ParticleBuffer is owned by the KX_GameObject, which
+ * may be removed or rebuild the buffer while a script still holds this proxy.
  */
 class KX_ParticleSystem : public EXP_Value
 {
 	Py_Header
 protected:
-	/// Non-owning: lifetime is the owning KX_GameObject's.
-	RAS_ParticleBuffer *m_buffer;
+	/// The game object owning the buffer, valid only while m_ownerProxy is.
+	KX_GameObject *m_owner;
+	/// Reference on the owner python proxy, which is invalidated when the object is destroyed.
+	PyObject *m_ownerProxy;
+	/// Use the mix buffer (particlesMix).
+	bool m_mix;
+
+	/// The current buffer of the owner, nullptr when the owner or the buffer is gone.
+	RAS_ParticleBuffer *GetBuffer() const;
 
 public:
-	KX_ParticleSystem(RAS_ParticleBuffer *buffer);
+	KX_ParticleSystem(KX_GameObject *owner, bool mix);
 	virtual ~KX_ParticleSystem();
 
 	virtual std::string GetName();
+	virtual bool py_is_valid();
 
 	static PyObject *pyattr_get_gravity(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef);
 	static int pyattr_set_gravity(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value);

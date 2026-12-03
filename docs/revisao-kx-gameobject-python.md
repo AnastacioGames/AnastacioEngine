@@ -46,6 +46,15 @@ outro build substituía o executável; o build e os testes finais foram executad
 O [mapa atualizado](code-map-kx-gameobject.md) aponta para o código após as correções. As contagens,
 linhas e hashes nas seções seguintes registram a análise original, anterior às mudanças.
 
+## Proxy de partículas retido (2026-12-03)
+
+Reproduzido: após `endObject()`, um `obj.particles` guardado pelo script continuava lendo, gravando e
+chamando `burst()` num buffer já destruído, sem erro. O proxy agora guarda o dono e busca o buffer a cada
+acesso; sem dono ou sem buffer, lança `SystemError`. No mesmo teste, 100 leituras de `obj.cullingBox`
+deixavam 100 referências no proxy do objeto (`KX_BoundingBox` não liberava a sua); depois, zero.
+`tools/debug/cenas/criar_cena_proxy_particulas.py`, no player com OpenGL em área de trabalho invisível.
+Não exercitados: `particlesMix` e a reconstrução do buffer pelo Live UI do editor.
+
 ## Escopo e resultado da análise original
 
 Leitura integral de `KX_GameObject_Python.cpp` (2.871 linhas) e `KX_GameObject_PyMethods.cpp`

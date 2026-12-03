@@ -2872,25 +2872,21 @@ PyObject *KX_GameObject::pyattr_get_animationEventsManager(EXP_PyObjectPlus *sel
 PyObject *KX_GameObject::pyattr_get_particles(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_GameObject *self = static_cast<KX_GameObject *>(self_v);
-	RAS_ParticleBuffer *buffer = self->GetParticleBuffer();
-
-	if (!buffer) {
+	if (!self->GetParticleBuffer()) {
 		Py_RETURN_NONE;
 	}
 
-	return (new KX_ParticleSystem(buffer))->NewProxy(true);
+	return (new KX_ParticleSystem(self, false))->NewProxy(true);
 }
 
 PyObject *KX_GameObject::pyattr_get_particles_mix(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_GameObject *self = static_cast<KX_GameObject *>(self_v);
-	RAS_ParticleBuffer *buffer = self->GetParticleBufferMix();
-
-	if (!buffer) {
+	if (!self->GetParticleBufferMix()) {
 		Py_RETURN_NONE;
 	}
 
-	return (new KX_ParticleSystem(buffer))->NewProxy(true);
+	return (new KX_ParticleSystem(self, true))->NewProxy(true);
 }
 
 #endif // WITH_PYTHON

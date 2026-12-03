@@ -37,6 +37,8 @@ KX_BoundingBox::KX_BoundingBox(KX_GameObject *owner)
 
 KX_BoundingBox::~KX_BoundingBox()
 {
+	// GetProxy() in the constructor returned a new reference.
+	Py_DECREF(m_proxy);
 }
 
 std::string KX_BoundingBox::GetName()

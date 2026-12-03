@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: proxy de partículas depois da remoção do objeto
+
+- `obj.particles` guardado por um script não acessa mais memória liberada depois que o objeto sai da cena:
+  atributos e `burst()` lançam `SystemError`.
+- `obj.cullingBox` não deixa mais uma referência extra no objeto a cada leitura.
+- Detalhes em [revisao-kx-gameobject-python.md](revisao-kx-gameobject-python.md).
+
 ## 2026-12-03: textos da barra em português e merge do LibLoad conferido
 
 - "  Record  " (com os espaços do layout) ganhou tradução; "Cook" e "Play" da 3D View, desenhados em C,

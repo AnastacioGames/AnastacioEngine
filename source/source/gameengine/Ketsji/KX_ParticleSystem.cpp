@@ -32,18 +32,36 @@
 #ifdef WITH_PYTHON
 
 #include "RAS_ParticleBuffer.h"
+#include "KX_GameObject.h"
 #include "KX_PyMath.h"
 
 #include <algorithm>
 #include <string>
 
-KX_ParticleSystem::KX_ParticleSystem(RAS_ParticleBuffer *buffer)
-	:m_buffer(buffer)
+KX_ParticleSystem::KX_ParticleSystem(KX_GameObject *owner, bool mix)
+	:m_owner(owner),
+	m_ownerProxy(owner->GetProxy()),
+	m_mix(mix)
 {
 }
 
 KX_ParticleSystem::~KX_ParticleSystem()
 {
+	Py_DECREF(m_ownerProxy);
+}
+
+RAS_ParticleBuffer *KX_ParticleSystem::GetBuffer() const
+{
+	if (!EXP_PROXY_REF(m_ownerProxy)) {
+		return nullptr;
+	}
+	return m_mix ? m_owner->GetParticleBufferMix() : m_owner->GetParticleBuffer();
+}
+
+bool KX_ParticleSystem::py_is_valid()
+{
+	// Attribute access checks this and raises SystemError.
+	return GetBuffer() != nullptr;
 }
 
 std::string KX_ParticleSystem::GetName()
@@ -129,7 +147,13 @@ PyAttributeDef KX_ParticleSystem::Attributes[] = {
 
 EXP_PYMETHODDEF_DOC_NOARGS(KX_ParticleSystem, burst, "burst(): Births the whole particle pool at once on the next frame (burstMode emitters only).\n")
 {
-	m_buffer->Burst();
+	// Method calls don't go through py_is_valid().
+	RAS_ParticleBuffer *buffer = GetBuffer();
+	if (!buffer) {
+		PyErr_SetString(PyExc_SystemError, "KX_ParticleSystem.burst(), " EXP_PROXY_ERROR_MSG);
+		return nullptr;
+	}
+	buffer->Burst();
 	Py_RETURN_NONE;
 }
 
@@ -154,7 +178,7 @@ static int enum_from_python(PyObject *value, const char **names, const char *att
 
 PyObject *KX_ParticleSystem::pyattr_get_panel(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
-	RAS_ParticleBuffer *buffer = static_cast<KX_ParticleSystem *>(self_v)->m_buffer;
+	RAS_ParticleBuffer *buffer = static_cast<KX_ParticleSystem *>(self_v)->GetBuffer();
 	const std::string& name = attrdef->m_name;
 	if (name == "blendMode") {
 		return PyUnicode_FromString(blend_mode_names[std::max(0, std::min<int>(buffer->GetBlendMode(), 1))]);
@@ -188,7 +212,7 @@ PyObject *KX_ParticleSystem::pyattr_get_panel(EXP_PyObjectPlus *self_v, const EX
 
 int KX_ParticleSystem::pyattr_set_panel(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
 {
-	RAS_ParticleBuffer *buffer = static_cast<KX_ParticleSystem *>(self_v)->m_buffer;
+	RAS_ParticleBuffer *buffer = static_cast<KX_ParticleSystem *>(self_v)->GetBuffer();
 	const std::string& name = attrdef->m_name;
 	if (name == "blendMode" || name == "billboardMode" || name == "emissionMode") {
 		const char **names = (name == "blendMode") ? blend_mode_names :
@@ -246,7 +270,7 @@ int KX_ParticleSystem::pyattr_set_panel(EXP_PyObjectPlus *self_v, const EXP_PYAT
 PyObject *KX_ParticleSystem::pyattr_get_burst_mode(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyBool_FromLong(self->m_buffer->GetBurstMode());
+	return PyBool_FromLong(self->GetBuffer()->GetBurstMode());
 }
 
 int KX_ParticleSystem::pyattr_set_burst_mode(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -256,14 +280,14 @@ int KX_ParticleSystem::pyattr_set_burst_mode(EXP_PyObjectPlus *self_v, const EXP
 	if (v == -1) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetBurstMode(v != 0);
+	self->GetBuffer()->SetBurstMode(v != 0);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_burst_interval(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetBurstInterval());
+	return PyFloat_FromDouble(self->GetBuffer()->GetBurstInterval());
 }
 
 int KX_ParticleSystem::pyattr_set_burst_interval(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -273,14 +297,14 @@ int KX_ParticleSystem::pyattr_set_burst_interval(EXP_PyObjectPlus *self_v, const
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetBurstInterval((float)v);
+	self->GetBuffer()->SetBurstInterval((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_drag(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetDrag());
+	return PyFloat_FromDouble(self->GetBuffer()->GetDrag());
 }
 
 int KX_ParticleSystem::pyattr_set_drag(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -290,7 +314,7 @@ int KX_ParticleSystem::pyattr_set_drag(EXP_PyObjectPlus *self_v, const EXP_PYATT
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetDrag((float)v);
+	self->GetBuffer()->SetDrag((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
@@ -298,7 +322,7 @@ int KX_ParticleSystem::pyattr_set_drag(EXP_PyObjectPlus *self_v, const EXP_PYATT
 PyObject *KX_ParticleSystem::pyattr_get_flipbook(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	const float *f = self->m_buffer->GetFlipbook();
+	const float *f = self->GetBuffer()->GetFlipbook();
 	return Py_BuildValue("(iifO)", (int)f[0], (int)f[1], f[2], (f[3] > 0.5f) ? Py_True : Py_False);
 }
 
@@ -311,14 +335,14 @@ int KX_ParticleSystem::pyattr_set_flipbook(EXP_PyObjectPlus *self_v, const EXP_P
 	                      &cols, &rows, &cycles, &random)) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetFlipbook(cols, rows, cycles, random != 0);
+	self->GetBuffer()->SetFlipbook(cols, rows, cycles, random != 0);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_enabled(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyBool_FromLong(self->m_buffer->GetEnabled());
+	return PyBool_FromLong(self->GetBuffer()->GetEnabled());
 }
 
 int KX_ParticleSystem::pyattr_set_enabled(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -328,20 +352,20 @@ int KX_ParticleSystem::pyattr_set_enabled(EXP_PyObjectPlus *self_v, const EXP_PY
 	if (v == -1) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetEnabled(v != 0);
+	self->GetBuffer()->SetEnabled(v != 0);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_debug_ui(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyBool_FromLong(self->m_buffer->GetDebugUI());
+	return PyBool_FromLong(self->GetBuffer()->GetDebugUI());
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_gravity(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyObjectFrom(mt::vec3(self->m_buffer->GetGravity()));
+	return PyObjectFrom(mt::vec3(self->GetBuffer()->GetGravity()));
 }
 
 int KX_ParticleSystem::pyattr_set_gravity(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -351,14 +375,14 @@ int KX_ParticleSystem::pyattr_set_gravity(EXP_PyObjectPlus *self_v, const EXP_PY
 	if (!PyVecTo(value, vec)) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetGravity(vec.Data());
+	self->GetBuffer()->SetGravity(vec.Data());
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_lifetime(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetLifetime());
+	return PyFloat_FromDouble(self->GetBuffer()->GetLifetime());
 }
 
 int KX_ParticleSystem::pyattr_set_lifetime(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -368,14 +392,14 @@ int KX_ParticleSystem::pyattr_set_lifetime(EXP_PyObjectPlus *self_v, const EXP_P
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetLifetime((float)v);
+	self->GetBuffer()->SetLifetime((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_emitter_position(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyObjectFrom(mt::vec3(self->m_buffer->GetEmitterPos()));
+	return PyObjectFrom(mt::vec3(self->GetBuffer()->GetEmitterPos()));
 }
 
 int KX_ParticleSystem::pyattr_set_emitter_position(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -385,14 +409,14 @@ int KX_ParticleSystem::pyattr_set_emitter_position(EXP_PyObjectPlus *self_v, con
 	if (!PyVecTo(value, vec)) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetEmitterPos(vec.Data());
+	self->GetBuffer()->SetEmitterPos(vec.Data());
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_emitter_radius(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetEmitterRadius());
+	return PyFloat_FromDouble(self->GetBuffer()->GetEmitterRadius());
 }
 
 int KX_ParticleSystem::pyattr_set_emitter_radius(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -402,14 +426,14 @@ int KX_ParticleSystem::pyattr_set_emitter_radius(EXP_PyObjectPlus *self_v, const
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetEmitterRadius((float)v);
+	self->GetBuffer()->SetEmitterRadius((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_velocity(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyObjectFrom(mt::vec3(self->m_buffer->GetVelocityBase()));
+	return PyObjectFrom(mt::vec3(self->GetBuffer()->GetVelocityBase()));
 }
 
 int KX_ParticleSystem::pyattr_set_velocity(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -419,14 +443,14 @@ int KX_ParticleSystem::pyattr_set_velocity(EXP_PyObjectPlus *self_v, const EXP_P
 	if (!PyVecTo(value, vec)) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetVelocityBase(vec.Data());
+	self->GetBuffer()->SetVelocityBase(vec.Data());
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_velocity_randomness(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetVelocityRandomness());
+	return PyFloat_FromDouble(self->GetBuffer()->GetVelocityRandomness());
 }
 
 int KX_ParticleSystem::pyattr_set_velocity_randomness(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -436,14 +460,14 @@ int KX_ParticleSystem::pyattr_set_velocity_randomness(EXP_PyObjectPlus *self_v, 
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetVelocityRandomness((float)v);
+	self->GetBuffer()->SetVelocityRandomness((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_size(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetBillboardSize());
+	return PyFloat_FromDouble(self->GetBuffer()->GetBillboardSize());
 }
 
 int KX_ParticleSystem::pyattr_set_size(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -453,14 +477,14 @@ int KX_ParticleSystem::pyattr_set_size(EXP_PyObjectPlus *self_v, const EXP_PYATT
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetBillboardSize((float)v);
+	self->GetBuffer()->SetBillboardSize((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_color(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyObjectFrom(mt::vec4(self->m_buffer->GetColor()));
+	return PyObjectFrom(mt::vec4(self->GetBuffer()->GetColor()));
 }
 
 int KX_ParticleSystem::pyattr_set_color(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -470,14 +494,14 @@ int KX_ParticleSystem::pyattr_set_color(EXP_PyObjectPlus *self_v, const EXP_PYAT
 	if (!PyVecTo(value, vec)) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetColor(vec.Data());
+	self->GetBuffer()->SetColor(vec.Data());
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_particle_count(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyLong_FromUnsignedLong(self->m_buffer->GetParticleCount());
+	return PyLong_FromUnsignedLong(self->GetBuffer()->GetParticleCount());
 }
 
 int KX_ParticleSystem::pyattr_set_particle_count(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -491,7 +515,7 @@ int KX_ParticleSystem::pyattr_set_particle_count(EXP_PyObjectPlus *self_v, const
 		PyErr_SetString(PyExc_ValueError, "particleCount must be a positive integer");
 		return PY_SET_ATTR_FAIL;
 	}
-	if (!self->m_buffer->Resize((unsigned int)v)) {
+	if (!self->GetBuffer()->Resize((unsigned int)v)) {
 		PyErr_SetString(PyExc_RuntimeError, "failed to resize particle pool");
 		return PY_SET_ATTR_FAIL;
 	}
@@ -501,7 +525,7 @@ int KX_ParticleSystem::pyattr_set_particle_count(EXP_PyObjectPlus *self_v, const
 PyObject *KX_ParticleSystem::pyattr_get_texture(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyUnicode_FromString(self->m_buffer->GetTexturePath().c_str());
+	return PyUnicode_FromString(self->GetBuffer()->GetTexturePath().c_str());
 }
 
 int KX_ParticleSystem::pyattr_set_texture(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -514,7 +538,7 @@ int KX_ParticleSystem::pyattr_set_texture(EXP_PyObjectPlus *self_v, const EXP_PY
 	}
 	const char *filepath = _PyUnicode_AsString(value);
 
-	if (!self->m_buffer->LoadTextureFromPath(filepath)) {
+	if (!self->GetBuffer()->LoadTextureFromPath(filepath)) {
 		PyErr_Format(PyExc_ValueError, "could not load texture '%s'", filepath);
 		return PY_SET_ATTR_FAIL;
 	}
@@ -524,7 +548,7 @@ int KX_ParticleSystem::pyattr_set_texture(EXP_PyObjectPlus *self_v, const EXP_PY
 PyObject *KX_ParticleSystem::pyattr_get_fragment_shader(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyUnicode_FromString(self->m_buffer->GetFragShaderPath().c_str());
+	return PyUnicode_FromString(self->GetBuffer()->GetFragShaderPath().c_str());
 }
 
 int KX_ParticleSystem::pyattr_set_fragment_shader(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -537,7 +561,7 @@ int KX_ParticleSystem::pyattr_set_fragment_shader(EXP_PyObjectPlus *self_v, cons
 	}
 	const char *filepath = _PyUnicode_AsString(value);
 
-	if (!self->m_buffer->LoadFragShaderFromPath(filepath)) {
+	if (!self->GetBuffer()->LoadFragShaderFromPath(filepath)) {
 		PyErr_Format(PyExc_ValueError, "could not load/compile fragment shader '%s', see console for details", filepath);
 		return PY_SET_ATTR_FAIL;
 	}
@@ -547,7 +571,7 @@ int KX_ParticleSystem::pyattr_set_fragment_shader(EXP_PyObjectPlus *self_v, cons
 PyObject *KX_ParticleSystem::pyattr_get_end_color(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyObjectFrom(mt::vec4(self->m_buffer->GetEndColor()));
+	return PyObjectFrom(mt::vec4(self->GetBuffer()->GetEndColor()));
 }
 
 int KX_ParticleSystem::pyattr_set_end_color(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -557,14 +581,14 @@ int KX_ParticleSystem::pyattr_set_end_color(EXP_PyObjectPlus *self_v, const EXP_
 	if (!PyVecTo(value, vec)) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetEndColor(vec.Data());
+	self->GetBuffer()->SetEndColor(vec.Data());
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_end_size(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetEndSize());
+	return PyFloat_FromDouble(self->GetBuffer()->GetEndSize());
 }
 
 int KX_ParticleSystem::pyattr_set_end_size(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -574,14 +598,14 @@ int KX_ParticleSystem::pyattr_set_end_size(EXP_PyObjectPlus *self_v, const EXP_P
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetEndSize((float)v);
+	self->GetBuffer()->SetEndSize((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_emission_direction(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyObjectFrom(mt::vec3(self->m_buffer->GetEmissionDirection()));
+	return PyObjectFrom(mt::vec3(self->GetBuffer()->GetEmissionDirection()));
 }
 
 int KX_ParticleSystem::pyattr_set_emission_direction(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -591,14 +615,14 @@ int KX_ParticleSystem::pyattr_set_emission_direction(EXP_PyObjectPlus *self_v, c
 	if (!PyVecTo(value, vec)) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetEmissionDirection(vec.Data());
+	self->GetBuffer()->SetEmissionDirection(vec.Data());
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_emission_angle(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetEmissionAngle());
+	return PyFloat_FromDouble(self->GetBuffer()->GetEmissionAngle());
 }
 
 int KX_ParticleSystem::pyattr_set_emission_angle(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -608,14 +632,14 @@ int KX_ParticleSystem::pyattr_set_emission_angle(EXP_PyObjectPlus *self_v, const
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetEmissionAngle((float)v);
+	self->GetBuffer()->SetEmissionAngle((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_collision_mode(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyLong_FromLong(self->m_buffer->GetCollisionMode());
+	return PyLong_FromLong(self->GetBuffer()->GetCollisionMode());
 }
 
 int KX_ParticleSystem::pyattr_set_collision_mode(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -629,14 +653,14 @@ int KX_ParticleSystem::pyattr_set_collision_mode(EXP_PyObjectPlus *self_v, const
 		PyErr_SetString(PyExc_ValueError, "collisionMode must be 0 (None), 1 (Ground Plane) or 2 (Screen-Space)");
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetCollisionMode((short)v);
+	self->GetBuffer()->SetCollisionMode((short)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_collision_height(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetCollisionHeight());
+	return PyFloat_FromDouble(self->GetBuffer()->GetCollisionHeight());
 }
 
 int KX_ParticleSystem::pyattr_set_collision_height(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -646,14 +670,14 @@ int KX_ParticleSystem::pyattr_set_collision_height(EXP_PyObjectPlus *self_v, con
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetCollisionHeight((float)v);
+	self->GetBuffer()->SetCollisionHeight((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_collision_bounce(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetCollisionBounce());
+	return PyFloat_FromDouble(self->GetBuffer()->GetCollisionBounce());
 }
 
 int KX_ParticleSystem::pyattr_set_collision_bounce(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -663,14 +687,14 @@ int KX_ParticleSystem::pyattr_set_collision_bounce(EXP_PyObjectPlus *self_v, con
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetCollisionBounce((float)v);
+	self->GetBuffer()->SetCollisionBounce((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
 PyObject *KX_ParticleSystem::pyattr_get_collision_friction(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_ParticleSystem *self = static_cast<KX_ParticleSystem *>(self_v);
-	return PyFloat_FromDouble(self->m_buffer->GetCollisionFriction());
+	return PyFloat_FromDouble(self->GetBuffer()->GetCollisionFriction());
 }
 
 int KX_ParticleSystem::pyattr_set_collision_friction(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
@@ -680,7 +704,7 @@ int KX_ParticleSystem::pyattr_set_collision_friction(EXP_PyObjectPlus *self_v, c
 	if (v == -1.0 && PyErr_Occurred()) {
 		return PY_SET_ATTR_FAIL;
 	}
-	self->m_buffer->SetCollisionFriction((float)v);
+	self->GetBuffer()->SetCollisionFriction((float)v);
 	return PY_SET_ATTR_SUCCESS;
 }
 
