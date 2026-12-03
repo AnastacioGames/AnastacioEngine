@@ -141,9 +141,11 @@ RAS_StorageVao::RAS_StorageVao(const RAS_DisplayArrayLayout &layout, RAS_Display
 			}
 		}
 
-		/* Mesh without the smooth normals (built at runtime): leave the attribute off, the shader
-		 * falls back to the vertex normal. */
-		if (type == RAS_AttributeArray::RAS_ATTRIB_TESS_DIR && offset < 0) {
+		/* Data the mesh does not have: leave the attribute off. Without smooth normals the shader falls
+		 * back to the vertex normal; without bones (GPU Skinning material on a mesh with no armature)
+		 * it reads the default (0, 0, 0, 1), full weight on an identity bone. */
+		if ((type == RAS_AttributeArray::RAS_ATTRIB_TESS_DIR || type == RAS_AttributeArray::RAS_ATTRIB_BONE_INDEX ||
+		     type == RAS_AttributeArray::RAS_ATTRIB_BONE_WEIGHT) && offset < 0) {
 			continue;
 		}
 

@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: material GPU Skinning em objeto sem armature volta a aparecer
+
+- A malha sem dados de osso ligava os atributos num deslocamento indefinido do buffer e ficava invisível. Agora os
+  atributos ficam desligados e o shader lê o padrão (peso total num osso identidade). Testado no player desktop.
+
 ## 2026-12-03: altura da tessellation segue a escala; reinício restaura o ajuste
 
 - A altura do relevo passa a ser em unidades do objeto: objeto ou instância com escala 0,5 tem metade do relevo

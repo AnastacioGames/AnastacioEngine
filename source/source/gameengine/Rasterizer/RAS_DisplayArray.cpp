@@ -369,6 +369,7 @@ RAS_DisplayArrayLayout RAS_DisplayArray::GetLayout() const
 		offset += sizeof(unsigned int) * size;
 	}
 
+	layout.boneIndices = layout.boneWeights = -1;
 	if (m_format.hasBoneData) {
 		layout.boneIndices = offset;
 		offset += sizeof(mt::vec4_packed) * size;
