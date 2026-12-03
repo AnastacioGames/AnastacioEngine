@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-03 (`HEAD` `dd1eac1a`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-03 (`HEAD` `87503711`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -50,7 +50,7 @@ cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`,
 
 ---
 
-## `Ketsji/KX_PythonInit.cpp` (4.000 linhas)
+## `Ketsji/KX_PythonInit.cpp` (4.002 linhas)
 
 Bootstrap do Python embutido e módulos `Range`/`bge`. O registro dos **tipos** (`KX_GameObject`, `KX_Scene`…)
 não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específico de Web (`__EMSCRIPTEN__`) em 69,
@@ -62,21 +62,21 @@ não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específic
 | Taxas e relógio | tic rate, render rate, animation rate, exit key, max frames, clock/time scale 384–602 |
 | Lista de arquivos e cenas | `.blend`/`.range`/`.rasec` 607–660, `AddScene`/`GetCurrentScene`/`GetSceneList` 671–707 |
 | Informação de sistema | `pyPrintStats` 943, GPU vendor/renderer 722–735, CPU 749–759, `pyPrintExt` 1025 |
-| Bibliotecas externas | `gLibLoad` 1044, `gLibNew` 1272, `gLibFree` 1326, `gLibList` 1342, `gPyNextFrame` 1368 |
+| Bibliotecas externas | `gLibLoad` 1044, `gLibNew` 1274, `gLibFree` 1328, `gLibList` 1344, `gPyNextFrame` 1370 |
 | Tabela `game_methods[]` | 997 |
-| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1508–1702 |
-| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2013, janela/fullscreen 1507–1524 |
+| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1510–1704 |
+| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2015, janela/fullscreen 1507–1524 |
 | Áudio e debug na tela | `MasterVolume` 1585–1597, `ShowFramerate`/`ShowProfile`/`ShowProperties`/`AutoDebugList` 1606–1650, `GetDisplayDimensions` 1660 |
 | Tabela `rasterizer_methods[]` | 1679 |
-| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2382 (~430 linhas, constantes de tipos/estados) |
-| Ambiente `sys` e caminhos | `backupPySysObjects` 2825 … `restorePySysObjects` 2900, `appendPythonPath` 2928, `addImportMain`/`removeImportMain` 2939–2944 |
-| Módulo `Range` e compatibilidade | `addSubModule` 2961, `initRANGE` 2969, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3008, `installLegacyAudFactoryAlias` 3062 (alias `bge`/`aud`) |
-| Init/saída do Python | `initPlayerPython` 3110, `exitPlayerPython` 3150, console 2528–2595, `initGamePython` 3241, `exitGamePython` 3338 |
-| Console e joystick | `createPythonConsole` 3361, `getPythonJoystick` 3373, `updatePythonJoysticks` 3378 |
-| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3419 |
-| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3553 (~190 linhas de constantes) |
-| Módulo `Application` | `initApplicationPythonBinding` 3748 |
-| Config persistente do jogo | `saveGamePythonConfig` 3810, `loadGamePythonConfig` 3889, `pathGamePythonConfig` 3966 (contém código Web/IDBFS) |
+| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2384 (~430 linhas, constantes de tipos/estados) |
+| Ambiente `sys` e caminhos | `backupPySysObjects` 2827 … `restorePySysObjects` 2902, `appendPythonPath` 2930, `addImportMain`/`removeImportMain` 2941–2946 |
+| Módulo `Range` e compatibilidade | `addSubModule` 2963, `initRANGE` 2971, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3010, `installLegacyAudFactoryAlias` 3064 (alias `bge`/`aud`) |
+| Init/saída do Python | `initPlayerPython` 3112, `exitPlayerPython` 3152, console 2528–2595, `initGamePython` 3243, `exitGamePython` 3340 |
+| Console e joystick | `createPythonConsole` 3363, `getPythonJoystick` 3375, `updatePythonJoysticks` 3380 |
+| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3421 |
+| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3555 (~190 linhas de constantes) |
+| Módulo `Application` | `initApplicationPythonBinding` 3750 |
+| Config persistente do jogo | `saveGamePythonConfig` 3812, `loadGamePythonConfig` 3891, `pathGamePythonConfig` 3968 (contém código Web/IDBFS) |
 
 Observação: `initPlayerPython` (editor não usa) é o caminho do standalone; o editor entra por `BPY_python_start`.
 

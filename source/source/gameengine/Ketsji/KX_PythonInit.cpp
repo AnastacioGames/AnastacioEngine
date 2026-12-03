@@ -1048,7 +1048,9 @@ static PyObject *gLibLoad(PyObject *, PyObject *args, PyObject *kwds)
 	char *path;
 	char *group;
 	Py_buffer py_buffer;
+	// "obj" says whether a buffer was taken: an empty one may have no "buf".
 	py_buffer.buf = nullptr;
+	py_buffer.obj = nullptr;
 	char *err_str = nullptr;
 	KX_LibLoadStatus *status = nullptr;
 
@@ -1062,7 +1064,7 @@ static PyObject *gLibLoad(PyObject *, PyObject *args, PyObject *kwds)
 	}
 
 	if (!ConvertPythonToScene(pyscene, &kx_scene, true, "invalid scene")) {
-		if (py_buffer.buf) {
+		if (py_buffer.obj) {
 			PyBuffer_Release(&py_buffer);
 		}
 		return nullptr;
@@ -1087,7 +1089,7 @@ static PyObject *gLibLoad(PyObject *, PyObject *args, PyObject *kwds)
 
 	BL_Converter *converter = KX_GetActiveEngine()->GetConverter();
 
-	if (!py_buffer.buf) {
+	if (!py_buffer.obj) {
 		char abs_path[FILE_MAX];
 		// Make the path absolute
 		BLI_strncpy(abs_path, path, sizeof(abs_path));

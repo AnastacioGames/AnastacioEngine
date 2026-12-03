@@ -3,7 +3,7 @@
 AnastacioEngine.exe -b --factory-startup --python este_script -- <pasta>
 AnastacioRuntime.exe --server <pasta>/merge_main.range
 Resultado em <pasta>/result_merge.json: com o merge certo, "far" e "control" (ja na cena principal) param
-de contar e "near" continua.
+de contar e "near" continua; o campo "passed" traz o veredito.
 """
 import os
 import sys
@@ -83,6 +83,11 @@ def tick(cont):
     if FRAME in (30, 90):
         RESULTS[str(FRAME)] = {n: scene.objects[n]['ticks'] for n in ('near', 'far', 'control')}
     if FRAME == 90:
+        first, last = RESULTS['30'], RESULTS['90']
+        # Culled objects stay stopped; the near one keeps counting.
+        RESULTS['passed'] = (last['near'] > first['near'] > 0 and
+                             last['far'] == first['far'] and last['control'] == first['control'] and
+                             last['far'] < first['near'] and last['control'] < first['near'])
         with open(Range.logic.expandPath('//result_merge.json'), 'w') as output:
             json.dump(RESULTS, output)
         Range.logic.endGame()
