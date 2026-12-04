@@ -32,7 +32,7 @@ bpy.ops.logic.python_component_register(component_name=name + '.AnastacioVehicle
 comp = chassis.game.components[0]
 for key, value in values.items():
     comp.properties[key].value = value
-assert len(editor.meta_of(comp)) == 43
+assert len(editor.meta_of(comp)) == 62
 assert comp.properties['Engine Force'].value == values['Engine Force']
 
 probe = bpy.data.texts['anastacio_vehicle_probe.py']
@@ -98,6 +98,6 @@ assert (out / 'scripts/anastacio_vehicle_arcade.py').read_text(encoding='utf-8')
 assert bpy.ops.object.vehicle_add_player_component() == {'CANCELLED'}
 assert len(chassis.game.components) == 1
 with open(str(out / 'editor-result.json'), 'w') as handle:
-    json.dump({'ok': True, 'fields': 43, 'saved_and_reopened': True}, handle)
+    json.dump({'ok': True, 'fields': 62, 'saved_and_reopened': True}, handle)
 print('VEHICLE_ARCADE_EDITOR_PASS')
 

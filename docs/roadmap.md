@@ -418,12 +418,13 @@ V3 presets/documentação; V4 adaptador e validação no jogo real. As antigas f
 A/B/C já estão no código e saem do inventário de recursos ausentes; validações
 específicas de dirigibilidade continuam necessárias. Primeiro lote V1: campos
 tipados, diagnóstico e gizmos no básico; demo/template alinhados, 25 checagens
-de editor e smoke no player (força legada e torque/câmbio) PASS. V0 ganhou
+de editor e smoke no player (força legada e torque/câmbio) PASS. V2: assists arcade (drift, boost, estabilização)
+testados em cena controlada em 2026-12-04; faltam ajuste e dirigibilidade pelo usuário, comparação no jogo real e
+custo por componente. V0 ganhou
 inventário dos cinco veículos salvos do RolimaRacer, sem alterar o jogo. Pendentes
 na V1: preparação com Undo/Redo e avaliação com janela; V0–V4 não estão fechadas.
 Início V2: controlador arcade com LUT de direção do RolimaRacer, comandos externos
-e botão próprio; editor e player força/torque PASS. Drift, boost, roll e
-estabilização ainda pendentes; jogo original preservado.
+e botão próprio; editor e player força/torque PASS; jogo original preservado.
 
 ### Destruição e explosões
 

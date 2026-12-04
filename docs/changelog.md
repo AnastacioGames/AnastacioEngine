@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04: controlador arcade de veículos ganha drift, boost e estabilização
+
+- `AnastacioVehicleArcade`: roll influence por velocidade, drift com mini-turbo, boost, downforce, estabilização no ar,
+  correção de deslize e assistência de giro. Tudo desligado por padrão.
+- API nova: `set_boost()`, `set_commands(..., boost=)`, `reset_assists()`; propriedades `arcade_drifting` e `arcade_boost`.
+- Testado no editor em background e no player `--server` (força e torque). Sem avaliação de dirigibilidade.
+
+## 2026-12-04: imgui.ini só ao lado do executável
+
+- O jogo deixava um segundo `imgui.ini` na pasta de trabalho. Testado no player Windows.
+
 ## 2026-12-04: sombra Variance acompanha a tessellation na 3D View
 
 - Substitui o limite anotado em 2026-12-03 (sombra Variance lisa na viewport).
