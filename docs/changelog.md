@@ -13,6 +13,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - O painel lista cada opção diferente (ex.: Backface Culling), quais materiais têm cada valor e botões para igualar.
 - Testado em segundo plano; visual ainda não conferido.
 
+## 2026-12-03: tessellation em face Flat não mostra mais as facetas na luz
+
+- A iluminação usa a normal suave em cada canto que fica a menos de ~37° da face; quinas duras (cubo) continuam.
+- Vale também para arestas marcadas como duras ou normais personalizadas abaixo desse ângulo: com tessellation elas
+  podem ficar suavizadas. Perto do limite, duas faces vizinhas podem mostrar uma emenda de luz.
+- Testado no player desktop (RX 6800M): só a esfera Flat mudou; cubo Flat e malhas Smooth, 0 pixels de diferença.
+  Conferido na 3D View (Material e Textured); o player Web compila (não executado no navegador).
+
 ## 2026-12-03: tessellation de material na 3D View
 
 - Modos Material e Textured mostram o relevo e a sombra comum acompanha. Edit Mode fica liso.

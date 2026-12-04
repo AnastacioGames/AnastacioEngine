@@ -3905,7 +3905,15 @@ static void code_generate_tessellation(ListBase *nodes, const GeomVarying *list,
 	        "\t\tvec3 b1 = cross(e2, facenor) / area;\n"
 	        "\t\tvec3 b2 = cross(facenor, e1) / area;\n"
 	        "\t\tvec3 grad = ((b1 * duv1.x + b2 * duv2.x) * dhdu + (b1 * duv1.y + b2 * duv2.y) * dhdv) * %f * hscale;\n"
-	        "\t\tvec3 nor = normalize(varnormal);\n"
+	        /* Flat faces: light with the smooth normal of each corner, so the facets do not show over the
+	         * relief. Corners more than ~37 degrees away from their face keep it (hard edges, cubes). */
+	        "\t\tvec3 base = vec3(0.0);\n"
+	        "\t\tfor (int i = 0; i < 3; i++) {\n"
+	        "\t\t\tvec3 fn = normalize(tc_varnormal[i]);\n"
+	        "\t\t\tvec3 sn = normalize(tc_tessdir[i]);\n"
+	        "\t\t\tbase += w[i] * ((dot(fn, sn) > 0.8) ? sn : fn);\n"
+	        "\t\t}\n"
+	        "\t\tvec3 nor = normalize(base);\n"
 	        "\t\tgrad -= nor * dot(grad, nor);\n"
 	        "\t\tvarnormal = normalize(nor - grad * max(dot(dir, nor), 0.0));\n",
 	        stages->tess_size[0], stages->tess_size[1], uv_attrib, uv_attrib, uv_attrib, uv_attrib,
