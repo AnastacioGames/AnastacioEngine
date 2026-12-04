@@ -26,6 +26,7 @@ from bpy.props import BoolProperty, IntProperty, StringProperty, EnumProperty, F
 from mathutils import Vector
 from bpy.app.translations import pgettext_iface as iface_
 from range_web import platform_limits
+from bl_operators import anastacio_impostor_pbr
 
 # Game: Components, Properties and Object tab (LOD, network, culling, animation events).
 # Split out of properties_game.py, which still registers every class in order.
@@ -760,6 +761,12 @@ class OBJECT_OT_bake_lod_impostor(Operator):
         prev_res_pct = scene.render.resolution_percentage
         prev_alpha_mode = scene.render.alpha_mode
         prev_filepath = scene.render.filepath
+        prev_format = (scene.render.image_settings.file_format, scene.render.image_settings.color_mode)
+        view = scene.view_settings
+        prev_view = (view.view_transform, view.look, view.exposure, view.gamma, view.use_curve_mapping)
+
+        # Blender Internal renders nothing for PBR nodes: bake those through classic stand-ins.
+        pbr_material = anastacio_impostor_pbr.pbr_source(scene, source)
 
         blend_dir = os.path.dirname(bpy.data.filepath) if bpy.data.filepath else bpy.app.tempdir
         out_path = os.path.join(blend_dir, "{}_impostor.png".format(source.name))
@@ -775,32 +782,42 @@ class OBJECT_OT_bake_lod_impostor(Operator):
             scene.render.resolution_y = cell_resolution
             scene.render.resolution_percentage = 100
             scene.render.alpha_mode = 'TRANSPARENT'
+            scene.render.image_settings.file_format = 'PNG'
+            scene.render.image_settings.color_mode = 'RGBA'
+            if pbr_material:
+                # Plain albedo: the quad is lit by the scene in the game.
+                view.view_transform = 'Default'
+                view.look = 'None'
+                view.exposure = 0.0
+                view.gamma = 1.0
+                view.use_curve_mapping = False
 
-            for i in range(angle_count):
-                # Cell 0 matches the single-angle frontal shot (camera on the
-                # +Y side, see KX_GameObject::UpdateLod's heading convention:
-                # heading = atan2(-toCam.x, toCam.y), which is 0 for a camera
-                # offset of (0, +d, 0) from the object). Rotating the offset
-                # counter-clockwise by `angle` keeps heading(angle) == angle,
-                # so runtime cell selection can map heading directly to index.
-                if multi_angle:
-                    angle = (2.0 * math.pi * i) / angle_count
-                else:
-                    # A single shot is shown from every side, so take it from the
-                    # object's own front (Blender's Front view: local -Y, looking +Y).
-                    front = source.matrix_world.to_3x3() * Vector((0.0, -1.0, 0.0))
-                    angle = math.atan2(-front.x, front.y) if front.xy.length > 1e-6 else math.pi
-                offset = Vector((-camera_distance * math.sin(angle), camera_distance * math.cos(angle), 0.0))
-                cam_obj.location = center + offset
-                cam_obj.location.z = center.z
-                direction = center - cam_obj.location
-                cam_obj.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
+            with anastacio_impostor_pbr.bake_materials(scene, source):
+                for i in range(angle_count):
+                    # Cell 0 matches the single-angle frontal shot (camera on the
+                    # +Y side, see KX_GameObject::UpdateLod's heading convention:
+                    # heading = atan2(-toCam.x, toCam.y), which is 0 for a camera
+                    # offset of (0, +d, 0) from the object). Rotating the offset
+                    # counter-clockwise by `angle` keeps heading(angle) == angle,
+                    # so runtime cell selection can map heading directly to index.
+                    if multi_angle:
+                        angle = (2.0 * math.pi * i) / angle_count
+                    else:
+                        # A single shot is shown from every side, so take it from the
+                        # object's own front (Blender's Front view: local -Y, looking +Y).
+                        front = source.matrix_world.to_3x3() * Vector((0.0, -1.0, 0.0))
+                        angle = math.atan2(-front.x, front.y) if front.xy.length > 1e-6 else math.pi
+                    offset = Vector((-camera_distance * math.sin(angle), camera_distance * math.cos(angle), 0.0))
+                    cam_obj.location = center + offset
+                    cam_obj.location.z = center.z
+                    direction = center - cam_obj.location
+                    cam_obj.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
 
-                cell_path = out_path if not multi_angle else os.path.join(
-                    blend_dir, "{}_impostor_cell{}.png".format(source.name, i))
-                scene.render.filepath = cell_path
-                bpy.ops.render.render(write_still=True)
-                cell_paths.append(cell_path)
+                    cell_path = out_path if not multi_angle else os.path.join(
+                        blend_dir, "{}_impostor_cell{}.png".format(source.name, i))
+                    scene.render.filepath = cell_path
+                    bpy.ops.render.render(write_still=True)
+                    cell_paths.append(cell_path)
         finally:
             for o, hide in prev_hidden:
                 o.hide_render = hide
@@ -811,6 +828,8 @@ class OBJECT_OT_bake_lod_impostor(Operator):
             scene.render.resolution_percentage = prev_res_pct
             scene.render.alpha_mode = prev_alpha_mode
             scene.render.filepath = prev_filepath
+            scene.render.image_settings.file_format, scene.render.image_settings.color_mode = prev_format
+            (view.view_transform, view.look, view.exposure, view.gamma, view.use_curve_mapping) = prev_view
             scene.objects.unlink(cam_obj)
             bpy.data.objects.remove(cam_obj)
             bpy.data.cameras.remove(cam_data)
@@ -827,7 +846,7 @@ class OBJECT_OT_bake_lod_impostor(Operator):
         # material don't match the baked shot. Point the level at a generated quad instead.
         target = self._build_impostor_quad(scene, source, level.object, center, half_extent)
         level.object = target
-        self._apply_impostor_texture(target, out_path)
+        self._apply_impostor_texture(target, out_path, pbr_material)
 
         self.report({'INFO'}, "Impostor baked to {}".format(out_path))
         return {'FINISHED'}
@@ -893,6 +912,9 @@ class OBJECT_OT_bake_lod_impostor(Operator):
         quad = bpy.data.objects.get(name)
         if quad is not None and quad.type == 'MESH':
             old_mesh = quad.data
+            # Keep the material, or every re-bake would leave one more behind.
+            for material in old_mesh.materials:
+                mesh.materials.append(material)
             quad.data = mesh
             if old_mesh.users == 0:
                 bpy.data.meshes.remove(old_mesh)
@@ -906,7 +928,7 @@ class OBJECT_OT_bake_lod_impostor(Operator):
         return quad
 
     @staticmethod
-    def _apply_impostor_texture(target, image_path):
+    def _apply_impostor_texture(target, image_path, pbr_material=None):
         # Reuse an existing image datablock pointing at this bake instead of
         # piling up duplicates each time the button is pressed.
         image_name = os.path.basename(image_path)
@@ -924,6 +946,12 @@ class OBJECT_OT_bake_lod_impostor(Operator):
         if material is None:
             material = bpy.data.materials.new(name="{}_impostor".format(target.name))
             target.data.materials.append(material)
+
+        if pbr_material:
+            anastacio_impostor_pbr.build_quad_material(material, image, pbr_material)
+            return
+        if anastacio_impostor_pbr.is_pbr_material(material):
+            material.use_nodes = False  # a previous PBR bake: back to the classic material
 
         # Named per-target so multiple billboard trees don't clobber each other's texture.
         tex_name = "{}_impostor".format(target.name)

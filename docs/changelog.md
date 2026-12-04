@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04: impostores (Flat e Box) com material PBR
+
+- O bake saía vazio com material PBR (o Blender Internal não desenha esses nós). `anastacio_impostor_pbr.py`
+  troca o material por um clássico sem luz só durante o bake (cor base, textura, recorte por alpha).
+- Com PBR Shading Nodes ligado e origem PBR, o quad já nasce com material PBR (metallic, roughness e specular
+  da origem). O re-bake reaproveita o material em vez de criar outro.
+- Box Impostor em cena PBR: o card saía branco; agora nasce com Principled (cor e normal do atlas).
+- Testado no jogo: cubo (Flat e Box) e Suzanne no modo Volume com sol, iguais ao objeto real.
+- Limite: no Box Impostor, normal map feito só por nós PBR ainda não é assado.
+
 ## 2026-12-04: controlador arcade de veículos ganha drift, boost e estabilização
 
 - `AnastacioVehicleArcade`: roll influence por velocidade, drift com mini-turbo, boost, downforce, estabilização no ar,

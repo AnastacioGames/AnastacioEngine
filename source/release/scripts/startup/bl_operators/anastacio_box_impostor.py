@@ -21,6 +21,8 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from bpy.types import Operator
 from mathutils import Matrix, Vector
 
+from . import anastacio_impostor_pbr
+
 VIEWS = (
     # face normal,  U axis,       V axis
     ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
@@ -575,8 +577,7 @@ def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, 
     tree = mat.node_tree
     for node in list(tree.nodes):
         tree.nodes.remove(node)
-    out = tree.nodes.new("ShaderNodeOutput")
-    out.location = (300, 0)
+    pbr = anastacio_impostor_pbr.pbr_source(bpy.context.scene, ob)
     script = tree.nodes.new("ShaderNodeGLSLScript")
     script.location = (0, 100)
     script.script = text
@@ -604,22 +605,29 @@ def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, 
     # Lit by the scene: baked albedo + baked normal into a Material node. White diffuse (the albedo comes
     # from the atlas); the shading settings (metallic, roughness, specular, emit...) copied from the
     # object's first material, so the card reacts to light like the original.
-    mat.diffuse_color = (1.0, 1.0, 1.0)
-    src = next((s.material for s in ob.material_slots if s.material), None)
-    # No material on the object: the defaults of a new one (a re-bake must not keep the last values).
-    tmp = None if src is not None and src != mat else bpy.data.materials.new("_box_impostor_defaults")
-    for prop in _SHADING_PROPS:
-        if hasattr(mat, prop):
-            setattr(mat, prop, getattr(tmp or src, prop))
-    if tmp is not None:
-        bpy.data.materials.remove(tmp)
-    shade = tree.nodes.new("ShaderNodeMaterial")
-    shade.location = (150, 100)
-    shade.material = mat
-    tree.links.new(script.outputs["Color"], shade.inputs["Color"])
-    if "Normal" in script.outputs:
-        tree.links.new(script.outputs["Normal"], shade.inputs["Normal"])
-    tree.links.new(shade.outputs["Color"], out.inputs["Color"])
+    if pbr:
+        # PBR scene: the same albedo and normal into a Principled shader lit like the source.
+        normal = script.outputs["Normal"] if "Normal" in script.outputs else None
+        out = anastacio_impostor_pbr.build_card_surface(
+            anastacio_impostor_pbr.NodeAdder(tree), pbr, script.outputs["Color"], normal)
+    else:
+        mat.diffuse_color = (1.0, 1.0, 1.0)
+        src = next((s.material for s in ob.material_slots if s.material), None)
+        # No material on the object: the defaults of a new one (a re-bake must not keep the last values).
+        tmp = None if src is not None and src != mat else bpy.data.materials.new("_box_impostor_defaults")
+        for prop in _SHADING_PROPS:
+            if hasattr(mat, prop):
+                setattr(mat, prop, getattr(tmp or src, prop))
+        if tmp is not None:
+            bpy.data.materials.remove(tmp)
+        out = tree.nodes.new("ShaderNodeOutput")
+        shade = tree.nodes.new("ShaderNodeMaterial")
+        shade.location = (150, 100)
+        shade.material = mat
+        tree.links.new(script.outputs["Color"], shade.inputs["Color"])
+        if "Normal" in script.outputs:
+            tree.links.new(script.outputs["Normal"], shade.inputs["Normal"])
+        tree.links.new(shade.outputs["Color"], out.inputs["Color"])
     out.location = (450, 0)
     # Pivot on the cube center instead of the object origin: offset + center (object space).
     sca = card.matrix_world.to_scale()
@@ -721,7 +729,8 @@ class OBJECT_OT_bake_box_impostor(Operator):
         workdir = bpy.app.tempdir or os.path.dirname(bpy.data.filepath) or "."
         t0 = time.time()
         data, center, half = bake_data(ob, res)
-        color = bake_color(ob, res, center, half, workdir)
+        with anastacio_impostor_pbr.bake_materials(context.scene, ob):
+            color = bake_color(ob, res, center, half, workdir)
         hb = _box_halves(ob)
         fill = _box_fill(data, res, half, hb)
         box_mode = fill >= 0.95 if self.mode == 'AUTO' else self.mode == 'BOX'
