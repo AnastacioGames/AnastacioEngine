@@ -86,6 +86,8 @@ void KX_Imgui::Init(DEV_InputDevice *inputDevice)
 	// Load imgui.ini file. The program dir already ends with the separator: an extra "\\"
 	// made Linux write a file literally named "\imgui.ini".
 	imguiConfigPath = std::string(BKE_appdir_program_dir()) + "imgui.ini";
+	/* Without this ImGui also autosaves an "imgui.ini" in the working directory. */
+	io.IniFilename = imguiConfigPath.c_str();
 	std::ifstream ini_file(imguiConfigPath.c_str());
 
 	if (ini_file.is_open()) {
