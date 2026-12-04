@@ -872,6 +872,7 @@ typedef struct {
 	DMVertexAttribs attribs;
 	int numdata;
 	bool barycentric; /* Wireframe node: triangle corner per loop (attbary) */
+	bool tessdir;    /* tessellated material: smooth normal per loop (atttessdir) */
 
 	GPUAttrib datatypes[GPU_MAX_ATTRIB]; /* TODO, messing up when switching materials many times - [#21056]*/
 } GPUMaterialConv;
@@ -998,7 +999,7 @@ static void cdDM_drawMappedFacesGLSL(
 					DM_draw_attrib_vertex_uniforms(&attribs);
 				}
 
-				glBegin(GL_TRIANGLES);
+				glBegin(GPU_tessellation_patches_bound() ? GL_PATCHES : GL_TRIANGLES);
 			}
 
 			if (!do_draw) {
@@ -1119,6 +1120,14 @@ static void cdDM_drawMappedFacesGLSL(
 					need_corners = true;
 					numdata++;
 				}
+				if (gattribs.tessdir) {
+					matconv[a].datatypes[numdata].index = gattribs.tessdir - 1;
+					matconv[a].datatypes[numdata].info_index = -1;
+					matconv[a].datatypes[numdata].size = 3;
+					matconv[a].datatypes[numdata].type = GL_FLOAT;
+					matconv[a].tessdir = true;
+					numdata++;
+				}
 				if (numdata != 0) {
 					matconv[a].numdata = numdata;
 					max_element_size = max_ii(GPU_attrib_element_size(matconv[a].datatypes, numdata), max_element_size);
@@ -1194,6 +1203,14 @@ static void cdDM_drawMappedFacesGLSL(
 							float *bary = (float *)&varray[offset + j * max_element_size];
 							zero_v3(bary);
 							bary[loop_corner[mpoly->loopstart + j]] = 1.0f;
+						}
+						offset += sizeof(float) * 3;
+					}
+					if (matconv[i].tessdir) {
+						/* Smooth vertex normals, so hard edges do not open when displaced. */
+						for (j = 0; j < mpoly->totloop; j++) {
+							float *dir = (float *)&varray[offset + j * max_element_size];
+							normal_short_to_float_v3(dir, mvert[mloop[mpoly->loopstart + j].v].no);
 						}
 						offset += sizeof(float) * 3;
 					}

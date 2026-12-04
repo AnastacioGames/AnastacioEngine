@@ -115,6 +115,7 @@
 
 #include "GPU_buffers.h"
 #include "GPU_draw.h"
+#include "GPU_shader.h"
 #include "GPU_init_exit.h"
 
 #include "BKE_depsgraph.h"
@@ -213,6 +214,8 @@ void WM_init(bContext *C, int argc, const char **argv)
 #endif
 
 		GPU_init();
+		/* Material tessellation in the 3D View. */
+		GPU_tessellation_set_materials(true);
 		/* Viewport material binaries from the previous sessions (the game player doesn't pass here). */
 		GPU_shader_editor_cache_init();
 

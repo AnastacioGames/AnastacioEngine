@@ -1358,6 +1358,8 @@ GPUMatType GPU_Material_get_type(GPUMaterial *material)
 void GPU_material_vertex_attributes(GPUMaterial *material, GPUVertexAttribs *attribs)
 {
 	*attribs = material->attribs;
+	/* Location + 1 of the smooth normal of tessellated materials, 0 when absent. */
+	attribs->tessdir = max_ii(material->tessdirloc + 1, 0);
 }
 
 void GPU_material_output_link(GPUMaterial *material, GPUNodeLink *link, unsigned short index)

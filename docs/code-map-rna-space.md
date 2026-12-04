@@ -3,7 +3,7 @@
 Índice de `rna_space.c`: propriedades Python e UI dos editores (`bpy.types.Space*`), incluindo o que é da engine
 (opções e HUDs da 3D View, Asset Browser, Logic Bricks, Mind Map). Não descreve arquitetura.
 
-**Linhas conferidas em 2026-12-03 (`HEAD` `bbededb3`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-03 (`HEAD` `f8927ed6`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 O arquivo tem duas metades: callbacks `rna_*` (get, set, update, itemf) dentro de `#ifdef RNA_RUNTIME` e, depois,
@@ -25,7 +25,7 @@ enums e definições `rna_def_*` que declaram as propriedades.
 **Editor novo.** `rna_enum_space_type_items` (topo), `case` em `rna_Space_refine`, `rna_def_space_<editor>` e
 chamada em `RNA_def_space`.
 
-## `source/source/blender/makesrna/intern/rna_space.c` (5.298 linhas)
+## `source/source/blender/makesrna/intern/rna_space.c` (5.304 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -43,11 +43,11 @@ chamada em `RNA_def_space`.
 | **Mind Map (engine)**: filtro de textos `.mm` | `rna_SpaceMindMap_text_poll` 2055 |
 | Definições: base, UV, Outliner | `rna_def_space` 2104, `rna_def_space_mask_info` 2128, `rna_def_space_image_uv` 2169, `rna_def_space_outliner` 2292 |
 | Definições: 3D View | `rna_def_background_image` 2357, `rna_def_backgroundImages` 2517, **`rna_def_space_view3d`** 2545 (≈700 linhas, inclui `RegionView3D`) |
-| Definições: Properties, Image, Sequencer, Text | `rna_def_space_buttons` 3244, `rna_def_space_image` 3307, `rna_def_space_sequencer` 3457, `rna_def_space_text` 3635 |
-| Definições: animação e console | `rna_def_space_dopesheet` 3787, `rna_def_space_graph` 3884, `rna_def_space_nla` 4032, `rna_def_space_time` 4085, `rna_def_console_line` 4143, `rna_def_space_console` 4177 |
-| Definições: arquivos, Info, Preferences | `rna_def_fileselect_params` 4219, `rna_def_filemenu_entry` 4448, `rna_def_space_filebrowser` 4484, `rna_def_space_info` 4609, `rna_def_space_userpref` 4655 |
-| Definições: nodes, Mind Map, Logic, Clip | `rna_def_node_tree_path` 4682, `rna_def_space_node_path_api` 4697, `rna_def_space_node` 4736, `rna_def_space_mindmap` 4902, `rna_def_space_logic` 4924, `rna_def_space_clip` 5008 |
-| Registro | `RNA_def_space` 5270 |
+| Definições: Properties, Image, Sequencer, Text | `rna_def_space_buttons` 3250, `rna_def_space_image` 3313, `rna_def_space_sequencer` 3463, `rna_def_space_text` 3641 |
+| Definições: animação e console | `rna_def_space_dopesheet` 3793, `rna_def_space_graph` 3890, `rna_def_space_nla` 4038, `rna_def_space_time` 4091, `rna_def_console_line` 4149, `rna_def_space_console` 4183 |
+| Definições: arquivos, Info, Preferences | `rna_def_fileselect_params` 4225, `rna_def_filemenu_entry` 4454, `rna_def_space_filebrowser` 4490, `rna_def_space_info` 4615, `rna_def_space_userpref` 4661 |
+| Definições: nodes, Mind Map, Logic, Clip | `rna_def_node_tree_path` 4688, `rna_def_space_node_path_api` 4703, `rna_def_space_node` 4742, `rna_def_space_mindmap` 4908, `rna_def_space_logic` 4930, `rna_def_space_clip` 5014 |
+| Registro | `RNA_def_space` 5276 |
 
 ## Dentro das definições: o que é da engine
 

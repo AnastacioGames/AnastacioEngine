@@ -906,9 +906,18 @@ void GPU_buffer_unbind(GPUBuffer *UNUSED(buffer), GPUBindingType binding)
 	glBindBuffer(bindtypegl, 0);
 }
 
+/* A tessellated material is bound (3D View): its stages take patches. */
+static unsigned int gpu_triangle_mode(void)
+{
+	return GPU_tessellation_patches_bound() ? GL_PATCHES : GL_TRIANGLES;
+}
+
 /* used for drawing edges */
 void GPU_buffer_draw_elements(GPUBuffer *UNUSED(elements), unsigned int mode, int start, int count)
 {
+	if (mode == GL_TRIANGLES) {
+		mode = gpu_triangle_mode();
+	}
 	glDrawElements(mode, count, GL_UNSIGNED_INT, BUFFER_OFFSET(start * sizeof(unsigned int)));
 }
 
@@ -1913,9 +1922,9 @@ void GPU_pbvh_buffers_draw(
 					}
 
 					if (do_fast)
-						glDrawElements(GL_TRIANGLES, buffers->totgrid * 6, buffers->index_type, index_base);
+						glDrawElements(gpu_triangle_mode(), buffers->totgrid * 6, buffers->index_type, index_base);
 					else
-						glDrawElements(GL_TRIANGLES, buffers->tot_quad * 6, buffers->index_type, index_base);
+						glDrawElements(gpu_triangle_mode(), buffers->tot_quad * 6, buffers->index_type, index_base);
 
 					offset += buffers->gridkey.grid_area * sizeof(VertexBufferFormat);
 				}
@@ -1935,9 +1944,9 @@ void GPU_pbvh_buffers_draw(
 			}
 
 			if (buffers->index_buf)
-				glDrawElements(GL_TRIANGLES, totelem, buffers->index_type, index_base);
+				glDrawElements(gpu_triangle_mode(), totelem, buffers->index_type, index_base);
 			else
-				glDrawArrays(GL_TRIANGLES, 0, totelem);
+				glDrawArrays(gpu_triangle_mode(), 0, totelem);
 		}
 
 		if (wireframe)

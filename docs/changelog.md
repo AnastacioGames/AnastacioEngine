@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: tessellation de material na 3D View
+
+- Modos Material e Textured mostram o relevo e a sombra comum acompanha. Edit Mode fica liso.
+- Novo ajuste `SpaceView3D.show_tessellation` (painel Shading, ligado por padrão).
+- cdDM e Subsurf alimentam `atttessdir`; draws trocam triângulos por patches. O editor passa a compilar sempre
+  os estágios de tessellation.
+- A viewport informa a própria câmera para o nível por distância (antes ficava na origem e, depois do `P`, na câmera
+  do jogo). Testado: depois de dois `P` a imagem volta idêntica.
+- Limites: sombra Variance fica lisa na viewport; curvas/texto/metaball/superfícies com material tessellado ficam sem
+  relevo e, no editor, com iluminação simples; render OpenGL offscreen não atualiza a câmera; Subsurf em Edit Mode
+  "on cage" com material tessellado mostra faces ocultas.
+
 ## 2026-12-03: material GPU Skinning em objeto sem armature volta a aparecer
 
 - A malha sem dados de osso ligava os atributos num deslocamento indefinido do buffer e ficava invisível. Agora os

@@ -322,6 +322,7 @@ typedef struct View3D {
 #define V3D_GAME_CONTROLS_IN_HEADER	(1 << 27) /* grupo do jogo (Cook/Play/Standalone...) no cabeçalho */
 #define V3D_TOOL_CONTROLS_IN_HEADER	(1 << 28) /* resto da barra flutuante (modo, pivô, gizmo, shading) no cabeçalho */
 #define V3D_HIDE_CAMERA_HUD			(1 << 29) /* esconde a barra de ajustes da câmera na vista de câmera (padrão: visível) */
+#define V3D_HIDE_TESSELLATION		(1u << 31) /* material tessellation flat in this view (default: shown) */
 
 /* View3D->camera_hud_hide */
 #define V3D_CAMERA_HUD_HIDE_LENS		(1 << 0)

@@ -131,8 +131,8 @@ extern "C" void StartKetsjiShell(struct bContext *C, struct ARegion *ar, rcti *c
 		aasamplesBackup.emplace_back(sce, sce->gm.aasamples);
 	}
 
-	/* Tessellated materials only exist while the game runs: the viewport draws plain triangles.
-	 * Free the viewport shaders so the game compiles them again with the tessellation stages. */
+	/* The 3D View already compiles tessellated materials; free them anyway so the game builds its own. */
+	const bool tessellationBackup = GPU_tessellation_materials();
 	GPU_tessellation_set_materials(true);
 	for (Material *ma = (Material *)maggie1->mat.first; ma; ma = (Material *)ma->id.next) {
 		if (ma->game.tessellation_level > 0) {
@@ -267,7 +267,7 @@ extern "C" void StartKetsjiShell(struct bContext *C, struct ARegion *ar, rcti *c
 	for (const std::pair<Scene *, short>& backup : aasamplesBackup) {
 		backup.first->gm.aasamples = backup.second;
 	}
-	GPU_tessellation_set_materials(false);
+	GPU_tessellation_set_materials(tessellationBackup);
 	GPU_tessellation_set_runtime(true);
 	GPU_materials_free(G.main);
 

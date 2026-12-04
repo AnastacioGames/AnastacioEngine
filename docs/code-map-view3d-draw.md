@@ -3,12 +3,12 @@
 Índice de `view3d_draw.c` e dos arquivos separados dele (`view3d_draw_shadows.c`, `view3d_draw_warmup.c`): grade, cursor, bordas de câmera, profundidade e seleção, sombras na viewport,
 offscreen, overlays e o aquecimento de shaders. Não descreve arquitetura.
 
-**Linhas conferidas em 2026-11-29 (`HEAD` `cdfd479e`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-03 (`HEAD` `f8927ed6`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Regra da casa: não mudar o shading dos meshes na viewport; ajustes visuais vão nos overlays.
 
-## `source/source/blender/editors/space_view3d/view3d_draw.c` (5.852 linhas)
+## `source/source/blender/editors/space_view3d/view3d_draw.c` (5.856 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -25,8 +25,8 @@ Regra da casa: não mudar o shading dos meshes na viewport; ajustes visuais vão
 | Offscreen (render OpenGL, thumbnails) | `ED_view3d_draw_offscreen` 4246, `ED_view3d_draw_offscreen_imbuf` 4400 |
 | FPS e engine de render | `ED_scene_draw_fps` 4643, `view3d_main_region_draw_engine` 4745 |
 | Estéreo e LOD | `view3d_stereo3d_setup` 4882, `update_lods` 4950 |
-| Região principal | `view3d_main_region_draw_objects` 4976, `draw_paint_hints` 5243 (dicas de pintura), `view3d_main_region_draw_info` 5310, `view3d_draw_floating_controls` 5401, **`view3d_main_region_draw`** 5707 (entrada) |
-| Debug draw | `bl_debug_draw_quad_add` 5775, `bl_debug_draw` 5803 |
+| Região principal | `view3d_main_region_draw_objects` 4976, `draw_paint_hints` 5247 (dicas de pintura), `view3d_main_region_draw_info` 5314, `view3d_draw_floating_controls` 5405, **`view3d_main_region_draw`** 5711 (entrada) |
+| Debug draw | `bl_debug_draw_quad_add` 5779, `bl_debug_draw` 5807 |
 
 ## `source/source/blender/editors/space_view3d/view3d_draw_shadows.c` (588 linhas)
 

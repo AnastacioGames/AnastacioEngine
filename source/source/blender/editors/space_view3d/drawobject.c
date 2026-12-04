@@ -4210,6 +4210,16 @@ static DMDrawOption draw_em_fancy__setGLSLFaceOpts(void *userData, int index)
 	}
 }
 
+static bool object_has_tessellation(Object *ob)
+{
+	for (int a = 1; a <= ob->totcol; a++) {
+		if (GPU_material_wants_tessellation(give_current_material(ob, a))) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void draw_em_fancy(Scene *scene, ARegion *ar, View3D *v3d,
                           Object *ob, BMEditMesh *em, DerivedMesh *cageDM, DerivedMesh *finalDM, const char dt)
 
@@ -4251,8 +4261,11 @@ static void draw_em_fancy(Scene *scene, ARegion *ar, View3D *v3d,
 			if (draw_glsl_material(scene, ob, v3d, dt)) {
 				glFrontFace((ob->transflag & OB_NEG_SCALE) ? GL_CW : GL_CCW);
 
+				/* Subsurf draws a face filter in immediate mode with quads, which tessellated shaders
+				 * reject: draw all faces from the buffers instead. */
 				finalDM->drawMappedFacesGLSL(finalDM, GPU_object_material_bind, false,
-				                             draw_em_fancy__setGLSLFaceOpts, em);
+				                             (finalDM->type == DM_TYPE_CCGDM && object_has_tessellation(ob)) ?
+				                             NULL : draw_em_fancy__setGLSLFaceOpts, em);
 				GPU_object_material_unbind();
 
 				glFrontFace(GL_CCW);
@@ -9953,6 +9966,8 @@ static void impostor_preview_end(Object *ob, const float obmat_backup[4][4])
 
 void draw_object(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, Base *base, const short dflag)
 {
+	/* Tessellated materials stay flat in Edit Mode, so the vertices are where they are picked. */
+	GPU_tessellation_set_runtime(!(v3d->flag2 & V3D_HIDE_TESSELLATION) && base->object != scene->obedit);
 #ifdef WITH_GAMEENGINE
 	float impostor_obmat[4][4];
 	const bool impostor = impostor_preview_begin(scene, ar->regiondata, base->object, impostor_obmat);

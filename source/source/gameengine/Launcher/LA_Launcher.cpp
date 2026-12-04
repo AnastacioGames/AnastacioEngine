@@ -86,8 +86,6 @@ extern "C" {
 #  include "GPU_glew.h"
 #  include "GPU_extensions.h"
 #  include "GPU_material.h"
-/* Windows.h defines "interface", a parameter name in GPU_shader.h. */
-#  undef interface
 #  include "GPU_shader.h"
 
 #  include "BKE_idprop.h"

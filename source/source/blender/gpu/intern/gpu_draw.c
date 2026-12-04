@@ -2152,6 +2152,11 @@ static void gpu_begin_object_materials_impl(
 
 			/* create glsl material if requested */
 			gpumat = glsl ? GPU_material_from_blender(GMS.gscene, ma, GMS.is_opensubdiv, false, false) : NULL;
+			/* Curves, surfaces, text and metaballs draw quads and triangles that tessellated shaders reject:
+			 * keep the plain material for them (the Game tessellates meshes only). */
+			if (ob->type != OB_MESH && GPU_material_wants_tessellation(ma)) {
+				gpumat = NULL;
+			}
 
 			if (gpumat) {
 				/* do glsl only if creating it succeed, else fallback */

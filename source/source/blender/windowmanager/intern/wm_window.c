@@ -70,6 +70,7 @@
 #include "PIL_time.h"
 
 #include "GPU_draw.h"
+#include "GPU_shader.h"
 #include "GPU_extensions.h"
 #include "GPU_init_exit.h"
 #include "GPU_glew.h"
@@ -602,6 +603,8 @@ static void wm_window_ghostwindow_add(wmWindowManager *wm, const char *title, wm
 
 		/* needed so we can detect the graphics card below */
 		GPU_init();
+		/* Material tessellation in the 3D View. */
+		GPU_tessellation_set_materials(true);
 
 		win->ghostwin = ghostwin;
 		GHOST_SetWindowUserData(ghostwin, win); /* pointer back */

@@ -2733,6 +2733,7 @@ static void ccgDM_drawFacesSolid(DerivedMesh *dm, float (*partial_redraw_planes)
 typedef struct {
 	DMVertexAttribs attribs;
 	int numdata;
+	bool tessdir;
 
 	GPUAttrib datatypes[GPU_MAX_ATTRIB]; /* TODO, messing up when switching materials many times - [#21056]*/
 } GPUMaterialConv;
@@ -3050,6 +3051,14 @@ static void ccgDM_drawMappedFacesGLSL(DerivedMesh *dm,
 						numdata++;
 					}
 				}
+				if (gattribs.tessdir) {
+					matconv[a].datatypes[numdata].index = gattribs.tessdir - 1;
+					matconv[a].datatypes[numdata].info_index = -1;
+					matconv[a].datatypes[numdata].size = 3;
+					matconv[a].datatypes[numdata].type = GL_FLOAT;
+					matconv[a].tessdir = true;
+					numdata++;
+				}
 				if (numdata != 0) {
 					matconv[a].numdata = numdata;
 					max_element_size = max_ii(GPU_attrib_element_size(matconv[a].datatypes, numdata), max_element_size);
@@ -3144,6 +3153,16 @@ static void ccgDM_drawMappedFacesGLSL(DerivedMesh *dm,
 
 										offset += sizeof(float) * 4;
 									}
+								}
+								if (matconv[i].tessdir) {
+									/* Smooth grid normals, also on flat shaded surfaces: no gaps when displaced. */
+									CCGElem *grid = ccgSubSurf_getFaceGridDataArray(ss, f, S);
+									const int corner[4][2] = {{x, y}, {x + 1, y}, {x + 1, y + 1}, {x, y + 1}};
+									for (int k = 0; k < 4; k++) {
+										copy_v3_v3((float *)&varray[offset + k * max_element_size],
+										           CCG_grid_elem_no(&key, grid, corner[k][0], corner[k][1]));
+									}
+									offset += sizeof(float) * 3;
 								}
 
 								tot_loops += 4;

@@ -4985,6 +4985,10 @@ static void view3d_main_region_draw_objects(const bContext *C, Scene *scene, Vie
 	bool do_compositing = false;
 	const bool paint_stroke = view3d_paint_stroke_active(scene);
 
+	/* The tessellation level follows this view's camera, in the shadow maps too. */
+	ED_view3d_update_viewmat(scene, v3d, ar, NULL, NULL, NULL);
+	GPU_material_set_tessellation_camera(rv3d->viewinv[3]);
+
 	/* shadow buffers, before we setup matrices */
 	if (draw_glsl_material(scene, NULL, v3d, v3d->drawtype) && !paint_stroke)
 		gpu_update_lamps_shadows_world(bmain, scene, v3d, rv3d);

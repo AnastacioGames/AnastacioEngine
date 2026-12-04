@@ -153,7 +153,7 @@ typedef struct GPUUniformInfo
 int GPU_shader_get_uniform_infos(GPUShader *shader, GPUUniformInfo **infos);
 
 void *GPU_shader_get_interface(GPUShader *shader);
-void GPU_shader_set_interface(GPUShader *shader, void *interface);
+void GPU_shader_set_interface(GPUShader *shader, void *data);  /* "interface" is a macro in Windows.h */
 int GPU_shader_get_uniform(GPUShader *shader, const char *name);
 void GPU_shader_uniform_vector(GPUShader *shader, int location, int length,
 	int arraysize, const float *value);
@@ -233,6 +233,7 @@ typedef struct GPUVertexAttribs {
 	/* Wireframe node in the viewport: GL location + 1 of the per-loop triangle corner attribute
 	 * (attbary), 0 when unused. The Game unshares vertices and uses gl_VertexID instead. */
 	int barycentric;
+	int tessdir;  /* attribute location + 1 of atttessdir */
 } GPUVertexAttribs;
 
 /* Per-frame counters read and cleared by the game engine profiler (KX_EngineProfiler). */

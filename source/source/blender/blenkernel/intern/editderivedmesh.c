@@ -1539,7 +1539,7 @@ static void emDM_drawMappedFacesGLSL(
 				}
 			}
 
-			glBegin(GL_TRIANGLES);
+			glBegin(GPU_tessellation_patches_bound() ? GL_PATCHES : GL_TRIANGLES);
 		}
 
 		if (do_draw) {
