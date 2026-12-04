@@ -144,6 +144,9 @@ protected:
 	 */
 	std::vector<mt::vec3, mt::simd_allocator<mt::vec3> > m_polygonCenters;
 
+	/// Positions were edited and tessDirs not yet recomputed.
+	bool m_tessDirsDirty = false;
+
 	/// The OpenGL data storage used for rendering.
 	RAS_DisplayArrayStorage m_storage;
 
@@ -188,6 +191,23 @@ public:
 	{
 		m_vertexData.tessDirs[index] = value;
 	}
+
+	/// Positions edited one by one: the directions are recomputed once, before they are next used.
+	inline void InvalidateTessDirs()
+	{
+		m_tessDirsDirty = m_format.hasTessData;
+	}
+
+	inline void UpdateTessDirs()
+	{
+		if (m_tessDirsDirty) {
+			ComputeTessDirs({this});
+		}
+	}
+
+	/** Smooth normals from the positions, shared by every vertex at the same place (hard edges and the
+	 * borders between the given arrays stay closed). All arrays must have hasTessData. */
+	static void ComputeTessDirs(const std::vector<RAS_DisplayArray *>& arrays);
 
 	inline mt::vec2_packed& GetUv(const unsigned int index, const unsigned short layer)
 	{

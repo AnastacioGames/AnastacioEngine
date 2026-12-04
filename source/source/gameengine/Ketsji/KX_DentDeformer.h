@@ -95,6 +95,17 @@ private:
 	/// Writes rest + offset to every array, rotates the normals, extends the bounding box.
 	void UpdateArrays();
 
+	/// Angle weighted face normals of every material summed per tessellation group.
+	void TessSums(std::vector<mt::vec3>& sums) const;
+
+	/* Tessellated materials only (empty otherwise). The directions are shared by every vertex at the
+	 * same rest position, across materials. */
+	/// Group of each original vertex.
+	std::vector<unsigned int> m_tessGroups;
+	std::vector<mt::vec3> m_tessRestSums;
+	/// Per slot, per display vertex: rest tessellation direction.
+	std::vector<std::vector<mt::vec3> > m_slotRestTessDirs;
+
 	/// Rest position and normal of each original vertex, indexed by RAS_VertexInfo::GetOrigIndex().
 	std::vector<mt::vec3> m_restPositions;
 	std::vector<mt::vec3> m_restNormals;

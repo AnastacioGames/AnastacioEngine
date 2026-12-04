@@ -105,6 +105,7 @@ void KX_SoftBodyDeformer::Apply(RAS_DisplayArray *array)
 	const mt::mat3& rot = m_gameobj->NodeGetWorldOrientation();
 	bool positionsChanged = false;
 	bool normalsChanged = false;
+	const bool tess = array->GetFormat().hasTessData;
 
 	for (unsigned int i = 0, size = array->GetVertexCount(); i < size; ++i) {
 		const RAS_VertexInfo& vinfo = array->GetVertexInfo(i);
@@ -113,15 +114,21 @@ void KX_SoftBodyDeformer::Apply(RAS_DisplayArray *array)
 
 		mt::vec3 pos;
 		mt::vec3 normal;
+		mt::vec3 tessDir = mt::zero3;
 		if (index < numNodes) {
 			pos = ToMt(nodes[index].m_x);
 			normal = ToMt(nodes[index].m_n);
+			// The node normal is smooth and shared between materials.
+			tessDir = normal;
 		}
 		else if (origArray) {
 			/* Vertex without soft body node (material with physics disabled):
 			 * follow the object transform, the vertices are drawn in world space. */
 			pos = trans * mt::vec3(origArray->GetPosition(i));
 			normal = rot * mt::vec3(origArray->GetNormal(i));
+			if (tess) {
+				tessDir = rot * mt::vec3(origArray->GetTessDir(i));
+			}
 		}
 		else {
 			continue;
@@ -136,6 +143,11 @@ void KX_SoftBodyDeformer::Apply(RAS_DisplayArray *array)
 		if (mt::vec3(array->GetNormal(i)) != normal) {
 			array->SetNormal(i, normal);
 			normalsChanged = true;
+		}
+		// Uploaded with the positions.
+		if (tess && mt::vec3(array->GetTessDir(i)) != tessDir) {
+			array->SetTessDir(i, mt::vec3_packed(tessDir));
+			positionsChanged = true;
 		}
 	}
 

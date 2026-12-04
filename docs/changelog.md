@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04: relevo da tessellation acompanha dent, soft body, destruição e edição de vértices
+
+- `dent()`, soft body, decalques/arrasto da destruição e edição de posição por `KX_VertexProxy` passam a atualizar a
+  direção do deslocamento. `setNormal` não muda o relevo: a direção vem da geometria.
+- Testado no player desktop: `resetDent()` volta com 0 pixels de diferença; `KX_MeshBuilder.finish()` sem regressão;
+  plano girado por `setXYZ` com 3 pixels de diferença; soft body conferido só visualmente.
+- Não testado: quinas duras no dent e decalques/arrasto. Na edição por vértice o recálculo é por material e pode abrir
+  fresta na fronteira entre dois materiais.
+- Web: a tessellation não existe no navegador; material tessellado é ignorado sem erro (0 pixels de diferença).
+  Reinício na Web passou no Chrome headless do PC.
+
 ## 2026-12-03: Material Atlas mostra as opções que impedem o Bake
 
 - O painel lista cada opção diferente (ex.: Backface Culling), quais materiais têm cada valor e botões para igualar.

@@ -779,6 +779,9 @@ void KX_DestructionManager::ProjectDecal(KX_GameObject *gameobj, KX_GameObject *
 			array->AddVertex(mt::vec3_packed(invtrans * world), mt::vec3_packed(localNormal),
 			                 mt::vec4_packed(mt::vec4(tangent.x, tangent.y, tangent.z, 1.0f)),
 			                 uvs, colors, index, 0, mt::vec4_packed(mt::zero4), mt::vec4_packed(mt::zero4));
+			if (array->GetFormat().hasTessData) {
+				array->SetTessDir(index, mt::vec3_packed(localNormal));
+			}
 			++index;
 		}
 		for (unsigned int k = 1; k + 1 < polygon.size(); ++k) {
@@ -1019,7 +1022,11 @@ void KX_DestructionManager::FollowDents(KX_GameObject *gameobj)
 			const mt::vec3 faceNormal = mt::cross(b - a, c - a).SafeNormalized(mt::axisZ3);
 			const mt::vec3 world = a * anchor.m_bary[0] + b * anchor.m_bary[1] + c * anchor.m_bary[2] + faceNormal * decal.m_lift;
 			array->SetPosition(i, invtrans * world);
-			array->SetNormal(i, (invtrans * faceNormal - invOrigin).SafeNormalized(mt::axisZ3));
+			const mt::vec3 localNormal = (invtrans * faceNormal - invOrigin).SafeNormalized(mt::axisZ3);
+			array->SetNormal(i, localNormal);
+			if (array->GetFormat().hasTessData) {
+				array->SetTessDir(i, mt::vec3_packed(localNormal));
+			}
 		}
 		array->NotifyUpdate(RAS_DisplayArray::POSITION_MODIFIED | RAS_DisplayArray::NORMAL_MODIFIED);
 	}
@@ -1134,6 +1141,9 @@ void KX_DestructionManager::AddStripSegment(Entry *entry, const mt::vec3& point,
 		for (unsigned int i = 0; i < 2; ++i) {
 			array->SetNormal(i, localNormal);
 			array->SetTangent(i, tangent4);
+			if (array->GetFormat().hasTessData) {
+				array->SetTessDir(i, mt::vec3_packed(localNormal));
+			}
 		}
 	}
 	++strip->m_segments;
@@ -1143,6 +1153,9 @@ void KX_DestructionManager::AddStripSegment(Entry *entry, const mt::vec3& point,
 		array->SetPosition(i, isRight ? right : left);
 		array->SetNormal(i, localNormal);
 		array->SetTangent(i, tangent4);
+		if (array->GetFormat().hasTessData) {
+			array->SetTessDir(i, mt::vec3_packed(localNormal));
+		}
 		for (unsigned short layer = 0; layer < uvSize; ++layer) {
 			array->SetUv(i, layer, mt::vec2(isRight ? 1.0f : 0.0f, v));
 		}

@@ -86,6 +86,7 @@ unsigned int RAS_BatchDisplayArray::Merge(RAS_DisplayArray *array, const mt::mat
 	}
 
 	if (m_format.hasTessData) {
+		array->UpdateTessDirs();
 		m_vertexData.tessDirs.resize(totalVertexCount);
 		for (unsigned int i = 0; i < vertexcount; ++i) {
 			m_vertexData.tessDirs[startvertex + i] = nmat * mt::vec3(array->m_vertexData.tessDirs[i]);

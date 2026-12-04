@@ -19,9 +19,13 @@
 #include "RAS_DisplayArray.h"
 #include "RAS_Mesh.h"
 
+#include "BLI_math_geom.h"
+
 #include <algorithm>
+#include <array>
 #include <cfloat>
 #include <cmath>
+#include <map>
 
 /// Smooth falloff, 1 at the center and 0 at the radius with zero slope on both ends.
 static float falloff(float distance, float radius)
@@ -119,6 +123,62 @@ KX_DentDeformer::KX_DentDeformer(RAS_Mesh *mesh, RAS_BoundingBoxManager *boundin
 
 	for (mt::vec3& normal : m_restNormals) {
 		normal = normal.SafeNormalized(mt::axisZ3);
+	}
+
+	bool tess = false;
+	for (const DisplayArraySlot& slot : m_slots) {
+		tess |= slot.m_displayArray->GetFormat().hasTessData;
+	}
+	if (!tess) {
+		return;
+	}
+
+	std::map<std::array<float, 3>, unsigned int> groups;
+	m_tessGroups.resize(numVertices);
+	for (unsigned int v = 0; v < numVertices; ++v) {
+		const mt::vec3& co = m_restPositions[v];
+		m_tessGroups[v] = groups.emplace(std::array<float, 3>{{co.x, co.y, co.z}}, groups.size()).first->second;
+	}
+	TessSums(m_tessRestSums);
+
+	m_slotRestTessDirs.resize(m_slots.size());
+	for (unsigned int s = 0; s < m_slots.size(); ++s) {
+		RAS_DisplayArray *array = m_slots[s].m_displayArray;
+		if (!array->GetFormat().hasTessData) {
+			continue;
+		}
+		for (unsigned int i = 0, size = array->GetVertexCount(); i < size; ++i) {
+			m_slotRestTessDirs[s].push_back(mt::vec3(array->GetTessDir(i)));
+		}
+	}
+}
+
+void KX_DentDeformer::TessSums(std::vector<mt::vec3>& sums) const
+{
+	// There are never more groups than original vertices.
+	std::vector<mt::vec3_packed> dirs(m_tessGroups.size(), mt::vec3_packed(mt::zero3));
+	for (const DisplayArraySlot& slot : m_slots) {
+		RAS_DisplayArray *array = slot.m_displayArray;
+		if (array->GetPrimitiveType() != RAS_DisplayArray::TRIANGLES) {
+			continue;
+		}
+		for (unsigned int i = 0, size = array->GetPrimitiveIndexCount(); i + 2 < size; i += 3) {
+			mt::vec3_packed co[3];
+			float *dir[3];
+			for (unsigned short j = 0; j < 3; ++j) {
+				const unsigned int index = array->GetPrimitiveIndex(i + j);
+				co[j] = array->GetPosition(index);
+				dir[j] = dirs[m_tessGroups[array->GetVertexInfo(index).GetOrigIndex()]].data;
+			}
+			float fno[3];
+			normal_tri_v3(fno, co[0].data, co[1].data, co[2].data);
+			accumulate_vertex_normals_tri_v3(dir[0], dir[1], dir[2], fno, co[0].data, co[1].data, co[2].data);
+		}
+	}
+
+	sums.resize(dirs.size());
+	for (unsigned int i = 0, size = dirs.size(); i < size; ++i) {
+		sums[i] = mt::vec3(dirs[i]);
 	}
 }
 
@@ -442,6 +502,21 @@ void KX_DentDeformer::UpdateArrays()
 
 		array->NotifyUpdate(RAS_DisplayArray::POSITION_MODIFIED | RAS_DisplayArray::NORMAL_MODIFIED |
 		                    RAS_DisplayArray::TANGENT_MODIFIED);
+	}
+
+	// After every array has its positions: faces of all materials count.
+	if (!m_tessGroups.empty()) {
+		std::vector<mt::vec3> sums;
+		TessSums(sums);
+		for (unsigned int s = 0; s < m_slots.size(); ++s) {
+			RAS_DisplayArray *array = m_slots[s].m_displayArray;
+			const std::vector<mt::vec3>& restDirs = m_slotRestTessDirs[s];
+			for (unsigned int i = 0, size = restDirs.size(); i < size; ++i) {
+				const unsigned int group = m_tessGroups[array->GetVertexInfo(i).GetOrigIndex()];
+				// Uploaded with the positions (POSITION_MODIFIED above).
+				array->SetTessDir(i, mt::vec3_packed(rotate_between(restDirs[i], m_tessRestSums[group], sums[group])));
+			}
+		}
 	}
 
 	if (aabbMin.x <= aabbMax.x) {

@@ -30,7 +30,11 @@
 
 #include "GPU_glew.h"
 
+#include "BLI_math_geom.h"
+
 #include <algorithm>
+#include <array>
+#include <map>
 
 struct PolygonSort {
 	/// Distance from polygon center to camera near plane.
@@ -69,7 +73,8 @@ RAS_DisplayArray::RAS_DisplayArray(const RAS_DisplayArray& other)
 	m_primitiveIndices(other.m_primitiveIndices),
 	m_triangleIndices(other.m_triangleIndices),
 	m_maxOrigIndex(other.m_maxOrigIndex),
-	m_polygonCenters(other.m_polygonCenters)
+	m_polygonCenters(other.m_polygonCenters),
+	m_tessDirsDirty(other.m_tessDirsDirty)
 {
 }
 
@@ -304,6 +309,45 @@ int RAS_DisplayArray::GetOpenGLPrimitiveType() const
 	return 0;
 }
 
+/* Built and edited meshes have no original vertex normals, so group by position. */
+void RAS_DisplayArray::ComputeTessDirs(const std::vector<RAS_DisplayArray *>& arrays)
+{
+	std::map<std::array<float, 3>, std::array<float, 3> > dirs;
+	const auto key = [](const mt::vec3_packed& co) {
+		return std::array<float, 3>{{co.data[0], co.data[1], co.data[2]}};
+	};
+
+	for (RAS_DisplayArray *array : arrays) {
+		if (array->GetType() != RAS_DisplayArray::NORMAL) {
+			continue;
+		}
+		for (unsigned int i = 0, size = array->GetPrimitiveIndexCount(); i + 2 < size; i += 3) {
+			mt::vec3_packed co[3];
+			float *dir[3];
+			for (unsigned short j = 0; j < 3; ++j) {
+				co[j] = array->GetPosition(array->GetPrimitiveIndex(i + j));
+				dir[j] = dirs.emplace(key(co[j]), std::array<float, 3>{{0.0f, 0.0f, 0.0f}}).first->second.data();
+			}
+
+			float fno[3];
+			normal_tri_v3(fno, co[0].data, co[1].data, co[2].data);
+			accumulate_vertex_normals_tri_v3(dir[0], dir[1], dir[2], fno, co[0].data, co[1].data, co[2].data);
+		}
+	}
+
+	for (RAS_DisplayArray *array : arrays) {
+		array->m_tessDirsDirty = false;
+		for (unsigned int i = 0, size = array->GetVertexCount(); i < size; ++i) {
+			const auto it = dirs.find(key(array->GetPosition(i)));
+			if (it != dirs.end()) {
+				mt::vec3_packed dir(mt::vec3(it->second[0], it->second[1], it->second[2]));
+				normalize_v3(dir.data);
+				array->SetTessDir(i, dir);
+			}
+		}
+	}
+}
+
 void RAS_DisplayArray::UpdateFrom(RAS_DisplayArray *other, int flag)
 {
 	BLI_assert(m_format == other->GetFormat());
@@ -332,6 +376,7 @@ void RAS_DisplayArray::UpdateFrom(RAS_DisplayArray *other, int flag)
 		m_vertexData.boneWeights = other->m_vertexData.boneWeights;
 	}
 	if ((flag & POSITION_MODIFIED) && m_format.hasTessData && other->m_format.hasTessData) {
+		other->UpdateTessDirs();
 		m_vertexData.tessDirs = other->m_vertexData.tessDirs;
 	}
 

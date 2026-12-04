@@ -274,6 +274,7 @@ int KX_VertexProxy::pyattr_set_x(EXP_PyObjectPlus *self_v, const struct EXP_PYAT
 	if (PyFloat_Check(value)) {
 		float val = PyFloat_AsDouble(value);
 		self->m_array->GetPosition(self->m_vertexIndex).x = val;
+		self->m_array->InvalidateTessDirs();
 		self->m_array->NotifyUpdate(RAS_DisplayArray::POSITION_MODIFIED);
 		return PY_SET_ATTR_SUCCESS;
 	}
@@ -286,6 +287,7 @@ int KX_VertexProxy::pyattr_set_y(EXP_PyObjectPlus *self_v, const struct EXP_PYAT
 	if (PyFloat_Check(value)) {
 		float val = PyFloat_AsDouble(value);
 		self->m_array->GetPosition(self->m_vertexIndex).y = val;
+		self->m_array->InvalidateTessDirs();
 		self->m_array->NotifyUpdate(RAS_DisplayArray::POSITION_MODIFIED);
 		return PY_SET_ATTR_SUCCESS;
 	}
@@ -298,6 +300,7 @@ int KX_VertexProxy::pyattr_set_z(EXP_PyObjectPlus *self_v, const struct EXP_PYAT
 	if (PyFloat_Check(value)) {
 		float val = PyFloat_AsDouble(value);
 		self->m_array->GetPosition(self->m_vertexIndex).z = val;
+		self->m_array->InvalidateTessDirs();
 		self->m_array->NotifyUpdate(RAS_DisplayArray::POSITION_MODIFIED);
 		return PY_SET_ATTR_SUCCESS;
 	}
@@ -410,6 +413,7 @@ int KX_VertexProxy::pyattr_set_XYZ(EXP_PyObjectPlus *self_v, const struct EXP_PY
 	mt::vec3_packed vec;
 	if (PyVecTo(value, vec)) {
 		self->m_array->SetPosition(self->m_vertexIndex, vec);
+		self->m_array->InvalidateTessDirs();
 		self->m_array->NotifyUpdate(RAS_DisplayArray::POSITION_MODIFIED);
 		return PY_SET_ATTR_SUCCESS;
 	}
@@ -534,6 +538,7 @@ PyObject *KX_VertexProxy::PySetXYZ(PyObject *value)
 	}
 
 	m_array->SetPosition(m_vertexIndex, vec);
+	m_array->InvalidateTessDirs();
 	m_array->NotifyUpdate(RAS_DisplayArray::POSITION_MODIFIED);
 	Py_RETURN_NONE;
 }

@@ -145,6 +145,9 @@ void RAS_DisplayArrayBucket::UpdateActiveMeshSlots(RAS_Rasterizer::DrawType draw
 	if (m_displayArray) {
 		const unsigned int modifiedFlag = m_arrayUpdateClient.GetInvalidAndClear();
 		if (modifiedFlag != RAS_DisplayArray::NONE_MODIFIED) {
+			// Before any upload of the vertex data.
+			m_displayArray->UpdateTessDirs();
+
 			if (modifiedFlag & RAS_DisplayArray::STORAGE_INVALID) {
 				m_displayArray->ConstructStorage();
 			}
