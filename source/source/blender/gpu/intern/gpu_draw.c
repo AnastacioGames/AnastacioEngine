@@ -2309,6 +2309,17 @@ static int gpu_object_material_bind_impl(int nr, void *attribs)
 		GMS.lastretval = 0;
 	}
 
+	/* Variance shadow of a tessellated object (3D View): only its opaque tessellated materials write
+	 * the moments themselves, the other slots keep the plain VSM store shader. */
+	if (GMS.lastretval && GPU_tessellation_variance_pass() &&
+	    !(gattribs && GMS.gmatbuf[nr] && GMS.alphablend[nr] == GPU_BLEND_SOLID &&
+	      GPU_material_has_tessellation(
+	              GPU_material_from_blender(GMS.gscene, GMS.gmatbuf[nr], GMS.is_opensubdiv, false, false))))
+	{
+		GPU_shader_bind(GPU_shader_get_builtin_shader(GPU_SHADER_VSM_STORE));
+		return GMS.lastretval;
+	}
+
 	if (GMS.lastretval) {
 		/* for alpha pass, use alpha blend */
 		GPUBlendMode alphablend = GMS.alphablend[nr];

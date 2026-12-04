@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04: sombra Variance acompanha a tessellation na 3D View
+
+- Substitui o limite anotado em 2026-12-03 (sombra Variance lisa na viewport).
+- Testado na 3D View (Material e Textured, lâmpada Sun, RX 6800M), inclusive slot misto e Edit Mode (liso); cubo sem
+  tessellation com 0 pixels de diferença. Não testado: Spot, CSM, material transparente e modificadores.
+- Seguem sem relevo: curvas, texto, metaball e superfícies.
+
 ## 2026-12-04: relevo da tessellation acompanha dent, soft body, destruição e edição de vértices
 
 - `dent()`, soft body, decalques/arrasto da destruição e edição de posição por `KX_VertexProxy` passam a atualizar a

@@ -189,6 +189,7 @@ bool GPU_tessellation_materials(void) { return g_tess_materials && GPU_tessellat
 void GPU_tessellation_set_runtime(bool enable) { g_tess_runtime = enable; }
 bool GPU_tessellation_patches_bound(void) { return g_tess_bound; }
 void GPU_tessellation_set_variance_pass(bool enable) { g_tess_variance = enable; }
+bool GPU_tessellation_variance_pass(void) { return g_tess_variance; }
 bool GPU_shader_has_tessellation(const GPUShader *shader) { return shader && shader->tessellation; }
 
 void GPU_tessellation_set_next(const char *tesc, const char *tese)

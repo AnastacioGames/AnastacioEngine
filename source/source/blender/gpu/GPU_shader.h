@@ -104,6 +104,7 @@ bool GPU_tessellation_patches_bound(void);
 void GPU_tessellation_set_runtime(bool enable);
 /* Tessellated material shaders bound while true write variance shadow moments. */
 void GPU_tessellation_set_variance_pass(bool enable);
+bool GPU_tessellation_variance_pass(void);
 bool GPU_shader_has_tessellation(const GPUShader *shader);
 
 /* Tessellation prototype (NULL if !GPU_tessellation_supported(), always NULL on Web). */

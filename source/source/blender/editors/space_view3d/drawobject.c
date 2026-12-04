@@ -4879,7 +4879,22 @@ static bool draw_mesh_object(Scene *scene, ARegion *ar, View3D *v3d, RegionView3
 			shadow_glsl = ma && GPU_material_moves_vertices(ma);
 		}
 	}
-	if (shadow_glsl) {
+	/* Variance maps: the same for tessellated materials, whose shader then writes the moments
+	 * (RAS_MaterialBucket::BindNode). Edit Mode stays flat. */
+	const bool shadow_tess_vsm = (v3d->flag2 & V3D_RENDER_SHADOW) && !GPU_shadow_depth_pass_get() &&
+	                             !(v3d->flag2 & V3D_HIDE_TESSELLATION) && ob != scene->obedit &&
+	                             object_has_tessellation(ob);
+	if (shadow_tess_vsm) {
+		const char drawtype = v3d->drawtype;
+		v3d->drawtype = OB_MATERIAL;
+		GPU_tessellation_set_variance_pass(true);
+		retval = draw_mesh_object_body(scene, ar, v3d, rv3d, base, OB_MATERIAL, ob_wire_col, dflag);
+		GPU_tessellation_set_variance_pass(false);
+		v3d->drawtype = drawtype;
+		/* the next objects of this lamp expect it bound (gpu_update_lamps_shadows_world) */
+		GPU_shader_bind(GPU_shader_get_builtin_shader(GPU_SHADER_VSM_STORE));
+	}
+	else if (shadow_glsl) {
 		const char drawtype = v3d->drawtype;
 		v3d->drawtype = OB_MATERIAL;
 		retval = draw_mesh_object_body(scene, ar, v3d, rv3d, base, OB_MATERIAL, ob_wire_col, dflag);
