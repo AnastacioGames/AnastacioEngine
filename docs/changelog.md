@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-03: Material Atlas mostra as opções que impedem o Bake
+
+- O painel lista cada opção diferente (ex.: Backface Culling), quais materiais têm cada valor e botões para igualar.
+- Testado em segundo plano; visual ainda não conferido.
+
 ## 2026-12-03: tessellation de material na 3D View
 
 - Modos Material e Textured mostram o relevo e a sombra comum acompanha. Edit Mode fica liso.

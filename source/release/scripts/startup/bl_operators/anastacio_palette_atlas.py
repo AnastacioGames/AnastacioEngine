@@ -563,6 +563,106 @@ class MATERIAL_OT_anastacio_atlas_auto(Operator):
         return bpy.ops.material.anastacio_atlas_bake(skip_slots=skips)
 
 
+# Opções que o bake exige iguais em todos os materiais: (dono, propriedade, rótulo).
+_BAKE_FLAGS = (
+    ("game", "use_backface_culling", "Backface Culling"),
+    ("game", "invisible", "Invisible"),
+    ("game", "physics", "Physics"),
+    ("game", "face_orientation", "Face Orientation"),
+    ("mat", "use_shadeless", "Shadeless"),
+    ("mat", "use_shadows", "Receive Shadows"),
+    ("mat", "use_cast_shadows", "Cast Shadows"),
+    ("mat", "use_cast_shadows_only", "Cast Only"),
+    ("mat", "use_only_shadow", "Shadows Only"),
+    ("mat", "use_transparency", "Transparency"),
+    ("mat", "transparency_method", "Transparency Method"),
+    ("mat", "use_vertex_color_paint", "Vertex Color Paint"),
+    ("mat", "use_object_color", "Object Color"),
+)
+
+
+def _flag_owner(mat, owner):
+    return mat.game_settings if owner == "game" else mat
+
+
+def _flag_materials(ob):
+    """Materiais que entram no bake; o primeiro é a referência."""
+    mats = []
+    for slot in ob.material_slots:
+        mat = slot.material
+        if mat is None or mat in mats:
+            continue
+        # Slot PBR liso e transparente fica fora do bake (ver transparent_skips).
+        info, _reason = material_info(mat, ob.data)
+        if info is not None and info[2]["kind"] == "pbr" and info[2]["transparent"]:
+            continue
+        mats.append(mat)
+    return mats
+
+
+def flag_differences(ob):
+    """(referência, [(chave, rótulo, [(valor, [materiais])])]) só das opções que
+    diferem; o grupo da referência vem primeiro. Só avisa; quem valida é o bake nativo."""
+    mats = _flag_materials(ob)
+    if not mats:
+        return None, []
+    found = []
+    for owner, prop, label in _BAKE_FLAGS:
+        groups = []
+        for mat in mats:
+            value = getattr(_flag_owner(mat, owner), prop)
+            for group_value, names in groups:
+                if group_value == value:
+                    names.append(mat.name)
+                    break
+            else:
+                groups.append((value, [mat.name]))
+        if len(groups) > 1:
+            found.append(("%s.%s" % (owner, prop), label, groups))
+    return mats[0].name, found
+
+
+class MATERIAL_OT_anastacio_atlas_match(Operator):
+    """Give every material of this object the same value (affects all objects that share them)"""
+    bl_idname = "material.anastacio_atlas_match"
+    bl_label = "Match Material Options"
+    bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
+
+    source = bpy.props.StringProperty(name="Copy From")
+    key = bpy.props.StringProperty(name="Option", description="Empty copies every option")
+
+    @classmethod
+    def poll(cls, context):
+        ob = context.object
+        return ob is not None and ob.type == 'MESH' and ob.mode == 'OBJECT'
+
+    def execute(self, context):
+        mats = _flag_materials(context.object)
+        source = next((m for m in mats if m.name == self.source), None)
+        if source is None:
+            self.report({'ERROR'}, "Material not found: %s" % self.source)
+            return {'CANCELLED'}
+        changed = set()
+        locked = set()
+        for owner, prop, _label in _BAKE_FLAGS:
+            if self.key and self.key != "%s.%s" % (owner, prop):
+                continue
+            value = getattr(_flag_owner(source, owner), prop)
+            for mat in mats:
+                target = _flag_owner(mat, owner)
+                if getattr(target, prop) == value:
+                    continue
+                if mat.library:
+                    locked.add(mat.name)
+                    continue
+                setattr(target, prop, value)
+                changed.add(mat.name)
+        if locked:
+            self.report({'WARNING'}, "Linked from another file, not changed: %s" % ", ".join(sorted(locked)))
+        self.report({'INFO'}, "Changed: %s" % (", ".join(sorted(changed)) or "nothing"))
+        return {'FINISHED'}
+
+
 def transparent_skips(context, ob):
     """Bake de objeto misturado: slots PBR lisos e transparentes ficam fora do bake.
     Reserva as cores na paleta da cena, cria o material _Alpha e devolve as linhas
@@ -587,5 +687,6 @@ def transparent_skips(context, ob):
 
 classes = (
     MATERIAL_OT_anastacio_palette_atlas,
+    MATERIAL_OT_anastacio_atlas_match,
     MATERIAL_OT_anastacio_atlas_auto,
 )

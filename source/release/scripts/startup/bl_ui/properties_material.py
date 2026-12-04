@@ -1546,6 +1546,35 @@ class MATERIAL_PT_anastacio_atlas(MaterialButtonsPanel, Panel):
                 context.material and context.scene.render.engine in cls.COMPAT_ENGINES and
                 material_category_visible(context, 'SETUP'))
 
+    @staticmethod
+    def draw_differences(layout, ob):
+        from bl_operators.anastacio_palette_atlas import flag_differences
+        ref, differences = flag_differences(ob)
+        if ref is None:
+            return
+        if not differences:
+            layout.label("Material options match: ready to bake", icon='FILE_TICK')
+            return
+
+        warn = layout.box()
+        warn.label("Bake blocked: %d option(s) differ" % len(differences), icon='ERROR')
+        for key, label, groups in differences:
+            box = warn.box()
+            box.label(label, icon='MATERIAL')
+            for value, names in groups:
+                text = {True: "ON", False: "OFF"}.get(value) or str(value).replace("_", " ").title()
+                split = box.split(factor=0.7)
+                shown = ", ".join(names[:4]) + (" +%d" % (len(names) - 4) if len(names) > 4 else "")
+                split.label("%s:  %s" % (text, shown))
+                op = split.operator("material.anastacio_atlas_match", text="All %s" % text)
+                op.source = names[0]
+                op.key = key
+        op = warn.operator("material.anastacio_atlas_match",
+                           text="Fix All (copy from '%s')" % ref, icon='FILE_TICK')
+        op.source = ref
+        op.key = ""
+        warn.label("Changes every object that shares these materials", icon='INFO')
+
     def draw(self, context):
         layout = self.layout
         ob = context.object
@@ -1584,6 +1613,9 @@ class MATERIAL_PT_anastacio_atlas(MaterialButtonsPanel, Panel):
             row = layout.row()
             row.label("%d material(s): %d palette, %d bake" % (len(summary), flat, bake),
                       icon='INFO')
+
+        if not use_palette and not has_source:
+            self.draw_differences(layout, ob)
 
         if not show_info:
             return
