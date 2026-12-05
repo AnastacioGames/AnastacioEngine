@@ -5165,6 +5165,7 @@ static void lib_link_object(FileData *fd, Main *main)
 						bSceneActuator *sa = act->data;
 						sa->camera = newlibadr(fd, ob->id.lib, sa->camera);
 						sa->scene = newlibadr(fd, ob->id.lib, sa->scene);
+						sa->transition_text = newlibadr(fd, ob->id.lib, sa->transition_text);
 						break;
 					}
 					case ACT_ACTION:
@@ -10068,6 +10069,7 @@ static void expand_object(FileData *fd, Main *mainvar, Object *ob)
 			bSceneActuator *sa = act->data;
 			expand_doit(fd, mainvar, sa->camera);
 			expand_doit(fd, mainvar, sa->scene);
+			expand_doit(fd, mainvar, sa->transition_text);
 		}
 		else if (act->type == ACT_2DFILTER) {
 			bTwoDFilterActuator *tdfa = act->data;

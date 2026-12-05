@@ -160,7 +160,7 @@ bool KX_SceneActuator::Update()
 			}
 			else {
 				m_KetsjiEngine->TransitionScene(m_scene->GetName(), m_nextSceneName, m_transition,
-				                                m_transitionDuration, m_transitionColor);
+				                                m_transitionDuration, m_transitionColor, m_transitionSource);
 			}
 			break;
 		}

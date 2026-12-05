@@ -660,7 +660,7 @@ public:
 	bool IsReplaceScheduled(const std::string& oldscene) const;
 	/// ReplaceScene() with a screen effect between the two scenes, see KX_SceneTransition.
 	bool TransitionScene(const std::string& oldscene, const std::string& newscene, const std::string& effect,
-	                     float duration, const float color[3]);
+	                     float duration, const float color[3], const std::string& source = "");
 	KX_SceneTransition *GetSceneTransition()
 	{
 		return m_sceneTransition.get();

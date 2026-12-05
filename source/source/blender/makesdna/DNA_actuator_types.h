@@ -99,12 +99,16 @@ typedef struct bEditObjectActuator {
 
 typedef struct bSceneActuator {
 	short type, flag;
-	int transition;	/* Set Scene: 0 = none, else 1 + index of the KX_SceneTransition effect */
+	int transition;	/* Set Scene: 0 = none, 1 + index of the KX_SceneTransition effect, or ACT_SCENE_TRANSITION_CUSTOM */
 	struct Scene *scene;
 	struct Object *camera;
 	float transition_duration;
 	float transition_color[3];
+	struct Text *transition_text;	/* GLSL of the Custom transition */
+	void *pad;
 } bSceneActuator;
+
+#define ACT_SCENE_TRANSITION_CUSTOM 100
 
 typedef struct bPropertyActuator {
 	int pad, type;

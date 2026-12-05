@@ -41,6 +41,8 @@ class KX_SceneActuator : public SCA_IActuator
 	bool m_keep = false;
 	/** (Set Scene) Transition effect, empty for a plain replacement. */
 	std::string m_transition;
+	/** GLSL of a Custom transition. */
+	std::string m_transitionSource;
 	float m_transitionDuration = 0.0f;
 	float m_transitionColor[3] = {0.0f, 0.0f, 0.0f};
 	Py_Header
@@ -87,9 +89,10 @@ class KX_SceneActuator : public SCA_IActuator
 		m_keep = keep;
 	}
 
-	void SetTransition(const std::string& effect, float duration, const float color[3])
+	void SetTransition(const std::string& effect, float duration, const float color[3], const std::string& source)
 	{
 		m_transition = effect;
+		m_transitionSource = source;
 		m_transitionDuration = duration;
 		for (unsigned short i = 0; i < 3; ++i) {
 			m_transitionColor[i] = color[i];

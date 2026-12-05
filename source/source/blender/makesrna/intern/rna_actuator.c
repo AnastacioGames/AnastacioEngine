@@ -1989,6 +1989,7 @@ static void rna_def_scene_actuator(BlenderRNA *brna)
 		{10, "CLOCK", 0, "Clock", ""},
 		{11, "ZOOM", 0, "Zoom", ""},
 		{12, "GLITCH", 0, "Glitch", ""},
+		{ACT_SCENE_TRANSITION_CUSTOM, "CUSTOM", 0, "Custom", "Effect written in GLSL in a text of this file"},
 		{0, NULL, 0, NULL, NULL}
 	};
 
@@ -2048,6 +2049,13 @@ static void rna_def_scene_actuator(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Transition", "Screen effect between the current scene and the new one");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 
+	prop = RNA_def_property(srna, "transition_text", PROP_POINTER, PROP_NONE);
+	RNA_def_property_pointer_sdna(prop, NULL, "transition_text");
+	RNA_def_property_struct_type(prop, "Text");
+	RNA_def_property_flag(prop, PROP_EDITABLE);
+	RNA_def_property_ui_text(prop, "Shader", "Text with the GLSL function vec4 transition(vec2 uv)");
+	RNA_def_property_update(prop, NC_LOGIC, NULL);
+
 	prop = RNA_def_property(srna, "transition_duration", PROP_FLOAT, PROP_NONE);
 	RNA_def_property_float_sdna(prop, NULL, "transition_duration");
 	RNA_def_property_range(prop, 0.0f, 60.0f);
@@ -2059,7 +2067,7 @@ static void rna_def_scene_actuator(BlenderRNA *brna)
 	RNA_def_property_float_sdna(prop, NULL, "transition_color");
 	RNA_def_property_array(prop, 3);
 	RNA_def_property_range(prop, 0.0f, 1.0f);
-	RNA_def_property_ui_text(prop, "Color", "Color of the Fade transition");
+	RNA_def_property_ui_text(prop, "Color", "Color of the Fade transition, also given to Custom ones");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 }
 

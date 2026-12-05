@@ -42,6 +42,23 @@ void main(void)
 }
 """
 
+_TEMPLATE = """// Custom scene transition: define vec4 transition(vec2 uv), as in gl-transitions.
+// uv goes from 0 to 1, progress from 0 (old scene) to 1 (new scene).
+// Also given: float ratio (width / height), vec3 transition_color,
+// getFromColor(uv) (old scene) and getToColor(uv) (new scene).
+// Write floats with a point (1.0, not 1): the Web version requires it.
+
+vec4 transition(vec2 uv)
+{
+\tfloat distance_to_center = length((uv - 0.5) * vec2(ratio, 1.0));
+\tfloat radius = progress * length(vec2(ratio, 1.0)) * 0.5;
+\tif (distance_to_center < radius) {
+\t\treturn getToColor(uv);
+\t}
+\treturn getFromColor(uv);
+}
+"""
+
 _running = None
 _last = None  # last preview, for the automated test
 
@@ -59,6 +76,14 @@ def effect_source(name):
     return None
 
 
+def _print_log(get_log, name):
+    """Why a shader of the user did not compile or link, in the console."""
+    size = bgl.Buffer(bgl.GL_INT, 1)
+    text = bgl.Buffer(bgl.GL_BYTE, 4096)
+    get_log(name, 4096, size, text)
+    print("Transition shader:\n" + bytes(c & 255 for c in text[:size[0]]).decode("utf-8", "replace"))
+
+
 def _compile(source):
     program = bgl.glCreateProgram()
     status = bgl.Buffer(bgl.GL_INT, 1)
@@ -68,6 +93,7 @@ def _compile(source):
         bgl.glCompileShader(shader)
         bgl.glGetShaderiv(shader, bgl.GL_COMPILE_STATUS, status)
         if status[0] != bgl.GL_TRUE:
+            _print_log(bgl.glGetShaderInfoLog, shader)
             bgl.glDeleteShader(shader)
             bgl.glDeleteProgram(program)
             return 0
@@ -76,6 +102,7 @@ def _compile(source):
     bgl.glLinkProgram(program)
     bgl.glGetProgramiv(program, bgl.GL_LINK_STATUS, status)
     if status[0] != bgl.GL_TRUE:
+        _print_log(bgl.glGetProgramInfoLog, program)
         bgl.glDeleteProgram(program)
         return 0
     return program
@@ -230,7 +257,10 @@ class LOGIC_OT_scene_transition_preview(bpy.types.Operator):
         if not areas:
             self.report({'WARNING'}, "Open a 3D View to see the preview")
             return {'CANCELLED'}
-        body = effect_source(actuator.transition)
+        if actuator.transition == 'CUSTOM':
+            body = actuator.transition_text and actuator.transition_text.as_string() + "\n"
+        else:
+            body = effect_source(actuator.transition)
         if body is None:
             self.report({'WARNING'}, "Transition effect not found")
             return {'CANCELLED'}
@@ -252,7 +282,7 @@ class LOGIC_OT_scene_transition_preview(bpy.types.Operator):
         if stop or (event.type == 'TIMER' and (self.preview.done() or self._area(context) is None)):
             if self.preview.failed:
                 self.report({'WARNING'}, "Preview failed, see the console" if self.preview.error else
-                            "This graphics driver could not compile the transition")
+                            "The transition shader did not compile, see the console")
             self._finish(context)
             return {'FINISHED'}
         if event.type == 'TIMER':
@@ -292,6 +322,25 @@ class LOGIC_OT_scene_transition_preview(bpy.types.Operator):
             area.tag_redraw()
 
 
+class LOGIC_OT_scene_transition_new_text(bpy.types.Operator):
+    """Create a text with an example transition, ready to edit"""
+    bl_idname = "logic.scene_transition_new_text"
+    bl_label = "New Transition Shader"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return getattr(context, "scene_actuator", None) is not None
+
+    def execute(self, context):
+        text = bpy.data.texts.new("transition.glsl")
+        text.write(_TEMPLATE)
+        context.scene_actuator.transition_text = text
+        self.report({'INFO'}, "Edit the text %s in a Text Editor" % text.name)
+        return {'FINISHED'}
+
+
 classes = (
     LOGIC_OT_scene_transition_preview,
+    LOGIC_OT_scene_transition_new_text,
 )

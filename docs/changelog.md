@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: transição Custom
+
+- Item Custom no atuador Scene: o efeito vem de um texto do `.range` com `vec4 transition(vec2 uv)`; botão `+`
+  cria um modelo. Em Python, `logic.transitionScene(cena, effect="nome_do_texto")`.
+- Sem texto ou com erro de compilação a cena troca sem efeito; a prévia imprime o erro no console.
+
 ## 2026-12-04: prévia das transições no editor
 
 - Botão Preview no atuador Scene (`logic.scene_transition_preview`): desenha o efeito sobre a 3D View com duas

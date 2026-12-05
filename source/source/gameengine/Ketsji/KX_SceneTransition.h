@@ -53,9 +53,11 @@ public:
 	/// Name of an effect by position, empty when out of range.
 	static const char *EffectName(int index);
 
-	/// Return false when the effect name is unknown or the new scene doesn't exist.
+	/** effect is a built-in name or the name of a text with the GLSL of a custom one; a non empty source
+	 * is used instead. "CUSTOM" without source replaces at once.
+	 * Return false when the effect is unknown or the new scene doesn't exist. */
 	bool Start(const std::string& oldScene, const std::string& newScene, const std::string& effect,
-	           float duration, const float color[3]);
+	           float duration, const float color[3], const std::string& source);
 	/// Called each engine frame before the scheduled scene changes are processed.
 	void Update();
 	/// Called with the finished frame in the back buffer, before the buffer swap.

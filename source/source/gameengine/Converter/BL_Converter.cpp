@@ -81,6 +81,8 @@
 // This list includes only data type definitions
 #include "DNA_scene_types.h"
 #include "BKE_main.h"
+#include "BKE_text.h"
+#include "DNA_text_types.h"
 
 extern "C" {
 #  include "DNA_mesh_types.h"
@@ -236,6 +238,23 @@ Scene *BL_Converter::GetBlenderSceneForName(const std::string &name)
 	}
 
 	return nullptr;
+}
+
+std::string BL_Converter::GetTextSource(const std::string& name) const
+{
+	std::string source;
+	for (Main *maggie : m_maggies) {
+		Text *text = (Text *)BLI_findstring(&maggie->text, name.c_str(), offsetof(ID, name) + 2);
+		if (text) {
+			char *buf = txt_to_buf(text);
+			if (buf) {
+				source = buf;
+				MEM_freeN(buf);
+			}
+			break;
+		}
+	}
+	return source;
 }
 
 EXP_ListValue<EXP_StringValue> *BL_Converter::GetInactiveSceneNames()

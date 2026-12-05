@@ -178,10 +178,15 @@ void KX_SceneTransition::Reset()
 }
 
 bool KX_SceneTransition::Start(const std::string& oldScene, const std::string& newScene, const std::string& effect,
-                               float duration, const float color[3])
+                               float duration, const float color[3], const std::string& customSource)
 {
-	const std::string source = FindEffect(effect);
-	if (source.empty()) {
+	/* The built-in effects win over a text with the same name. */
+	std::string source = customSource.empty() ? FindEffect(effect) : customSource;
+	/* "CUSTOM" is the actuator without a usable text: no search by name. */
+	if (source.empty() && effect != "CUSTOM") {
+		source = m_engine->GetConverter()->GetTextSource(effect);
+	}
+	if (source.empty() && effect != "CUSTOM") {
 		CM_Warning("unknown scene transition \"" << effect << "\"");
 		return false;
 	}
@@ -195,13 +200,17 @@ bool KX_SceneTransition::Start(const std::string& oldScene, const std::string& n
 
 	/* Nothing to show: plain replacement. */
 	const bool stereo = m_engine->GetRasterizer()->GetStereoMode() != RAS_Rasterizer::RAS_STEREO_NOSTEREO;
-	if (!std::isfinite(duration) || duration <= 0.0f || stereo || !m_engine->GetRender()) {
+	if (source.empty()) {
+		CM_Warning("custom scene transition without a shader text");
+	}
+	if (source.empty() || !std::isfinite(duration) || duration <= 0.0f || stereo || !m_engine->GetRender()) {
 		Reset();
 		return m_engine->ReplaceScene(oldScene, newScene);
 	}
 
 	std::unique_ptr<Shader> shader(new Shader(source));
 	if (!shader->Valid()) {
+		CM_Warning("scene transition \"" << effect << "\" does not compile, replacing without effect");
 		Reset();
 		return m_engine->ReplaceScene(oldScene, newScene);
 	}
