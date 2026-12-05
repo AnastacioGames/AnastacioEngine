@@ -49,7 +49,7 @@ jobs:
           cmake --preset linux-editor -S source
           -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build editor and player
-        run: cmake --build build-linux-editor --target RangeEngine RangeRuntime -j"$(nproc)"
+        run: cmake --build build-linux-editor --target RangeEngine RangeRuntime aud_pitch_tests -j"$(nproc)"
       - uses: actions/cache/save@v4
         if: always()
         with:
