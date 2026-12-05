@@ -1145,17 +1145,13 @@ class OBJECT_PT_interior_room(ObjectButtonsPanel, Panel):
 
     def draw(self, context):
         layout = self.layout.box()
+        scene = context.scene
         from bl_operators.anastacio_interior_bake import room_objects
+        layout.prop(scene, "interior_bake_material")
         objects = room_objects(context)
         if not objects:
-            layout.label(text="Select the room, then this window last", icon='INFO')
+            layout.label(text="Select the objects of the room", icon='INFO')
         else:
-            window = context.object
-            layout.label(text="Window (active): " + window.name, icon='MESH_PLANE', translate=False)
-            if not window.data.uv_textures:
-                row = layout.row()
-                row.alert = True
-                row.label(text="No UV map: click the window last", icon='ERROR')
             col = layout.column(align=True)
             for ob in objects[:20]:
                 split = col.split(factor=0.55)

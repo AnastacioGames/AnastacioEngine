@@ -1,12 +1,12 @@
 # Bakes a modeled 3D room into the textures of the "Interior" texture coordinate (interior mapping).
 #
-# Select the room objects, then the window object (active). The room is seen along world +Y (the
-# front view): the opening is the front of the selection's bounding box, X is its width, Z its
+# Select the room objects: the window is created ready beside the room. The room is seen along world +Y (the front view): the opening is the front of the selection's bounding box, X is its width, Z its
 # height, Y its depth. Rendered with Blender Internal:
 #   room:    perspective camera at distance c = depth * b / (1 - b) from the opening, so the back wall
 #            covers the fraction b of the picture (the projection mtex_interior expects)
 #   layers:  orthographic front views (the shader places the card in perspective), transparent around
-# and set up as texture slots of the window's material, room first, then furniture, then curtain.
+# Classic material: texture slots with the Interior coordinate, room first, then furniture, then
+# curtain. PBR material: the same pictures in presets/glsl_nodes/interior_room.glsl -> Emission.
 
 import os
 import tempfile
@@ -17,6 +17,7 @@ from bpy.types import Operator
 from mathutils import Euler, Vector
 
 from . import anastacio_box_impostor, anastacio_impostor_pbr
+from .anastacio_material_recipes import TreeBuilder
 
 GEOMETRY = {'MESH', 'CURVE', 'SURFACE', 'FONT', 'META'}
 # object property value, suffix of the new texture names
@@ -25,9 +26,21 @@ LAYERS = (('ROOM', "_room"), ('MIDDLE', "_room_middle"), ('FRONT', "_room_front"
 KEEP = ("scale", "offset", "uv_layer", "interior_dark_rooms", "interior_random_mirror")
 
 
+# Object property of a window created here (a new bake with it selected updates it) and material
+# property of a PBR window material.
+WINDOW = "interior_window"
+PBR = "interior_bake_pbr"
+# Cards of the PBR node, painted in this order: the deepest goes in the first.
+PBR_CARDS = (("img_layer1", "Layer1 Depth"), ("img_layer2", "Layer2 Depth"))
+
+
 def room_objects(context):
-    window = context.object
-    return [o for o in context.selected_objects if o != window and o.type in GEOMETRY]
+    return [o for o in context.selected_objects if o.type in GEOMETRY and WINDOW not in o]
+
+
+def pbr_chosen(scene):
+    choice = scene.interior_bake_material
+    return scene.game_settings.use_shading_nodes if choice == 'SCENE' else choice == 'PBR'
 
 
 def _bounds(objects):
@@ -119,22 +132,93 @@ def _baked_slots(material):
             if s and s.texture and MARK in s.texture}
 
 
-def _texture(name, pixels, texture):
-    """The texture of a bake with these pixels; `texture` is the one of the previous bake, or None."""
+def _image(name, pixels, image):
+    """The image of a bake with these pixels; `image` is the one of the previous bake, or None."""
     height, width = pixels.shape[0], pixels.shape[1]
-    if texture is None or texture.type != 'IMAGE':
-        texture = bpy.data.textures.new(name, 'IMAGE')
-    image = texture.image
     if image is None or MARK not in image or tuple(image.size) != (width, height):
         image = bpy.data.images.new(name, width, height, alpha=True)
         image[MARK] = True
     image.pixels[:] = pixels.ravel().tolist()
     image.pack(as_png=True)
     image.gl_free()  # a new bake must reach the 3D View
+    return image
+
+
+def _texture(name, image, texture):
+    """The texture of a bake showing `image`; `texture` is the one of the previous bake, or None."""
+    if texture is None or texture.type != 'IMAGE':
+        texture = bpy.data.textures.new(name, 'IMAGE')
     texture.image = image
     texture.extension = 'EXTEND'
     texture[MARK] = ""
     return texture
+
+
+def _pbr_script(material):
+    """The Interior Room node of a PBR window material, or None."""
+    if material is None or PBR not in material or not material.node_tree:
+        return None
+    return next((n for n in material.node_tree.nodes if n.bl_idname == "ShaderNodeGLSLScript"), None)
+
+
+def _old_images(material):
+    """{part: image} of the previous bake in this material, classic or PBR."""
+    script = _pbr_script(material)
+    if script:
+        images = (script.get(key) for key in ["img_room"] + [key for key, _ in PBR_CARDS])
+        return {i[MARK]: i for i in images if i and MARK in i}
+    return {part: material.texture_slots[i].texture.image for i, part in _baked_slots(material).items()
+            if material.texture_slots[i].texture.type == 'IMAGE'}
+
+
+def _setup_nodes(material, text, baked, depth, backwall):
+    """baked: [(part, image, layer depth)], cards from the deepest. A previous bake is only updated, so
+    the nodes the user added to the tree stay."""
+    script = _pbr_script(material)
+    new = script is None
+    if new:
+        material[PBR] = True
+        b = TreeBuilder(material)
+        coord = b.add("ShaderNodeTexCoord", -450, 0)
+        script = b.add("ShaderNodeGLSLScript", -220, 0)
+        script.script = text
+    tree = material.node_tree
+    tree.interface_update(bpy.context)
+    values = {"Depth": depth, "Back Wall": backwall}
+    cards = [(image, layer) for part, image, layer in baked if part != 'ROOM']
+    script["img_room"] = next(image for part, image, _ in baked if part == 'ROOM')
+    for i, (key, socket) in enumerate(PBR_CARDS):
+        if i < len(cards):
+            script[key], values[socket] = cards[i]
+        else:
+            values[socket] = 0.0  # no card
+    script.update()
+    tree.interface_update(bpy.context)
+    for name, value in values.items():
+        script.inputs[name].default_value = value
+    if new:
+        emission = b.add("ShaderNodeEmission", 60, 0)  # the light is already in the pictures
+        out = b.add("ShaderNodeOutputMaterial", 260, 0)
+        b.link(coord.outputs["UV"], script.inputs["UV"])
+        b.link(script.outputs["Color"], emission.inputs["Color"])
+        b.link(emission.outputs["Emission"], out.inputs["Surface"])
+    tree.update_tag()
+
+
+def _new_window(scene, name, width, height, location):
+    """A plane facing front view, one room in its 0..1 UV."""
+    me = bpy.data.meshes.new(name)
+    x, z = width * 0.5, height * 0.5
+    me.from_pydata([(-x, 0, -z), (x, 0, -z), (x, 0, z), (-x, 0, z)], [], [(0, 1, 2, 3)])
+    me.update()
+    me.uv_textures.new("UVMap")
+    for loop, uv in zip(me.uv_layers[0].data, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        loop.uv = uv
+    ob = bpy.data.objects.new(name, me)
+    scene.objects.link(ob)
+    ob.location = location
+    ob[WINDOW] = True
+    return ob
 
 
 def _setup_slots(material, baked, depth, backwall):
@@ -162,7 +246,7 @@ def _setup_slots(material, baked, depth, backwall):
 
 
 class OBJECT_OT_bake_interior_room(Operator):
-    """Render the selected 3D room into the Interior textures of the active object (the window). """ \
+    """Render the selected 3D room into Interior pictures and make the window that shows them. """ \
         """The room is seen in front view (along +Y)"""
     bl_idname = "object.bake_interior_room"
     bl_label = "Bake Interior Room"
@@ -184,34 +268,44 @@ class OBJECT_OT_bake_interior_room(Operator):
 
     @classmethod
     def poll(cls, context):
-        ob = context.object
-        return ob is not None and ob.type == 'MESH' and context.mode == 'OBJECT'
+        return context.mode == 'OBJECT' and any(o.type in GEOMETRY for o in context.selected_objects)
 
     def invoke(self, context, _event):
         return context.window_manager.invoke_props_dialog(self)
 
     def execute(self, context):
         scene = context.scene
-        window = context.object
+        pbr = pbr_chosen(scene)
         objects = room_objects(context)
         if not any(o.interior_bake_layer == 'ROOM' for o in objects):
-            self.report({'ERROR'}, "Select the room objects, then the window object last")
+            self.report({'ERROR'}, "Select the objects of the room")
             return {'CANCELLED'}
-        if not window.data.uv_textures:
-            self.report({'ERROR'}, "'%s' is the window (active object) and has no UV map. "
-                        "Select the room, then the window last" % window.name)
-            return {'CANCELLED'}
-        material = window.active_material
-        if material and material.use_nodes:
+        window = next((o for o in context.selected_objects if WINDOW in o and o.type == 'MESH'), None)
+        material = window.active_material if window else None
+        replaced = None
+        ours = material is not None and (PBR in material or bool(_baked_slots(material)))
+        if ours and (PBR in material) != pbr:
+            replaced, material = material, None  # our own window changing between classic and PBR
+        text = None
+        if pbr:
+            if material and PBR not in material:
+                self.report({'ERROR'}, "PBR needs a window without a material of yours (remove it)")
+                return {'CANCELLED'}
+            text = anastacio_box_impostor._impostor_text("interior_room.glsl")
+            if text is None:
+                self.report({'ERROR'}, "interior_room.glsl not found")
+                return {'CANCELLED'}
+        elif material and (material.use_nodes or PBR in material):
             self.report({'ERROR'}, "The window material uses nodes; use a material without nodes")
             return {'CANCELLED'}
 
-        previous = _baked_slots(material)
+        previous = {} if pbr else _baked_slots(material)
         parts = {o.interior_bake_layer for o in objects}
-        if material and sum(s is None for s in material.texture_slots) + len(previous) < len(parts):
+        if not pbr and material and sum(s is None for s in material.texture_slots) + len(previous) < len(parts):
             self.report({'ERROR'}, "The window material has no free texture slots")
             return {'CANCELLED'}
         old = {part: material.texture_slots[i].texture for i, part in previous.items()}
+        old_images = _old_images(replaced or material) if (replaced or material) else {}
 
         scene.update()
         lo, hi = _bounds(objects)
@@ -231,7 +325,7 @@ class OBJECT_OT_bake_interior_room(Operator):
         cam_data.sensor_fit = 'HORIZONTAL'
         cam_data.sensor_width = 32.0
         center_x, center_z = (lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5
-        baked = []
+        rendered = []
         try:
             for value, suffix in LAYERS:
                 part = [o for o in objects if o.interior_bake_layer == value]
@@ -254,14 +348,24 @@ class OBJECT_OT_bake_interior_room(Operator):
                 cam_data.clip_end = distance + deep * 1.01
                 scene.update()
                 pixels = _render(scene, part, cam, res, width / height, value != 'ROOM', shadeless, workdir)
-                baked.append((value, _texture(window.name + suffix, pixels, old.get(value)), layer))
+                rendered.append((value, suffix, pixels, layer))
         finally:
             scene.objects.unlink(cam)
             bpy.data.objects.remove(cam)
             bpy.data.cameras.remove(cam_data)
 
+        baked = []
+        for value, suffix, pixels, layer in rendered:
+            image = _image((window.name if window else "Interior_window") + suffix, pixels, old_images.get(value))
+            image[MARK] = value
+            baked.append((value, image, layer))
+
+        if window is None:
+            # Beside the room, on the plane of its opening.
+            window = _new_window(scene, "Interior_window", width, height,
+                                 (hi.x + width * 0.75, lo.y, center_z))
         if material is None:
-            material = bpy.data.materials.new(window.name + "_window")
+            material = bpy.data.materials.new(window.name)
             material.use_shadeless = True  # the light is already in the pictures
             if window.material_slots:
                 window.active_material = material
@@ -271,9 +375,22 @@ class OBJECT_OT_bake_interior_room(Operator):
         baked.sort(key=lambda b: (b[0] != 'ROOM', -b[2]))
         if material.users > 1:
             self.report({'WARNING'}, "The window material is used elsewhere too: it changes there as well")
-        _setup_slots(material, baked, min(max(deep / height, 0.01), 20.0), self.back_wall)
-        self.report({'INFO'}, "Interior Room: %d texture(s), %d px, room %.2f x %.2f x %.2f" % (
-            len(baked), res, width, height, deep))
+        room_depth = min(max(deep / height, 0.01), 20.0)
+        if pbr:
+            _setup_nodes(material, text, baked, room_depth, self.back_wall)
+            if not scene.game_settings.use_shading_nodes:
+                scene.game_settings.use_shading_nodes = True
+                self.report({'WARNING'}, "PBR Shading Nodes was turned on for the scene")
+        else:
+            textures = [(part, _texture(image.name, image, old.get(part)), layer)
+                        for part, image, layer in baked]
+            _setup_slots(material, textures, room_depth, self.back_wall)
+        for o in context.selected_objects:
+            o.select = False
+        window.select = True
+        scene.objects.active = window
+        self.report({'INFO'}, "Interior Room: '%s' ready (%s), %d picture(s), %d px, room %.2f x %.2f x %.2f" % (
+            window.name, "PBR" if pbr else "Classic", len(baked), res, width, height, deep))
         return {'FINISHED'}
 
 
@@ -284,10 +401,17 @@ def register_props():
                ('MIDDLE', "Furniture", "Card inside the room, with its own parallax"),
                ('FRONT', "Curtain", "Card near the window, in front of the furniture")),
         default='ROOM')
+    bpy.types.Scene.interior_bake_material = EnumProperty(
+        name="Material", description="Kind of material of the window",
+        items=(('SCENE', "Same as Scene", "PBR if the scene uses PBR Shading Nodes, else classic"),
+               ('CLASSIC', "Classic", "Texture slots with the Interior coordinate"),
+               ('PBR', "PBR", "Node material (turns PBR Shading Nodes on)")),
+        default='SCENE')
 
 
 def unregister_props():
     del bpy.types.Object.interior_bake_layer
+    del bpy.types.Scene.interior_bake_material
 
 
 classes = (OBJECT_OT_bake_interior_room,)
