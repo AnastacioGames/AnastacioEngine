@@ -219,11 +219,18 @@ bool KX_SceneTransition::Start(const std::string& oldScene, const std::string& n
 
 void KX_SceneTransition::Update()
 {
-	if (m_state != CAPTURED) {
+	if (m_state != CAPTURE && m_state != CAPTURED) {
+		return;
+	}
+	/* Rendering was turned off: no frame will be copied, only the replacement is left to do. */
+	const bool render = m_engine->GetRender();
+	if (m_state == CAPTURE && render) {
 		return;
 	}
 	/* Another replacement or removal got there first: it wins, without effect. */
-	if (m_engine->FindScene(m_oldScene) && m_engine->ReplaceScene(m_oldScene, m_newScene)) {
+	if (m_engine->FindScene(m_oldScene) && !m_engine->IsReplaceScheduled(m_oldScene) &&
+	    m_engine->ReplaceScene(m_oldScene, m_newScene) && render)
+	{
 		m_state = PLAYING;
 	}
 	else {

@@ -1509,6 +1509,11 @@ bool KX_KetsjiEngine::ReplaceScene(const std::string& oldscene, const std::strin
 	return m_sceneScheduler->ReplaceScene(oldscene, newscene);
 }
 
+bool KX_KetsjiEngine::IsReplaceScheduled(const std::string& oldscene) const
+{
+	return m_sceneScheduler->IsReplaceScheduled(oldscene);
+}
+
 bool KX_KetsjiEngine::TransitionScene(const std::string& oldscene, const std::string& newscene,
                                       const std::string& effect, float duration, const float color[3])
 {

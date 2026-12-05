@@ -656,6 +656,8 @@ public:
 	/// keep: see KX_SceneScheduler::RemoveScene.
 	void RemoveScene(const std::string& scenename, bool keep = false);
 	bool ReplaceScene(const std::string& oldscene, const std::string& newscene);
+	/// True when a replacement of this scene waits for the next scene management.
+	bool IsReplaceScheduled(const std::string& oldscene) const;
 	/// ReplaceScene() with a screen effect between the two scenes, see KX_SceneTransition.
 	bool TransitionScene(const std::string& oldscene, const std::string& newscene, const std::string& effect,
 	                     float duration, const float color[3]);

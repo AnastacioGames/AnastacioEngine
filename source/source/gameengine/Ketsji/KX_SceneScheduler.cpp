@@ -252,6 +252,16 @@ bool KX_SceneScheduler::ReplaceScene(const std::string& oldscene, const std::str
 	return false;
 }
 
+bool KX_SceneScheduler::IsReplaceScheduled(const std::string& oldscene) const
+{
+	for (const std::pair<std::string, std::string>& item : m_replace_scenes) {
+		if (item.first == oldscene) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // replace scene is not the same as removing and adding because the
 // scene must be in exact the same place (to maintain drawingorder)
 // (nzc) - should that not be done with a scene-display list? It seems

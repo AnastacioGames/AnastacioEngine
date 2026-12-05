@@ -108,6 +108,29 @@ def testar(t):
     assert cor[2] > 150 and cor[0] < 80, cor
     assert cenas(j) == ['C'], cenas(j)
 
+    # Outra troca agendada depois de a cena antiga já ter sido copiada também vence.
+    j.py(codigo="logic.getCurrentScene().replace('A')")
+    j.esperar(frames=6)
+    j.py(codigo="""
+cena = logic.getCurrentScene()
+def outra():
+    cena.pre_draw.remove(outra)
+    cena.replace('C')
+cena.pre_draw.append(outra)
+logic.transitionScene('B', effect='CROSSFADE', duration=4.0)
+""")
+    j.esperar(frames=6)
+    cor = pixel(t, j, 'disputa_depois')
+    assert cor[2] > 150 and cor[0] < 80, cor
+    assert cenas(j) == ['C'], cenas(j)
+
+    # Render desligado logo após o pedido: a cena troca mesmo assim.
+    j.py(codigo="logic.transitionScene('A', duration=4.0); logic.setRender(False)")
+    time.sleep(0.5)
+    nomes = cenas(j)
+    j.py(codigo="logic.setRender(True)")
+    assert nomes == ['A'], nomes
+
     # Cada efeito, no meio do caminho, mostra as duas cenas (shader inválido trocaria direto).
     destinos = ['A', 'B']
     j.py(codigo="logic.getCurrentScene().replace('B')")
