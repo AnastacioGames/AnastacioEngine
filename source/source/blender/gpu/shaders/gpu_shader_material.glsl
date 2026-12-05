@@ -5093,8 +5093,10 @@ uniform vec4 unfshadowpoint[NUM_SHADOW_LIGHTS]; /* x = clip start, y = clip end,
 /* Lamp shadow filter of slot i: x = 0-2 plain (none/clip/dither), 4 PCSS (3 PCF, unused); y = samples, z = soft, w = soft / frustum. */
 uniform vec4 unfshadowfilter[NUM_SHADOW_LIGHTS];
 /* Colored shadows of slot i (GPU_lamp_shadow_color_*), used when unfshadowcolored[i] > 0.5. */
+#ifndef NO_SHADOW_COLOR
 uniform sampler2D unfshadowcolor[NUM_SHADOW_LIGHTS];
 uniform float unfshadowcolored[NUM_SHADOW_LIGHTS];
+#endif
 
 /* Point lamp shadow from a 3x2 atlas of cube faces (+X -X +Y; -Y +Z -Z), lightmat = view to light
  * space. Face axes match gpu_point_face_rot[] in gpu_material.c. */
@@ -5266,6 +5268,7 @@ float scene_light_shadow(int i, vec3 rco, vec3 vn, float inp)
 /* Colored shadows tint of scene-light slot i (white without Colored Shadows casters). */
 vec3 scene_light_shadow_tint(int i, vec3 rco, vec3 vn)
 {
+#ifndef NO_SHADOW_COLOR
 	if (i == 0 && unfshadowcolored[0] > 0.5) {
 		return shadow_color_tint(rco, vn, unfshadowcolor[0], unfshadowpersmat[0], unfshadowbias[0].x, unfshadowbias[0].y);
 	}
@@ -5278,6 +5281,7 @@ vec3 scene_light_shadow_tint(int i, vec3 rco, vec3 vn)
 	else if (i == 3 && unfshadowcolored[3] > 0.5) {
 		return shadow_color_tint(rco, vn, unfshadowcolor[3], unfshadowpersmat[3], unfshadowbias[3].x, unfshadowbias[3].y);
 	}
+#endif
 	return vec3(1.0);
 }
 
@@ -5286,6 +5290,7 @@ vec3 scene_light_shadow_tint(int i, vec3 rco, vec3 vn)
  * horizontal angle along s (wraps), vertical angle along t. */
 #define IES_PROFILES 16.0
 #define IES_BAND 32.0
+#ifndef NO_LAMP_IES
 uniform vec4 unfiesinfo[NUM_LIGHTS];
 uniform vec3 unfiesaxes[NUM_LIGHTS * 3];
 uniform sampler2D unfiesatlas;
@@ -5300,6 +5305,7 @@ float scene_light_ies(int i, vec3 d)
 	float t = (band * IES_BAND + clamp(v_angle / M_PI * IES_BAND, 0.5, IES_BAND - 0.5)) / (IES_PROFILES * IES_BAND);
 	return unfiesinfo[i].y * textureLod(unfiesatlas, vec2(h_angle / (2.0 * M_PI), t), 0.0).r;
 }
+#endif
 
 /* Direction to scene-light slot i and its attenuation (distance + spot cone), shared by every BSDF
  * with a light loop. I is the fragment's view-space position. Returns false for a disabled slot. */
@@ -5333,9 +5339,11 @@ bool scene_light_dir(int i, vec3 I, out vec3 l, out float atten)
 			atten *= (spotcos <= spotcut) ? 0.0 :
 			         (spotsmooth > 0.0) ? smoothstep(0.0, 1.0, (spotcos - spotcut) / spotsmooth) : 1.0;
 		}
+#ifndef NO_LAMP_IES
 		if (unfiesinfo[i].x > 0.0) {
 			atten *= scene_light_ies(i, -l);
 		}
+#endif
 	}
 	return true;
 }

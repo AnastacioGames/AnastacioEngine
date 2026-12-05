@@ -60,6 +60,10 @@ enum {
 	GPU_SHADER_FLAGS_STARS_LOW			= (1 << 13),
 	/* Some Empty has a probe_volume: env_probe_mirror reads the grid atlas per pixel (#define PROBE_VOLUME_GRID). */
 	GPU_SHADER_FLAGS_PROBE_VOLUME		= (1 << 14),
+	/* Fewer samplers where only 16 texture units exist (Web): no material casts colored shadows / no lamp
+	 * has an IES profile, so the light loop does not declare them (#define NO_SHADOW_COLOR / NO_LAMP_IES). */
+	GPU_SHADER_FLAGS_NO_SHADOW_COLOR	= (1 << 15),
+	GPU_SHADER_FLAGS_NO_LAMP_IES		= (1 << 16),
 };
 
 /* Cooked program binaries: set by the game engine while a game runs, NULL otherwise.

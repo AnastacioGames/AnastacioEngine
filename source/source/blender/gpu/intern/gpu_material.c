@@ -111,6 +111,22 @@ static bool gpu_lamp_pcss(const Scene *scene, const Lamp *la)
  * G.main) also turn on the SHADOW_CSM / SHADOW_PCSS shader stages when the materials recompile. */
 static int gpu_csm_lamp_count = 0;
 static int gpu_pcss_lamp_count = 0;
+static int gpu_ies_lamp_count = 0;
+
+static bool gpu_colored_shadows_used(void);
+
+/* The lamp node tree has an IES Texture node (see GPU_lamp_ies_slot). */
+static bool gpu_lamp_has_ies_node(const Lamp *la)
+{
+	if (la->use_nodes && la->nodetree) {
+		for (const bNode *node = la->nodetree->nodes.first; node; node = node->next) {
+			if (node->type == SH_NODE_TEX_IES) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
 
 /* Penumbra lamp that the quality preset turned into a hard shadow. */
 static bool gpu_lamp_pcss_dropped(const Scene *scene, const Lamp *la)
@@ -447,6 +463,20 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 				break;
 			}
 		}
+	}
+
+	/* With only 16 texture units (Web) the engine samplers leave few for the material, so the light loop
+	 * declares the colored shadow maps and the IES atlas only when the file uses them. */
+	stages.no_shadow_color = stages.no_lamp_ies = false;
+	if (GPU_max_textures() < 32) {
+		bool any_ies = gpu_ies_lamp_count > 0;
+		for (const Lamp *la = G.main ? G.main->lamp.first : NULL; la; la = la->id.next) {
+			any_ies |= gpu_lamp_has_ies_node(la);
+		}
+		stages.no_shadow_color = !(G.main && gpu_colored_shadows_used());
+		/* The colored maps sit on units 4-7: with them declared, keep the IES sampler too, so the program
+		 * does not link with material textures reaching those units (they would be overwritten). */
+		stages.no_lamp_ies = stages.no_shadow_color && !any_ies;
 	}
 
 	if (used) {
@@ -5830,6 +5860,8 @@ GPULamp *GPU_lamp_from_blender(Scene *scene, Object *ob, Object *par)
 			lamp->counted_csm = bla->type == LA_SUN && bla->shadow_cascade_count != 0;
 			gpu_pcss_lamp_count += lamp->counted_pcss;
 			gpu_csm_lamp_count += lamp->counted_csm;
+			lamp->counted_ies = gpu_lamp_has_ies_node(bla);
+			gpu_ies_lamp_count += lamp->counted_ies;
 		}
 	}
 
@@ -5985,6 +6017,7 @@ void GPU_lamp_free(Object *ob)
 
 		gpu_pcss_lamp_count -= lamp->counted_pcss;
 		gpu_csm_lamp_count -= lamp->counted_csm;
+		gpu_ies_lamp_count -= lamp->counted_ies;
 		MEM_freeN(lamp);
 	}
 

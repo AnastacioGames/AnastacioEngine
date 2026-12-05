@@ -796,6 +796,12 @@ static GPUShader *gpu_shader_create_ex_impl_raw(const char *vertexcode,
 	if (flags & GPU_SHADER_FLAGS_PROBE_VOLUME) {
 		strcat(standard_defines, "#define PROBE_VOLUME_GRID\n");
 	}
+	if (flags & GPU_SHADER_FLAGS_NO_SHADOW_COLOR) {
+		strcat(standard_defines, "#define NO_SHADOW_COLOR\n");
+	}
+	if (flags & GPU_SHADER_FLAGS_NO_LAMP_IES) {
+		strcat(standard_defines, "#define NO_LAMP_IES\n");
+	}
 	gpu_shader_standard_extensions(standard_extensions, geocode != NULL);
 	/* RANGE_SHADER_SALT=<text>: added as a comment to every shader, so the driver cache misses and a run measures
 	 * a first (cold) compile. */

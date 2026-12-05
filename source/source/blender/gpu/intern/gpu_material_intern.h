@@ -192,8 +192,8 @@ struct GPUMaterial {
 };
 
 struct GPULamp {
-	/* Counted in gpu_pcss_lamp_count / gpu_csm_lamp_count while this lamp lives. */
-	bool counted_pcss, counted_csm;
+	/* Counted in gpu_pcss_lamp_count / gpu_csm_lamp_count / gpu_ies_lamp_count while this lamp lives. */
+	bool counted_pcss, counted_csm, counted_ies;
 	Scene *scene;
 	Object *ob;
 	Object *par;

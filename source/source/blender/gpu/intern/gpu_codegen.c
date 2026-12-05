@@ -4141,6 +4141,12 @@ GPUPass *GPU_generate_pass(
 	if (stages && stages->shadow_pcss) {
 		flags |= GPU_SHADER_FLAGS_SHADOW_PCSS;
 	}
+	if (stages && stages->no_shadow_color) {
+		flags |= GPU_SHADER_FLAGS_NO_SHADOW_COLOR;
+	}
+	if (stages && stages->no_lamp_ies) {
+		flags |= GPU_SHADER_FLAGS_NO_LAMP_IES;
+	}
 	/* Units taken by the material's own textures, below the fixed units of the atlas and cascades. */
 	int ntex = 0;
 	if (stages && (stages->probe_volume || stages->shadow_csm)) {
