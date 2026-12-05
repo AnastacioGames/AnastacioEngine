@@ -406,4 +406,7 @@ if(WITH_GAMEENGINE)
     add_definitions(-DWITH_GAMEENGINE)
 endif()
 
+# Scene transition effects: embedded here, read as a file by the editor preview.
+data_to_c_simple(../../../release/scripts/modules/anastacio_transitions.glsl SRC)
+
 blender_add_lib(ge_ketsji "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")

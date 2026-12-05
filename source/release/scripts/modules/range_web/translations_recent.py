@@ -376,6 +376,9 @@ TABLE = (
     ("Replace the scene at once", "Troca a cena na hora", "Cambia la escena al instante", "Сменить сцену сразу"),
     ("Duration of the transition in seconds, 0 replaces at once", "Duração da transição em segundos, 0 troca na hora", "Duración de la transición en segundos, 0 cambia al instante", "Длительность перехода в секундах, 0 — сменить сразу"),
     ("Duration", "Duração", "Duración", "Длительность"),
+    ("Preview Transition", "Prévia da transição", "Vista previa de la transición", "Просмотр перехода"),
+    ("Play the transition twice over the 3D View, with example pictures (Esc or click stops)", "Toca a transição duas vezes sobre a 3D View, com imagens de exemplo (Esc ou clique para)", "Reproduce la transición dos veces sobre la 3D View, con imágenes de ejemplo (Esc o clic detiene)", "Дважды показывает переход поверх 3D-вида на примерных картинках (Esc или клик останавливает)"),
+    ("Open a 3D View to see the preview", "Abra uma 3D View para ver a prévia", "Abra una 3D View para ver la vista previa", "Откройте 3D-вид, чтобы увидеть просмотр"),
     ("Color of the Fade transition", "Cor da transição Fade", "Color de la transición Fade", "Цвет перехода Fade"),
 )
 

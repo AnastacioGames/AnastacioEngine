@@ -2588,6 +2588,11 @@ static void draw_actuator_scene(uiLayout *layout, PointerRNA *ptr)
 				if (transition == 1) {  /* Fade */
 					uiItemR(layout, ptr, "transition_color", 0, NULL, ICON_NONE);
 				}
+				if (transition != 0) {
+					/* scripts/startup/bl_operators/anastacio_transition_preview.py */
+					uiLayoutSetContextPointer(layout, "scene_actuator", ptr);
+					uiItemO(layout, IFACE_("Preview"), ICON_PLAY, "logic.scene_transition_preview");
+				}
 			}
 			break;
 		case ACT_SCENE_REMOVE:

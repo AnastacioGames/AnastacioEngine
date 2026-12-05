@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04: prévia das transições no editor
+
+- Botão Preview no atuador Scene (`logic.scene_transition_preview`): desenha o efeito sobre a 3D View com duas
+  imagens de exemplo, duas vezes; Esc ou clique para.
+- Os shaders passaram para `release/scripts/modules/anastacio_transitions.glsl`, lido pelo jogo (embutido por
+  datatoc) e pela prévia.
+
 ## 2026-12-04: Transition no atuador Scene
 
 - Atuador Scene, modo Set Scene: campos Transition (None e os doze efeitos), Duration e Color (só no Fade).

@@ -56,6 +56,7 @@ _modules = [
     "anastacio_material_recipes",
     "anastacio_screencast",
     "anastacio_track",
+    "anastacio_transition_preview",
     "logic_to_python",
     "logic_presets",
     "mask",
