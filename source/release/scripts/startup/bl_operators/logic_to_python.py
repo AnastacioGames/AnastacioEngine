@@ -3225,7 +3225,8 @@ class LOGIC_OT_convert_to_component(Operator):
         _reactivate(ob)
         code, converted, todos = convert_object(ob, classname, component)
         if not converted:
-            self.report({'WARNING'}, tip_("No supported controller; nothing converted"))
+            self.report({'WARNING'}, "%s: %s" % (tip_("Nothing converted"), "; ".join(todos)) if todos else
+                        tip_("Nothing converted: no active controller with a linked sensor"))
             return {'CANCELLED'}
 
         filename = module + ".py"
