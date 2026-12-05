@@ -26,6 +26,7 @@
 #include <cmath>
 
 #include "KX_RenderPipeline.h"
+#include "KX_SceneTransition.h"
 #include "RAS_DrawDebugger.h"
 #include "KX_KetsjiEngine.h"
 
@@ -719,6 +720,8 @@ void KX_RenderPipeline::Render()
 		else {
 			rasterizer->DrawOffScreen(canvas, canvas->GetOffScreen(renderData.m_frameDataList[0].m_ofsType), upscaled);
 		}
+		// Over the finished frame (every scene, bars included), before the debug overlays.
+		m_engine->GetSceneTransition()->Draw(rasterizer, canvas);
 		RANGE_PROFILE_MARK_GPU(prof, "render.present");
 	}
 

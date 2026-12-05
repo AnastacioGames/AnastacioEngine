@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04: transição de cena com efeito de tela (passo 1)
+
+- `logic.transitionScene(nome, effect='FADE'|'CROSSFADE', duration=1.0, color=(0,0,0))` troca a cena atual com
+  efeito sobre a tela inteira, HUD incluído.
+- `KX_SceneTransition` pertence ao motor (um filtro 2D morreria com a cena): copia o último quadro da cena antiga,
+  enfileira o `replace` normal no frame seguinte e mistura a cópia com a cena nova.
+- Os efeitos usam a interface do gl-transitions (`vec4 transition(vec2 uv)`, `progress`, `ratio`).
+- Testado no Windows (`jogo_transicao_cena`). Web ainda não compilada nem testada.
+
 ## 2026-12-04: impostores (Flat e Box) com material PBR
 
 - O bake saía vazio com material PBR (o Blender Internal não desenha esses nós). `anastacio_impostor_pbr.py`

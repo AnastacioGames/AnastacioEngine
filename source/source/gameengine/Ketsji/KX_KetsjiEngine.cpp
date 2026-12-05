@@ -117,6 +117,7 @@ extern "C" {
 #include "NET_AnastacioPlugin.h"
 #endif
 #include "KX_SceneScheduler.h"
+#include "KX_SceneTransition.h"
 #include "KX_DebugRenderer.h"
 #include "KX_WeakGpu.h"
 #include "CM_Trace.h"
@@ -220,6 +221,7 @@ KX_KetsjiEngine::KX_KetsjiEngine()
 	m_simulationPipeline(new KX_SimulationPipeline(this)),
 	m_networkManager(nullptr),
 	m_sceneScheduler(new KX_SceneScheduler(this)),
+	m_sceneTransition(new KX_SceneTransition(this)),
 	m_debugRenderer(new KX_DebugRenderer(this)),
 	m_weakGpu(KX_WeakGpu::EnvFactor() > 0.0f ? new KX_WeakGpu(KX_WeakGpu::EnvFactor()) : nullptr),
 	m_flags(AUTO_ADD_DEBUG_PROPERTIES),
@@ -980,6 +982,7 @@ bool KX_KetsjiEngine::NextFrame()
 	// scene management
 	{
 		RANGE_PROFILE_SCOPE("engine.scenes");
+		m_sceneTransition->Update();
 		m_sceneScheduler->ProcessScheduledScenes();
 	}
 
@@ -1352,6 +1355,7 @@ void KX_KetsjiEngine::StopEngine()
 		}
 
 		// cleanup all the stuff
+		m_sceneTransition->Reset();
 		m_rasterizer->Exit();
 	}
 
@@ -1503,6 +1507,12 @@ KX_Scene *KX_KetsjiEngine::CreateScene(const std::string& scenename)
 bool KX_KetsjiEngine::ReplaceScene(const std::string& oldscene, const std::string& newscene)
 {
 	return m_sceneScheduler->ReplaceScene(oldscene, newscene);
+}
+
+bool KX_KetsjiEngine::TransitionScene(const std::string& oldscene, const std::string& newscene,
+                                      const std::string& effect, float duration, const float color[3])
+{
+	return m_sceneTransition->Start(oldscene, newscene, effect, duration, color);
 }
 
 void KX_KetsjiEngine::SuspendScene(const std::string& scenename)

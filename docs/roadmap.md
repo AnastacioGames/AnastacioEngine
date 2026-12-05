@@ -162,6 +162,12 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 - [Ferramenta nativa e plano](material-atlas-plan.md): primeira versão para um mesh com materiais PBR opacos. Pendente: usuário validar no jogo real, Escape físico/fechamento da janela, Linux e integração GI com denoise/light volume. GPU OpenCL, Undo/Redo automático na conclusão modal, restauração persistente, cancelamento via API/rollback, Web no navegador e bakes de GI nas duas ordens passaram em cena controlada. Próximas peças, após revisão: materiais legados, vários objetos, transparência e grafos mais amplos; combinação direta sem bake permanece futura.
 
+## Transições de cena prontas
+
+Passo 1 feito (`logic.transitionScene`, FADE e CROSSFADE, testado no Windows; changelog 2026-12-04). Falta:
+compilar e testar na Web e no jogo embutido no editor; aceite visual; Circle; botão de prévia no editor;
+atuador Scene e cutscene; ~20 efeitos do gl-transitions (conferir a licença de cada arquivo) com galeria.
+
 ## Prioridade atual
 
 - **Windows: conferir com janela** o que entrou via Linux (FFmpeg 5+/OpenColorIO 2.x/ImGui): export de vídeo,

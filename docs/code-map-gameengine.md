@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-03 (`HEAD` `dc1c41a7`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-04 (`HEAD` `c2a62751`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -50,7 +50,7 @@ cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`,
 
 ---
 
-## `Ketsji/KX_PythonInit.cpp` (4.029 linhas)
+## `Ketsji/KX_PythonInit.cpp` (4.059 linhas)
 
 Bootstrap do Python embutido e módulos `Range`/`bge`. O registro dos **tipos** (`KX_GameObject`, `KX_Scene`…)
 não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específico de Web (`__EMSCRIPTEN__`) em 69,
@@ -61,22 +61,22 @@ não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específic
 | Utilitários do módulo `Range` (funções globais `gPy*`) | aleatório/gravidade/caminho 214–243, `gPyStartGame`/`EndGame`/`RestartGame` 261–289, `SaveGlobalDict`/`LoadGlobalDict` 300–318, `GetProfileInfo` 336, `SendMessage` 349, `GetSpectrum` 372 |
 | Taxas e relógio | tic rate, render rate, animation rate, exit key, max frames, clock/time scale 384–602 |
 | Lista de arquivos e cenas | `.blend`/`.range`/`.rasec` 607–660, `AddScene`/`GetCurrentScene`/`GetSceneList` 671–707 |
-| Informação de sistema | `pyPrintStats` 944, GPU vendor/renderer 722–735, CPU 749–759, `pyPrintExt` 1026 |
-| Bibliotecas externas | `gLibLoad` 1045, `gLibNew` 1275, `gLibFree` 1329, `gLibList` 1345, `gPyNextFrame` 1371 |
+| Informação de sistema | `pyPrintStats` 973, GPU vendor/renderer 722–735, CPU 749–759, `pyPrintExt` 1055 |
+| Bibliotecas externas | `gLibLoad` 1074, `gLibNew` 1304, `gLibFree` 1358, `gLibList` 1374, `gPyNextFrame` 1400 |
 | Tabela `game_methods[]` | 997 |
-| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1511–1705 |
-| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2040, janela/fullscreen 1507–1524 |
+| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1541–1735 |
+| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2070, janela/fullscreen 1507–1524 |
 | Áudio e debug na tela | `MasterVolume` 1585–1597, `ShowFramerate`/`ShowProfile`/`ShowProperties`/`AutoDebugList` 1606–1650, `GetDisplayDimensions` 1660 |
 | Tabela `rasterizer_methods[]` | 1679 |
-| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2411 (~430 linhas, constantes de tipos/estados) |
-| Ambiente `sys` e caminhos | `backupPySysObjects` 2854 … `restorePySysObjects` 2929, `appendPythonPath` 2957, `addImportMain`/`removeImportMain` 2968–2973 |
-| Módulo `Range` e compatibilidade | `addSubModule` 2990, `initRANGE` 2998, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3037, `installLegacyAudFactoryAlias` 3091 (alias `bge`/`aud`) |
-| Init/saída do Python | `initPlayerPython` 3139, `exitPlayerPython` 3179, console 2528–2595, `initGamePython` 3270, `exitGamePython` 3367 |
-| Console e joystick | `createPythonConsole` 3390, `getPythonJoystick` 3402, `updatePythonJoysticks` 3407 |
-| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3448 |
-| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3582 (~190 linhas de constantes) |
-| Módulo `Application` | `initApplicationPythonBinding` 3777 |
-| Config persistente do jogo | `saveGamePythonConfig` 3839, `loadGamePythonConfig` 3918, `pathGamePythonConfig` 3995 (contém código Web/IDBFS) |
+| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2441 (~430 linhas, constantes de tipos/estados) |
+| Ambiente `sys` e caminhos | `backupPySysObjects` 2884 … `restorePySysObjects` 2959, `appendPythonPath` 2987, `addImportMain`/`removeImportMain` 2998–3003 |
+| Módulo `Range` e compatibilidade | `addSubModule` 3020, `initRANGE` 3028, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3067, `installLegacyAudFactoryAlias` 3121 (alias `bge`/`aud`) |
+| Init/saída do Python | `initPlayerPython` 3169, `exitPlayerPython` 3209, console 2528–2595, `initGamePython` 3300, `exitGamePython` 3397 |
+| Console e joystick | `createPythonConsole` 3420, `getPythonJoystick` 3432, `updatePythonJoysticks` 3437 |
+| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3478 |
+| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3612 (~190 linhas de constantes) |
+| Módulo `Application` | `initApplicationPythonBinding` 3807 |
+| Config persistente do jogo | `saveGamePythonConfig` 3869, `loadGamePythonConfig` 3948, `pathGamePythonConfig` 4025 (contém código Web/IDBFS) |
 
 Observação: `initPlayerPython` (editor não usa) é o caminho do standalone; o editor entra por `BPY_python_start`.
 
@@ -158,27 +158,27 @@ trecho inteiro, não só um método.
 
 ---
 
-## `Ketsji/KX_KetsjiEngine.cpp` (1.864 linhas)
+## `Ketsji/KX_KetsjiEngine.cpp` (1.874 linhas)
 
 Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `KX_RenderPipeline.cpp` (abaixo).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
-| Construção e serviços | `KX_KetsjiEngine` 196, `SetCanvas` 336, `SetRasterizer` 342, `SetConverter` 430, `StartEngine` 462, `StopEngine` 1334 |
-| Frame | `BeginFrame` 509, `EndFrame` 538, `UpdateDynamicResolution` 627, **`NextFrame`** 760 (lógica, física, animação), `Render` 1163 |
-| Tempo e espera | `ServerSleep` 997, `SleepUnderRate` 921, `UpdateSleepTime` 1068, `ClockTiming` 1382, `FrameTiming` 1418, `AdvanceStepTime` 1431 |
-| Animação e sombra | `UpdateAnimations` 1320, `IsStaticShadowSettled` 1329 |
-| Cenas | `AddScene` 1376, `ConvertAndAddScene` 1478, `PreloadScene` 1483, `RemoveScene` 1488, `ReplaceScene` 1503, `SuspendScene` 1508, `ResumeScene` 1513 |
-| Taxas e flags | `SetTicRate` 1539, `SetUseFixedTimestep` 1632, `SetShadowCulling` 1659, `SetDynamicResolution` 1664 |
+| Construção e serviços | `KX_KetsjiEngine` 197, `SetCanvas` 338, `SetRasterizer` 344, `SetConverter` 432, `StartEngine` 464, `StopEngine` 1337 |
+| Frame | `BeginFrame` 511, `EndFrame` 540, `UpdateDynamicResolution` 629, **`NextFrame`** 762 (lógica, física, animação), `Render` 1166 |
+| Tempo e espera | `ServerSleep` 1000, `SleepUnderRate` 921, `UpdateSleepTime` 1071, `ClockTiming` 1386, `FrameTiming` 1422, `AdvanceStepTime` 1435 |
+| Animação e sombra | `UpdateAnimations` 1323, `IsStaticShadowSettled` 1332 |
+| Cenas | `AddScene` 1380, `ConvertAndAddScene` 1482, `PreloadScene` 1487, `RemoveScene` 1492, `ReplaceScene` 1507, `SuspendScene` 1518, `ResumeScene` 1523 |
+| Taxas e flags | `SetTicRate` 1549, `SetUseFixedTimestep` 1642, `SetShadowCulling` 1669, `SetDynamicResolution` 1674 |
 
-## `Ketsji/KX_RenderPipeline.cpp` (1.466 linhas)
+## `Ketsji/KX_RenderPipeline.cpp` (1.469 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Névoa volumétrica | `KX_FillVolumetricFog` 226 |
-| Frame | **`Render`** 476 (sombras, câmeras, filtros), `RenderCollisionDepthBuffer` 753 |
-| Câmeras e visibilidade | `GetCameraRenderData` 796, `GetRenderData` 842, `GetVisibleMeshes` 940, `RenderCamera` 985 |
-| Pós-render | `PostRenderScene` 1193 (2D filters, offscreen final) |
+| Névoa volumétrica | `KX_FillVolumetricFog` 227 |
+| Frame | **`Render`** 477 (sombras, câmeras, filtros), `RenderCollisionDepthBuffer` 756 |
+| Câmeras e visibilidade | `GetCameraRenderData` 799, `GetRenderData` 845, `GetVisibleMeshes` 943, `RenderCamera` 988 |
+| Pós-render | `PostRenderScene` 1196 (2D filters, offscreen final) |
 
 ## `Converter/BL_Converter.cpp` (2.182 linhas)
 

@@ -46,6 +46,7 @@
 #include "KX_RenderPipeline.h"
 #include "KX_SimulationPipeline.h"
 #include "KX_SceneScheduler.h"
+class KX_SceneTransition;
 #include "KX_DebugRenderer.h"
 
 #include <memory>
@@ -221,6 +222,7 @@ private:
 	/// Owns scene add/remove/replace/suspend/convert scheduling. See KX_SceneScheduler and Plano 7
 	/// in docs/ketsji-engine-modernization-plan.md.
 	std::unique_ptr<KX_SceneScheduler> m_sceneScheduler;
+	std::unique_ptr<KX_SceneTransition> m_sceneTransition;
 
 	/// Owns the native debug-draw overlays (camera frustum, vehicle debug). See KX_DebugRenderer
 	/// and Plano 7 in docs/ketsji-engine-modernization-plan.md.
@@ -654,6 +656,13 @@ public:
 	/// keep: see KX_SceneScheduler::RemoveScene.
 	void RemoveScene(const std::string& scenename, bool keep = false);
 	bool ReplaceScene(const std::string& oldscene, const std::string& newscene);
+	/// ReplaceScene() with a screen effect between the two scenes, see KX_SceneTransition.
+	bool TransitionScene(const std::string& oldscene, const std::string& newscene, const std::string& effect,
+	                     float duration, const float color[3]);
+	KX_SceneTransition *GetSceneTransition()
+	{
+		return m_sceneTransition.get();
+	}
 	void SuspendScene(const std::string& scenename);
 	void ResumeScene(const std::string& scenename);
 
