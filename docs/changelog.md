@@ -58,7 +58,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - `MTex` ganhou `interior_*` (mudança de DNA: build limpo). `TEXCO_INTERIOR` reaproveita o bit do antigo Sticky;
   arquivos antigos são convertidos para UV em `versioning_range.c`.
 - Testes: `jogo_interior_coordenada.py` (de frente repete a foto; plano girado e esticado; grade contra traçado de raio) e
-  `editor_interior_coordenada.py`. Web/Android não testados.
+  `editor_interior_coordenada.py`. Web testada em 2026-12-05 (Chrome): coordenada, impostor clássico e PBR sem luz iguais ao Windows. Limite: material PBR iluminado com 5 ou mais imagens não linka na Web (passa de 16 texturas; limite geral do motor), então o impostor PBR iluminado com camada de janela some lá (sem camadas funciona). Android não testado.
 - Camadas de móveis e cortinas: outro slot Interior com *Layer Depth* > 0 vira um cartão com alpha nessa fração da
   profundidade (imagem = vista de frente da seção do cômodo; piso na borda de baixo). Segue o slot do cômodo anterior
   (UV, grade, profundidade, luzes, espelho); ordem na lista: da mais funda à mais próxima. Atlas próprio (mesma
