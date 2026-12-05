@@ -166,7 +166,7 @@ def _follow_active_camera(obj):
 def camera_cut():
     global _interrupted
     _interrupted = None
-    # Corte seco no meio de uma transição: a câmera que ficou para trás volta à pose dela.
+    # Outra câmera ficou ativa no meio de uma transição: a que ficou para trás volta à pose dela.
     if _blend["cam"] is not None and _blend["cam"] is not logic.getCurrentScene().active_camera:
         _end_blend()
     _follow_active_camera(_current["shown"])
@@ -402,6 +402,11 @@ def camera_blend(previous, camera, duration):
     _blend.update(cam=camera, source=source, time=0.0, duration=duration,
                   base=None, written=None, fov=camera.fov)
     _apply_blend()
+
+
+def end_blend():
+    """Corte seco: a transição em andamento para e a câmera dela volta à própria pose."""
+    _end_blend()
 
 
 def _forget_interrupted():

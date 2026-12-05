@@ -203,7 +203,11 @@ void KX_Scene::RestoreCutsceneGameplayCamera()
 static bool BlendCutsceneCamera(KX_Camera *previous, KX_Camera *camera, float seconds)
 {
 #ifdef WITH_PYTHON
-	if (seconds > 0.0f && previous && camera && previous != camera) {
+	if (seconds <= 0.0f) {
+		/* Hard cut: a transition still running stops, even one towards this same camera. */
+		CallCutsceneRuntime("end_blend", PyTuple_New(0));
+	}
+	else if (previous && camera && previous != camera) {
 		CallCutsceneRuntime("camera_blend", Py_BuildValue("(NNf)", previous->GetProxy(), camera->GetProxy(), seconds));
 		return true;
 	}
