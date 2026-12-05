@@ -283,7 +283,7 @@ General functions
 
    :arg name: The name of the new scene
    :type name: string
-   :arg effect: ``'FADE'`` (through a color) or ``'CROSSFADE'``
+   :arg effect: ``'FADE'`` (through a color), ``'CROSSFADE'``, ``'WIPE'``, ``'SLIDE'``, ``'CIRCLE'``, ``'BLINDS'``, ``'PIXELIZE'``, ``'DISSOLVE'``, ``'SWIRL'``, ``'CLOCK'``, ``'ZOOM'``, ``'GLITCH'``
    :type effect: string
    :arg duration: Duration in seconds
    :type duration: float

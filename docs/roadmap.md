@@ -164,9 +164,9 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 ## Transições de cena prontas
 
-Passo 1 feito (`logic.transitionScene`, FADE e CROSSFADE, testado no Windows; changelog 2026-12-04). Falta:
-compilar e testar na Web e no jogo embutido no editor; aceite visual; Circle; botão de prévia no editor;
-atuador Scene e cutscene; ~20 efeitos do gl-transitions (conferir a licença de cada arquivo) com galeria.
+Passo 1 feito (`logic.transitionScene`, doze efeitos, testado no Windows; changelog 2026-12-04). Falta:
+compilar e testar na Web e no jogo embutido no editor; botão de prévia no editor;
+atuador Scene e cutscene; mais efeitos do gl-transitions (conferir a licença de cada arquivo) com galeria.
 
 ## Prioridade atual
 

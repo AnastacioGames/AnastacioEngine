@@ -107,3 +107,20 @@ def testar(t):
     cor = pixel(t, j, 'disputa')
     assert cor[2] > 150 and cor[0] < 80, cor
     assert cenas(j) == ['C'], cenas(j)
+
+    # Cada efeito, no meio do caminho, mostra as duas cenas (shader inválido trocaria direto).
+    destinos = ['A', 'B']
+    j.py(codigo="logic.getCurrentScene().replace('B')")
+    j.esperar(frames=6)
+    for indice, efeito in enumerate(['WIPE', 'SLIDE', 'CIRCLE', 'BLINDS', 'PIXELIZE', 'DISSOLVE', 'SWIRL', 'CLOCK', 'ZOOM', 'GLITCH']):
+        destino = destinos[indice % 2]
+        assert transicao(j, destino, efeito, 3.0) is True
+        inicio = time.time()
+        esperar_ate(inicio, 1.5)
+        pixel(t, j, efeito.lower())
+        faixas = Image.open(str(t.pasta / (efeito.lower() + '.png'))).convert('RGB').getextrema()
+        assert faixas[0][1] > 60 and faixas[1][1] > 60, (efeito, faixas)
+        esperar_ate(inicio, 3.5)
+        cor = pixel(t, j, efeito.lower() + '_fim')
+        assert cor[indice % 2] > 150 and cor[1 - indice % 2] < 80, (efeito, cor)
+
