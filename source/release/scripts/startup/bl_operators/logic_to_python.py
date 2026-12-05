@@ -1209,6 +1209,10 @@ def _scene_code(act):
         if call not in _PRELOAD:
             _PRELOAD.append(call)
     if m == 'SET':
+        if getattr(act, "transition", 'NONE') != 'NONE':
+            return ["logic.transitionScene(%s, effect=%r, duration=%r, color=%r)" % (
+                name, act.transition, round(act.transition_duration, 6),
+                tuple(round(c, 6) for c in act.transition_color))]
         return ["scene.replace(%s)" % name]
     if m in {'ADDFRONT', 'ADDBACK'}:
         return ["logic.addScene(%s, %d)" % (name, m == 'ADDFRONT')]

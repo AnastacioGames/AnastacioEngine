@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04: Transition no atuador Scene
+
+- Atuador Scene, modo Set Scene: campos Transition (None e os doze efeitos), Duration e Color (só no Fade).
+- `bSceneActuator` usa o antigo `pad` como efeito, então arquivos antigos ficam em None.
+- Cascata: conversor, `logic_to_python.py` (gera `logic.transitionScene`) e nó da Logic Tree (automático).
+- Traduções (pt_BR, es, ru) no fim de `translations_recent.py`.
+
 ## 2026-12-04: transição de cena com efeito de tela (passo 1)
 
 - `logic.transitionScene(nome, effect='FADE'|'CROSSFADE', duration=1.0, color=(0,0,0))` troca a cena atual com

@@ -39,6 +39,10 @@
 class KX_SceneActuator : public SCA_IActuator
 {
 	bool m_keep = false;
+	/** (Set Scene) Transition effect, empty for a plain replacement. */
+	std::string m_transition;
+	float m_transitionDuration = 0.0f;
+	float m_transitionColor[3] = {0.0f, 0.0f, 0.0f};
 	Py_Header
 	
 	int							m_mode;
@@ -81,6 +85,15 @@ class KX_SceneActuator : public SCA_IActuator
 	void SetKeep(bool keep)
 	{
 		m_keep = keep;
+	}
+
+	void SetTransition(const std::string& effect, float duration, const float color[3])
+	{
+		m_transition = effect;
+		m_transitionDuration = duration;
+		for (unsigned short i = 0; i < 3; ++i) {
+			m_transitionColor[i] = color[i];
+		}
 	}
 
 	virtual EXP_Value* GetReplica();

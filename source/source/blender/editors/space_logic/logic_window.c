@@ -2579,6 +2579,16 @@ static void draw_actuator_scene(uiLayout *layout, PointerRNA *ptr)
 		case ACT_SCENE_ADD_BACK:
 			uiItemR(layout, ptr, "scene", 0, NULL, ICON_NONE);
 			uiItemR(layout, ptr, "use_preload", 0, NULL, ICON_NONE);
+			if (RNA_enum_get(ptr, "mode") == ACT_SCENE_SET) {
+				const int transition = RNA_enum_get(ptr, "transition");
+				uiItemR(layout, ptr, "transition", 0, NULL, ICON_NONE);
+				if (transition != 0) {
+					uiItemR(layout, ptr, "transition_duration", 0, NULL, ICON_NONE);
+				}
+				if (transition == 1) {  /* Fade */
+					uiItemR(layout, ptr, "transition_color", 0, NULL, ICON_NONE);
+				}
+			}
 			break;
 		case ACT_SCENE_REMOVE:
 			uiItemR(layout, ptr, "scene", 0, NULL, ICON_NONE);

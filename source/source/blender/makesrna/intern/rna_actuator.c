@@ -629,6 +629,18 @@ static void rna_Actuator_editobject_mesh_set(PointerRNA *ptr, PointerRNA value)
 	eoa->me = value.data;
 }
 
+static void rna_SceneActuator_transition_set(PointerRNA *ptr, int value)
+{
+	bActuator *act = (bActuator *)ptr->data;
+	bSceneActuator *sa = act->data;
+
+	/* Actuators start (or were saved) without a duration; a zero chosen later is kept. */
+	if (sa->transition == 0 && value != 0 && sa->transition_duration <= 0.0f) {
+		sa->transition_duration = 1.0f;
+	}
+	sa->transition = value;
+}
+
 #else
 
 static void rna_def_actuator(BlenderRNA *brna)
@@ -1962,6 +1974,24 @@ static void rna_def_scene_actuator(BlenderRNA *brna)
 	StructRNA *srna;
 	PropertyRNA *prop;
 
+	/* Same order as the effect table of KX_SceneTransition. */
+	static const EnumPropertyItem prop_transition_items[] = {
+		{0, "NONE", 0, "None", "Replace the scene at once"},
+		{1, "FADE", 0, "Fade", ""},
+		{2, "CROSSFADE", 0, "Crossfade", ""},
+		{3, "WIPE", 0, "Wipe", ""},
+		{4, "SLIDE", 0, "Slide", ""},
+		{5, "CIRCLE", 0, "Circle", ""},
+		{6, "BLINDS", 0, "Blinds", ""},
+		{7, "PIXELIZE", 0, "Pixelize", ""},
+		{8, "DISSOLVE", 0, "Dissolve", ""},
+		{9, "SWIRL", 0, "Swirl", ""},
+		{10, "CLOCK", 0, "Clock", ""},
+		{11, "ZOOM", 0, "Zoom", ""},
+		{12, "GLITCH", 0, "Glitch", ""},
+		{0, NULL, 0, NULL, NULL}
+	};
+
 	static const EnumPropertyItem prop_type_items[] = {
 		{ACT_SCENE_RESTART, "RESTART", 0, "Restart", ""},
 		{ACT_SCENE_SET, "SET", 0, "Set Scene", ""},
@@ -2009,6 +2039,27 @@ static void rna_def_scene_actuator(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Keep",
 	                         "Hide and pause the scene instead of destroying it: adding it again brings it back at once, "
 	                         "in the state it was left (uses memory while hidden)");
+	RNA_def_property_update(prop, NC_LOGIC, NULL);
+
+	prop = RNA_def_property(srna, "transition", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_sdna(prop, NULL, "transition");
+	RNA_def_property_enum_items(prop, prop_transition_items);
+	RNA_def_property_enum_funcs(prop, NULL, "rna_SceneActuator_transition_set", NULL);
+	RNA_def_property_ui_text(prop, "Transition", "Screen effect between the current scene and the new one");
+	RNA_def_property_update(prop, NC_LOGIC, NULL);
+
+	prop = RNA_def_property(srna, "transition_duration", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_sdna(prop, NULL, "transition_duration");
+	RNA_def_property_range(prop, 0.0f, 60.0f);
+	RNA_def_property_ui_range(prop, 0.1f, 10.0f, 10, 2);
+	RNA_def_property_ui_text(prop, "Duration", "Duration of the transition in seconds, 0 replaces at once");
+	RNA_def_property_update(prop, NC_LOGIC, NULL);
+
+	prop = RNA_def_property(srna, "transition_color", PROP_FLOAT, PROP_COLOR);
+	RNA_def_property_float_sdna(prop, NULL, "transition_color");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Color", "Color of the Fade transition");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 }
 

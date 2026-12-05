@@ -166,7 +166,7 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 Passo 1 feito (`logic.transitionScene`, doze efeitos, testado no Windows e na Web; changelog 2026-12-04). Falta:
 testar no celular e no jogo embutido no editor; botão de prévia no editor;
-atuador Scene e cutscene; mais efeitos do gl-transitions (conferir a licença de cada arquivo) com galeria.
+cutscene; mais efeitos do gl-transitions (conferir a licença de cada arquivo) com galeria.
 
 ## Prioridade atual
 

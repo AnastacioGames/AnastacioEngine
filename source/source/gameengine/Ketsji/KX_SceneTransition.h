@@ -50,6 +50,9 @@ public:
 	explicit KX_SceneTransition(KX_KetsjiEngine *engine);
 	~KX_SceneTransition();
 
+	/// Name of an effect by position, empty when out of range.
+	static const char *EffectName(int index);
+
 	/// Return false when the effect name is unknown or the new scene doesn't exist.
 	bool Start(const std::string& oldScene, const std::string& newScene, const std::string& effect,
 	           float duration, const float color[3]);

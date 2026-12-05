@@ -211,45 +211,39 @@ vec4 transition(vec2 uv)
 }
 )";
 
+/* Same order as the Transition list of the Scene actuator (rna_actuator.c). */
+static const struct {
+	const char *name;
+	const char *source;
+} effects[] = {
+	{"FADE", fadeEffect},
+	{"CROSSFADE", crossfadeEffect},
+	{"WIPE", wipeEffect},
+	{"SLIDE", slideEffect},
+	{"CIRCLE", circleEffect},
+	{"BLINDS", blindsEffect},
+	{"PIXELIZE", pixelizeEffect},
+	{"DISSOLVE", dissolveEffect},
+	{"SWIRL", swirlEffect},
+	{"CLOCK", clockEffect},
+	{"ZOOM", zoomEffect},
+	{"GLITCH", glitchEffect},
+};
+
 static const char *FindEffect(const std::string& name)
 {
-	if (name == "FADE") {
-		return fadeEffect;
-	}
-	if (name == "CROSSFADE") {
-		return crossfadeEffect;
-	}
-	if (name == "WIPE") {
-		return wipeEffect;
-	}
-	if (name == "SLIDE") {
-		return slideEffect;
-	}
-	if (name == "CIRCLE") {
-		return circleEffect;
-	}
-	if (name == "BLINDS") {
-		return blindsEffect;
-	}
-	if (name == "PIXELIZE") {
-		return pixelizeEffect;
-	}
-	if (name == "DISSOLVE") {
-		return dissolveEffect;
-	}
-	if (name == "SWIRL") {
-		return swirlEffect;
-	}
-	if (name == "CLOCK") {
-		return clockEffect;
-	}
-	if (name == "ZOOM") {
-		return zoomEffect;
-	}
-	if (name == "GLITCH") {
-		return glitchEffect;
+	for (const auto& effect : effects) {
+		if (name == effect.name) {
+			return effect.source;
+		}
 	}
 	return nullptr;
+}
+
+const char *KX_SceneTransition::EffectName(int index)
+{
+	const int count = sizeof(effects) / sizeof(effects[0]);
+	return (index >= 0 && index < count) ? effects[index].name : "";
 }
 
 class KX_SceneTransition::Shader : public RAS_Shader

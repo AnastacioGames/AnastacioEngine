@@ -370,6 +370,13 @@ TABLE = (
     ('Python API', None, None, 'Python API'),
     ("Map saved to %s", "Mapa salvo em %s", "Mapa guardado en %s", "Карта сохранена в %s"),
     ("The active mesh has no faces", "A malha ativa não tem faces", "La malla activa no tiene caras", "У активной сетки нет граней"),
+    # Transicoes do atuador Scene
+    ("Transition", "Transição", "Transición", "Переход"),
+    ("Screen effect between the current scene and the new one", "Efeito de tela entre a cena atual e a nova", "Efecto de pantalla entre la escena actual y la nueva", "Экранный эффект между текущей и новой сценой"),
+    ("Replace the scene at once", "Troca a cena na hora", "Cambia la escena al instante", "Сменить сцену сразу"),
+    ("Duration of the transition in seconds, 0 replaces at once", "Duração da transição em segundos, 0 troca na hora", "Duración de la transición en segundos, 0 cambia al instante", "Длительность перехода в секундах, 0 — сменить сразу"),
+    ("Duration", "Duração", "Duración", "Длительность"),
+    ("Color of the Fade transition", "Cor da transição Fade", "Color de la transición Fade", "Цвет перехода Fade"),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}
