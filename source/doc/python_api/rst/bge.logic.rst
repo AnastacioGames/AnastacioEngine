@@ -283,7 +283,7 @@ General functions
 
    :arg name: The name of the new scene
    :type name: string
-   :arg effect: ``'FADE'`` (through a color), ``'CROSSFADE'``, ``'WIPE'``, ``'SLIDE'``, ``'CIRCLE'``, ``'BLINDS'``, ``'PIXELIZE'``, ``'DISSOLVE'``, ``'SWIRL'``, ``'CLOCK'``, ``'ZOOM'``, ``'GLITCH'``
+   :arg effect: ``'FADE'`` (through a color), ``'CROSSFADE'``, ``'WIPE'``, ``'SLIDE'``, ``'CIRCLE'``, ``'BLINDS'``, ``'PIXELIZE'``, ``'DISSOLVE'``, ``'SWIRL'``, ``'CLOCK'``, ``'ZOOM'``, ``'GLITCH'``, or the name of a Text of the file that defines the GLSL function ``vec4 transition(vec2 uv)``
    :type effect: string
    :arg duration: Duration in seconds
    :type duration: float
