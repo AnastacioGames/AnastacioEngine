@@ -175,12 +175,17 @@ struct GPUShader {
 	bool bound_once;
 
 	bool tessellation;
+
+	/* Location of "unfdepthonly", queried at the first bind. */
+	bool depthonly_queried;
+	GLint depthonly_location;
 };
 
 static bool g_tess_materials = false;
 static bool g_tess_runtime = true;
 static bool g_tess_bound = false;
 static bool g_tess_variance = false;
+static bool g_depth_prepass = false;
 static const char *g_tess_next_control = NULL;
 static const char *g_tess_next_eval = NULL;
 
@@ -190,6 +195,7 @@ void GPU_tessellation_set_runtime(bool enable) { g_tess_runtime = enable; }
 bool GPU_tessellation_patches_bound(void) { return g_tess_bound; }
 void GPU_tessellation_set_variance_pass(bool enable) { g_tess_variance = enable; }
 bool GPU_tessellation_variance_pass(void) { return g_tess_variance; }
+void GPU_depth_prepass_set(bool enable) { g_depth_prepass = enable; }
 bool GPU_shader_has_tessellation(const GPUShader *shader) { return shader && shader->tessellation; }
 
 void GPU_tessellation_set_next(const char *tesc, const char *tese)
@@ -1260,6 +1266,14 @@ void GPU_shader_bind(GPUShader *shader)
 	glUseProgram(shader->program);
 	GPU_ASSERT_NO_GL_ERRORS("Post Shader Bind");
 	g_tess_bound = shader->tessellation;
+	if (!shader->depthonly_queried) {
+		shader->depthonly_queried = true;
+		shader->depthonly_location = glGetUniformLocation(shader->program, "unfdepthonly");
+	}
+	/* Sent on every bind: the program keeps the value of the last pass that used it. */
+	if (shader->depthonly_location != -1) {
+		glUniform1f(shader->depthonly_location, g_depth_prepass ? 1.0f : 0.0f);
+	}
 #ifndef __EMSCRIPTEN__
 	if (shader->tessellation) {
 		glPatchParameteri(GL_PATCH_VERTICES, 3);
