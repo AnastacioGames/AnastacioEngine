@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04: limpeza automática do cache de shaders do usuário
+
+- A limpeza de 2026-10-29 só agia dentro do arquivo do jogo aberto: caches de jogos movidos ou cópias de teste
+  ficavam para sempre (9,35 GB em 1651 arquivos na máquina de desenvolvimento).
+- `CcdCookedData`: na primeira abertura de cache de cada processo do player, apaga `.shaders` (e sobras `.tmp` e
+  `.warming`) sem modificação há 60 dias; se o restante passar de 2 GB, apaga os mais antigos até caber.
+- Preserva o cache do jogo atual e o `editor.shaders` (que tem limite próprio). Um cache apagado é refeito pelo
+  aquecimento na próxima abertura daquele jogo.
+- Testado no Windows com `LOCALAPPDATA` apontando para uma pasta falsa. Linux não testado.
+
 ## 2026-12-04: impostores (Flat e Box) com material PBR
 
 - O bake saía vazio com material PBR (o Blender Internal não desenha esses nós). `anastacio_impostor_pbr.py`

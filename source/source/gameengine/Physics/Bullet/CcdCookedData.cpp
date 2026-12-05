@@ -10,9 +10,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <map>
 #include <mutex>
 #include <utility>
+#include <algorithm>
 
 #ifdef _WIN32
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -26,6 +28,7 @@
 
 extern "C" {
 #  include "BLI_fileops.h"
+#  include "BLI_fileops_types.h"
 #  include "BLI_string.h"
 #  include "BLI_path_util.h"
 }
@@ -65,6 +68,9 @@ static const char userMagicOld[8] = {'A', 'N', 'A', 'S', 'H', 'A', 'D', '1'};
 /* A shader left unused for this many opens leaves the user cache (it grew forever: binaries of old shader
  * versions stayed). One that is needed again compiles when first drawn and comes back. */
 static const uint32_t maxIdleOpens = 8;
+// Whole user cache files (one per game path): removed after this long unused, oldest first past the size limit.
+static const int64_t maxUnusedSeconds = 60 * 24 * 60 * 60;
+static const uint64_t maxUserCacheBytes = 2048ULL * 1024 * 1024;
 
 // Key: hash of the vertex bytes and the vertex count.
 typedef std::pair<uint64_t, uint32_t> Key;
@@ -194,6 +200,79 @@ static std::string UserCacheDir()
 #endif
 }
 
+/** The caches of games moved, deleted or no longer played would stay forever: their modification time is the
+ *  last time they were used (every close writes at least the open count). The one of this game and the editor's
+ *  (its own limit, only written when it changes) are kept. A removed cache is rebuilt by the next warm-up. */
+static void PruneUserCaches(const std::string& dir, const std::string& currentName)
+{
+	struct CacheFile
+	{
+		std::string path;
+		int64_t time;
+		uint64_t size;
+	};
+	std::vector<CacheFile> files;
+	uint64_t total = 0;
+	unsigned int numRemoved = 0;
+	uint64_t removedBytes = 0;
+	const int64_t now = (int64_t)time(nullptr);
+
+	auto remove = [&](const std::string& path, uint64_t size) {
+		if (BLI_delete(path.c_str(), false, false) != 0) {
+			return false;
+		}
+		++numRemoved;
+		removedBytes += size;
+		return true;
+	};
+
+	struct direntry *entries = nullptr;
+	const unsigned int numEntries = BLI_filelist_dir_contents(dir.c_str(), &entries);
+	for (unsigned int i = 0; i < numEntries; ++i) {
+		const std::string name = entries[i].relname;
+		auto endsWith = [&name](const char *suffix) {
+			const size_t length = strlen(suffix);
+			return name.size() >= length && name.compare(name.size() - length, length, suffix) == 0;
+		};
+		// Also what interrupted writes and warm-ups left behind.
+		const bool cache = endsWith(".shaders");
+		if (!(cache || endsWith(".shaders.tmp") || endsWith(".shaders.warming")) || name == "editor.shaders" ||
+		    name.compare(0, currentName.size(), currentName) == 0)
+		{
+			continue;
+		}
+		const std::string path = dir + SEP_STR + name;
+		if (BLI_is_dir(path.c_str())) {
+			continue;
+		}
+		const int64_t used = (int64_t)entries[i].s.st_mtime;
+		const uint64_t size = (uint64_t)entries[i].s.st_size;
+		if (now - used > maxUnusedSeconds) {
+			remove(path, size);
+		}
+		else if (cache) {
+			files.push_back({path, used, size});
+			total += size;
+		}
+	}
+	BLI_filelist_free(entries, numEntries);
+
+	std::sort(files.begin(), files.end(), [](const CacheFile& a, const CacheFile& b) { return a.time < b.time; });
+	for (const CacheFile& file : files) {
+		if (total <= maxUserCacheBytes) {
+			break;
+		}
+		if (remove(file.path, file.size)) {
+			total -= file.size;
+		}
+	}
+
+	if (numRemoved) {
+		CM_Message("[Cooked] shader cache cleanup: " << numRemoved << " old files removed ("
+		           << (removedBytes / (1024 * 1024)) << " MB)");
+	}
+}
+
 /// Shader cache of the exported game: its name plus a hash of its path (two games may share a name).
 static void OpenUserCache(const char *gamePath)
 {
@@ -217,6 +296,12 @@ static void OpenUserCache(const char *gamePath)
 	BLI_path_extension_replace(name, sizeof(name), "");
 	BLI_snprintf(hex, sizeof(hex), "-%016llx.shaders", (unsigned long long)pathHash);
 	userPath = dir + SEP_STR + name + hex;
+	// Once per process: scene restarts and file changes reopen the cache.
+	static bool pruned = false;
+	if (!pruned) {
+		pruned = true;
+		PruneUserCaches(dir, std::string(name) + hex);
+	}
 	record = false;
 	warmUp = true;
 
