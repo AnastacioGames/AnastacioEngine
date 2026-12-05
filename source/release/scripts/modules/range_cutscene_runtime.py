@@ -11,6 +11,10 @@ show_dialog(obj, text, speaker, audio, wait) -> bool
     passa da última página; a engine espera essa mensagem (Wait Trigger).
     Retorna True quando a espera pode ser liberada por esse objeto.
 
+camera_blend(previous, camera, duration)
+    Camera Shot / Restore Gameplay Camera com "Transition" > 0: `camera` (já
+    ativa) sai da vista de `previous` e chega à própria pose em `duration` s.
+
 camera_cut()
     Chamado no corte de câmera: um objeto Text filho de uma câmera passa
     para a câmera ativa, na mesma posição relativa (a legenda segue os cortes).
@@ -160,6 +164,11 @@ def _follow_active_camera(obj):
 
 
 def camera_cut():
+    global _interrupted
+    _interrupted = None
+    # Corte seco no meio de uma transição: a câmera que ficou para trás volta à pose dela.
+    if _blend["cam"] is not None and _blend["cam"] is not logic.getCurrentScene().active_camera:
+        _end_blend()
     _follow_active_camera(_current["shown"])
 
 
@@ -323,6 +332,91 @@ def _skip_pressed():
     return pressed
 
 
+# -- transição suave entre câmeras (Camera Shot / Restore com "Transition") ---
+
+# A câmera de destino já é a ativa; ela parte da vista da anterior e chega à
+# própria pose, que continua livre para se mover (pai, lógica) durante o caminho.
+_blend = {"cam": None, "source": None, "time": 0.0, "duration": 0.0,
+          "base": None, "written": None, "fov": 0.0}
+# (camera, vista na tela) de uma transição que o Restore interrompeu, para a próxima partir dali
+_interrupted = None
+
+
+def _view_of(cam):
+    return cam.worldPosition.copy(), cam.worldOrientation.to_quaternion(), cam.fov
+
+
+def _unblend_pose():
+    """Tira o que a transição escreveu; se a lógica moveu a câmera, essa é a nova pose dela."""
+    cam = _blend["cam"]
+    if _blend["written"] is not None and cam.localTransform == _blend["written"]:
+        cam.localTransform = _blend["base"]
+    _blend["written"] = None
+
+
+def _apply_blend():
+    from mathutils import Vector
+    cam = _blend["cam"]
+    _unblend_pose()
+    _blend["base"] = cam.localTransform.copy()
+    factor = min(1.0, _blend["time"] / _blend["duration"])
+    if factor >= 1.0:
+        cam.fov = _blend["fov"]
+        _blend.update(cam=None, source=None, base=None)
+        return
+    factor = factor * factor * (3.0 - 2.0 * factor)
+    source = _blend["source"]
+    if not isinstance(source, tuple):
+        source = _view_of(source) if not source.invalid else None
+    if source is None:
+        return
+    pos, rot, fov = source
+    target_pos = Vector(cam.worldPosition)
+    target_rot = cam.worldOrientation.to_quaternion()
+    cam.worldPosition = pos.lerp(target_pos, factor)
+    cam.worldOrientation = rot.slerp(target_rot, factor).to_matrix()
+    cam.fov = fov + (_blend["fov"] - fov) * factor
+    _blend["written"] = cam.localTransform.copy()
+
+
+def _end_blend():
+    """Devolve a câmera da transição à pose e ao FOV dela."""
+    cam = _blend["cam"]
+    if cam is not None and not cam.invalid:
+        _unblend_pose()
+        cam.fov = _blend["fov"]
+    _blend.update(cam=None, source=None, base=None, written=None)
+
+
+def camera_blend(previous, camera, duration):
+    global _interrupted
+    # Interrompida no meio: parte de onde a imagem está agora.
+    source = previous
+    if _interrupted is not None and previous is _interrupted[0]:
+        source = _interrupted[1]
+    _interrupted = None
+    if _blend["cam"] is not None and not _blend["cam"].invalid:
+        if previous is _blend["cam"]:
+            source = _view_of(previous)
+        _end_blend()
+    _blend.update(cam=camera, source=source, time=0.0, duration=duration,
+                  base=None, written=None, fov=camera.fov)
+    _apply_blend()
+
+
+def _forget_interrupted():
+    global _interrupted
+    _interrupted = None
+
+
+def _update_blend(dt):
+    if _blend["cam"].invalid:
+        _blend.update(cam=None, source=None, base=None, written=None)
+        return
+    _blend["time"] += dt
+    _apply_blend()
+
+
 # -- tomadas por Empty (Cutscene Shot Tool) ----------------------------------
 
 ORDER_PROP_ALIASES = ("index", "order", "step", "ordem", "shot_index")
@@ -428,6 +522,7 @@ def _update_shot(dt):
 
 def shot_to(empty):
     """Camera Shot com um Empty: vai para essa tomada (para a fila do start_shots)."""
+    _end_blend()
     _shot["queue"] = []
     _shot["seed"] = random.uniform(0.0, 100.0)
     _end_path_fx(restore=True)
@@ -467,6 +562,8 @@ def _end_path_fx(restore):
 
 def path_start(obj, curve):
     """Efeitos da curva no objeto que a percorre (normalmente a câmera)."""
+    if _blend["cam"] is obj:
+        _end_blend()
     saved = _path["saved"] if _path["obj"] is obj else None
     _end_path_fx(restore=_path["obj"] is not obj)
     if saved is None:
@@ -507,6 +604,10 @@ def _update_path_fx(dt):
 
 def restore_shot_camera():
     """Devolve a câmera ao pai, à posição e ao FOV de antes das tomadas."""
+    global _interrupted
+    if _blend["cam"] is not None and not _blend["cam"].invalid:
+        _interrupted = (_blend["cam"], _view_of(_blend["cam"]))
+    _end_blend()
     _end_path_fx(restore=True)
     _restore_timescale()
     cam, saved = _shot["cam"], _shot["saved"]
@@ -545,6 +646,9 @@ def update(dt, in_progress):
         # A cutscene acabou sem Restore: a câmera pode ficar, a câmera lenta não.
         _restore_timescale()
     flags = 0
+    if _blend["cam"] is not None:
+        _update_blend(dt)
+        flags |= 1
     if _shot["empty"] is not None:
         _update_shot(dt)
         flags |= 1
@@ -575,6 +679,7 @@ def skip_cleanup():
     """Pulou a cutscene: sem fala, sem voz, sem fade nem faixas."""
     hide_dialog()
     restore_shot_camera()
+    _forget_interrupted()
     _clear_overlay()
 
 
@@ -582,4 +687,5 @@ def stop():
     """Fim/parada da cutscene: some com a fala, a voz e os efeitos de tela."""
     hide_dialog()
     restore_shot_camera()
+    _forget_interrupted()
     _clear_overlay()

@@ -44,6 +44,17 @@ Wait Trigger no runtime: `RangeEngine -b --python tools/create_cutscene_wait_tes
 `RangeRuntime wait.range` (`xvfb-run -a` sem display); espera `CUTSCENE_WAIT_TEST PASS`. Um Wait Trigger é liberado por
 mensagem com o nome do trigger como subject ou por `scene.release_cutscene_trigger("nome")`.
 
+## Transição de câmera e animação de NPC
+
+- **Camera Shot** (com um objeto câmera) e **Restore Gameplay Camera** têm **Transition**, em segundos: a imagem sai
+  da vista atual e chega à nova com aceleração suave (posição, rotação e FOV). `0` (padrão, e todo arquivo antigo) é
+  corte seco. Empty de tomada continua usando as propriedades dele. Pular a cutscene corta direto.
+- **Object Animation** toca uma Action, no intervalo inteiro dela, num objeto ou armature: **Blend In** (segundos),
+  **Layer** (0-7, substitui o que toca nela) e **Loop**. Ao pular, a animação sem loop vai para a última pose; com
+  loop, começa. `stop_cutscene()` não para a animação.
+- JSON: `camera_transition` em `camera_shot`/`restore_gameplay_camera`; ação `object_anim` (`anim_object`,
+  `anim_action`, `anim_blend`, `anim_layer`, `anim_loop`).
+
 ## Roteiro no editor/runtime
 
 1. Abra o `.blend` no `RangeEngine` e confirme a aba **Cutscene** logo depois

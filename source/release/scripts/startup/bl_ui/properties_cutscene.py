@@ -240,6 +240,8 @@ class CUTSCENE_PT_event(CutsceneButtonsPanel, Panel):
                 box.label("Shot Empty: the camera follows its shot properties.", icon='INFO')
             elif event.shot_camera.type != 'CAMERA':
                 box.label("Use a camera or a Shot Empty.", icon='ERROR')
+            else:
+                box.prop(event, "camera_transition")
 
         elif event.type == 'LOOK_AT':
             box = layout.box()
@@ -249,7 +251,9 @@ class CUTSCENE_PT_event(CutsceneButtonsPanel, Panel):
             target.prop(event, "look_at_target")
 
         elif event.type == 'RESTORE_GAMEPLAY_CAMERA':
-            layout.box().label("Restores the gameplay camera. No parameters.")
+            box = layout.box()
+            box.label("Restores the gameplay camera.")
+            box.prop(event, "camera_transition")
 
         elif event.type == 'CAMERA_START':
             layout.box().label("Plays every Shot Empty in order (or starts the CutsceneCameraManager).")
@@ -273,6 +277,21 @@ class CUTSCENE_PT_event(CutsceneButtonsPanel, Panel):
             box.label("Player Anim")
             box.prop(event, "player_anim_name")
             box.prop(event, "player_anim_blend")
+
+        elif event.type == 'OBJECT_ANIM':
+            box = layout.box()
+            box.label("Object Animation")
+            obj = box.row()
+            obj.alert = event.anim_object is None
+            obj.prop(event, "anim_object")
+            action = box.row()
+            action.alert = event.anim_action not in bpy.data.actions
+            action.prop_search(event, "anim_action", bpy.data, "actions")
+            box.prop(event, "anim_blend")
+            box.prop(event, "anim_layer")
+            box.prop(event, "anim_loop")
+            if event.anim_object is None or not event.anim_action:
+                box.label("Object and Action are required.", icon='ERROR')
 
         elif event.type == 'SHOW_MOUSE':
             layout.box().label("Shows the mouse cursor. No parameters.")

@@ -45,6 +45,7 @@
 
 #include "GPU_texture.h"
 #include "GPU_material.h"
+#include "GPU_shader.h"
 
 #include "RAS_BucketManager.h"
 #include "RAS_DrawDebugger.h"
@@ -370,8 +371,10 @@ void RAS_BucketManager::Renderbuckets(RAS_Rasterizer::DrawType drawingMode, cons
 				 * materials are skipped too: their shader discards, so the early depth test would not
 				 * save anything and they would pay the full shading twice (measured +63% GPU). */
 				rasty->SetColorMask(false, false, false, false);
+				GPU_depth_prepass_set(true);
 				RenderBasicBuckets(rasty, SOLID_BUCKET, true);
 				RenderBasicBuckets(rasty, SOLID_INSTANCING_BUCKET, true);
+				GPU_depth_prepass_set(false);
 				rasty->SetColorMask(true, true, true, true);
 			}
 

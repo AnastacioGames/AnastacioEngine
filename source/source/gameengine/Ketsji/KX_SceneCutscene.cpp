@@ -99,6 +99,7 @@
 #include "DNA_scene_types.h"
 #include "BLI_listbase.h"
 #include "BL_Action.h"
+#include "BL_ActionData.h"
 #include "DNA_property_types.h"
 #include "DNA_python_component_types.h"
 #include "BLI_listbase.h"
@@ -111,6 +112,7 @@
 extern "C" {
 #include "BKE_idprop.h"
 #include "BKE_motion_record.h"
+#include "BKE_action.h"
 }
 #include "GPU_material.h"
 
@@ -195,6 +197,22 @@ void KX_Scene::RestoreCutsceneGameplayCamera()
 	if (camera && GetCameraList()->SearchValue(camera)) {
 		SetActiveCamera(camera);
 	}
+}
+
+/* Camera Shot / Restore with a transition: Python moves `camera` from the `previous` view into its own. */
+static bool BlendCutsceneCamera(KX_Camera *previous, KX_Camera *camera, float seconds)
+{
+#ifdef WITH_PYTHON
+	if (seconds > 0.0f && previous && camera && previous != camera) {
+		CallCutsceneRuntime("camera_blend", Py_BuildValue("(NNf)", previous->GetProxy(), camera->GetProxy(), seconds));
+		return true;
+	}
+#else
+	(void)previous;
+	(void)camera;
+	(void)seconds;
+#endif
+	return false;
 }
 
 void KX_Scene::SetCutsceneManager(std::unique_ptr<KX_CutsceneManager> cutsceneManager)
@@ -961,6 +979,35 @@ bool KX_Scene::IsMotionTakePlaying(KX_GameObject *gameobj) const
 	                   [gameobj](const MotionReplay& replay) { return replay.m_object == gameobj; });
 }
 
+void KX_Scene::PlayCutsceneObjectAnim(const KX_CutsceneManager::Event *event)
+{
+	KX_GameObject *gameobj = event->m_templateObject;
+	if (!gameobj || !m_objectlist->SearchValue(gameobj) || event->m_paramStrA.empty()) {
+		CM_Error("Cutscene Object Animation event '" << event->m_name << "' requires an Object and an Action");
+		return;
+	}
+	BL_ActionData *data = static_cast<BL_ActionData *>(GetLogicManager()->GetActionByName(event->m_paramStrA));
+	if (!data) {
+		CM_Error("Cutscene Object Animation event '" << event->m_name << "': no Action named '"
+		         << event->m_paramStrA << "'");
+		return;
+	}
+	float start, end;
+	calc_action_range(data->GetAction(), &start, &end, false);
+	const bool loop = event->m_paramBool != 0;
+	/* Skipping: a one-shot animation goes straight to its last pose. */
+	if (m_cutsceneSkipping && !loop) {
+		start = end;
+	}
+	const short layer = (short)event->m_paramInt;
+	const float blendin = m_cutsceneSkipping ? 0.0f :
+	                      event->m_paramFloat * (float)KX_GetActiveEngine()->GetAnimFrameRate();
+	/* The event takes the layer, whatever the priority of what was playing there. */
+	gameobj->StopAction(layer);
+	gameobj->PlayAction(event->m_paramStrA, start, end, layer, 0, blendin,
+	                    loop ? BL_Action::ACT_MODE_LOOP : BL_Action::ACT_MODE_PLAY);
+}
+
 void KX_Scene::DispatchCutsceneEvents()
 {
 	const KX_CutsceneManager::DispatchedEvents dispatchedEvents = TakePendingCutsceneEvents();
@@ -1082,7 +1129,15 @@ void KX_Scene::DispatchCutsceneEvents()
 				if (!m_cutsceneGameplayCamera && GetActiveCamera() != shotCamera) {
 					m_cutsceneGameplayCamera = GetActiveCamera();
 				}
-				SetActiveCamera(shotCamera);
+				{
+					KX_Camera *previousCamera = GetActiveCamera();
+					SetActiveCamera(shotCamera);
+					if (BlendCutsceneCamera(previousCamera, shotCamera,
+					                        m_cutsceneSkipping ? 0.0f : event->m_transitionTime))
+					{
+						m_cutsceneOverlayActive = true;
+					}
+				}
 				CallCutsceneRuntime("camera_cut", PyTuple_New(0));
 			}
 			else {
@@ -1123,7 +1178,15 @@ void KX_Scene::DispatchCutsceneEvents()
 
 		case CUTSCENE_EVENT_RESTORE_GAMEPLAY_CAMERA:
 			CallCutsceneRuntime("restore_shot_camera", PyTuple_New(0));
-			RestoreCutsceneGameplayCamera();
+			{
+				KX_Camera *previousCamera = GetActiveCamera();
+				RestoreCutsceneGameplayCamera();
+				if (BlendCutsceneCamera(previousCamera, GetActiveCamera(),
+				                        m_cutsceneSkipping ? 0.0f : event->m_transitionTime))
+				{
+					m_cutsceneOverlayActive = true;
+				}
+			}
 			CallCutsceneRuntime("camera_cut", PyTuple_New(0));
 			{
 				KX_GameObject *cameraMgr = FindGameObject(m_objectlist, "CutsceneCameraManager");
@@ -1276,6 +1339,10 @@ void KX_Scene::DispatchCutsceneEvents()
 					}
 				}
 			}
+			break;
+
+		case CUTSCENE_EVENT_OBJECT_ANIM:
+			PlayCutsceneObjectAnim(event);
 			break;
 
 		case CUTSCENE_EVENT_SHOW_MOUSE:

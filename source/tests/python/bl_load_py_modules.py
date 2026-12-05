@@ -53,6 +53,8 @@ BLACKLIST = {
     "BGE Post-Process",
     # Helper modules imported by add-ons through `sys.path`, not add-ons themselves.
     os.path.join("addons", "modules"),
+    # Entry point of jedi's own subprocess: it reads its arguments from `sys.argv` on import.
+    os.path.join("jedi", "inference", "compiled", "subprocess", "__main__"),
 }
 
 # Some modules need to add to the `sys.path`.

@@ -2921,6 +2921,7 @@ static void BL_ConvertCutscene(KX_Scene *kxscene, Scene *blenderscene, const BL_
 			event.m_paramFloat = blenderEvent->param_float;
 			event.m_paramInt = blenderEvent->param_int;
 			event.m_paramBool = blenderEvent->param_bool;
+			event.m_transitionTime = blenderEvent->transition_time;
 			event.m_textEn = blenderEvent->text_en;
 			event.m_textPt = blenderEvent->text_pt;
 			event.m_textEs = blenderEvent->text_es;

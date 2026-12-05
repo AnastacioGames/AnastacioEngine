@@ -1487,6 +1487,25 @@ static void codegen_print_scripts(DynStr *ds, ListBase *nodes, ListBase *scripts
 	}
 }
 
+/* Depth pre-pass early out (GPU_depth_prepass_set): only for shaders that can not discard or move the
+ * fragment depth, otherwise the pre-pass would write depth where the color pass draws nothing. */
+static bool codegen_depth_only_safe(ListBase *nodes, const char *usercode, ListBase *scripts)
+{
+	if (usercode || codegen_uses_node(nodes, "mtex_parallax", GPU_NODE_STAGE_FRAGMENT) ||
+	    codegen_uses_node(nodes, "node_shell_layer", GPU_NODE_STAGE_FRAGMENT))
+	{
+		return false;
+	}
+	if (scripts) {
+		for (GPUScriptCode *script = scripts->first; script; script = script->next) {
+			if (codegen_uses_node(nodes, script->name, GPU_NODE_STAGE_FRAGMENT)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 static char *code_generate_fragment(ListBase *nodes, const char *usercode, const GPUMatType type, GPUNodeLink *outputs[8],
                                     bool shell_varying, ListBase *scripts, int velocity_slot, bool velocity_varying,
                                     bool variance_pass)
@@ -1551,7 +1570,17 @@ static char *code_generate_fragment(ListBase *nodes, const char *usercode, const
 		BLI_dynstr_append(ds, "uniform float unftessvsm;\n");
 	}
 
+	const bool depth_only = (type == GPU_MATERIAL_TYPE_MESH) && codegen_depth_only_safe(nodes, usercode, scripts);
+	if (depth_only) {
+		BLI_dynstr_append(ds, "uniform float unfdepthonly;\n");
+	}
+
 	BLI_dynstr_append(ds, "void main()\n{\n");
+
+	/* Depth pre-pass: same program as the color pass (identical depth), color writes are off. */
+	if (depth_only) {
+		BLI_dynstr_append(ds, "\tif (unfdepthonly > 0.5) {\n\t\treturn;\n\t}\n");
+	}
 
 	/* Variance shadow pass of a tessellated material: same moments as gpu_shader_vsm_store_frag.glsl. */
 	if (variance_pass) {

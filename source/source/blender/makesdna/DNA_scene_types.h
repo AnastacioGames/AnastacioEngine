@@ -1958,6 +1958,7 @@ typedef enum CutsceneEventType {
 	CUTSCENE_EVENT_FADE = 18,
 	CUTSCENE_EVENT_LETTERBOX = 19,
 	CUTSCENE_EVENT_PLAY_TAKE = 20,
+	CUTSCENE_EVENT_OBJECT_ANIM = 21,
 } CutsceneEventType;
 
 typedef struct CutsceneEvent {
@@ -1975,7 +1976,9 @@ typedef struct CutsceneEvent {
 	float param_float;
 	int param_int;
 	int param_bool;
-	int _pad[2];
+	/* Camera Shot / Restore Gameplay Camera: seconds to travel to the new camera (0 = hard cut). */
+	float transition_time;
+	int _pad;
 
 	/* Dialog-only: localized text and audio (replaces addon's external
 	 * text/audio lookup tables so cutscenes are self-contained in DNA). */

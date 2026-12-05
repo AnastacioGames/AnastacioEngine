@@ -465,6 +465,7 @@ private:
 	/** Active camera before the first native Camera Shot cut; restored by Restore Gameplay Camera/Stop. */
 	KX_Camera *m_cutsceneGameplayCamera = nullptr;
 	void RestoreCutsceneGameplayCamera();
+	void PlayCutsceneObjectAnim(const KX_CutsceneManager::Event *event);
 	/** True while SkipCutscene() runs the remaining events (dialog, waits, paths and screen effects are dropped). */
 	bool m_cutsceneSkipping = false;
 	/** A Fade/Letterbox overlay is on screen; range_cutscene_runtime.update() runs every frame while set. */

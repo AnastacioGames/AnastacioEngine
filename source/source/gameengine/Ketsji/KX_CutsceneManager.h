@@ -46,6 +46,7 @@ public:
 		float m_paramFloat;
 		int m_paramInt;
 		int m_paramBool;
+		float m_transitionTime;
 
 		/* Dialog-specific: localized text and audio paths. */
 		std::string m_textEn;

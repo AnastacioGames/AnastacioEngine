@@ -981,6 +981,7 @@ bpy.types.Scene.lod_impostor_bake_resolution = EnumProperty(
     name="Impostor Bake Resolution",
     description="Image size used by 'Bake Impostor Texture' (per-cell size in Multi-Angle mode)",
     items=(
+        ('64', "64", "64x64 px"),
         ('128', "128", "128x128 px"),
         ('256', "256", "256x256 px"),
         ('512', "512", "512x512 px"),
