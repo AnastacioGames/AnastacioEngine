@@ -162,6 +162,12 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 - [Ferramenta nativa e plano](material-atlas-plan.md): primeira versão para um mesh com materiais PBR opacos. Pendente: usuário validar no jogo real, Escape físico/fechamento da janela, Linux e integração GI com denoise/light volume. GPU OpenCL, Undo/Redo automático na conclusão modal, restauração persistente, cancelamento via API/rollback, Web no navegador e bakes de GI nas duas ordens passaram em cena controlada. Próximas peças, após revisão: materiais legados, vários objetos, transparência e grafos mais amplos; combinação direta sem bake permanece futura.
 
+## Transições de cena prontas
+
+Passo 1 feito (`logic.transitionScene`, doze efeitos, testado no Windows e na Web; changelog 2026-12-04). Falta:
+testar no celular e no jogo embutido no editor; galeria com miniaturas;
+cutscene; mais efeitos do gl-transitions (conferir a licença de cada arquivo) com galeria.
+
 ## Prioridade atual
 
 - **Windows: conferir com janela** o que entrou via Linux (FFmpeg 5+/OpenColorIO 2.x/ImGui): export de vídeo,
@@ -228,10 +234,10 @@ Aberto:
 - Último caso (decisão do usuário): etapa 3, `.cooked` v1 (`.range` enxuto + texturas DDS), interruptor e
   status na UI. Só se o `[Load]` ainda mostrar ganho a buscar.
 
-Descartado: cache de shader em disco (`glProgramBinary`, etapa 5). Testado em 2026-10-03 com 200 esferas:
-todos os binários carregaram, mas a cena ficou mais lenta (4,4 s contra 3,2 s), porque o cache do próprio
-driver NVIDIA já é mais rápido; o pedido de binário recuperável ainda desliga esse cache (1ª rodada 13 s).
-Código revertido.
+Cache de shader em disco (`glProgramBinary`): o teste de 2026-10-03 (200 esferas) foi descartado, porque o cache
+do driver NVIDIA era mais rápido naquele caso. Voltou em 2026-10-07 junto com o `.cooked` e está em uso: binários
+no `.cooked`, no cache do usuário do jogo exportado e no cache do editor. Desde 2026-12-04 o cache do usuário
+apaga arquivos sem uso há 60 dias e se limita a 2 GB.
 
 ### Multiplayer nativo
 

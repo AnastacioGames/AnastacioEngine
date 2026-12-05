@@ -173,6 +173,7 @@ set(SRC
 	KX_RadarSensor.cpp
 	KX_SimulationPipeline.cpp
 	KX_SceneScheduler.cpp
+	KX_SceneTransition.cpp
 	KX_DebugRenderer.cpp
 	KX_RayCast.cpp
 	KX_RuntimePropertyRegistry.cpp
@@ -307,6 +308,7 @@ set(SRC
 	KX_RadarSensor.h
 	KX_SimulationPipeline.h
 	KX_SceneScheduler.h
+	KX_SceneTransition.h
 	KX_DebugRenderer.h
 	KX_RayCast.h
 	KX_RuntimePropertyRegistry.h
@@ -403,5 +405,8 @@ endif()
 if(WITH_GAMEENGINE)
     add_definitions(-DWITH_GAMEENGINE)
 endif()
+
+# Scene transition effects: embedded here, read as a file by the editor preview.
+data_to_c_simple(../../../release/scripts/modules/anastacio_transitions.glsl SRC)
 
 blender_add_lib(ge_ketsji "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")

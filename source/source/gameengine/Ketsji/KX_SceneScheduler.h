@@ -128,6 +128,7 @@ public:
 	 * it; the next add of this name brings it back as it was left, without converting. */
 	void RemoveScene(const std::string& scenename, bool keep = false);
 	bool ReplaceScene(const std::string& oldscene, const std::string& newscene);
+	bool IsReplaceScheduled(const std::string& oldscene) const;
 	void SuspendScene(const std::string& scenename);
 	void ResumeScene(const std::string& scenename);
 

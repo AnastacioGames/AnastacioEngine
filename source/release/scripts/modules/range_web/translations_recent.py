@@ -370,6 +370,21 @@ TABLE = (
     ('Python API', None, None, 'Python API'),
     ("Map saved to %s", "Mapa salvo em %s", "Mapa guardado en %s", "Карта сохранена в %s"),
     ("The active mesh has no faces", "A malha ativa não tem faces", "La malla activa no tiene caras", "У активной сетки нет граней"),
+    # Transicoes do atuador Scene
+    ("Transition", "Transição", "Transición", "Переход"),
+    ("Screen effect between the current scene and the new one", "Efeito de tela entre a cena atual e a nova", "Efecto de pantalla entre la escena actual y la nueva", "Экранный эффект между текущей и новой сценой"),
+    ("Replace the scene at once", "Troca a cena na hora", "Cambia la escena al instante", "Сменить сцену сразу"),
+    ("Duration of the transition in seconds, 0 replaces at once", "Duração da transição em segundos, 0 troca na hora", "Duración de la transición en segundos, 0 cambia al instante", "Длительность перехода в секундах, 0 — сменить сразу"),
+    ("Duration", "Duração", "Duración", "Длительность"),
+    ("Preview Transition", "Prévia da transição", "Vista previa de la transición", "Просмотр перехода"),
+    ("Play the transition twice over the 3D View, with example pictures (Esc or click stops)", "Toca a transição duas vezes sobre a 3D View, com imagens de exemplo (Esc ou clique para)", "Reproduce la transición dos veces sobre la 3D View, con imágenes de ejemplo (Esc o clic detiene)", "Дважды показывает переход поверх 3D-вида на примерных картинках (Esc или клик останавливает)"),
+    ("Open a 3D View to see the preview", "Abra uma 3D View para ver a prévia", "Abra una 3D View para ver la vista previa", "Откройте 3D-вид, чтобы увидеть просмотр"),
+    ("Color of the Fade transition, also given to Custom ones", "Cor da transição Fade, também enviada às Custom", "Color de la transición Fade, también enviado a las Custom", "Цвет перехода Fade, также передаётся в Custom"),
+    ("Effect written in GLSL in a text of this file", "Efeito escrito em GLSL num texto deste arquivo", "Efecto escrito en GLSL en un texto de este archivo", "Эффект на GLSL из текста этого файла"),
+    ("Shader", "Shader", "Shader", "Шейдер"),
+    ("Text with the GLSL function vec4 transition(vec2 uv)", "Texto com a função GLSL vec4 transition(vec2 uv)", "Texto con la función GLSL vec4 transition(vec2 uv)", "Текст с функцией GLSL vec4 transition(vec2 uv)"),
+    ("New Transition Shader", "Novo shader de transição", "Nuevo shader de transición", "Новый шейдер перехода"),
+    ("Create a text with an example transition, ready to edit", "Cria um texto com uma transição de exemplo, pronta para editar", "Crea un texto con una transición de ejemplo, lista para editar", "Создаёт текст с примером перехода для редактирования"),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}

@@ -894,6 +894,38 @@ static PyObject *gPyAddScene(PyObject *, PyObject *args, PyObject *kwds)
 	Py_RETURN_NONE;
 }
 
+PyDoc_STRVAR(gPyTransitionScene_doc,
+             "transitionScene(name, effect='FADE', duration=1.0, color=(0.0, 0.0, 0.0))\n"
+             "Replaces the current scene with a screen effect over the whole frame, HUD included.\n"
+             "The old scene keeps running one more frame, then its last picture mixes into the new scene.\n"
+             "Only replacement; with stereo rendering the scene is replaced without effect.\n"
+             " name = Name of the new scene\n"
+             " effect = 'FADE' (through color), 'CROSSFADE',\n"
+             "          'WIPE', 'SLIDE', 'CIRCLE', 'BLINDS', 'PIXELIZE',\n"
+             "          'DISSOLVE', 'SWIRL', 'CLOCK', 'ZOOM' or 'GLITCH',\n"
+             "          or the name of a text with the GLSL function vec4 transition(vec2 uv)\n"
+             " duration = Seconds, 0 replaces without effect\n"
+             " color = Color of 'FADE'\n"
+             "Returns False if the scene does not exist or the effect is unknown."
+             );
+static PyObject *gPyTransitionScene(PyObject *, PyObject *args, PyObject *kwds)
+{
+	char *name;
+	const char *effect = "FADE";
+	float duration = 1.0f;
+	float color[3] = {0.0f, 0.0f, 0.0f};
+	static const char *kwlist[] = {"name", "effect", "duration", "color", nullptr};
+
+	if (!PyArg_ParseTupleAndKeywords(args, kwds, "s|sf(fff):transitionScene", const_cast<char **>(kwlist), &name,
+	                                 &effect, &duration, &color[0], &color[1], &color[2]))
+	{
+		return nullptr;
+	}
+
+	return PyBool_FromLong(KX_GetActiveEngine()->TransitionScene(KX_GetActiveScene()->GetName(), name, effect,
+	                                                             duration, color));
+}
+
 PyDoc_STRVAR(gPyPreloadScene_doc,
              "preloadScene(name)\n"
              "Converts a scene ahead, at the end of this frame (shaders and textures included), without adding it.\n"
@@ -1442,6 +1474,7 @@ static struct PyMethodDef game_methods[] = {
 	{"getSceneList", (PyCFunction)gPyGetSceneList, METH_NOARGS, (const char *)gPyGetSceneList_doc},
 	{"addScene", (PyCFunction)gPyAddScene, METH_VARARGS | METH_KEYWORDS, (const char *)gPyAddScene_doc},
 	{"preloadScene", (PyCFunction)gPyPreloadScene, METH_VARARGS, (const char *)gPyPreloadScene_doc},
+	{"transitionScene", (PyCFunction)gPyTransitionScene, METH_VARARGS | METH_KEYWORDS, gPyTransitionScene_doc},
 	{"getRandomFloat", (PyCFunction)gPyGetRandomFloat, METH_NOARGS, (const char *)gPyGetRandomFloat_doc},
 	{"setGravity", (PyCFunction)gPySetGravity, METH_O, (const char *)"set Gravitation"},
 	{"getSpectrum", (PyCFunction)gPyGetSpectrum, METH_NOARGS, (const char *)"get audio spectrum"},

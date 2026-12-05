@@ -223,6 +223,9 @@ public:
 	BL_Converter(Main *maggie, KX_KetsjiEngine *engine, bool alwaysUseExpandFraming, float camZoom);
 	virtual ~BL_Converter();
 
+	/// Copy of the content of a text of the game file or of a libloaded one, empty if there is none.
+	std::string GetTextSource(const std::string& name) const;
+
 	/// Blender data of the game file and of every libloaded file.
 	const std::vector<Main *>& GetMainList() const
 	{

@@ -155,7 +155,13 @@ bool KX_SceneActuator::Update()
 	switch (m_mode) {
 		case KX_SCENE_SET_SCENE:
 		{
-			m_KetsjiEngine->ReplaceScene(m_scene->GetName(), m_nextSceneName);
+			if (m_transition.empty()) {
+				m_KetsjiEngine->ReplaceScene(m_scene->GetName(), m_nextSceneName);
+			}
+			else {
+				m_KetsjiEngine->TransitionScene(m_scene->GetName(), m_nextSceneName, m_transition,
+				                                m_transitionDuration, m_transitionColor, m_transitionSource);
+			}
 			break;
 		}
 		case KX_SCENE_ADD_FRONT_SCENE:

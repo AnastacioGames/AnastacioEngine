@@ -2566,6 +2566,8 @@ static void draw_actuator_random(uiLayout *layout, PointerRNA *ptr)
 
 static void draw_actuator_scene(uiLayout *layout, PointerRNA *ptr)
 {
+	uiLayout *row;
+
 	uiItemR(layout, ptr, "mode", 0, NULL, ICON_NONE);
 
 	switch (RNA_enum_get(ptr, "mode")) {
@@ -2579,6 +2581,29 @@ static void draw_actuator_scene(uiLayout *layout, PointerRNA *ptr)
 		case ACT_SCENE_ADD_BACK:
 			uiItemR(layout, ptr, "scene", 0, NULL, ICON_NONE);
 			uiItemR(layout, ptr, "use_preload", 0, NULL, ICON_NONE);
+			if (RNA_enum_get(ptr, "mode") == ACT_SCENE_SET) {
+				const int transition = RNA_enum_get(ptr, "transition");
+				uiItemR(layout, ptr, "transition", 0, NULL, ICON_NONE);
+				if (transition != 0) {
+					/* For the operators below, set before the row is created so it inherits it. */
+					uiLayoutSetContextPointer(layout, "scene_actuator", ptr);
+				}
+				if (transition == ACT_SCENE_TRANSITION_CUSTOM) {
+					row = uiLayoutRow(layout, true);
+					uiItemR(row, ptr, "transition_text", 0, NULL, ICON_NONE);
+					uiItemO(row, "", ICON_ZOOMIN, "logic.scene_transition_new_text");
+				}
+				if (transition != 0) {
+					uiItemR(layout, ptr, "transition_duration", 0, NULL, ICON_NONE);
+				}
+				if (transition == 1 || transition == ACT_SCENE_TRANSITION_CUSTOM) {  /* Fade */
+					uiItemR(layout, ptr, "transition_color", 0, NULL, ICON_NONE);
+				}
+				if (transition != 0) {
+					/* scripts/startup/bl_operators/anastacio_transition_preview.py */
+					uiItemO(layout, IFACE_("Preview"), ICON_PLAY, "logic.scene_transition_preview");
+				}
+			}
 			break;
 		case ACT_SCENE_REMOVE:
 			uiItemR(layout, ptr, "scene", 0, NULL, ICON_NONE);

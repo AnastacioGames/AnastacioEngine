@@ -60,6 +60,7 @@
 
 // Ketsji specific logicbricks
 #include "KX_SceneActuator.h"
+#include "KX_SceneTransition.h"
 #include "KX_SoundActuator.h"
 #include "KX_ObjectActuator.h"
 #include "KX_TrackToActuator.h"
@@ -898,6 +899,20 @@ void BL_ConvertActuators(const char *maggiename,
 					nextSceneName,
 					cam);
 				tmpsceneact->SetKeep((sceneact->flag & ACT_SCENE_KEEP) != 0);
+				if (sceneact->type == ACT_SCENE_SET && sceneact->transition > 0) {
+					const bool custom = (sceneact->transition == ACT_SCENE_TRANSITION_CUSTOM);
+					/* A copy of the text: a freed library must not leave the actuator pointing at it. */
+					std::string source;
+					if (custom && sceneact->transition_text) {
+						char *buf = txt_to_buf(sceneact->transition_text);
+						if (buf) {
+							source = buf;
+							MEM_freeN(buf);
+						}
+					}
+					tmpsceneact->SetTransition(custom ? "CUSTOM" : KX_SceneTransition::EffectName(sceneact->transition - 1),
+					                           sceneact->transition_duration, sceneact->transition_color, source);
+				}
 				baseact = tmpsceneact;
 				break;
 			}

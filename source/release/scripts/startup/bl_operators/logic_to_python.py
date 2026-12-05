@@ -1209,6 +1209,17 @@ def _scene_code(act):
         if call not in _PRELOAD:
             _PRELOAD.append(call)
     if m == 'SET':
+        transition = getattr(act, "transition", 'NONE')
+        if transition == 'CUSTOM':
+            text = act.transition_text
+            transition = text.name if text else 'NONE'
+            builtin = act.bl_rna.properties['transition'].enum_items.keys()
+            if text and text.name in builtin:
+                raise Unsupported("scene transicao custom: renomeie o texto %r, nome de um efeito pronto" % text.name)
+        if transition != 'NONE':
+            return ["logic.transitionScene(%s, effect=%r, duration=%r, color=%r)" % (
+                name, transition, round(act.transition_duration, 6),
+                tuple(round(c, 6) for c in act.transition_color))]
         return ["scene.replace(%s)" % name]
     if m in {'ADDFRONT', 'ADDBACK'}:
         return ["logic.addScene(%s, %d)" % (name, m == 'ADDFRONT')]

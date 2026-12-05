@@ -1149,6 +1149,7 @@ void BKE_sca_actuators_id_loop(ListBase *actlist, SCAActuatorIDFunc func, void *
 				bSceneActuator *sa = actuator->data;
 				func(actuator, (ID **)&sa->scene, userdata, IDWALK_CB_NOP);
 				func(actuator, (ID **)&sa->camera, userdata, IDWALK_CB_NOP);
+				func(actuator, (ID **)&sa->transition_text, userdata, IDWALK_CB_NOP);
 				break;
 			}
 			case ACT_PROPERTY:

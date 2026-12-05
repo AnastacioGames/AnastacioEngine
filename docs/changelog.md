@@ -8,6 +8,46 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: transição Custom
+
+- Item Custom no atuador Scene: o efeito vem de um texto do `.range` com `vec4 transition(vec2 uv)`; botão `+`
+  cria um modelo. Em Python, `logic.transitionScene(cena, effect="nome_do_texto")`.
+- Sem texto ou com erro de compilação a cena troca sem efeito; a prévia imprime o erro no console.
+
+## 2026-12-04: prévia das transições no editor
+
+- Botão Preview no atuador Scene (`logic.scene_transition_preview`): desenha o efeito sobre a 3D View com duas
+  imagens de exemplo, duas vezes; Esc ou clique para.
+- Os shaders passaram para `release/scripts/modules/anastacio_transitions.glsl`, lido pelo jogo (embutido por
+  datatoc) e pela prévia.
+
+## 2026-12-04: Transition no atuador Scene
+
+- Atuador Scene, modo Set Scene: campos Transition (None e os doze efeitos), Duration e Color (só no Fade).
+- `bSceneActuator` usa o antigo `pad` como efeito, então arquivos antigos ficam em None.
+- Cascata: conversor, `logic_to_python.py` (gera `logic.transitionScene`) e nó da Logic Tree (automático).
+- Traduções (pt_BR, es, ru) no fim de `translations_recent.py`.
+
+## 2026-12-04: transição de cena com efeito de tela (passo 1)
+
+- `logic.transitionScene(nome, effect='FADE'|'CROSSFADE', duration=1.0, color=(0,0,0))` troca a cena atual com
+  efeito sobre a tela inteira, HUD incluído.
+- `KX_SceneTransition` pertence ao motor (um filtro 2D morreria com a cena): copia o último quadro da cena antiga,
+  enfileira o `replace` normal no frame seguinte e mistura a cópia com a cena nova.
+- Os efeitos usam a interface do gl-transitions (`vec4 transition(vec2 uv)`, `progress`, `ratio`).
+- Mais dez efeitos, escritos aqui: WIPE, SLIDE, CIRCLE, BLINDS, PIXELIZE, DISSOLVE, SWIRL, CLOCK, ZOOM, GLITCH.
+- Testado no Windows (`jogo_transicao_cena`). Web (`web-runtime-release`) compilada e os doze efeitos testados no Chrome (WebGL2, sem janela). Celular não testado.
+
+## 2026-12-04: limpeza automática do cache de shaders do usuário
+
+- A limpeza de 2026-10-29 só agia dentro do arquivo do jogo aberto: caches de jogos movidos ou cópias de teste
+  ficavam para sempre (9,35 GB em 1651 arquivos na máquina de desenvolvimento).
+- `CcdCookedData`: na primeira abertura de cache de cada processo do player, apaga `.shaders` (e sobras `.tmp` e
+  `.warming`) sem modificação há 60 dias; se o restante passar de 2 GB, apaga os mais antigos até caber.
+- Preserva o cache do jogo atual e o `editor.shaders` (que tem limite próprio). Um cache apagado é refeito pelo
+  aquecimento na próxima abertura daquele jogo.
+- Testado no Windows com `LOCALAPPDATA` apontando para uma pasta falsa. Linux não testado.
+
 ## 2026-12-04 — Coordenada de textura "Interior" (interior mapping)
 
 - Traduções (pt_BR, es, ru) da coordenada Interior, do Bake Room e dos avisos do impostor, em `range_web/translations_interior.py`; es/ru pedem revisão nativa.
