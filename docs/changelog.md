@@ -24,14 +24,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Impostor de Caixa com janelas Interior: o *Bake Box Impostor* detecta o material com Interior e o card traça o mesmo
   cômodo (paralaxe, até 2 camadas, atlas, luz apagada, espelho com o mesmo sorteio) com `box_impostor_interior.glsl` +
   `anastacio_impostor_interior.py`. Só no modo Box, um material Interior por objeto, janelas alinhadas à face (UV girada
-  ou torta fica de fora, com aviso). Camadas misturam em Mix 1.0; o card usa o sombreamento do primeiro material.
+  ou torta fica de fora, com aviso). Camadas misturam em Mix 1.0.
   Nós GLSL: até 6 imagens (era 4) e `img_<nome>_grad(uv, dx, dy)`. Teste `jogo_interior_impostor.py`.
 - *Object → Game → Interior Room → Bake Room* (`anastacio_interior_bake.py`): seleciona o cômodo 3D e assa a foto em
   perspectiva e os cartões *Furniture*/*Curtain* (propriedade `interior_bake_layer`). A janela é criada
   pronta ao lado do cômodo (assar com ela selecionada a atualiza).
   *Material*: *Classic* (slots Interior), *PBR* (nó `interior_room.glsl` → Emission; liga *PBR Shading Nodes*) ou o da
   cena. O cômodo é visto de frente (+Y). Teste `jogo_interior_assar.py`: cômodo real x janela, 0 pixels fora nos 2 modos.
-  O Impostor de Caixa ainda não reconhece a janela PBR.
+  O Impostor de Caixa reconhece a janela PBR: lê o nó `interior_room.glsl` (imagens, valores e UV, direta ou por um
+  Mapping sem rotação); com outra coisa ligada na UV a janela não entra. Com janelas, o card ilumina só a parede
+  (sombreamento do primeiro material sem janela); o cômodo fica com a luz da foto, como no prédio (PBR, ou clássico com
+  janela *Shadeless*). A cor da parede avança sobre as janelas no atlas, sem franja clara.
 - Limites: slots Interior não fazem normal map; fotos do atlas se misturam nos mipmaps distantes.
 
 ## 2026-12-04: impostores (Flat e Box) com material PBR

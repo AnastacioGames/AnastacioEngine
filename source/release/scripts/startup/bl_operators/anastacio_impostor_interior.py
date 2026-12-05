@@ -3,19 +3,98 @@
 # card com as mesmas imagens do material. Formato do "imap" no cabecalho do shader.
 
 import math
+from types import SimpleNamespace
 
 import bpy
 from mathutils import Matrix, Vector
+
+from .anastacio_material_recipes import _nodes_upstream
 
 BANDS = 4
 EMPTY = 2047  # signed code of 0: no window
 
 
-def room_slots(material):
-    """(room slot, [layer slots]) of a material, or None. Same rule as GPU_material: layers follow the
-    last room slot below them."""
-    if material is None or material.use_nodes:
+# Value sockets of interior_room.glsl the impostor reads: they must exist and not be linked.
+NODE_VALUES = ("Depth", "Back Wall", "Dark Rooms", "Random Mirror", "Layer1 Depth", "Layer2 Depth")
+
+
+def _room_node(material):
+    """The interior_room.glsl node of a PBR material that reaches its output, or None."""
+    tree = material.node_tree
+    for out in (tree.nodes if tree else ()):
+        if out.bl_idname == "ShaderNodeOutputMaterial":
+            for node in _nodes_upstream(out.inputs.get("Surface")):
+                if node.bl_idname == "ShaderNodeGLSLScript" and node.script and not node.mute                         and node.script.name.startswith("interior_room"):
+                    return node
+    return None
+
+
+def unreadable(material):
+    """True for a PBR window the impostor cannot copy."""
+    return bool(material and material.use_nodes and _room_node(material) and _node_slots(material) is None)
+
+
+def _node_uv(node):
+    """(uv map name, scale, offset) feeding the node: UVs, optionally through one Mapping node without
+    rotation. None when the impostor cannot follow what is linked."""
+    scale, offset = Vector((1.0, 1.0)), Vector((0.0, 0.0))
+    socket = node.inputs.get("UV")
+    if socket is None or not socket.is_linked:
         return None
+    link = socket.links[0]
+    source = link.from_node
+    if source.bl_idname == "ShaderNodeMapping":
+        vector, loc, rot, size = (source.inputs[n] for n in ("Vector", "Location", "Rotation", "Scale"))
+        if loc.is_linked or rot.is_linked or size.is_linked or not vector.is_linked                 or any(abs(a) > 1e-6 for a in rot.default_value) or source.vector_type not in {'POINT', 'TEXTURE'}:
+            return None
+        loc, size = loc.default_value, size.default_value
+        if source.vector_type == 'POINT':
+            scale, offset = Vector((size[0], size[1])), Vector((loc[0], loc[1]))
+        else:
+            if not (size[0] and size[1]):
+                return None
+            scale = Vector((1.0 / size[0], 1.0 / size[1]))
+            offset = Vector((-loc[0] / size[0], -loc[1] / size[1]))
+        link = source.inputs[0].links[0]
+        source = link.from_node
+    if source.bl_idname == "ShaderNodeTexCoord" and link.from_socket.name == "UV":
+        return "", scale, offset
+    if source.bl_idname == "ShaderNodeUVMap":
+        return source.uv_map, scale, offset
+    return None
+
+
+def _node_slots(material):
+    """The PBR window as the same (room, [layers]) a classic material gives, or None."""
+    node = _room_node(material)
+    if node is None or any(n not in node.inputs or node.inputs[n].is_linked for n in NODE_VALUES):
+        return None
+    uv = _node_uv(node)
+    image = node.get("img_room")
+    if uv is None or image is None:
+        return None
+    value = lambda name: node.inputs[name].default_value
+
+    def slot(image, layer):
+        return SimpleNamespace(
+            texture=SimpleNamespace(image=image), interior_layer=layer, uv_layer=uv[0], rotation=0.0,
+            scale=uv[1], offset=uv[2], interior_depth=value("Depth"), interior_back_wall=value("Back Wall"),
+            interior_dark_rooms=value("Dark Rooms"), interior_random_mirror=value("Random Mirror"),
+            interior_atlas_x=1, interior_atlas_y=1)
+
+    layers = [slot(node.get(key), value(depth)) for key, depth in
+              (("img_layer1", "Layer1 Depth"), ("img_layer2", "Layer2 Depth"))
+              if node.get(key) and value(depth) > 0.0]
+    return slot(image, 0.0), layers
+
+
+def room_slots(material):
+    """(room slot, [layer slots]) of a material, classic or PBR, or None. Classic follows GPU_material:
+    layers follow the last room slot below them."""
+    if material is None:
+        return None
+    if material.use_nodes:
+        return _node_slots(material)
     room, layers = None, []
     for i, slot in enumerate(material.texture_slots):
         if not (slot and material.use_textures[i] and slot.texture_coords == 'INTERIOR'):
@@ -116,7 +195,7 @@ def _clamp12(v):
 
 
 def bake_map(ob, res, center, half, found, views):
-    """(imap array (rows, cols, 4), window texels, refused faces)."""
+    """(imap array (rows, cols, 4), window texels, refused faces, mask of the window texels)."""
     import numpy as np
     material, room, layers = found
     bvh, maps, refused = _face_maps(ob, material, room, center, views)
@@ -128,6 +207,7 @@ def bake_map(ob, res, center, half, found, views):
     bands[..., 3] = 1.0
     _pack(bands[1].transpose(2, 0, 1), EMPTY, EMPTY)
     window = np.zeros((h, w), bool)
+    exact = np.zeros((h, w), bool)
     signed = lambda x: _clamp12((x / half + 1.0) * 2047.0)
     for k, view in enumerate(views):
         n, u, v = (Vector(a) for a in view)
@@ -154,6 +234,7 @@ def bake_map(ob, res, center, half, found, views):
                 _pack(bands[1, y, x], signed(0.5 / diag.x), signed(0.5 / diag.y))
                 _pack(bands[2, y, x], _clamp12(cell[0] + 2048), _clamp12(cell[1] + 2048))
                 window[y, x] = True
+        exact[y0:y0 + res, x0:x0 + res] = window[y0:y0 + res, x0:x0 + res]
         # One texel of slack around each window, so its edge is decided by the exact test in the shader.
         mine = window[y0:y0 + res, x0:x0 + res].copy()
         cells = bands[:3, y0:y0 + res, x0:x0 + res]
@@ -180,7 +261,33 @@ def bake_map(ob, res, center, half, found, views):
                  (depths[0], depths[1])] + tiles
     for i, (a, b) in enumerate(constants):
         _pack(bands[3, 0, i], a, b)
-    return bands.reshape(BANDS * h, w, 4), int(window.sum()), refused
+    return bands.reshape(BANDS * h, w, 4), int(window.sum()), refused, exact
+
+
+def bleed_wall(color, window, res, texels=4):
+    """Paints the wall color over the first texels of each window of the color atlas (in place): the
+    shader draws the room there, but filtering the wall's edge must not pick up the window's color."""
+    import numpy as np
+    for k in range(6):
+        y0, x0 = (k // 3) * res, (k % 3) * res
+        cell = color[y0:y0 + res, x0:x0 + res]
+        # The render is antialiased: the wall texels touching a window already carry its color.
+        paint = window[y0:y0 + res, x0:x0 + res].copy()
+        for axis in (0, 1):
+            wide = paint.copy()
+            wide[(slice(1, None), slice(None))[axis], (slice(None), slice(1, None))[axis]] |=                 paint[(slice(None, -1), slice(None))[axis], (slice(None), slice(None, -1))[axis]]
+            wide[(slice(None, -1), slice(None))[axis], (slice(None), slice(None, -1))[axis]] |=                 paint[(slice(1, None), slice(None))[axis], (slice(None), slice(1, None))[axis]]
+            paint = wide
+        paint &= cell[..., 3] > 0.5
+        known = ~paint & (cell[..., 3] > 0.5)
+        for _ in range(texels):
+            before, source = known.copy(), cell[..., :3].copy()
+            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                ys, yd = slice(max(dy, 0), res + min(dy, 0)), slice(max(-dy, 0), res + min(-dy, 0))
+                xs, xd = slice(max(dx, 0), res + min(dx, 0)), slice(max(-dx, 0), res + min(-dx, 0))
+                grow = before[ys, xs] & ~known[yd, xd] & paint[yd, xd]
+                cell[yd, xd, :3][grow] = source[ys, xs][grow]
+                known[yd, xd] |= grow
 
 
 def images(found):

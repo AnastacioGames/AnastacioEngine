@@ -24,6 +24,8 @@
 // 2 numeros de 12 bits por texel (RGB): 0 centro da janela na face, 1 meio tamanho com sinal
 // (0 = nao e janela), 2 celula do comodo (para o sorteio sair igual ao do predio); a faixa 3 tem
 // as constantes do comodo nos primeiros texels.
+// Alpha da saida: parede (1) ou janela (0), para o material iluminar so a parede. Borda exata (sem
+// mistura): um pixel meio parede meio comodo acenderia com a luz da parede.
 
 void imp_axes(int k, out vec3 n, out vec3 u, out vec3 v)
 {
@@ -144,6 +146,17 @@ vec4 node(vec2 uv)
     // The texel's window; at the border between two windows the point may belong to the neighbour's.
     vec2 size = res();
     vec2 half_ = vec2(0.0), room_p = vec2(2.0), at = st_box;
+    float wall = 1.0;
+    // Face point of the neighbour pixels, relative to this one.
+    float plane = dot(q, fn);
+    float along = dot(dir, fn);
+    along = (abs(along) < 1e-6) ? -1e-6 : along;
+    vec3 vx = dir + ddx, vy = dir + ddy;
+    vec3 ox = p + dpx, oy = p + dpy;
+    vec3 qx = ox + vx * ((plane - dot(ox, fn)) / dot(vx, fn));
+    vec3 qy = oy + vy * ((plane - dot(oy, fn)) / dot(vy, fn));
+    vec2 face_x = vec2(dot(qx, fu), dot(qx, fv)) - face;
+    vec2 face_y = vec2(dot(qy, fu), dot(qy, fv)) - face;
     for (int i = 0; i < 5; i++) {
         vec2 off = (i == 0) ? vec2(0.0) : (i == 1) ? vec2(1.0, 0.0) : (i == 2) ? vec2(-1.0, 0.0) :
                    (i == 3) ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
@@ -163,21 +176,15 @@ vec4 node(vec2 uv)
         }
     }
     if (all(lessThanEqual(abs(room_p), vec2(1.001)))) {
+        wall = 0.0;
         vec2 cell = imp_pair(at, 2.0) - 2048.0;
         vec2 c0 = imp_const(0), c1 = imp_const(1), c2 = imp_const(2) * 4095.0;
         float depth = max(c0.x * 16.0 * 2.0 * abs(half_.y), 1e-6);
         float backwall = clamp(c0.y, 0.05, 1.0);
         vec2 tiles = max(floor(c2 + 0.5), vec2(1.0));
 
-        float plane = dot(q, fn);
-        float along = dot(dir, fn);
-        along = (abs(along) < 1e-6) ? -1e-6 : along;
-        vec3 vx = dir + ddx, vy = dir + ddy;
-        vec3 ox = p + dpx, oy = p + dpy;
-        vec3 qx = ox + vx * ((plane - dot(ox, fn)) / dot(vx, fn));
-        vec3 qy = oy + vy * ((plane - dot(oy, fn)) / dot(vy, fn));
-        vec2 step_x = (vec2(dot(qx, fu), dot(qx, fv)) - face) / half_;
-        vec2 step_y = (vec2(dot(qy, fu), dot(qy, fv)) - face) / half_;
+        vec2 step_x = face_x / half_;
+        vec2 step_y = face_y / half_;
 
         vec2 rd = vec2(dot(dir, fu), dot(dir, fv)) / half_;
         float dz = max(abs(along) / depth, 1e-6);
@@ -219,5 +226,5 @@ vec4 node(vec2 uv)
     surface_set_normal(img_data_lod(st_box, 0.0).rgb * 2.0 - 1.0);
     surface_set_position(q + center);
     gl_FragDepth = surface_depth(q + center);
-    return vec4(rgb, 1.0);
+    return vec4(rgb, wall);
 }

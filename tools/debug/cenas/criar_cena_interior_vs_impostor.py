@@ -3,6 +3,7 @@
 # Variantes de medicao (40 quadrados iguais na tela): textura, interior, camadas, impostor, cubos.
 # "predio" / "predio_impostor": 40 cubos com janelas Interior nas faces, reais ou assados no impostor.
 # "comparar": o predio de verdade (esquerda) ao lado do impostor dele (direita), camera balancando.
+# "comparar_pbr": como "comparar", em PBR com Sol: parede Principled e janelas interior_room.glsl.
 # "demo": predio com janelas Interior de perto e predios impostores ao fundo, camera balancando.
 import math
 import sys
@@ -248,6 +249,69 @@ if VARIANTE in ('predio', 'predio_impostor'):
 elif VARIANTE == 'comparar':
     real = cubo('predio', 2.0, m_janelas)
     card = assar_impostor(cubo('copia', 2.0, m_janelas), True)
+    real.location = (-3.0, 0, 0)
+    card.location = (3.0, 0, 0)
+    olhar((0, -12.0, 1.5), (0, 0, 0))
+    balancar((0.0, 0.0, 0.0), 12.0)
+elif VARIANTE == 'comparar_pbr':
+    from bl_operators import anastacio_interior_bake, anastacio_box_impostor
+    scene.game_settings.use_shading_nodes = True
+    scene.world.horizon_color = (0.25, 0.32, 0.42)
+
+    def nos(nome):
+        m = bpy.data.materials.new(nome)
+        m.use_nodes = True
+        m.node_tree.nodes.clear()
+        return m
+
+    m_parede = nos('parede_pbr')
+    bsdf = m_parede.node_tree.nodes.new('ShaderNodeBsdfPrincipled')
+    bsdf.inputs['Base Color'].default_value = (0.45, 0.16, 0.09, 1.0)
+    bsdf.inputs['Roughness'].default_value = 0.8
+    saida = m_parede.node_tree.nodes.new('ShaderNodeOutputMaterial')
+    m_parede.node_tree.links.new(bsdf.outputs['BSDF'], saida.inputs['Surface'])
+    m_vidro = nos('janela_pbr')
+    anastacio_interior_bake._setup_nodes(
+        m_vidro, anastacio_box_impostor._impostor_text('interior_room.glsl'),
+        [('ROOM', t_quarto.image, 0.0), ('MIDDLE', t_sofa.image, 0.6), ('FRONT', t_cortina.image, 0.12)], 1.0, 0.5)
+    arvore = m_vidro.node_tree
+    no = next(n for n in arvore.nodes if n.bl_idname == 'ShaderNodeGLSLScript')
+    no.inputs['Random Mirror'].default_value = 1.0
+    no.inputs['Dark Rooms'].default_value = 0.2
+    coord = next(n for n in arvore.nodes if n.bl_idname == 'ShaderNodeTexCoord')
+    mapa = arvore.nodes.new('ShaderNodeMapping')
+    mapa.inputs['Scale'].default_value = (2, 2, 1)
+    arvore.links.new(coord.outputs['UV'], mapa.inputs['Vector'])
+    arvore.links.new(mapa.outputs['Vector'], no.inputs['UV'])
+
+    def predio(nome):
+        """Cubo de lado 4; cada face lateral e o topo: moldura de parede e uma janela no meio."""
+        base = cubo(nome, 2.0, m_parede)
+        quads, janela = [], []
+        for p_ in base.data.polygons:
+            c = [Vector(base.data.vertices[i].co) for i in p_.vertices]
+            ponto = lambda a, b: tuple((c[0] * (1 - a) + c[1] * a) * (1 - b) + (c[3] * (1 - a) + c[2] * a) * b)
+            corte = (0.0, 0.12, 0.88, 1.0)
+            for i in range(3):
+                for j in range(3):
+                    quads.append([ponto(corte[i], corte[j]), ponto(corte[i + 1], corte[j]),
+                                  ponto(corte[i + 1], corte[j + 1]), ponto(corte[i], corte[j + 1])])
+                    janela.append(i == 1 and j == 1)
+        scene.objects.unlink(base)
+        ob = malha(nome + '_', quads, m_parede)
+        ob.name = nome
+        ob.data.materials.append(m_vidro)
+        for p_, e_janela in zip(ob.data.polygons, janela):
+            p_.material_index = 1 if e_janela else 0
+        return ob
+
+    sol = bpy.data.lamps.new('sol', 'SUN')
+    sol.energy = 2.0
+    luz = bpy.data.objects.new('sol', sol)
+    scene.objects.link(luz)
+    luz.rotation_euler = (math.radians(50), 0.0, math.radians(35))
+    real = predio('predio')
+    card = assar_impostor(predio('copia'), True)
     real.location = (-3.0, 0, 0)
     card.location = (3.0, 0, 0)
     olhar((0, -12.0, 1.5), (0, 0, 0))

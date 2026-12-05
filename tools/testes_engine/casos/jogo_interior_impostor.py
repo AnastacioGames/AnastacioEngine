@@ -87,6 +87,51 @@ scene.objects.link(cam)
 scene.camera = cam
 cam.location = %(camera)r
 cam.rotation_euler = (-Vector(%(camera)r)).to_track_quat('-Z', 'Y').to_euler()
+if %(pbr)r:  # os mesmos materiais em nos: parede em Emission e janela com interior_room.glsl
+    scene.game_settings.use_shading_nodes = True
+    from bl_operators import anastacio_interior_bake as assar_sala, anastacio_box_impostor as caixa
+    def emissao(mat, cor):
+        mat.use_nodes = True
+        mat.node_tree.nodes.clear()
+        e = mat.node_tree.nodes.new('ShaderNodeEmission')
+        e.inputs['Color'].default_value = cor + (1.0,)
+        out = mat.node_tree.nodes.new('ShaderNodeOutputMaterial')
+        mat.node_tree.links.new(e.outputs[0], out.inputs['Surface'])
+    emissao(parede, (0.21, 0.033, 0.01))
+    if %(luz)r:  # parede iluminada: a janela tem de continuar com a luz da foto
+        nos = parede.node_tree.nodes
+        bsdf = nos.new('ShaderNodeBsdfPrincipled')
+        bsdf.inputs['Base Color'].default_value = (0.21, 0.033, 0.01, 1.0)
+        no_saida = next(n for n in nos if n.bl_idname == 'ShaderNodeOutputMaterial')
+        parede.node_tree.links.new(bsdf.outputs['BSDF'], no_saida.inputs['Surface'])
+        sol = bpy.data.lamps.new('sol', 'SUN')
+        sol.energy = 3.0
+        lampada = bpy.data.objects.new('sol', sol)
+        scene.objects.link(lampada)
+        lampada.rotation_euler = (0.8, 0.0, 0.6)
+    imagens = [s.texture.image for s in janela.texture_slots if s]
+    janela.use_nodes = True
+    assar_sala._setup_nodes(janela, caixa._impostor_text('interior_room.glsl'),
+                            [('ROOM', imagens[0], 0.0), ('MIDDLE', imagens[1], 0.6), ('FRONT', imagens[2], 0.15)],
+                            1.0, 0.5)
+    tree = janela.node_tree
+    no = next(n for n in tree.nodes if n.bl_idname == 'ShaderNodeGLSLScript')
+    no.inputs['Random Mirror'].default_value = 1.0
+    no.inputs['Dark Rooms'].default_value = 0.5
+    coord = next(n for n in tree.nodes if n.bl_idname == 'ShaderNodeTexCoord')
+    mapa = tree.nodes.new('ShaderNodeMapping')  # 2 comodos por janela, como o Scale do slot classico
+    mapa.vector_type = 'POINT'
+    mapa.inputs['Scale'].default_value = (2, 1, 1)
+    tree.links.new(coord.outputs['UV'], mapa.inputs['Vector'])
+    tree.links.new(mapa.outputs[0], no.inputs['UV'])
+    # o impostor so le valores fixos: ligados, a janela fica de fora (sem erro)
+    from bl_operators import anastacio_impostor_interior as leitor
+    assert leitor.room_slots(janela) and not leitor.unreadable(janela)
+    valor = tree.nodes.new('ShaderNodeValue')
+    ligacao = tree.links.new(valor.outputs[0], no.inputs['Depth'])
+    assert leitor.room_slots(janela) is None and leitor.unreadable(janela)
+    tree.links.remove(ligacao)
+    no.inputs['Depth'].default_value = 1.0
 scene.update()
 if %(assar)r:
     scene.objects.active = ob
@@ -98,11 +143,12 @@ if %(assar)r:
 
 
 def testar(t):
-    for nome, camera in (('frente', (1.0, -9.0, 0.8)), ('quina', (6.0, -7.0, 3.5))):
+    for nome, camera, pbr, luz in (('frente', (1.0, -9.0, 0.8), False, False), ('quina', (6.0, -7.0, 3.5), False, False),
+                                   ('pbr', (6.0, -7.0, 3.5), True, False), ('pbr_sol', (6.0, -7.0, 3.5), True, True)):
         telas = {}
         for assar in (False, True):
             chave = '%s_%s' % (nome, 'card' if assar else 'real')
-            j = t.jogo(t.gerar(CENA % {'camera': camera, 'assar': assar}, nome=chave))
+            j = t.jogo(t.gerar(CENA % {'camera': camera, 'assar': assar, 'pbr': pbr, 'luz': luz}, nome=chave))
             j.esperar(frames=5)
             arq = str(t.pasta / (chave + '.png'))
             j.tela(arquivo=arq)
@@ -111,6 +157,16 @@ def testar(t):
         real, card = telas[False], telas[True]
         dif = ImageChops.difference(real, card).convert('L').point(lambda v: 255 if v > 40 else 0)
         dif.save(str(t.pasta / (nome + '_dif.png')))
+        if nome == 'pbr':
+            sem_luz = real
+        if luz:
+            # So as janelas (iguais com e sem o Sol no predio real): o comodo nao pode receber a luz da parede.
+            igual = ImageChops.difference(real, sem_luz).convert('L').point(lambda v: 255 if v < 6 else 0)
+            janelas = [m and max(c) - min(c) > 60 for m, c in zip(igual.getdata(), real.getdata())]
+            pixels, ruins = sum(janelas), sum(1 for m, v in zip(janelas, dif.getdata()) if m and v)
+            t.nota('%s janelas: %d de %d pixels fora' % (nome, ruins, pixels))
+            assert 20000 < pixels and ruins < pixels * 0.02, (nome, ruins, pixels)
+            continue
         # o ceu e um degrade quase cinza; o predio tem cores fortes
         pixels = sum(1 for c in real.getdata() if max(c) - min(c) > 60)
         ruins = sum(1 for v in dif.getdata() if v)

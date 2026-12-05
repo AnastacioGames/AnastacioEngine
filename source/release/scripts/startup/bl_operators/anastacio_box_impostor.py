@@ -560,6 +560,22 @@ def _impostor_text(filename="box_impostor.glsl"):
     return text
 
 
+def _split_wall(b, script):
+    """The interior card's color carries the wall mask in alpha (1 wall, 0 window), and PBR shaders take
+    that alpha as opacity: (color with alpha 1, mask) sockets."""
+    code = ("void main(vec4 Src, out vec4 Color, out float Wall)\n{\n"
+            "\tColor = vec4(Src.rgb, 1.0);\n\tWall = Src.a;\n}\n")
+    text = next((t for t in bpy.data.texts if t.as_string() == code), None)
+    if text is None:
+        text = bpy.data.texts.new("box_impostor_wall.glsl")
+        text.from_string(code)
+    node = b.add("ShaderNodeGLSLScript", 0, 250)
+    node.script = text
+    b.tree.interface_update(bpy.context)
+    b.link(script.outputs["Color"], node.inputs["Src"])
+    return node.outputs["Color"], node.outputs["Wall"]
+
+
 # Material settings that change how a surface takes light (the Shading and Specular panels).
 _SHADING_PROPS = ("diffuse_shader", "diffuse_intensity", "specular_shader", "specular_color",
                   "specular_intensity", "specular_hardness", "specular_roughness_bsdf",
@@ -567,7 +583,8 @@ _SHADING_PROPS = ("diffuse_shader", "diffuse_intensity", "specular_shader", "spe
                   "translucency", "use_shadeless")
 
 
-def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, detail=None, interior=None):
+def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, detail=None, interior=None,
+                   window=None):
     """Box Impostor node -> Output Color, Billboard (spherical) -> Vertex Offset."""
     # interior: (imap, room, layer1, layer2) images, Box mode only.
     text = _impostor_text("box_impostor_interior.glsl" if interior else "box_impostor.glsl")
@@ -580,6 +597,19 @@ def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, 
     for node in list(tree.nodes):
         tree.nodes.remove(node)
     pbr = anastacio_impostor_pbr.pbr_source(bpy.context.scene, ob)
+    # With windows, the card is lit like the wall: the first material that is not a room.
+    walls = [s.material for s in ob.material_slots
+             if s.material and s.material != mat and not (interior and anastacio_impostor_interior.room_slots(s.material))]
+    if pbr and interior and walls:
+        # Classic walls with a PBR window: a classic card.
+        pbr = next((m for m in walls if anastacio_impostor_pbr.is_pbr_material(m)), None)
+    # A window whose light is already in its picture (PBR Emission or classic Shadeless).
+    unlit, strength = False, 1.0
+    if window is not None:
+        if anastacio_impostor_pbr.is_pbr_material(window):
+            _values, unlit, strength = anastacio_impostor_pbr._lighting_of(window)
+        else:
+            unlit = window.use_shadeless
     script = tree.nodes.new("ShaderNodeGLSLScript")
     script.location = (0, 100)
     script.script = text
@@ -601,6 +631,9 @@ def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, 
                        "Steps": steps})
     for key, value in values.items():
         script.inputs[key].default_value = value
+    color_out, wall_mask = script.outputs["Color"], None
+    if interior:
+        color_out, wall_mask = _split_wall(anastacio_impostor_pbr.NodeAdder(tree), script)
     bill = tree.nodes.new("ShaderNodeBillboard")
     bill.location = (0, -200)
     bill.inputs["Lock Axis"].default_value = 0.0
@@ -610,11 +643,22 @@ def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, 
     if pbr:
         # PBR scene: the same albedo and normal into a Principled shader lit like the source.
         normal = script.outputs["Normal"] if "Normal" in script.outputs else None
-        out = anastacio_impostor_pbr.build_card_surface(
-            anastacio_impostor_pbr.NodeAdder(tree), pbr, script.outputs["Color"], normal)
+        b = anastacio_impostor_pbr.NodeAdder(tree)
+        out = anastacio_impostor_pbr.build_card_surface(b, pbr, color_out, normal)
+        if unlit:
+            # The room is light already in the picture (Emission, like the window): only the wall is lit.
+            lit = out.inputs["Surface"].links[0].from_socket
+            glow = b.add("ShaderNodeEmission", 150, -80)
+            glow.inputs["Strength"].default_value = strength
+            b.link(color_out, glow.inputs["Color"])
+            mix = b.add("ShaderNodeMixShader", 300, 0)
+            b.link(wall_mask, mix.inputs[0])
+            b.link(glow.outputs["Emission"], mix.inputs[1])
+            b.link(lit, mix.inputs[2])
+            b.link(mix.outputs["Shader"], out.inputs["Surface"])
     else:
         mat.diffuse_color = (1.0, 1.0, 1.0)
-        src = next((s.material for s in ob.material_slots if s.material), None)
+        src = next(iter(walls), next((s.material for s in ob.material_slots if s.material), None))
         # No material on the object: the defaults of a new one (a re-bake must not keep the last values).
         tmp = None if src is not None and src != mat else bpy.data.materials.new("_box_impostor_defaults")
         for prop in _SHADING_PROPS:
@@ -626,10 +670,19 @@ def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, 
         shade = tree.nodes.new("ShaderNodeMaterial")
         shade.location = (150, 100)
         shade.material = mat
-        tree.links.new(script.outputs["Color"], shade.inputs["Color"])
+        tree.links.new(color_out, shade.inputs["Color"])
         if "Normal" in script.outputs:
             tree.links.new(script.outputs["Normal"], shade.inputs["Normal"])
-        tree.links.new(shade.outputs["Color"], out.inputs["Color"])
+        result = shade.outputs["Color"]
+        if unlit and not mat.use_shadeless:
+            # A shadeless window stays so on the card: only the wall is lit.
+            mix = tree.nodes.new("ShaderNodeMixRGB")
+            mix.location = (300, 100)
+            tree.links.new(wall_mask, mix.inputs[0])
+            tree.links.new(color_out, mix.inputs[1])
+            tree.links.new(shade.outputs["Color"], mix.inputs[2])
+            result = mix.outputs["Color"]
+        tree.links.new(result, out.inputs["Color"])
     out.location = (450, 0)
     # Pivot on the cube center instead of the object origin: offset + center (object space).
     sca = card.matrix_world.to_scale()
@@ -740,11 +793,15 @@ class OBJECT_OT_bake_box_impostor(Operator):
         found = anastacio_impostor_interior.find(ob)
         interior = None
         note = ""
+        if any(anastacio_impostor_interior.unreadable(ms.material) for ms in ob.material_slots):
+            self.report({'WARNING'}, "A PBR Interior window was left out: its values must not be linked and "
+                        "its UV must come from the UVs (or one Mapping without rotation)")
         if found and not box_mode:
             self.report({'WARNING'}, "Interior windows need the Box mode: they were not baked into the impostor")
         elif found:
-            imap, texels, refused = anastacio_impostor_interior.bake_map(ob, res, center, half, found, VIEWS)
+            imap, texels, refused, window = anastacio_impostor_interior.bake_map(ob, res, center, half, found, VIEWS)
             if texels:
+                anastacio_impostor_interior.bleed_wall(color, window, res)
                 interior = (_store_image(ob.name + "_imp_interior", imap, True),) + \
                     tuple(anastacio_impostor_interior.images(found))
                 note = ", interior windows"
@@ -771,7 +828,7 @@ class OBJECT_OT_bake_box_impostor(Operator):
         card = _card(ob, center, half, box_mode)
         card["box_impostor_fill"] = fill
         if _card_material(card, ob, color_img, data_img, center, half, hb, box_mode, self.steps, detail,
-                          interior) is None:
+                          interior, found[0] if interior else None) is None:
             self.report({'WARNING'}, "box_impostor.glsl not found: the card has no material")
         lod = ""
         if self.use_lod:
