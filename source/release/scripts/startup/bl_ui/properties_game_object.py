@@ -1133,6 +1133,41 @@ class OBJECT_PT_grass_build(ObjectButtonsPanel, Panel):
         layout.operator("object.grass_build", text="Build Grass...", icon='PARTICLES')
 
 
+class OBJECT_PT_interior_room(ObjectButtonsPanel, Panel):
+    """anastacio_interior_bake.py: renders a modeled 3D room into the Interior textures of this object."""
+    bl_label = "Interior Room"
+    bl_options = {'DEFAULT_CLOSED'}
+    COMPAT_ENGINES = {'BLENDER_GAME'}
+
+    @classmethod
+    def poll(cls, context):
+        return super().poll(context) and context.object.type == 'MESH'
+
+    def draw(self, context):
+        layout = self.layout.box()
+        from bl_operators.anastacio_interior_bake import room_objects
+        objects = room_objects(context)
+        if not objects:
+            layout.label(text="Select the room, then this window last", icon='INFO')
+        else:
+            window = context.object
+            layout.label(text="Window (active): " + window.name, icon='MESH_PLANE', translate=False)
+            if not window.data.uv_textures:
+                row = layout.row()
+                row.alert = True
+                row.label(text="No UV map: click the window last", icon='ERROR')
+            col = layout.column(align=True)
+            for ob in objects[:20]:
+                split = col.split(factor=0.55)
+                split.label(text=ob.name, icon='OBJECT_DATA')
+                split.prop(ob, "interior_bake_layer", text="")
+            if len(objects) > 20:
+                col.label(text="...")
+        layout.label(text="The room is seen in front view")
+        layout.operator_context = 'INVOKE_DEFAULT'
+        layout.operator("object.bake_interior_room", text="Bake Room...", icon='RENDER_STILL')
+
+
 class OBJECT_PT_box_impostor(ObjectButtonsPanel, Panel):
     """anastacio_box_impostor.py: 6 baked views on a camera-facing card with parallax; volume and
     light from any angle, also on objects parented to bones."""

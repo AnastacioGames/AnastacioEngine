@@ -26,6 +26,9 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   `anastacio_impostor_interior.py`. Só no modo Box, um material Interior por objeto, janelas alinhadas à face (UV girada
   ou torta fica de fora, com aviso). Camadas misturam em Mix 1.0; o card usa o sombreamento do primeiro material.
   Nós GLSL: até 6 imagens (era 4) e `img_<nome>_grad(uv, dx, dy)`. Teste `jogo_interior_impostor.py`.
+- *Object → Game → Interior Room → Bake Room* (`anastacio_interior_bake.py`): seleciona o cômodo 3D e por último a janela;
+  assa a foto em perspectiva e os cartões *Furniture*/*Curtain* (propriedade `interior_bake_layer`) e monta os slots.
+  O cômodo é visto de frente (+Y). Teste `jogo_interior_assar.py`: cômodo real x janela assada, 0 pixels fora.
 - Limites: slots Interior não fazem normal map; fotos do atlas se misturam nos mipmaps distantes.
 
 ## 2026-12-04: impostores (Flat e Box) com material PBR
