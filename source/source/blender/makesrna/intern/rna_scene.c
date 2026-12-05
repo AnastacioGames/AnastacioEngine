@@ -8161,6 +8161,8 @@ static void rna_def_cutscene_event(BlenderRNA *brna)
 		{CUTSCENE_EVENT_LOCK_PLAYER, "LOCK_PLAYER", ICON_LOCKED, "Lock Player", "Lock player input for the cutscene"},
 		{CUTSCENE_EVENT_UNLOCK_PLAYER, "UNLOCK_PLAYER", ICON_UNLOCKED, "Unlock Player", "Unlock player input"},
 		{CUTSCENE_EVENT_PLAYER_ANIM, "PLAYER_ANIM", ICON_ARMATURE_DATA, "Player Anim", "Play an animation on the player"},
+		{CUTSCENE_EVENT_OBJECT_ANIM, "OBJECT_ANIM", ICON_ACTION, "Object Animation",
+		 "Play an Action on an object or armature, such as an NPC"},
 		{CUTSCENE_EVENT_SHOW_MOUSE, "SHOW_MOUSE", ICON_RESTRICT_SELECT_OFF, "Show Mouse", "Show the mouse cursor"},
 		{CUTSCENE_EVENT_HIDE_MOUSE, "HIDE_MOUSE", ICON_RESTRICT_SELECT_ON, "Hide Mouse", "Hide the mouse cursor"},
 		{CUTSCENE_EVENT_CHANGE_SCENE, "CHANGE_SCENE", ICON_SCENE_DATA, "Change Scene", "Switch to another scene"},
@@ -8290,6 +8292,42 @@ static void rna_def_cutscene_event(BlenderRNA *brna)
 	RNA_def_property_struct_type(prop, "Object");
 	RNA_def_property_flag(prop, PROP_EDITABLE | PROP_ID_REFCOUNT);
 	RNA_def_property_ui_text(prop, "Target", "Object the player camera should look at");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
+	prop = RNA_def_property(srna, "camera_transition", PROP_FLOAT, PROP_TIME);
+	RNA_def_property_float_sdna(prop, NULL, "transition_time");
+	RNA_def_property_range(prop, 0.0f, 60.0f);
+	RNA_def_property_ui_text(prop, "Transition", "Seconds the camera takes to reach the new view (0 = hard cut)");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
+	/* Object Animation */
+	prop = RNA_def_property(srna, "anim_object", PROP_POINTER, PROP_NONE);
+	RNA_def_property_pointer_sdna(prop, NULL, "template_object");
+	RNA_def_property_struct_type(prop, "Object");
+	RNA_def_property_flag(prop, PROP_EDITABLE | PROP_ID_REFCOUNT);
+	RNA_def_property_ui_text(prop, "Object", "Object or armature that plays the animation");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
+	prop = RNA_def_property(srna, "anim_action", PROP_STRING, PROP_NONE);
+	RNA_def_property_string_sdna(prop, NULL, "param_str_a");
+	RNA_def_property_ui_text(prop, "Action", "Name of the Action to play, over its whole frame range");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
+	prop = RNA_def_property(srna, "anim_blend", PROP_FLOAT, PROP_TIME);
+	RNA_def_property_float_sdna(prop, NULL, "param_float");
+	RNA_def_property_range(prop, 0.0f, 60.0f);
+	RNA_def_property_ui_text(prop, "Blend In", "Seconds to blend from the current pose");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
+	prop = RNA_def_property(srna, "anim_layer", PROP_INT, PROP_NONE);
+	RNA_def_property_int_sdna(prop, NULL, "param_int");
+	RNA_def_property_range(prop, 0, 7);
+	RNA_def_property_ui_text(prop, "Layer", "Action layer the animation plays on, replacing what runs there");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
+	prop = RNA_def_property(srna, "anim_loop", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "param_bool", 1);
+	RNA_def_property_ui_text(prop, "Loop", "Repeat the animation until something else stops it");
 	RNA_def_property_update(prop, NC_SCENE, NULL);
 
 	/* Fade / Letterbox */

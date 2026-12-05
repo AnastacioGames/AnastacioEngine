@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-05 (`HEAD` `f3b52b23`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-05 (`HEAD` `dce24504`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -17,7 +17,7 @@ Caminhos abaixo relativos a `source/source/gameengine/`.
 
 Cena em execução: dona dos objetos, listas de render, câmera ativa e bindings Python. Cutscene e Trace Rail ficam em
 `Ketsji/KX_SceneCutscene.cpp` (mesma classe `KX_Scene`). O header é
-`Ketsji/KX_Scene.h` (963 linhas).
+`Ketsji/KX_Scene.h` (964 linhas).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
@@ -134,7 +134,7 @@ Um corpo físico (rigid/soft/personagem) e seus motion states. O header é `CcdP
 
 ---
 
-## `Converter/BL_BlenderDataConversion.cpp` (4.322 linhas)
+## `Converter/BL_BlenderDataConversion.cpp` (4.323 linhas)
 
 Conversão do `.blend` para objetos do runtime. O header é `BL_BlenderDataConversion.h` (101 linhas).
 
@@ -150,8 +150,8 @@ Conversão do `.blend` para objetos do runtime. O header é `BL_BlenderDataConve
 | Pose, constraints, fundo | `BL_GetActivePoseChannel` 2623, `BL_GetActiveConstraint` 2638, `BL_SetBlenderSceneBackground` 2661 |
 | Componentes e cutscene | `BL_ConvertComponentsObject` 2672, `BL_ConvertCutscene` 2895 |
 | Conversão de objeto único | `bl_ConvertBlenderObject_Single` 2757 |
-| **Passagem principal** | `BL_ConvertBlenderObjects` 2972–3671 (**uma função de ~700 linhas** que converte os objetos da cena) |
-| Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4040, `BL_ConvertCustomMouseCursor` 4301 |
+| **Passagem principal** | `BL_ConvertBlenderObjects` 2973–3672 (**uma função de ~700 linhas** que converte os objetos da cena) |
+| Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4041, `BL_ConvertCustomMouseCursor` 4302 |
 
 Observação: `BL_ConvertBlenderObjects` concentra a conversão numa só função; mudanças aqui exigem ler o
 trecho inteiro, não só um método.

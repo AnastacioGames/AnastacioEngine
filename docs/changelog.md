@@ -8,6 +8,20 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: cutscene com transição de câmera e animação de NPC
+
+- Camera Shot e Restore Gameplay Camera ganham Transition, em segundos (0 = corte seco, como nos arquivos antigos).
+- Ação Object Animation: toca uma Action num objeto ou armature, com Blend In, Layer e Loop.
+- Compilado no Windows. A interrupção de uma transição (Restore ou corte seco no meio) foi testada só em Python,
+  com câmeras simuladas.
+
+## 2026-12-05: Depth Pre-Pass sem shading e opção de 64 px no impostor
+
+- No pre-pass, o shader de material retorna antes de iluminar (`unfdepthonly`), exceto quando pode descartar ou
+  mover a profundidade. A opção Depth Pre-Pass passou para o painel de shading da aba Render.
+- Bake de impostor aceita 64 px.
+- Compilado no Windows; sem nova medição.
+
 ## 2026-12-05: transição Custom
 
 - Item Custom no atuador Scene: o efeito vem de um texto do `.range` com `vec4 transition(vec2 uv)`; botão `+`
