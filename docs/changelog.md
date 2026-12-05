@@ -16,7 +16,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   enfileira o `replace` normal no frame seguinte e mistura a cópia com a cena nova.
 - Os efeitos usam a interface do gl-transitions (`vec4 transition(vec2 uv)`, `progress`, `ratio`).
 - Mais dez efeitos, escritos aqui: WIPE, SLIDE, CIRCLE, BLINDS, PIXELIZE, DISSOLVE, SWIRL, CLOCK, ZOOM, GLITCH.
-- Testado no Windows (`jogo_transicao_cena`). Web ainda não compilada nem testada.
+- Testado no Windows (`jogo_transicao_cena`). Web (`web-runtime-release`) compilada e os doze efeitos testados no Chrome (WebGL2, sem janela). Celular não testado.
 
 ## 2026-12-04: impostores (Flat e Box) com material PBR
 
