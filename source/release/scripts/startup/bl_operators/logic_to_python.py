@@ -65,7 +65,9 @@ _MOUSE_BUTTONS = {
 
 
 class Unsupported(Exception):
-    pass
+    def __init__(self, msg, args=None):
+        msg = tip_(msg)
+        super().__init__(msg if args is None else msg % args)
 
 
 def _key_event(rna_key):
@@ -79,7 +81,7 @@ def _key_event(rna_key):
         if name not in _RUNTIME_EVENTS:
             name += "KEY"
     if name not in _RUNTIME_EVENTS:
-        raise Unsupported("tecla %s" % rna_key)
+        raise Unsupported("unknown key %s", rna_key)
     return "events." + name
 
 
@@ -115,7 +117,7 @@ def _literal(ob, prop_name, text, assign=False):
             return repr(str(value))
         if word and ob.game.properties.get(word):
             return "str(ob[%r])" % word
-        raise Unsupported("valor '%s' da propriedade de texto %s (use aspas)" % (text, prop_name))
+        raise Unsupported("value '%s' of text property %s (use quotes)", (text, prop_name))
     if ptype == 'STRING':
         return repr(text)
     if ptype == 'BOOL':
@@ -132,7 +134,7 @@ def _literal(ob, prop_name, text, assign=False):
     word = text.strip()
     if word and ob.game.properties.get(word):
         return "ob[%r]" % word
-    raise Unsupported("valor '%s' da propriedade %s" % (text, prop_name))
+    raise Unsupported("value '%s' of property %s", (text, prop_name))
 
 
 def _axis(rna_axis):
@@ -247,7 +249,7 @@ def _sensor_expr(ob, sens, key=None):
             expr = "any(e.%s for e in kb.values())" % state
         else:
             if sens.key == 'NONE':
-                raise Unsupported("teclado sem tecla")
+                raise Unsupported("Keyboard sensor without a key")
             parts = ["kb[%s].%s" % (_key_arg(key + " Key", sens.key), state)]
             for i, mod in enumerate((sens.modifier_key_1, sens.modifier_key_2), 1):
                 if mod != 'NONE':
@@ -278,14 +280,14 @@ def _sensor_expr(ob, sens, key=None):
                 hit = "self._over(%r, %s)" % (key, hit)
             expr =("%s is ob" if ev == 'MOUSEOVER' else "%s is not None") % hit
         else:
-            raise Unsupported("mouse %s" % ev)
+            raise Unsupported("mouse event %s", ev)
     elif t == 'PROPERTY':
         ev = sens.evaluation_type
         if sens.use_runtime_property:
             # Runtime API: le o objeto (ou o Target) em vez de uma game property.
             rp = sens.runtime_property
             if rp not in _RUNTIME_PROPS:
-                raise Unsupported("property sensor runtime %s" % rp)
+                raise Unsupported("Property sensor, runtime property %s", rp)
             tgt = "ob" if sens.runtime_target is None else "scene.objects.get(%r)" % sens.runtime_target.name
             if rp == 'VISIBLE':
                 value, vmax = A("Value", sens.runtime_bool_value), "0.0"
@@ -313,7 +315,7 @@ def _sensor_expr(ob, sens, key=None):
         elif ev == 'PROPCHANGED':
             expr = "self._changed(%r, %s)" % (key, cur)
         else:
-            raise Unsupported("property sensor %s" % ev)
+            raise Unsupported("Property sensor, mode %s", ev)
     elif t == 'COLLISION':
         if sens.use_material and sens.material:
             expr = "any(self._has_mat(o, %s) for o in hits)" % A("Material", sens.material)
@@ -379,13 +381,13 @@ def _sensor_expr(ob, sens, key=None):
     elif t == 'ACTUATOR':
         # Actuator ativo no frame anterior (actuators rodam depois dos sensores).
         if not sens.actuator:
-            raise Unsupported("sensor actuator sem actuator")
+            raise Unsupported("Actuator sensor without an actuator")
         if getattr(sens, "mode", 'ACTIVE') == 'FINISHED':
             # Modo Concluido (Bricks 2.0): pulso de um tic depois que o actuator terminou o trabalho.
             target = next((a for a in ob.game.actuators if a.name == sens.actuator), None)
             if target is None or not _finishes(target):
-                raise Unsupported("sensor actuator no modo Concluido lendo %s" %
-                                  (target.type if target else "actuator inexistente"))
+                raise Unsupported("Actuator sensor in Finished mode watching %s",
+                                  (target.type if target else tip_("missing actuator")))
             expr = "self._act_done.get(%r, False)" % sens.actuator
         else:
             expr = "self._act_on.get(%r, False)" % sens.actuator
@@ -400,7 +402,7 @@ def _sensor_expr(ob, sens, key=None):
         # Mensagens enviadas no frame anterior para este objeto (ou sem destino), como o sensor.
         expr = "bool(logic.getMessages(ob.name, %s))" % A("Subject", sens.subject)
     else:
-        raise Unsupported("sensor %s" % t)
+        raise Unsupported("unsupported sensor %s", t)
     if sens.invert and t != 'ARMATURE':
         expr = "not (%s)" % expr
     # Liga/desliga do sensor pelos args (desligado = sensor falso).
@@ -479,8 +481,8 @@ def _controller_expr(ob, cont, sensor_vars):
         return _expression(ob, cont, sensor_vars)
     if t == 'PYTHON':
         # O script usa getCurrentController() e os bricks ligados; fica como esta.
-        raise Unsupported("controller Python (ja e codigo; fica como brick)")
-    raise Unsupported("controller %s" % t)
+        raise Unsupported("Python controller (already code; stays as a brick)")
+    raise Unsupported("unsupported controller %s", t)
 
 
 _EXPR_TOKEN = re.compile(r'\s+|"[^"]*"|\d+\.?\d*|[A-Za-z_][A-Za-z0-9_]*|<>|[<>!=]=|[()<>=+\-*/]')
@@ -494,7 +496,7 @@ def _expression(ob, cont, sensor_vars):
     while pos < len(text):
         m = _EXPR_TOKEN.match(text, pos)
         if not m:
-            raise Unsupported("expressao '%s'" % text)
+            raise Unsupported("invalid expression '%s'", text)
         tok = m.group()
         pos = m.end()
         low = tok.lower()
@@ -514,11 +516,11 @@ def _expression(ob, cont, sensor_vars):
             elif ob.game.properties.get(tok):
                 out.append("ob[%r]" % tok)
             else:
-                raise Unsupported("nome '%s' na expressao" % tok)
+                raise Unsupported("unknown name '%s' in the expression", tok)
         else:
             out.append(tok)
     if not out:
-        raise Unsupported("expressao vazia")
+        raise Unsupported("empty expression")
     return "bool(%s)" % " ".join(out)
 
 
@@ -572,15 +574,15 @@ def _world_literal(name, text, label):
             value = None
         if isinstance(value, str) or (isinstance(value, int) and not isinstance(value, bool)):
             return _arg(label, str(value))
-        raise Unsupported("valor '%s' da World Property de texto %s (use aspas)" % (text, name))
+        raise Unsupported("value '%s' of text World Property %s (use quotes)", (text, name))
     if ptype == 'BOOL':
         return _arg(label, text.strip().lower() in {"true", "1"})
     try:
         value = ast.literal_eval(text.strip())
     except (ValueError, SyntaxError):
-        raise Unsupported("valor '%s' da World Property %s" % (text, name))
+        raise Unsupported("value '%s' of World Property %s", (text, name))
     if not isinstance(value, (bool, int, float, str)):
-        raise Unsupported("valor '%s' da World Property %s" % (text, name))
+        raise Unsupported("value '%s' of World Property %s", (text, name))
     if ptype == 'INT' and isinstance(value, float):
         value = int(value)
     return _arg(label, value)
@@ -601,7 +603,7 @@ def _world_property_code(act):
         if prop and prop.type == 'BOOL':
             return ["%s = not %s" % (w, w)]
         return ["%s = 0 if %s else 1" % (w, w)]
-    raise Unsupported("world property actuator %s" % m)
+    raise Unsupported("World Property actuator, mode %s", m)
 
 
 # Helpers do componente que agem sobre o objeto passado em own= (atuador de outro objeto).
@@ -618,7 +620,7 @@ def _actuator_code(ob, act):
         if act.mode == 'OBJECT_CHARACTER':
             return _character_code(act)
         if act.mode not in {'OBJECT_NORMAL', 'OBJECT_NORMAL_SET'}:
-            raise Unsupported("motion %s" % act.mode)
+            raise Unsupported("Motion actuator, mode %s", act.mode)
         lines = []
         vr = []
         off = []
@@ -687,7 +689,7 @@ def _actuator_code(ob, act):
         if world:
             return _world_property_code(act), False
         if act.actuator_mode != 'NONE':
-            raise Unsupported("property actuator %s" % act.actuator_mode)
+            raise Unsupported("Property actuator, mode %s", act.actuator_mode)
         p = act.property
         m = act.mode
         pa = _act_arg("Property", p)
@@ -702,9 +704,9 @@ def _actuator_code(ob, act):
             return ["ob[%s] = 0 if ob.get(%s, 0) else 1" % (pa, pa)], False
         if m == 'COPY':
             if act.object is None:
-                raise Unsupported("property copy sem objeto")
+                raise Unsupported("Property Copy without an object")
             return ["ob[%s] = scene.objects[%r][%r]" % (pa, act.object.name, act.object_property)], False
-        raise Unsupported("property actuator %s" % m)
+        raise Unsupported("Property actuator, mode %s", m)
     if t == 'STATE':
         mask = sum(1 << i for i, on in enumerate(act.states) if on)
         op = {
@@ -747,10 +749,10 @@ def _actuator_code(ob, act):
                 _act_arg("Save Location", act.saveloc))], False
         if act.mode == 'SCREENSHOT':
             return ["render.makeScreenshot(%s)" % _act_arg("File", act.filename)], False
-        raise Unsupported("game %s" % act.mode)
+        raise Unsupported("Game actuator, mode %s", act.mode)
     if t == 'CAMERA':
         if act.object is None:
-            raise Unsupported("camera sem objeto")
+            raise Unsupported("Camera actuator without an object")
         axis, neg = {'POS_X': (0, False), 'POS_Y': (1, False),
                      'NEG_X': (0, True), 'NEG_Y': (1, True)}[act.axis]
         # A engine atualiza todo frame com o controller positivo.
@@ -766,7 +768,7 @@ def _actuator_code(ob, act):
         if act.mode == 'REMOVEPARENT':
             return ["ob.removeParent()"], False
         if act.object is None:
-            raise Unsupported("parent sem objeto")
+            raise Unsupported("Parent actuator without an object")
         return ["_p = scene.objects.get(%s)" % _act_arg("Object", act.object.name),
                 "if _p is not None:",
                 "    ob.setParent(_p, %s, %s)" % (_act_arg("Compound", act.use_compound),
@@ -812,7 +814,7 @@ def _actuator_code(ob, act):
         return ["self._vibrate(%s, %s, %s, %s, %s)" % (
             _act_arg("Joystick", act.joy_index), act.mode == 'PLAY', _act_arg("Strength Left", act.joy_strength_left),
             _act_arg("Strength Right", act.joy_strength_right), _act_arg("Duration", act.joy_duration))], False
-    raise Unsupported("actuator %s" % t)
+    raise Unsupported("unsupported actuator %s", t)
 
 
 def _finishes(act):
@@ -864,12 +866,12 @@ def _runtime_property_code(act):
     # Property actuator com Runtime API (SCA_PropertyActuator): so Assign e Add.
     rp = act.runtime_property
     if rp not in _RUNTIME_PROPS:
-        raise Unsupported("property actuator runtime %s" % rp)
+        raise Unsupported("Property actuator, unsupported runtime option %s", rp)
     if act.mode not in {'ASSIGN', 'ADD'}:
-        raise Unsupported("property actuator runtime %s" % act.mode)
+        raise Unsupported("Property actuator, unsupported runtime option %s", act.mode)
     if rp == 'VISIBLE':
         if act.mode == 'ADD':
-            raise Unsupported("property actuator runtime ADD em VISIBLE")
+            raise Unsupported("Property actuator: Add does not apply to Visible")
         value = _act_arg("Value", act.runtime_bool_value)
     elif rp == 'MASS':
         value = _act_arg("Value", act.runtime_value[0])
@@ -917,9 +919,9 @@ _ACTION_MODES = {'PLAY': 0, 'PINGPONG': 1, 'FLIPPER': 2, 'LOOPSTOP': 3, 'LOOPEND
 def _action_code(act):
     # Mesmo fluxo de BL_ActionActuator::Update, por cima de playAction/stopAction (roda todo frame).
     if act.action is None:
-        raise Unsupported("action sem acao")
+        raise Unsupported("Action actuator without an action")
     if act.play_mode not in _ACTION_MODES:
-        raise Unsupported("action %s" % act.play_mode)
+        raise Unsupported("Action actuator, mode %s", act.play_mode)
     A = _act_arg
     name = act.action.name
     if act.action.library is not None:
@@ -955,7 +957,7 @@ def _armature_code(act):
     elif m == 'SETINFLUENCE':
         lines.append("    _c.enforce = %s" % A("Influence", act.influence))
     else:
-        raise Unsupported("armature %s" % m)
+        raise Unsupported("Armature actuator, mode %s", m)
     return lines, False
 
 
@@ -983,7 +985,7 @@ def _filter2d_code(act):
     text = ""
     if m == 'CUSTOMFILTER':
         if act.glsl_shader is None:
-            raise Unsupported("filter 2d custom sem shader")
+            raise Unsupported("custom 2D Filter without a shader")
         text = act.glsl_shader.as_string()
     # O dono entra como owner: as game properties dele alimentam os uniforms de mesmo nome.
     return ["if %s.getFilter(%s) is None:" % (fm, index),
@@ -996,15 +998,15 @@ def _constraint_code(ob, act):
     m = act.mode
     if m == 'LOC':
         if act.limit == 'NONE':
-            raise Unsupported("constraint loc sem eixo")
+            raise Unsupported("Location constraint without an axis")
         call = "self._cst_loc(%d, %s, %s, %s, own=ob)" % ({'LOCX': 0, 'LOCY': 1, 'LOCZ': 2}[act.limit],
                                                 A("Min", act.limit_min), A("Max", act.limit_max),
                                                 A("Damping", act.damping))
     elif m == 'ORI':
         if act.direction_axis_pos == 'NONE':
-            raise Unsupported("constraint orientacao sem eixo")
+            raise Unsupported("Orientation constraint without an axis")
         if not _nonzero(act.rotation_max):
-            raise Unsupported("constraint orientacao sem direcao de referencia")
+            raise Unsupported("Orientation constraint without a reference direction")
         call = "self._cst_ori(%d, %s, %s, %s, %s, own=ob)" % (_DIR_AXES[act.direction_axis_pos][0],
                                                     A("Reference", act.rotation_max),
                                                     A("Min Angle", act.angle_min), A("Max Angle", act.angle_max),
@@ -1012,7 +1014,7 @@ def _constraint_code(ob, act):
     elif m in {'DIST', 'FH'}:
         mode = act.direction if m == 'DIST' else act.direction_axis
         if mode == 'NONE':
-            raise Unsupported("constraint %s sem eixo" % m.lower())
+            raise Unsupported("%s constraint without an axis", m.lower())
         axis, neg = _DIR_AXES[mode]
         mat = act.use_material_detect
         prop = A("Material", act.material) if mat else A("Property", act.property)
@@ -1025,14 +1027,14 @@ def _constraint_code(ob, act):
                 A("Rot Damping", act.damping_rotation), dyn)
         else:
             if not dyn:
-                raise Unsupported("constraint fh em objeto nao dinamico")
+                raise Unsupported("Force Field constraint on a non-dynamic object")
             call = "self._cst_fh(%d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %r, own=ob)" % (
                 axis, neg, A("Height", act.fh_height), A("Force", act.fh_force), A("Fh Damping", act.fh_damping),
                 A("Rot Fh Damping", act.rotation_max[1]), A("Normal", act.use_fh_normal),
                 A("Rot Fh", act.use_fh_paralel_axis), A("Persistent", act.use_persistent), mat, prop,
                 ob.game.radius)
     else:
-        raise Unsupported("constraint %s" % m)
+        raise Unsupported("unsupported constraint %s", m)
     key = "cst:" + _ACT_LABEL[0]
     _ACT_STATE[0] = "%r in self._ticks" % key
     return (["self._cst(%r, %s, %s, lambda: %s)" % (key, _FIRE, A("Time", act.time), call)], True,
@@ -1043,16 +1045,16 @@ def _steering_code(ob, act):
     # KX_SteeringActuator sem simulacao de obstaculos (nao exposta em Python).
     A = _act_arg
     if act.target is None:
-        raise Unsupported("steering sem alvo")
+        raise Unsupported("Steering actuator without a target")
     if act.normal_up:
-        raise Unsupported("steering com normal up")
+        raise Unsupported("Steering with Normal Up is not supported")
     if ob.game.use_obstacle_create and any(sc.game_settings.obstacle_simulation != 'NONE'
                                            for sc in ob.users_scene):
-        raise Unsupported("steering com simulacao de obstaculos")
+        raise Unsupported("Steering with obstacle simulation is not supported")
     mode = ['SEEK', 'FLEE', 'PATHFOLLOWING'].index(act.mode)
     navmesh = act.navmesh.name if act.navmesh and act.navmesh.game.physics_type == 'NAVMESH' else None
     if mode == 2 and navmesh is None:
-        raise Unsupported("steering path following sem navmesh")
+        raise Unsupported("Steering Path Following without a navmesh")
     facing = ['X', 'Y', 'Z', 'NEG_X', 'NEG_Y', 'NEG_Z'].index(act.facing_axis) + 1 if act.facing else 0
     plm = ""
     if facing and ob.parent is not None:
@@ -1081,7 +1083,7 @@ def _steering_code(ob, act):
 def _random_act_code(act):
     # Mesmas distribuicoes de SCA_RandomActuator, com o gerador do Python (sequencia diferente).
     if not act.property:
-        raise Unsupported("random sem propriedade")
+        raise Unsupported("Random actuator without a property")
     d = act.distribution
     A = _act_arg
     gen = "self._rng(%r, %s)" % (act.name, A("Seed", act.seed))
@@ -1109,7 +1111,7 @@ def _random_act_code(act):
     elif d == 'FLOAT_NEGATIVE_EXPONENTIAL':
         val = "%s * -math.log(1.0 - %s.random())" % (A("Half Life", act.half_life_time), gen)
     else:
-        raise Unsupported("random %s" % d)
+        raise Unsupported("Random actuator, distribution %s", d)
     return ["ob[%s] = %s" % (A("Property", act.property), val)]
 
 
@@ -1128,7 +1130,7 @@ def _edit_object_code(act):
     if m == 'ADDOBJECT':
         from_prop = act.use_object_from_property and bool(act.object_property)
         if act.object is None and not from_prop:
-            raise Unsupported("add object sem objeto fixo")
+            raise Unsupported("Add Object without a fixed object")
         vel = []
         if _nonzero(act.linear_velocity):
             # A engine aplica o campo Linear Velocity como forca (KX_AddObjectActuator::InstantAddObject).
@@ -1141,8 +1143,8 @@ def _edit_object_code(act):
             if any(layer and shown for sc in act.object.users_scene
                    for layer, shown in zip(act.object.layers, sc.layers)):
                 # O actuator copia tambem um objeto de camada ativa; scene.addObject so aceita camada inativa.
-                raise Unsupported("add object de '%s', que esta numa camada ativa (mova para uma camada inativa)"
-                                  % act.object.name)
+                raise Unsupported("Add Object of '%s', which is on an active layer (move it to an inactive layer)"
+, act.object.name)
             return ["new = scene.addObject(%s, ob, %s)" % (_act_arg("Object", act.object.name),
                                                            _act_arg("Time", act.time))] + vel
         # From Property (KX_AddObjectActuator::ResolveOriginalObject): o nome vem de uma propriedade do
@@ -1171,7 +1173,7 @@ def _edit_object_code(act):
         return ["ob.endObject()"]
     if m == 'REPLACEMESH':
         if act.mesh is None:
-            raise Unsupported("replace mesh sem malha")
+            raise Unsupported("Replace Mesh without a mesh")
         return ["ob.replaceMesh(%s, %s, %s)" % (_act_arg("Mesh", act.mesh.name), act.use_replace_display_mesh,
                                                act.use_replace_physics_mesh)]
     if m == 'DYNAMICS':
@@ -1187,7 +1189,7 @@ def _edit_object_code(act):
     if m == 'LIGHTNINGSTRIKE':
         # O dono precisa ser um Empty com Lightning ligado (senão TypeError, como o actuator recusa).
         return ["ob.strikeLightning(%s)" % (not act.use_lightning_flash_only)]
-    raise Unsupported("edit object %s" % m)
+    raise Unsupported("Edit Object actuator, mode %s", m)
 
 
 def _scene_code(act):
@@ -1197,10 +1199,10 @@ def _scene_code(act):
         return ["scene.restart()"]
     if m == 'CAMERA':
         if act.camera is None:
-            raise Unsupported("scene camera sem camera")
+            raise Unsupported("Scene actuator (Set Camera) without a camera")
         return ["scene.active_camera = scene.objects[%r]" % act.camera.name]
     if name is None:
-        raise Unsupported("scene %s sem cena" % m)
+        raise Unsupported("Scene actuator (%s) without a scene", m)
     name = _act_arg("Scene", name)
     if getattr(act, "use_preload", False) and m in {'SET', 'ADDFRONT', 'ADDBACK'}:
         # awake() roda antes do start(): le o arg direto de args (self._a ainda nao existe).
@@ -1215,7 +1217,7 @@ def _scene_code(act):
             transition = text.name if text else 'NONE'
             builtin = act.bl_rna.properties['transition'].enum_items.keys()
             if text and text.name in builtin:
-                raise Unsupported("scene transicao custom: renomeie o texto %r, nome de um efeito pronto" % text.name)
+                raise Unsupported("custom scene transition: rename the text %r, it is the name of a built-in effect", text.name)
         if transition != 'NONE':
             return ["logic.transitionScene(%s, effect=%r, duration=%r, color=%r)" % (
                 name, transition, round(act.transition_duration, 6),
@@ -1242,7 +1244,7 @@ def _track_to_code(ob, act):
     # com nome vazio deixa m_objectProperty vazio e a engine segue o objeto fixo).
     from_prop = getattr(act, "use_object_from_property", False) and bool(act.object_property)
     if act.object is None and not from_prop:
-        raise Unsupported("track to sem objeto fixo")
+        raise Unsupported("Track To without a fixed object")
     if from_prop:
         # KX_TrackToActuator::Update: a cada frame positivo le o nome numa propriedade do objeto ou do
         # World; o objeto fixo so e o alvo inicial e nao volta depois (ver _track_tgt).
@@ -1254,10 +1256,10 @@ def _track_to_code(ob, act):
     axis, sign = _TRACK_AXES[act.track_axis]
     up = {'UPAXISX': 0, 'UPAXISY': 1, 'UPAXISZ': 2}[act.up_axis]
     if axis == up:
-        raise Unsupported("track to com eixo de track igual ao up")
+        raise Unsupported("Track To with the same track and up axis")
     if ob.parent is not None and ob.parent_type in {'VERTEX', 'VERTEX_3'}:
         # A engine ignora o pai de vertice e grava a orientacao de mundo como local.
-        raise Unsupported("track to com pai de vertice (a engine grava a orientacao de mundo como local)")
+        raise Unsupported("Track To with a vertex parent (the engine stores world orientation as local)")
     # Conta do KX_TrackToActuator portada inteira (_track_parent), com ou sem pai: com pai a engine corrige
     # pela orientacao inicial dele (m_parentlocalmat); com Time > 0 interpola os angulos de euler
     # (matrix3x3_interpol); e o up sai sempre do Z do mundo. alignAxisToVect nao reproduz nada disso (mistura
@@ -1294,11 +1296,11 @@ def _sound_code(act):
     # recomeca o som mesmo que a volta anterior ainda esteja tocando (flag m_isplaying da engine).
     if act.mode not in {'PLAYSTOP', 'PLAYEND', 'LOOPSTOP', 'LOOPEND', 'LOOPBIDIRECTIONAL',
                         'LOOPBIDIRECTIONALSTOP'}:
-        raise Unsupported("sound %s" % act.mode)
+        raise Unsupported("Sound actuator, mode %s", act.mode)
     if act.sound is None:
-        raise Unsupported("sound sem som")
+        raise Unsupported("Sound actuator without a sound")
     if act.sound.packed_file is not None:
-        raise Unsupported("sound empacotado")
+        raise Unsupported("packed sound is not supported")
     key = _ACT_LABEL[0]
     d3 = "None"
     if act.use_sound_3d:
@@ -2844,7 +2846,7 @@ def convert_object(ob, classname, component=True, _skip=frozenset()):
             # Controller desativado nao e criado pela engine.
             continue
         if cont.name in _skip:
-            todos.append("%s: sensor Actuator le um actuator nao convertido" % cont.name)
+            todos.append("%s: %s" % (cont.name, tip_("Actuator sensor reads an actuator that was not converted")))
             continue
         try:
             sensors = [(o, s) for o in bpy.data.objects for s in o.game.sensors
@@ -2868,7 +2870,7 @@ def convert_object(ob, classname, component=True, _skip=frozenset()):
                     expr = _sensor_expr(owner, s, key)
                     # Helpers que leem o estado do proprio objeto (self.object) nao valem para outro dono.
                     if re.search(r"self\._(act_on|gaze|vr_head)\b", expr):
-                        raise Unsupported("sensor %s de %s ligado" % (s.type, owner.name))
+                        raise Unsupported("linked %s sensor from %s is not supported", (s.type, owner.name))
                     expr = on(owner, expr)
                     if s.type == 'COLLISION':
                         # Colisoes do dono do sensor: lista propria, lida uma vez por frame (_take).
@@ -2948,7 +2950,7 @@ def convert_object(ob, classname, component=True, _skip=frozenset()):
                 if owner != ob:
                     if any(re.search(r"self\.(?!_a\[)", re.sub(_OWN_CALLS, "", line))
                            for part in code[:1] + code[2:3] for line in part):
-                        raise Unsupported("actuator %s de %s ligado" % (a.type, owner.name))
+                        raise Unsupported("linked %s actuator from %s is not supported", (a.type, owner.name))
                     code = (on(owner, code[0]), code[1], on(owner, code[2])) + code[3:]
                 actuators.append((a, owner, code))
         except Unsupported as ex:
@@ -3198,11 +3200,11 @@ class LOGIC_OT_convert_to_component(Operator):
     mode: EnumProperty(
         name="Mode",
         items=(
-            ('COMPONENT', "Python Component", "Registra um KX_PythonComponent no objeto"),
+            ('COMPONENT', "Python Component", "Registers a KX_PythonComponent on the object"),
             ('MODULE', "Always + Python (Module)",
-             "Sensor Always ligado a um controller Python em modo modulo (modulo.main)"),
+             "Always sensor linked to a Python controller in module mode (module.main)"),
             ('SCRIPT', "Always + Python (Script)",
-             "Sensor Always ligado a um controller Python com um texto script que chama o modulo"),
+             "Always sensor linked to a Python controller with a script text that calls the module"),
         ),
         default='COMPONENT',
     )
@@ -3241,7 +3243,7 @@ class LOGIC_OT_convert_to_component(Operator):
         if component and not already:
             ret = bpy.ops.logic.python_component_register(component_name=import_name)
             if 'FINISHED' not in ret:
-                self.report({'ERROR'}, "Code generated in %s, but registering the component failed" % filename)
+                self.report({'ERROR'}, tip_("Code generated in %s, but registering the component failed") % filename)
                 return {'CANCELLED'}
 
         if self.disable_originals:
@@ -3275,9 +3277,9 @@ class LOGIC_OT_convert_to_component(Operator):
                     record[ob.name] = {kind: names for kind, names in off.items() if names}
                     o[_OFF_PROP] = record
 
-        msg = "%d controller(s) convertido(s) em %s" % (len(converted), filename)
+        msg = tip_("%d controller(s) converted into %s") % (len(converted), filename)
         if todos:
-            msg += "; %d pendente(s) (ver TODO no texto)" % len(todos)
+            msg += tip_("; %d pending (see TODO in the text)") % len(todos)
             for t in todos:
                 print("logic.convert_to_component: pendente -", t)
         self.report({'WARNING'} if todos else {'INFO'}, msg)
