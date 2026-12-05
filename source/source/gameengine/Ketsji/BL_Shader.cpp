@@ -119,7 +119,7 @@ RAS_AttributeArray::AttribList BL_Shader::GetAttribs(const RAS_Mesh::LayersInfo&
 			else if (mtex->texco & (TEXCO_ORCO | TEXCO_GLOB)) {
 				attribs.push_back({i, RAS_AttributeArray::RAS_ATTRIB_POS, true, 0});
 			}
-			else if (mtex->texco & TEXCO_UV) {
+			else if (mtex->texco & (TEXCO_UV | TEXCO_INTERIOR)) {
 				// Search for the UV layer index used by the texture, unspecified or missing uses the active layer.
 				unsigned short index = layersInfo.activeUv;
 				for (const RAS_Mesh::Layer& layer : layersInfo.uvLayers) {

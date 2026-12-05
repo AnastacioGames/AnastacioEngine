@@ -96,6 +96,12 @@ typedef struct MTex {
 
 	/* parallax */
 	short parflag, parallaxcomp;
+
+	/* interior mapping (TEXCO_INTERIOR); interior_depth to interior_random are read as one vec4 */
+	float interior_depth, interior_backwall, interior_dark, interior_random;
+	float interior_atlas[2];
+	/* 0: the slot is the room box; > 0: flat card at that fraction of the room depth */
+	float interior_layer, interior_pad;
 } MTex;
 
 #ifndef DNA_USHORT_FIX

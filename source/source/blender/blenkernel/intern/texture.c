@@ -381,6 +381,11 @@ void BKE_texture_mtex_default(MTex *mtex)
 	mtex->parallaxbumpsc = 0.03f;
 	mtex->parallaxsteps = 10.0f;
 	mtex->parallaxcomp = 3;
+	mtex->interior_depth = 1.0f;
+	mtex->interior_backwall = 0.5f;
+	mtex->interior_dark = 0.0f;
+	mtex->interior_random = 0.0f;
+	mtex->interior_atlas[0] = mtex->interior_atlas[1] = 1.0f;
 	mtex->varfac = 1.0;
 	mtex->dispfac = 0.2;
 	mtex->colspecfac = 1.0f;

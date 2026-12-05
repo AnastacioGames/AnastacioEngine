@@ -3203,6 +3203,7 @@ static void do_material_tex(GPUShadeInput *shi)
 	Material *ma = shi->mat;
 	GPUMaterial *mat = shi->gpumat;
 	MTex *mtex;
+	MTex *room = NULL; /* last Interior slot that is a room box */
 	Tex *tex;
 	GPUNodeLink *texco, *tin, *trgb, *tnor, *tcol, *stencil, *tnorfac, *tangent;
 	GPUNodeLink *texco_norm, *texco_orco, *texco_object, *texco_tangent;
@@ -3341,9 +3342,18 @@ static void do_material_tex(GPUShadeInput *shi)
 				GPU_link(mat, "texco_frag", &shi->ref);
 				texco = shi->ref;
 			}
-			else if (mtex->texco == TEXCO_UV) {
+			else if (ELEM(mtex->texco, TEXCO_UV, TEXCO_INTERIOR)) {
+				/* A furniture/curtain layer follows the room slot below it (UV, grid, depth, lights,
+				 * mirror), so both stay aligned. Without one it uses its own values. */
+				const char *uvname = mtex->uvname;
+				if (mtex->texco == TEXCO_INTERIOR && tex->type == TEX_IMAGE && tex->ima) {
+					if (mtex->interior_layer <= 0.0f)
+						room = mtex;
+					else if (room)
+						uvname = room->uvname;
+				}
 				if (1) { //!(texco_uv && strcmp(mtex->uvname, lastuvname) == 0)) {
-					GPU_link(mat, "texco_uv", GPU_attribute(CD_MTFACE, mtex->uvname), &texco_uv);
+					GPU_link(mat, "texco_uv", GPU_attribute(CD_MTFACE, uvname), &texco_uv);
 					/*lastuvname = mtex->uvname;*/ /*UNUSED*/
 				}
 				texco = texco_uv;
@@ -3364,15 +3374,19 @@ static void do_material_tex(GPUShadeInput *shi)
 			else
 				continue;
 			
+			/* Interior takes the raw UV: the slot transform defines the room grid and is applied
+			 * inside mtex_interior, before the ray is traced. */
+			const bool interior = (mtex->texco == TEXCO_INTERIOR) && tex->type == TEX_IMAGE && tex->ima;
+
 			/*if parallax has modified uv*/
-			if (use_parallax && parco) {
+			if (use_parallax && parco && !interior) {
 				texco = parco;
 			}
 			/* in case of uv, this would just undo a multiplication in texco_uv */
-			if (mtex->texco != TEXCO_UV)
+			if (!ELEM(mtex->texco, TEXCO_UV, TEXCO_INTERIOR))
 				GPU_link(mat, "mtex_2d_mapping", texco, &texco);
 
-			if (!use_parallax && (!gpu_constant_texture_uv(ma) ||
+			if (!interior && !use_parallax && (!gpu_constant_texture_uv(ma) ||
 				(mtex->size[0] != 1.0f || mtex->size[1] != 1.0f || mtex->size[2] != 1.0f) ||
 				(mtex->ofs[0] == 0.0f || mtex->ofs[1] == 0.0f) ||
 				(mtex->rot != 0.0f)))
@@ -3391,7 +3405,19 @@ static void do_material_tex(GPUShadeInput *shi)
 					((tex->type == TEX_ENVMAP) && (mtex->texco == TEXCO_REFL || mtex->texco == TEXCO_WINDOW))))
 			{
 				if (tex->type == TEX_IMAGE) {
-					if (mtex->texco == TEXCO_STRESS) {
+					if (interior) {
+						MTex *base = (mtex->interior_layer > 0.0f && room) ? room : mtex;
+						GPU_link(mat, "mtex_interior", texco,
+							GPU_select_uniform(&base->rot, GPU_DYNAMIC_TEX_UVROTATION, NULL, ma),
+							GPU_select_uniform(base->ofs, GPU_DYNAMIC_TEX_UVOFFSET, NULL, ma),
+							GPU_select_uniform(base->size, GPU_DYNAMIC_TEX_UVSIZE, NULL, ma),
+							GPU_material_builtin(mat, GPU_VIEW_POSITION), shi->view,
+							GPU_uniform(&base->interior_depth), GPU_uniform(mtex->interior_atlas),
+							GPU_uniform(&mtex->interior_layer),
+							GPU_image(tex->ima, &tex->iuser, false),
+							GPU_select_uniform(&mtex->lodbias, GPU_DYNAMIC_TEX_LODBIAS, NULL, ma), &tin, &trgb);
+					}
+					else if (mtex->texco == TEXCO_STRESS) {
 						GPU_link(mat, "node_tex_image_box", texco_global, texco_orco, GPU_image(tex->ima, &tex->iuser, false),
 							GPU_select_uniform(&mtex->refrratio, GPU_DYNAMIC_TEX_REFRRATIO, NULL, ma), &trgb, &tin);
 					}
@@ -3437,6 +3463,10 @@ static void do_material_tex(GPUShadeInput *shi)
 				 * it mixed the material color into the reflection (light outline on cutout edges). */
 				if (tex->type == TEX_ENVMAP && tex->env->stype == ENV_REALT) {
 					talpha = 0;
+				}
+				/* Outside the card a layer must not paint, whatever the image alpha options say. */
+				if (mtex->texco == TEXCO_INTERIOR && mtex->interior_layer > 0.0f) {
+					talpha = 1;
 				}
 			}
 			else if (tex && (tex->type == TEX_WOOD))
@@ -3567,7 +3597,13 @@ static void do_material_tex(GPUShadeInput *shi)
 				else {
 					GPU_link(mat, "set_rgba", trgb, &tcol);
 
-					if (mtex->mapto & MAP_ALPHA)
+					/* A layer card is cut by its own alpha: Alpha mapping and Negate Alpha would paint
+					 * outside it. */
+					const bool card = interior && mtex->interior_layer > 0.0f;
+
+					if (card)
+						GPU_link(mat, "mtex_alpha_from_col", trgb, &tin);
+					else if (mtex->mapto & MAP_ALPHA)
 						GPU_link(mat, "set_value", stencil, &tin);
 					else if (talpha)
 						GPU_link(mat, "mtex_alpha_from_col", trgb, &tin);
@@ -3576,7 +3612,7 @@ static void do_material_tex(GPUShadeInput *shi)
 					else
 						GPU_link(mat, "set_value_one", &tin);
 
-					if (tex->flag & TEX_NEGALPHA)
+					if ((tex->flag & TEX_NEGALPHA) && !card)
 						GPU_link(mat, "mtex_value_invert", tin, &tin);
 				}
 
@@ -3637,7 +3673,8 @@ static void do_material_tex(GPUShadeInput *shi)
 				}
 			}
 
-			if (!(mat->scene->gm.flag & GAME_GLSL_NO_EXTRA_TEX) && (mtex->mapto & MAP_NORM)) {
+			/* Interior has no normal mapping: it would sample the flat UV, ignoring walls and cards. */
+			if (!(mat->scene->gm.flag & GAME_GLSL_NO_EXTRA_TEX) && (mtex->mapto & MAP_NORM) && !interior) {
 				if (tex->type == TEX_IMAGE) {
 					found_deriv_map = tex->imaflag & TEX_DERIVATIVEMAP;
 

@@ -8,6 +8,26 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-04 — Coordenada de textura "Interior" (interior mapping)
+
+- *Textura → Mapping → Coordinates → Interior*: uma foto de cômodo em perspectiva frontal vira um quarto falso por tile de UV
+  (3D View e jogo). Controles: Room Depth, Back Wall Size, Dark Rooms, Random Mirror e atlas de fotos; Scale N = N cômodos.
+- Base da sala por derivadas de posição e UV (sem tangentes); mipmap pela reprojeção dos pixels vizinhos.
+- `MTex` ganhou `interior_*` (mudança de DNA: build limpo). `TEXCO_INTERIOR` reaproveita o bit do antigo Sticky;
+  arquivos antigos são convertidos para UV em `versioning_range.c`.
+- Testes: `jogo_interior_coordenada.py` (de frente repete a foto; plano girado e esticado; grade contra traçado de raio) e
+  `editor_interior_coordenada.py`. Web/Android não testados.
+- Camadas de móveis e cortinas: outro slot Interior com *Layer Depth* > 0 vira um cartão com alpha nessa fração da
+  profundidade (imagem = vista de frente da seção do cômodo; piso na borda de baixo). Segue o slot do cômodo anterior
+  (UV, grade, profundidade, luzes, espelho); ordem na lista: da mais funda à mais próxima. Atlas próprio (mesma
+  contagem = mesmo sorteio do cômodo).
+- Impostor de Caixa com janelas Interior: o *Bake Box Impostor* detecta o material com Interior e o card traça o mesmo
+  cômodo (paralaxe, até 2 camadas, atlas, luz apagada, espelho com o mesmo sorteio) com `box_impostor_interior.glsl` +
+  `anastacio_impostor_interior.py`. Só no modo Box, um material Interior por objeto, janelas alinhadas à face (UV girada
+  ou torta fica de fora, com aviso). Camadas misturam em Mix 1.0; o card usa o sombreamento do primeiro material.
+  Nós GLSL: até 6 imagens (era 4) e `img_<nome>_grad(uv, dx, dy)`. Teste `jogo_interior_impostor.py`.
+- Limites: slots Interior não fazem normal map; fotos do atlas se misturam nos mipmaps distantes.
+
 ## 2026-12-04: impostores (Flat e Box) com material PBR
 
 - O bake saía vazio com material PBR (o Blender Internal não desenha esses nós). `anastacio_impostor_pbr.py`

@@ -414,6 +414,8 @@ typedef struct Material {
 #define TEXCO_LAVECTOR  (1 << 6)
 #define TEXCO_VIEW      (1 << 7)
 #define TEXCO_STICKY_   (1 << 8)  // DEPRECATED
+/* reuses the sticky bit: files saved before MTex.interior_depth are converted in versioning_range.c */
+#define TEXCO_INTERIOR  (1 << 8)
 #define TEXCO_OSA       (1 << 9)
 #define TEXCO_WINDOW    (1 << 10)
 #define NEED_UV         (1 << 11)

@@ -1100,6 +1100,34 @@ class TEXTURE_PT_game_mapping(TextureSlotPanel, Panel):
                 else:
                     split.prop(tex, "uv_layer", text="")
 
+            elif tex.texture_coords == 'INTERIOR':
+                split = box.split(factor=0.3)
+                split.label(text="Map:")
+                ob = context.object
+                if ob and ob.type == 'MESH':
+                    split.prop_search(tex, "uv_layer", ob.data, "uv_textures", text="")
+                else:
+                    split.prop(tex, "uv_layer", text="")
+
+                box.prop(tex, "interior_layer", slider=True)
+
+                if tex.interior_layer == 0.0:
+                    col = box.column(align=True)
+                    col.prop(tex, "interior_depth")
+                    col.prop(tex, "interior_back_wall")
+
+                    col = box.column(align=True)
+                    col.prop(tex, "interior_dark_rooms", slider=True)
+                    col.prop(tex, "interior_random_mirror", slider=True)
+
+                row = box.row(align=True)
+                row.prop(tex, "interior_atlas_x")
+                row.prop(tex, "interior_atlas_y")
+                if tex.interior_layer == 0.0:
+                    box.label(text="Scale sets the number of rooms", icon="INFO")
+                else:
+                    box.label(text="Follows the room texture above in the list", icon="INFO")
+
             elif tex.texture_coords == 'WINDOW':
                 split = box.split(factor=0.3)
                 split.label(text="Refraction:")

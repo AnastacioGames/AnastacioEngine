@@ -1842,6 +1842,124 @@ void mtex_image(vec3 texco, sampler2D ima, float lodbias, out float value, out v
 	value = 1.0;
 }
 
+float mtex_interior_hash(vec2 cell, float salt)
+{
+	vec3 p = fract(vec3(cell.xyx) * 0.1031 + salt);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+/* Photo coordinate (0..1) seen through the point p (-1..1) of a room opening, looking along view.
+ * du/dv/nor are the dual basis of the face, depth the room depth in view units. */
+vec2 mtex_interior_project(vec2 p, vec3 view, vec3 du, vec3 dv, vec3 nor, float depth, float backwall)
+{
+	vec2 d = 2.0 * vec2(dot(view, du), dot(view, dv));
+	d.x = (abs(d.x) < 1e-6) ? 1e-6 : d.x;
+	d.y = (abs(d.y) < 1e-6) ? 1e-6 : d.y;
+	float dz = max(abs(dot(view, nor)) / depth, 1e-6);
+
+	vec2 tside = (sign(d) - p) / d;
+	float t = min(min(tside.x, tside.y), 1.0 / dz);
+	float z = clamp(dz * t, 0.0, 1.0);
+
+	/* Exact perspective of a box whose back wall covers backwall of the photo. */
+	float scale = 1.0 / (1.0 + z * (1.0 / backwall - 1.0));
+	return (p + d * t) * scale * 0.5 + 0.5;
+}
+
+/* Point of the room section where the eye ray crosses the card at fraction layer of the depth.
+ * The card is real geometry, so it needs no photo projection; outside -1..1 a wall is in front. */
+vec2 mtex_interior_card(vec2 p, vec3 view, vec3 du, vec3 dv, vec3 nor, float depth, float layer)
+{
+	vec2 d = 2.0 * vec2(dot(view, du), dot(view, dv));
+	float dz = max(abs(dot(view, nor)) / depth, 1e-6);
+	return (p + d * (layer / dz)) * 0.5 + 0.5;
+}
+
+/* Interior mapping (idea by Joost van Dongen, 2008): each UV tile is the opening of a box room, the
+ * eye ray finds the wall it hits and that point is projected back into a one point perspective photo.
+ * The room axes come from screen derivatives of position and UV, so no mesh tangents are needed and
+ * rotated, mirrored or stretched faces work. prm = depth, back wall size, dark rooms, random mirror. */
+void mtex_interior(vec3 uv, float rot, vec3 ofs, vec3 size, vec3 vp, vec3 view, vec4 prm, vec2 atlas,
+                   float layer, sampler2D ima, float lodbias, out float value, out vec4 color)
+{
+	mat2 rmat = mat2(cos(rot), -sin(rot), sin(rot), cos(rot));
+	/* Rotation around the centre, but the grid starts at the corner: Scale N gives N whole rooms. */
+	vec2 r = ((uv.xy - vec2(0.5)) * rmat + vec2(0.5)) * size.xy + ofs.xy;
+
+	vec3 dp1 = dFdx(vp), dp2 = dFdy(vp);
+	vec2 du1 = dFdx(r), du2 = dFdy(r);
+	vec3 dv1 = dFdx(view), dv2 = dFdy(view);
+	vec2 cell = floor(r);
+	vec2 p = fract(r) * 2.0 - 1.0;
+
+	/* Without UVs (or degenerate ones) the photo stays flat. */
+	vec2 st = fract(r);
+	vec2 gx = du1, gy = du2;
+	/* A layer without a valid projection is not drawn. */
+	float cover = (layer > 0.0) ? 0.0 : 1.0;
+
+	float det = du1.x * du2.y - du2.x * du1.y;
+	vec3 dpdu = dp1 * du2.y - dp2 * du1.y;
+	vec3 dpdv = dp2 * du1.x - dp1 * du2.x;
+	vec3 nor = cross(dpdu, dpdv);
+	float nlen = length(nor);
+
+	if (det != 0.0 && nlen > 0.0) {
+		dpdu /= det;
+		dpdv /= det;
+		nor /= nlen;
+		float denom = dot(dpdu, cross(dpdv, nor));
+		vec3 du = cross(dpdv, nor) / denom;
+		vec3 dv = cross(nor, dpdu) / denom;
+		float depth = max(prm.x * length(dpdv), 1e-6);
+		float backwall = clamp(prm.y, 0.05, 1.0);
+
+		if (layer > 0.0) {
+			st = mtex_interior_card(p, view, du, dv, nor, depth, layer);
+			cover = all(lessThanEqual(abs(st - 0.5), vec2(0.5))) ? 1.0 : 0.0;
+			gx = mtex_interior_card(p + 2.0 * du1, view + dv1, du, dv, nor, depth, layer) - st;
+			gy = mtex_interior_card(p + 2.0 * du2, view + dv2, du, dv, nor, depth, layer) - st;
+		}
+		else {
+			st = mtex_interior_project(p, view, du, dv, nor, depth, backwall);
+			/* Gradients: project the neighbour pixels into the same room, so the mip follows the
+			 * compression of each wall. At the border the neighbour on the other side is used: a point
+			 * outside the room has no ray hit. */
+			float sx = any(greaterThan(abs(p + 2.0 * du1), vec2(1.0))) ? -1.0 : 1.0;
+			float sy = any(greaterThan(abs(p + 2.0 * du2), vec2(1.0))) ? -1.0 : 1.0;
+			vec2 px = clamp(p + sx * 2.0 * du1, -1.0, 1.0);
+			vec2 py = clamp(p + sy * 2.0 * du2, -1.0, 1.0);
+			gx = (mtex_interior_project(px, view + sx * dv1, du, dv, nor, depth, backwall) - st) * sx;
+			gy = (mtex_interior_project(py, view + sy * dv2, du, dv, nor, depth, backwall) - st) * sy;
+		}
+	}
+
+	if (mtex_interior_hash(cell, 0.17) < 0.5 * prm.w) {
+		st.x = 1.0 - st.x;
+		gx.x = -gx.x;
+		gy.x = -gy.x;
+	}
+
+	vec2 tiles = max(floor(atlas + 0.5), vec2(1.0));
+	float index = floor(mtex_interior_hash(cell, 0.53) * tiles.x * tiles.y);
+	vec2 tile = vec2(mod(index, tiles.x), floor(index / tiles.x));
+
+	/* Keeps the base level filter inside its photo of the atlas (distant mips still blend). */
+	vec2 margin = min(0.5 * max(abs(gx), abs(gy)), vec2(0.25));
+	st = clamp(st, margin, vec2(1.0) - margin);
+
+	float bias = exp2(lodbias);
+	color = textureGrad(ima, (tile + st) / tiles, gx * bias / tiles, gy * bias / tiles);
+	if (mtex_interior_hash(cell, 0.89) < prm.z) {
+		color.rgb *= 0.12;
+	}
+	if (layer > 0.0) {
+		color.a *= cover;
+	}
+	value = 1.0;
+}
+
 void mtex_image_refl(vec3 I, vec4 camerafac, sampler2D ima, float lodbias, mat4 objectmatrix, mat4 viewmatrix, vec3 vp, vec3 vn, out float value, out vec4 color)
 {
 	vec4 projvec = gl_ProjectionMatrix * vec4(I, 1.0);

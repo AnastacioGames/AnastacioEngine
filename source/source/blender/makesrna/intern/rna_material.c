@@ -36,6 +36,8 @@ static const EnumPropertyItem prop_texture_coordinates_items[] = {
 	{TEXCO_GLOB, "GLOBAL", 0, "Global", "Use global coordinates for the texture coordinates"},
 	{TEXCO_OBJECT, "OBJECT", 0, "Object", "Use linked object's coordinates for texture coordinates"},
 	{TEXCO_UV, "UV", 0, "UV", "Use UV coordinates for texture coordinates"},
+	{TEXCO_INTERIOR, "INTERIOR", 0, "Interior",
+	                 "Fake room behind the surface: each UV tile shows the image (a one point perspective photo) with depth"},
 	{TEXCO_ORCO, "ORCO", 0, "Generated", "Use the original undeformed coordinates of the object"},
 	{TEXCO_STRAND, "STRAND", 0, "Strand / Particle",
 	               "Use normalized strand texture coordinate (1D) or particle age (X) and trail position (Y)"},
@@ -367,6 +369,9 @@ static const EnumPropertyItem *rna_Material_texture_coordinates_itemf(bContext *
 	}
 	else if (ELEM(ma->material_type, MA_TYPE_SURFACE, MA_TYPE_HALO, MA_TYPE_WIRE)) {
 		RNA_enum_items_add_value(&item, &totitem, prop_texture_coordinates_items, TEXCO_UV);
+		if (ma->material_type == MA_TYPE_SURFACE) {
+			RNA_enum_items_add_value(&item, &totitem, prop_texture_coordinates_items, TEXCO_INTERIOR);
+		}
 		RNA_enum_items_add_value(&item, &totitem, prop_texture_coordinates_items, TEXCO_STRAND);
 		RNA_enum_items_add_value(&item, &totitem, prop_texture_coordinates_items, TEXCO_WINDOW);
 		RNA_enum_items_add_value(&item, &totitem, prop_texture_coordinates_items, TEXCO_NORM);
@@ -790,6 +795,51 @@ static void rna_def_material_mtex(BlenderRNA *brna)
 	RNA_def_property_enum_sdna(prop, NULL, "parallaxcomp");
 	RNA_def_property_enum_items(prop, node_parallax_items);
 	RNA_def_property_ui_text(prop, "Parallax Component", "The color component to extract the height information from");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "interior_layer", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_range(prop, 0.0f, 0.99f);
+	RNA_def_property_ui_text(prop, "Layer Depth",
+	                         "0: this texture is the room; above 0: furniture or curtain card at this fraction "
+	                         "of the depth, over the room texture before it");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "interior_depth", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_sdna(prop, NULL, "interior_depth");
+	RNA_def_property_range(prop, 0.01f, 20.0f);
+	RNA_def_property_ui_text(prop, "Room Depth", "Depth of the room, in room heights");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "interior_back_wall", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_sdna(prop, NULL, "interior_backwall");
+	RNA_def_property_range(prop, 0.05f, 1.0f);
+	RNA_def_property_ui_text(prop, "Back Wall Size", "Size of the back wall in the photo, relative to the whole image");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "interior_dark_rooms", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_sdna(prop, NULL, "interior_dark");
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Dark Rooms", "Fraction of rooms with the light off");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "interior_random_mirror", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_sdna(prop, NULL, "interior_random");
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Random Mirror", "Mirror rooms at random to hide repetition");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "interior_atlas_x", PROP_FLOAT, PROP_UNSIGNED);
+	RNA_def_property_float_sdna(prop, NULL, "interior_atlas[0]");
+	RNA_def_property_range(prop, 1.0f, 16.0f);
+	RNA_def_property_ui_range(prop, 1.0, 16.0, 100, 0);
+	RNA_def_property_ui_text(prop, "Atlas Columns", "Columns of different room photos in the image, picked at random per room");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "interior_atlas_y", PROP_FLOAT, PROP_UNSIGNED);
+	RNA_def_property_float_sdna(prop, NULL, "interior_atlas[1]");
+	RNA_def_property_range(prop, 1.0f, 16.0f);
+	RNA_def_property_ui_range(prop, 1.0, 16.0, 100, 0);
+	RNA_def_property_ui_text(prop, "Atlas Rows", "Rows of different room photos in the image, picked at random per room");
 	RNA_def_property_update(prop, 0, "rna_Material_update");
 
 	prop = RNA_def_property(srna, "lod_bias", PROP_FLOAT, PROP_NONE);

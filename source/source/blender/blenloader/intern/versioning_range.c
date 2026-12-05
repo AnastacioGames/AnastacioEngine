@@ -806,6 +806,23 @@ void blo_do_versions_range(FileData *fd, Library *lib, Main *main)
     }
   }
 
+  if (!DNA_struct_elem_find(fd->filesdna, "MTex", "float", "interior_depth")) {
+    /* Interior Mapping coordinates reuse the old sticky value, which fell back to UV. */
+    LISTBASE_FOREACH (Material *, ma, &main->mat) {
+      for (int i = 0; i < MAX_MTEX; i++) {
+        MTex *mtex = ma->mtex[i];
+        if (mtex != NULL) {
+          if (mtex->texco == TEXCO_INTERIOR) {
+            mtex->texco = TEXCO_UV;
+          }
+          mtex->interior_depth = 1.0f;
+          mtex->interior_backwall = 0.5f;
+          mtex->interior_atlas[0] = mtex->interior_atlas[1] = 1.0f;
+        }
+      }
+    }
+  }
+
   if (!DNA_struct_elem_find(fd->filesdna, "SCENEFXSettings", "char", "quality_preset")) {
     /* quality_preset replaces pad[0]. Old files open as Custom, keeping their own per-effect
      * settings (files from the original Range run this too, as 1.6.101; 0 = Custom). */

@@ -286,7 +286,7 @@ enum {
 	HDR_IMAGE,
 };
 
-#define HEADER_MAX_IMAGES 4
+#define HEADER_MAX_IMAGES 6
 /* Bound samplers: the image params plus the Image Texture nodes read again by in_<name>(uv). */
 #define HEADER_MAX_INPUTS 8
 #define HEADER_MAX_BOUND (HEADER_MAX_IMAGES + HEADER_MAX_INPUTS) /* one per image param + input: never full */
@@ -686,7 +686,7 @@ static char *script_translate_header(const bNode *node, const char *src, HeaderI
 			}
 			/* Checked on the parsed kind: spacing in the line ("x:meshmap(ao)") must not skip the limit. */
 			if (e->kind == HDR_IMAGE && info->totimage >= HEADER_MAX_IMAGES) {
-				header_error(node, line, "too many image/meshmap params (4)");
+				header_error(node, line, "too many image/meshmap params (6)");
 				*r_broken = true;
 				continue;
 			}
@@ -925,6 +925,8 @@ static char *script_translate_header(const bNode *node, const char *src, HeaderI
 				                   info->totbound);
 				BLI_dynstr_appendf(ds, "vec4 img_%s_lod(vec2 uv, float lod) { return textureLod(SCRIPT_IMG%d, uv, lod); }\n",
 				                   e->name, info->totbound);
+				BLI_dynstr_appendf(ds, "vec4 img_%s_grad(vec2 uv, vec2 dx, vec2 dy) { return textureGrad(SCRIPT_IMG%d, uv, dx, dy); }\n",
+				                   e->name, info->totbound);
 				info->image_data[info->totbound] = false;
 				info->image_ids[info->totbound++] = ima;
 			}
@@ -932,6 +934,7 @@ static char *script_translate_header(const bNode *node, const char *src, HeaderI
 				/* No image chosen yet: transparent black, the shader still compiles. */
 				BLI_dynstr_appendf(ds, "vec4 img_%s(vec2 uv) { return vec4(0.0); }\n", e->name);
 				BLI_dynstr_appendf(ds, "vec4 img_%s_lod(vec2 uv, float lod) { return vec4(0.0); }\n", e->name);
+				BLI_dynstr_appendf(ds, "vec4 img_%s_grad(vec2 uv, vec2 dx, vec2 dy) { return vec4(0.0); }\n", e->name);
 			}
 		}
 	}

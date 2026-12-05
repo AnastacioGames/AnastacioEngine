@@ -21,6 +21,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from bpy.types import Operator
 from mathutils import Matrix, Vector
 
+from . import anastacio_impostor_interior
 from . import anastacio_impostor_pbr
 
 VIEWS = (
@@ -531,12 +532,12 @@ def _card(ob, center, half, box_mode=False):
     return card
 
 
-def _impostor_text():
-    """Text with presets/glsl_nodes/box_impostor.glsl, shared like node.glsl_node_add does (the code is
+def _impostor_text(filename="box_impostor.glsl"):
+    """Text with presets/glsl_nodes/<filename>, shared like node.glsl_node_add does (the code is
     copied into the .range, the exported game does not need the library file)."""
     path = None
     for folder in bpy.utils.preset_paths("glsl_nodes"):
-        cand = os.path.join(folder, "box_impostor.glsl")
+        cand = os.path.join(folder, filename)
         if os.path.isfile(cand):
             path = cand
             break
@@ -548,7 +549,7 @@ def _impostor_text():
     for t in bpy.data.texts:
         if t.get("glsl_node_file") == source_path and t.as_string() == source:
             return t
-    text = bpy.data.texts.new("box_impostor.glsl")
+    text = bpy.data.texts.new(filename)
     text.from_string(source)
     text["glsl_node_file"] = source_path
     try:
@@ -566,9 +567,10 @@ _SHADING_PROPS = ("diffuse_shader", "diffuse_intensity", "specular_shader", "spe
                   "translucency", "use_shadeless")
 
 
-def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, detail=None):
+def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, detail=None, interior=None):
     """Box Impostor node -> Output Color, Billboard (spherical) -> Vertex Offset."""
-    text = _impostor_text()
+    # interior: (imap, room, layer1, layer2) images, Box mode only.
+    text = _impostor_text("box_impostor_interior.glsl" if interior else "box_impostor.glsl")
     if text is None:
         return None
     name = ob.name + "_box_impostor"
@@ -584,21 +586,21 @@ def _card_material(card, ob, color, data, center, half, hb, box_mode, steps=32, 
     tree.interface_update(bpy.context)
     script["img_color"] = color
     script["img_data"] = data
-    if detail is not None:
+    if interior:
+        for key, image in zip(("img_imap", "img_room", "img_layer1", "img_layer2"), interior):
+            if image is not None:
+                script[key] = image
+    elif detail is not None:
         script["img_detail"] = detail[0]
     tree.interface_update(bpy.context)
-    script.inputs["Extent"].default_value = half
-    script.inputs["Center X"].default_value = center.x
-    script.inputs["Center Y"].default_value = center.y
-    script.inputs["Center Z"].default_value = center.z
-    script.inputs["Detail Scale"].default_value = detail[1] if detail else 1.0
-    script.inputs["Detail Strength"].default_value = detail[2] if detail else 0.0
-    script.inputs["Detail Orient"].default_value = detail[3] if detail else 0
-    script.inputs["Box Mode"].default_value = 1 if box_mode else 0
-    script.inputs["Steps"].default_value = steps
-    script.inputs["Box X"].default_value = max(hb.x, 1e-4)
-    script.inputs["Box Y"].default_value = max(hb.y, 1e-4)
-    script.inputs["Box Z"].default_value = max(hb.z, 1e-4)
+    values = {"Extent": half, "Center X": center.x, "Center Y": center.y, "Center Z": center.z,
+              "Box X": max(hb.x, 1e-4), "Box Y": max(hb.y, 1e-4), "Box Z": max(hb.z, 1e-4)}
+    if not interior:
+        values.update({"Detail Scale": detail[1] if detail else 1.0, "Detail Strength": detail[2] if detail else 0.0,
+                       "Detail Orient": detail[3] if detail else 0, "Box Mode": 1 if box_mode else 0,
+                       "Steps": steps})
+    for key, value in values.items():
+        script.inputs[key].default_value = value
     bill = tree.nodes.new("ShaderNodeBillboard")
     bill.location = (0, -200)
     bill.inputs["Lock Axis"].default_value = 0.0
@@ -734,12 +736,31 @@ class OBJECT_OT_bake_box_impostor(Operator):
         hb = _box_halves(ob)
         fill = _box_fill(data, res, half, hb)
         box_mode = fill >= 0.95 if self.mode == 'AUTO' else self.mode == 'BOX'
+        # Interior windows: the card traces the room itself (Box mode only).
+        found = anastacio_impostor_interior.find(ob)
+        interior = None
+        note = ""
+        if found and not box_mode:
+            self.report({'WARNING'}, "Interior windows need the Box mode: they were not baked into the impostor")
+        elif found:
+            imap, texels, refused = anastacio_impostor_interior.bake_map(ob, res, center, half, found, VIEWS)
+            if texels:
+                interior = (_store_image(ob.name + "_imp_interior", imap, True),) + \
+                    tuple(anastacio_impostor_interior.images(found))
+                note = ", interior windows"
+            if refused:
+                self.report({'WARNING'}, "%d Interior faces are tilted or have rotated UVs: not windows in "
+                            "the impostor" % refused)
+            others = {ms.material for ms in ob.material_slots
+                      if ms.material != found[0] and anastacio_impostor_interior.room_slots(ms.material)}
+            if others or len(found[2]) > 2:
+                self.report({'WARNING'}, "The impostor holds one Interior material with up to 2 layers")
         # Normal maps: in Box mode the object's own image is read by the node at full resolution
         # (detail normal); otherwise baked into the atlas normals.
         detail = None
         nmap = ""
         if self.normal_map and has_normal_map(ob):
-            detail = detail_normal_map(ob) if box_mode else None
+            detail = detail_normal_map(ob) if box_mode and not interior else None
             if detail is None:
                 bake_normals(ob, res, center, half, workdir, data)
                 nmap = ", normal map baked"
@@ -749,7 +770,8 @@ class OBJECT_OT_bake_box_impostor(Operator):
         data_img = _store_image(ob.name + "_imp_data", data, True)
         card = _card(ob, center, half, box_mode)
         card["box_impostor_fill"] = fill
-        if _card_material(card, ob, color_img, data_img, center, half, hb, box_mode, self.steps, detail) is None:
+        if _card_material(card, ob, color_img, data_img, center, half, hb, box_mode, self.steps, detail,
+                          interior) is None:
             self.report({'WARNING'}, "box_impostor.glsl not found: the card has no material")
         lod = ""
         if self.use_lod:
@@ -760,7 +782,7 @@ class OBJECT_OT_bake_box_impostor(Operator):
         else:
             _remove_lod(context, ob, card)
         self.report({'INFO'}, "Box Impostor: %s, %d px per view, %s mode%s, %.1f s" % (
-            card.name, res, "Box" if box_mode else "Volume", nmap + lod,
+            card.name, res, "Box" if box_mode else "Volume", nmap + note + lod,
             time.time() - t0))
         return {'FINISHED'}
 

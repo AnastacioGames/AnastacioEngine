@@ -199,15 +199,16 @@ vec4 node(vec2 uv) { return vec4(in_mask(uv) * params.scale); }
 - Biblioteca: os arquivos de `release/scripts/presets/glsl_nodes/*.glsl` aparecem em Add > **GLSL Library**,
   agrupados por `@category` (tooltip = `@description`). O operador `node.glsl_node_add` copia o código para um Text
   dentro do `.range`, então o jogo exportado não depende da biblioteca.
-- `@param tex: image` (até 4): lido com `img_tex(uv)`. A imagem é escolhida no botão do nó (busca + X para
+- `@param tex: image` (até 6): lido com `img_tex(uv)`. A imagem é escolhida no botão do nó (busca + X para
   limpar, operador `node.glsl_image_set`) e fica numa propriedade de ID `img_<nome>` do nó, salva no `.range`.
   Sem imagem, `img_tex` devolve preto transparente. O gerador expõe o sampler como `SCRIPT_IMG<i>` (`samp<N>`).
   Exemplo: `presets/glsl_nodes/image_tint.glsl`. `img_tex_lod(uv, lod)` lê com nível de mipmap fixo (use dentro de
   laços com `break`/`discard`, onde o nível automático sai indefinido e risca a imagem).
+  `img_tex_grad(uv, dx, dy)` lê com gradientes dados (textureGrad).
 - `@param ao: meshmap(ao|curvature|thickness|normal|position)`: mapa assado da malha, escolhido no mesmo
   botão e lido como dado (sem sRGB) por `mesh_ao(uv)`. Os mapas cinza devolvem `float` (canal R), `normal`
   devolve `vec3` em -1..1 e `position` o `vec3` gravado. Sem mapa: AO 1, curvatura 0.5, espessura 0,
-  normal (0,0,1), posição 0. `image` e `meshmap` somam no limite de 4. Exemplo: `presets/glsl_nodes/mesh_wear.glsl`.
+  normal (0,0,1), posição 0. `image` e `meshmap` somam no limite de 6. Exemplo: `presets/glsl_nodes/mesh_wear.glsl`.
   Bake (2026-11-11): painel **GLSL Mesh Maps** na barra lateral (N) do Node Editor, com o nó ativo, assa os
   mapas do objeto ativo (precisa de UV; usa a malha com modificadores), um por param ou **Bake All**, em
   imagens `<objeto>_<tipo>` empacotadas no `.range`. AO e normal usam o bake do Blender Internal (só o próprio objeto, cena restaurada depois); espessura lança 24 raios por texel contra a
