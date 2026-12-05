@@ -1311,6 +1311,33 @@ bool GPU_texture_unit_clear_cached(int number)
 	return true;
 }
 
+#ifdef __EMSCRIPTEN__
+static GPUTexture *web_render_target = NULL;
+
+void GPU_texture_set_web_render_target(GPUTexture *tex)
+{
+	web_render_target = tex;
+	if (!tex) {
+		return;
+	}
+	for (int i = 0; i < GPU_max_textures(); i++) {
+		GLint bound = 0;
+		glActiveTexture(GL_TEXTURE0 + i);
+		glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+		if ((GLuint)bound == tex->bindcode) {
+			glBindTexture(GL_TEXTURE_2D, 0);
+			GPU_texture_unit_cache_note(i, 0);
+		}
+	}
+	glActiveTexture(GL_TEXTURE0);
+}
+
+bool GPU_texture_is_web_render_target(const GPUTexture *tex)
+{
+	return tex == web_render_target;
+}
+#endif
+
 void GPU_texture_bind(GPUTexture *tex, int number)
 {
 	if (number >= GPU_max_textures()) {
@@ -1328,6 +1355,14 @@ void GPU_texture_bind(GPUTexture *tex, int number)
 		return;
 
 	GPU_ASSERT_NO_GL_ERRORS("Pre Texture Bind");
+
+#ifdef __EMSCRIPTEN__
+	if (tex == web_render_target) {
+		GPU_texture_unit_clear_cached(number);
+		tex->number = number;
+		return;
+	}
+#endif
 
 	GLenum arbnumber = (GLenum)((GLuint)GL_TEXTURE0 + number);
 	if (number != 0) glActiveTexture(arbnumber);

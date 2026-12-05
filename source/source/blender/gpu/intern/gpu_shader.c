@@ -1621,6 +1621,13 @@ void GPU_shader_uniform_texture(GPUShader *UNUSED(shader), int location, GPUText
 	if (location == -1)
 		return;
 
+#ifdef __EMSCRIPTEN__
+	if (GPU_texture_is_web_render_target(tex)) {
+		glUniform1i(location, number); /* GPU_texture_bind() left the unit empty */
+		return;
+	}
+#endif
+
 	GPU_ASSERT_NO_GL_ERRORS("Pre Uniform Texture");
 
 	arbnumber = (GLenum)((GLuint)GL_TEXTURE0 + number);

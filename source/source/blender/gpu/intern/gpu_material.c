@@ -71,6 +71,19 @@
 #ifdef __EMSCRIPTEN__
 extern GLint emscripten_glGetFragDataLocation(GLuint program, const GLchar *name);
 extern void emscripten_glDrawBuffers(GLsizei n, const GLenum *bufs);
+/* GLEW leaves these pointers null on Web ("null function" in the colored shadow pass). */
+extern void emscripten_glBlendEquation(GLenum mode);
+extern void emscripten_glBlendEquationSeparate(GLenum mode_rgb, GLenum mode_alpha);
+static void web_glDrawBuffer(GLenum buf)
+{
+	emscripten_glDrawBuffers(1, &buf);
+}
+#  undef glBlendEquation
+#  undef glBlendEquationSeparate
+#  undef glDrawBuffer
+#  define glBlendEquation emscripten_glBlendEquation
+#  define glBlendEquationSeparate emscripten_glBlendEquationSeparate
+#  define glDrawBuffer web_glDrawBuffer
 extern void emscripten_glBindFramebuffer(GLenum target, GLuint framebuffer);
 #endif
 
@@ -6305,6 +6318,10 @@ bool GPU_lamp_shadow_color_begin(GPULamp *lamp)
 	glDisable(GL_ALPHA_TEST);
 #endif
 
+#ifdef __EMSCRIPTEN__
+	GPU_texture_set_web_render_target(lamp->colortex);
+#endif
+
 	GPU_shadow_color_pass = 1.0f;
 	return true;
 }
@@ -6313,6 +6330,9 @@ void GPU_lamp_shadow_color_end(GPULamp *lamp, bool drew_casters)
 {
 	GPU_shadow_color_pass = 0.0f;
 	lamp->color_dirty = drew_casters;
+#ifdef __EMSCRIPTEN__
+	GPU_texture_set_web_render_target(NULL);
+#endif
 
 	glBlendEquation(GL_FUNC_ADD);
 	/* Back to the shadow map framebuffer the pass was drawn in. */

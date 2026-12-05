@@ -126,6 +126,12 @@ bool GPU_texture_bind_cached(GPUTexture *tex, int number);
 bool GPU_texture_unit_clear_cached(int number);
 void GPU_texture_unit_cache_note(int number, unsigned int bindcode);
 void GPU_texture_unit_cache_reset(void);
+#ifdef __EMSCRIPTEN__
+/* WebGL drops a draw whose program samples the current render target: while set, this texture is
+ * taken off every unit and binding it leaves the unit empty. NULL ends it. */
+void GPU_texture_set_web_render_target(GPUTexture *tex);
+bool GPU_texture_is_web_render_target(const GPUTexture *tex);
+#endif
 int GPU_texture_bound_number(GPUTexture *tex);
 bool GPU_texture_unit_fixed_function(int number);
 

@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: sombra colorida na Web
+
+- Corrigida a tela cinza: com Colored Shadows o runtime Web parava no primeiro quadro (`null function`; o GLEW
+  deixa `glBlendEquation`, `glBlendEquationSeparate` e `glDrawBuffer` vazios).
+- Corrigida a cor que não aparecia: o WebGL descartava os vidros por "feedback loop". Durante o passe de cor, o
+  mapa que está sendo desenhado sai das unidades de textura (só Emscripten).
+- Testado no Chrome com o vitral (Sun, Spot, CSM e clássico), igual ao Windows. Android não testado.
+
 ## 2026-12-05: transição Custom
 
 - Item Custom no atuador Scene: o efeito vem de um texto do `.range` com `vec4 transition(vec2 uv)`; botão `+`
