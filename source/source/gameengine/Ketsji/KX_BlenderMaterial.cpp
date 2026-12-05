@@ -414,6 +414,17 @@ void KX_BlenderMaterial::ActivateInstancing(RAS_Rasterizer *rasty, RAS_Instancin
 	}
 }
 
+void KX_BlenderMaterial::ActivateInstancingLights(RAS_Rasterizer *rasty, const mt::mat3x4& camtrans)
+{
+	if (m_blenderShader && m_blenderShader->Ok()) {
+		/* Same as ActivateMeshUser(): without it node materials got no lamps when instanced. */
+		if (rasty->GetShadowMode() == RAS_Rasterizer::RAS_SHADOW_NONE) {
+			rasty->ProcessLighting(true, camtrans);
+		}
+		m_blenderShader->BindShadowLamps(rasty);
+	}
+}
+
 bool KX_BlenderMaterial::CastsOwnVarianceShadow() const
 {
 	/* Only opaque: the alpha ones keep the override (their shader would blend the moments). */

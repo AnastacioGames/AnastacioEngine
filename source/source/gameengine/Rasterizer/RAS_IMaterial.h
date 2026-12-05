@@ -114,6 +114,10 @@ public:
 	virtual void Activate(RAS_Rasterizer *rasty) = 0;
 	virtual void Desactivate(RAS_Rasterizer *rasty) = 0;
 	virtual void ActivateInstancing(RAS_Rasterizer *rasty, RAS_InstancingBuffer *buffer) = 0;
+	/// Lamps of an instanced draw, selected by the layer of the client object (every frame).
+	virtual void ActivateInstancingLights(RAS_Rasterizer *rasty, const mt::mat3x4& camtrans)
+	{
+	}
 	virtual void ActivateMeshUser(RAS_MeshUser *meshUser, RAS_Rasterizer *rasty, const mt::mat3x4& camtrans) = 0;
 	/** Re-upload the per-object model matrix uniform after RAS_Rasterizer::GetTransform() has
 	 * adjusted it (e.g. RAS_HALO/RAS_BILLBOARD camera-facing rotation). Needed because that

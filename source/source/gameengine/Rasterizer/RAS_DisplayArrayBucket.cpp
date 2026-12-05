@@ -340,6 +340,12 @@ void RAS_DisplayArrayBucket::RunInstancingNode(const RAS_DisplayArrayNodeTuple& 
 		buffer->MarkBound(useOverride, overrideType);
 	}
 
+	if (!useOverride) {
+		/* One light set for the whole draw, taken from the first instance's layer (like batching). */
+		rasty->SetClientObject(m_activeMeshSlots.front()->m_meshUser->GetClientObject());
+		material->ActivateInstancingLights(rasty, managerData->m_trans);
+	}
+
 	/* Because the geometry instancing use setting for all instances we use the original alpha blend.
 	 * This requierd that the user use "alpha blend" mode if he will mutate object color alpha.
 	 */

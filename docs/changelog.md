@@ -10,6 +10,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 ## 2026-12-04 — Coordenada de textura "Interior" (interior mapping)
 
+- Correção: material de nós (PBR) com instancing não recebia a luz das lâmpadas, o que escurecia também os impostores PBR. Num desenho instanciado, as lâmpadas são escolhidas pela camada da primeira instância (como no batching).
 - *Textura → Mapping → Coordinates → Interior*: uma foto de cômodo em perspectiva frontal vira um quarto falso por tile de UV
   (3D View e jogo). Controles: Room Depth, Back Wall Size, Dark Rooms, Random Mirror e atlas de fotos; Scale N = N cômodos.
 - Base da sala por derivadas de posição e UV (sem tangentes); mipmap pela reprojeção dos pixels vizinhos.
