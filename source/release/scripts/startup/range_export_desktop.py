@@ -283,15 +283,18 @@ def _preparar(context):
         raise RuntimeError("Export to Desktop files not found (2.79/scripts/export_desktop)")
     scripts = pastas[1]
 
+    plataformas = _plataformas()  # uma vez só: a engine de uma plataforma pode sumir entre duas leituras
+    if not plataformas:
+        raise RuntimeError(_t("nenhuma"))
     comandos = []
     copiar = os.path.join(scripts, "get_rangeengine_currentplatform.py")
-    for alvo in _plataformas():
+    for alvo in plataformas:
         if _runtime_desatualizado(projeto, alvo):
             comandos.append(("runtime", [python, "-u", copiar, "--project", config, "--platform", alvo,
                                          "--drop-previous"]))
     exp = context.scene.rangearmor_export
     comandos.append(("package", [python, "-u", os.path.join(scripts, "build_release.py"), "--project", config]
-                     + wm_ops.export_desktop_build_args(exp, _plataformas())))
+                     + wm_ops.export_desktop_build_args(exp, plataformas)))
     ambiente = dict(os.environ)
     try:
         from bl_operators.anastacio_cook import _runtime_path
@@ -370,7 +373,8 @@ class _Trabalho:
 
 
 def _comecar_exportacao(context):
-    estado.update(pagina=3, log=[], etapas={}, erro=None, saidas={}, trabalho=None, preparar=2)
+    estado.update(pagina=3, log=[], etapas={}, erro=None, saidas={}, trabalho=None, preparar=2, copiado=False,
+                  aviso=None)
     estado["lista"] = ["preparar", "runtime"] + (["cook"] if context.scene.rangearmor_export.cook_before_export
                                                  else []) + ["package"]
     _marcar("preparar")
@@ -398,7 +402,7 @@ def _passo_exportacao(context):
             return
         try:
             comandos, ambiente, projeto = _preparar(context)
-        except (RuntimeError, OSError, ValueError) as erro:
+        except Exception as erro:  # qualquer falha vira a página de erro; senão a janela ficaria presa
             estado["etapas"]["preparar"] = "erro"
             estado["erro"] = str(erro)
             return
@@ -435,7 +439,10 @@ def _passo_exportacao(context):
 def _ler_linha(linha):
     estado["log"].append(linha)
     del estado["log"][:-2000]
-    print("[export desktop] " + linha, flush=True)
+    try:
+        print("[export desktop] " + linha, flush=True)
+    except (UnicodeEncodeError, OSError):
+        pass  # console sem suporte ao caractere: o log da janela já guardou a linha
     if linha.startswith("@step "):
         _marcar(linha[6:].strip())
     elif linha.startswith("X "):
@@ -869,6 +876,8 @@ def _pagina_pronto(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
     exe = _executavel(pasta) if pasta else None
     tela.botao((x0 + 192 * e, y - 40 * e, x0 + 372 * e, y), _t("testar"), "testar", exe, ativo=bool(exe))
 
+    if estado.get("aviso"):
+        rj._txt(x0, y - 62 * e, rj._cortar(estado["aviso"], x1 - x0, 12), (0.85, 0.33, 0.30), 12)
     cy = (fy0 + fy1) / 2
     tela.botao((fx0 + 32 * e, cy - 20 * e, fx0 + 212 * e, cy + 20 * e), _t("de_novo"), "pagina", 1)
     tela.botao((fx1 - 172 * e, cy - 22 * e, fx1 - 32 * e, cy + 22 * e), _t("fechar"), "fechar", primario=True)
@@ -979,9 +988,15 @@ class WM_OT_export_to_desktop(Operator):
             context.window_manager.clipboard = "\n".join(estado.get("log", []) + [estado.get("erro") or ""])
             estado["copiado"] = True
         elif acao == "abrir":
-            _abrir(valor)
+            try:
+                _abrir(valor)
+            except OSError as erro:
+                estado["aviso"] = str(erro)
         elif acao == "testar":
-            subprocess.Popen([valor], cwd=os.path.dirname(valor))
+            try:
+                subprocess.Popen([valor], cwd=os.path.dirname(valor))
+            except OSError as erro:
+                estado["aviso"] = str(erro)
         elif acao in ("icone", "projeto"):
             # O seletor de arquivos do editor não abre por cima da janela: fecha, escolhe e reabre.
             _fechar(context)
