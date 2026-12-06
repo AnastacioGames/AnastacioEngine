@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: janela Export to Web
+
+- Janela passo a passo (`startup/range_export_web.py`), no visual do Export to Desktop; o painel Web continua.
+- `range_web/export_catalog.py` lista opções e botões dos dois menus; `test_export_catalog.py` falha se um deles
+  deixar de mostrar algum item.
+- Traduções que faltavam no painel (Microphone e o estado do automático).
+
 ## 2026-12-05: cores nas abas de Propriedades
 
 - Componentes (`ICON_FILE_SCRIPT`) em degradê limão e verde (ícones padrão e Blender 5; UPBGE inalterado),

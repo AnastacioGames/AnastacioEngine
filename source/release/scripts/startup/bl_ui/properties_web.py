@@ -9,6 +9,7 @@ import bpy
 from bpy.types import Operator, Panel, PropertyGroup
 
 from bpy.app.translations import pgettext_iface as _
+from range_web import export_catalog
 
 from .properties_scene import SceneButtonsPanel
 
@@ -97,6 +98,15 @@ def custom_touch_path():
     if not bpy.data.filepath:
         return None
     return os.path.join(os.path.dirname(bpy.data.filepath), touch.CUSTOM_FILE)
+
+
+# Ultima mensagem dos operadores Web: a janela Export to Web (range_export_web) mostra o mesmo texto.
+last_message = {}
+
+
+def _tell(operator, level, text):
+    last_message.update(level=next(iter(level)), text=text)
+    operator.report(level, text)
 
 
 def _packager_module():
@@ -411,6 +421,8 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
     def draw(self, context):
         layout = self.layout
         web = context.scene.range_web
+        # Mesmas opcoes em passos (range_export_web.py). Opcao nova vai nos dois: range_web/export_catalog.py.
+        layout.operator("wm.export_to_web", text="Export to Web...", icon='EXPORT')
 
         box = layout.box()
         box.label(text="Package:", icon="PACKAGE")
@@ -429,7 +441,7 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
         box.label(text="Touch Controls:", icon="HAND")
         box.prop(web, "touch_layout")
         row = box.row()
-        row.enabled = web.touch_layout in {'STICK', 'TWIN', 'WASD', 'FPS', 'RACE', 'CUSTOM'}
+        row.enabled = web.touch_layout in export_catalog.STICK_LAYOUTS
         row.prop(web, "touch_stick", expand=True)
         box.operator("scene.range_web_touch_editor", icon='GREASEPENCIL')
         if web.touch_layout == 'CUSTOM':
@@ -545,7 +557,7 @@ class SCENE_OT_range_web_validate(Operator):
                 if f.location.get("origin") == "preflight"]
         _last_report, _info = _run_validation(context)
         _last_report.extend(kept)
-        self.report({'WARNING' if _last_report.errors else 'INFO'}, _last_report.summary())
+        _tell(self, {'WARNING' if _last_report.errors else 'INFO'}, _last_report.summary())
         return {'FINISHED'}
 
 
@@ -608,29 +620,29 @@ class SCENE_OT_range_web_export(Operator):
         web = context.scene.range_web
         # Em modo background is_dirty nunca zera (não há janela para reiniciá-lo).
         if not bpy.data.filepath or (bpy.data.is_dirty and not bpy.app.background):
-            self.report({'WARNING'}, _("Save the file before exporting: the package uses the saved .range."))
+            _tell(self, {'WARNING'}, _("Save the file before exporting: the package uses the saved .range."))
             return {'CANCELLED'}
         packager = _packager_path()
         # O Python embutido no pacote vem primeiro: o usuário da release pode não ter Python instalado.
         python = bpy.app.binary_path_python or shutil.which("python") or shutil.which("python3")
         if packager is None or python is None:
-            self.report({'WARNING'}, _(WEB_EXPORT_BLOCKED_REASON))
+            _tell(self, {'WARNING'}, _(WEB_EXPORT_BLOCKED_REASON))
             return {'CANCELLED'}
 
         _last_report, info = _run_validation(context)
         if not info.usable:
-            self.report({'WARNING'}, _("Web runtime unavailable; see WEB-PKG-001 in the report."))
+            _tell(self, {'WARNING'}, _("Web runtime unavailable; see WEB-PKG-001 in the report."))
             return {'CANCELLED'}
         dest = bpy.path.abspath(web.output_directory)
         game = bpy.data.filepath
         if web.touch_layout == 'CUSTOM':
             why = read_custom_touch()[1]
             if why:
-                self.report({'WARNING'}, why)
+                _tell(self, {'WARNING'}, why)
                 return {'CANCELLED'}
         splash = bpy.path.abspath(web.splash_image) if web.splash_image else ""
         if splash and not (os.path.isfile(splash) and splash.lower().endswith(_SPLASH_EXTS)):
-            self.report({'WARNING'}, _("Loading image not found or not PNG, JPG, WebP or GIF: %s") % splash)
+            _tell(self, {'WARNING'}, _("Loading image not found or not PNG, JPG, WebP or GIF: %s") % splash)
             return {'CANCELLED'}
         from range_web import collect_bpy
         extras = collect_bpy.collect_extra_files()
@@ -682,14 +694,14 @@ class SCENE_OT_range_web_export(Operator):
             with local_server.paused():  # um celular baixando seguraria arquivos da pasta
                 export.export_package(_last_report, dest, build, protected=(game,))
         except export.ExportBlocked as exc:
-            self.report({'WARNING'}, _("%s Fix and validate again.") % tr(exc.args[0]))
+            _tell(self, {'WARNING'}, _("%s Fix and validate again.") % tr(exc.args[0]))
             return {'CANCELLED'}
         except ValueError as exc:
             # Destino recusado (check_destination): nada foi gerado nem apagado.
-            self.report({'WARNING'}, tr(exc.args[0]))
+            _tell(self, {'WARNING'}, tr(exc.args[0]))
             return {'CANCELLED'}
         except Exception as exc:
-            self.report({'WARNING'}, _("Export failed; the previous one was preserved: %s") % exc)
+            _tell(self, {'WARNING'}, _("Export failed; the previous one was preserved: %s") % exc)
             return {'CANCELLED'}
         message = _("Web package generated at %s") % dest
         zip_problems = []
@@ -713,7 +725,7 @@ class SCENE_OT_range_web_export(Operator):
             message += ". " + _merge_preflight(_last_report, dest)
         if web.open_after_export and not bpy.app.background and not _last_report.errors:
             message += ". " + _open_in_browser(dest, None)[1]
-        self.report({'WARNING' if _last_report.errors or zip_problems else 'INFO'}, message)
+        _tell(self, {'WARNING' if _last_report.errors or zip_problems else 'INFO'}, message)
         return {'FINISHED'}
 
 
@@ -734,7 +746,7 @@ class SCENE_OT_range_web_preflight(Operator):
         if _last_report is None:
             _last_report = results.Report()
         message = _merge_preflight(_last_report, dest)
-        self.report({'WARNING' if _last_report.errors else 'INFO'}, message)
+        _tell(self, {'WARNING' if _last_report.errors else 'INFO'}, message)
         return {'FINISHED'}
 
 
@@ -750,7 +762,7 @@ class SCENE_OT_range_web_serve(Operator):
     def execute(self, context):
         dest = bpy.path.abspath(context.scene.range_web.output_directory)
         ok, message = _open_in_browser(dest, bpy.data.filepath)
-        self.report({'INFO' if ok else 'WARNING'}, message)
+        _tell(self, {'INFO' if ok else 'WARNING'}, message)
         return {'FINISHED' if ok else 'CANCELLED'}
 
 
@@ -769,19 +781,19 @@ class SCENE_OT_range_web_serve_lan(Operator):
         dest = bpy.path.abspath(context.scene.range_web.output_directory)
         why = local_server.package_problem(dest, bpy.data.filepath)
         if why:
-            self.report({'WARNING'}, why)
+            _tell(self, {'WARNING'}, why)
             return {'CANCELLED'}
         try:
             local_server.start(dest, lan=True)
         except OSError as exc:
-            self.report({'WARNING'}, _("Could not start the local server: %s") % exc)
+            _tell(self, {'WARNING'}, _("Could not start the local server: %s") % exc)
             return {'CANCELLED'}
         urls = local_server.lan_urls()
         if not urls:
             local_server.stop()
-            self.report({'WARNING'}, _("No local network found; connect to Wi-Fi or cable and try again."))
+            _tell(self, {'WARNING'}, _("No local network found; connect to Wi-Fi or cable and try again."))
             return {'CANCELLED'}
-        self.report({'INFO'}, _("On the phone, open %s") % urls[0])
+        _tell(self, {'INFO'}, _("On the phone, open %s") % urls[0])
         return {'FINISHED'}
 
 
@@ -798,17 +810,17 @@ class SCENE_OT_range_web_touch_editor(Operator):
         web = context.scene.range_web
         path = custom_touch_path()
         if path is None:
-            self.report({'WARNING'}, _("Save the .range first: the controls are saved next to it."))
+            _tell(self, {'WARNING'}, _("Save the .range first: the controls are saved next to it."))
             return {'CANCELLED'}
         packager = _packager_module()
         if packager is None:
-            self.report({'WARNING'}, _(WEB_EXPORT_BLOCKED_REASON))
+            _tell(self, {'WARNING'}, _(WEB_EXPORT_BLOCKED_REASON))
             return {'CANCELLED'}
         # Arquivo com erro nao e sobrescrito: o usuario corrige ou apaga.
         if os.path.isfile(path):
             why = read_custom_touch()[1]
             if why:
-                self.report({'WARNING'}, why)
+                _tell(self, {'WARNING'}, why)
                 return {'CANCELLED'}
         package = _package_dir(context)
         game_url = "/index.html?touch=0" if os.path.isfile(os.path.join(package, "index.html")) else ""
@@ -822,12 +834,12 @@ class SCENE_OT_range_web_touch_editor(Operator):
                                  "controls": touch.preset_controls(start_from)}).encode("utf-8"))
             url = local_server.start_editor(package, page, save, path)
         except (OSError, ValueError) as exc:
-            self.report({'WARNING'}, _("Could not open the touch editor: %s") % exc)
+            _tell(self, {'WARNING'}, _("Could not open the touch editor: %s") % exc)
             return {'CANCELLED'}
         web.touch_layout = 'CUSTOM'
         if not bpy.app.background:
             webbrowser.open(url)
-        self.report({'INFO'}, _("Editor open in the browser. Save the .range to keep Custom selected."))
+        _tell(self, {'INFO'}, _("Editor open in the browser. Save the .range to keep Custom selected."))
         return {'FINISHED'}
 
 
@@ -840,7 +852,7 @@ class SCENE_OT_range_web_stop_server(Operator):
         from range_web import local_server
         local_server.stop()
         local_server.stop_editor()
-        self.report({'INFO'}, _("Local server stopped."))
+        _tell(self, {'INFO'}, _("Local server stopped."))
         return {'FINISHED'}
 
 
@@ -869,7 +881,7 @@ class SCENE_OT_range_web_import_preflight(Operator):
         for finding in found:
             finding.location["origin"] = "preflight"
         _last_report.extend(found)
-        self.report({'WARNING' if found else 'INFO'},
+        _tell(self, {'WARNING' if found else 'INFO'},
                     _("Preflight: %d problem(s).") % len(found) if found else _("Preflight found no problems."))
         return {'FINISHED'}
 
@@ -884,7 +896,7 @@ class SCENE_OT_range_web_locate(Operator):
     def execute(self, context):
         report = _last_report
         if report is None or not (0 <= self.index < len(report.findings)):
-            self.report({'WARNING'}, _("Stale result; validate again."))
+            _tell(self, {'WARNING'}, _("Stale result; validate again."))
             return {'CANCELLED'}
         loc = report.findings[self.index].location
         scene = bpy.data.scenes.get(loc.get("scene", ""))
@@ -893,13 +905,13 @@ class SCENE_OT_range_web_locate(Operator):
         scene = scene or context.scene
         ob = scene.objects.get(loc.get("object", ""))
         if ob is None:
-            self.report({'INFO'}, loc.get("chain") or _("Origin outside the scenes (spawn pool object)."))
+            _tell(self, {'INFO'}, loc.get("chain") or _("Origin outside the scenes (spawn pool object)."))
             return {'FINISHED'}
         for other in scene.objects:
             other.select = False
         ob.select = True
         scene.objects.active = ob
-        self.report({'INFO'}, loc.get("chain", ob.name))
+        _tell(self, {'INFO'}, loc.get("chain", ob.name))
         return {'FINISHED'}
 
 

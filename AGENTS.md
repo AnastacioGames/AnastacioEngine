@@ -112,6 +112,12 @@ pequena e autocontida por vez, parando para o usuário confirmar antes de escrev
 empacotar várias peças novas de infraestrutura numa única sequência sem pausa, a menos que o usuário peça
 explicitamente para prosseguir autonomamente.
 
+## Export Web: dois menus
+
+O painel (`bl_ui/properties_web.py`) e a janela (`startup/range_export_web.py`) mostram as mesmas opções. Opção ou
+botão novo entra em `range_web/export_catalog.py`, é desenhado nos dois, ganha tradução e passa em
+`tools/tests/web_profile/test_export_catalog.py`.
+
 ## Modelo de código local (Ollama)
 
 Este repo tem um modelo de código rodando localmente via Ollama (`qwen2.5-coder:14b`), acessível por

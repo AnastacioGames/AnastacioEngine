@@ -43,6 +43,12 @@ python tools/web/package-web.py --game caminho/jogo.range --name meu-jogo --vers
 - O pacote contém `index.html` (página de produção), `RangeRuntime.*`, `game/`, `manifest.json` (hashes,
   requisitos, avisos), `SHA256SUMS.txt`, `serve.py` e `HOSTING.md`.
 
+## Janela Export to Web
+
+**File > Export Game To Web...** (ou o botão **Export to Web...** no topo do painel Web) abre as mesmas opções do
+painel em cinco passos: Jogo, Controles, Opções, Exportar e Testar. "Save and export" salva o `.range` antes.
+Os textos seguem o idioma do editor.
+
 ## Testar localmente
 
 **No editor (recomendado):** em Properties > Export Game > Web (Range), **Abrir no navegador** sobe um servidor local numa
