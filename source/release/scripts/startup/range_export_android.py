@@ -1,0 +1,609 @@
+"""Export to Android: a janela passo a passo do export Android (mesmo visual do Export to Web).
+
+    1 App -> 2 Build -> 3 Assinatura -> 4 Ferramentas -> 5 Instalar
+
+É só outro desenho do painel Android (bl_ui/properties_android.py): as mesmas propriedades de
+scene.range_android (mais touch_layout, de scene.range_web, e a senha do WindowManager) e os mesmos
+operadores scene.range_android_*.  O que cada passo mostra está em range_web/android_catalog.py.
+Os textos seguem o idioma do editor (nomes das propriedades + range_web/translations_recent.py).
+
+Cada área clicável é (retângulo, ação, valor); nas ações "prop" e "op" o valor começa com o nome da
+propriedade ou do operador, e é por isso que o teste do catálogo sabe o que foi desenhado.
+A geração do APK roda numa thread do próprio operador; a janela só mostra o andamento.
+"""
+import os
+
+import bgl
+import bpy
+from bpy.app.translations import pgettext_iface as _
+from bpy.props import StringProperty
+from bpy.types import Operator
+
+import range_export_desktop as rd
+import range_export_web as rw
+import range_tutorials as rt
+import range_tutorials_janela as rj
+from range_web import android_catalog as catalog
+
+VERMELHO = rw.VERMELHO
+PASSOS = {"app": "App", "build": "Build", "signing": "Signing", "tools": "Tools", "install": "Install"}
+
+estado = {}  # vazio = fechada
+_ferramentas = {}  # cache do que o passo Ferramentas encontrou: (jdk, sdk) -> texto
+
+
+def _pa():
+    from bl_ui import properties_android
+    return properties_android
+
+
+def _dono(prop):
+    """Onde mora a propriedade: a maioria é de scene.range_android."""
+    if prop in catalog.EXTERNAL_PROPERTIES:
+        return bpy.context.window_manager if prop == "range_android_password" else bpy.context.scene.range_web
+    return bpy.context.scene.range_android
+
+
+def _valor(prop):
+    return getattr(_dono(prop), prop)
+
+
+def _nome(prop):
+    return _(_dono(prop).bl_rna.properties[prop].name)
+
+
+def _itens(prop):
+    return [(item.identifier, _(item.name), _(item.description))
+            for item in _dono(prop).bl_rna.properties[prop].enum_items]
+
+
+def _mensagem():
+    """(erro?, texto) do último aviso do painel; ou None."""
+    ultimo = _pa()._last_message
+    return None if ultimo is None else (ultimo[0] == 'ERROR', ultimo[1])
+
+
+def _ocupado():
+    return _pa()._job
+
+
+# ---------------------------------------------------------------- peças
+
+def _escolhas(tela, x0, y, x1, prop, itens, colunas):
+    """Botões lado a lado, um por valor do enum; devolve o y abaixo."""
+    e = tela.e
+    atual = _valor(prop)
+    vao = 8 * e
+    largura = (x1 - x0 - vao * (colunas - 1)) / colunas
+    for i, (valor, rotulo, _dica) in enumerate(itens):
+        x = x0 + (i % colunas) * (largura + vao)
+        topo = y - (i // colunas) * 38 * e
+        r = (x, topo - 32 * e, x + largura, topo)
+        if valor == atual:
+            rj._ret(*r, cor=rj.DOURADO, raio=7 * e)
+            cor = rj.ESCURO
+        else:
+            rj._ret(*r, cor=rj.BORDA if tela.sobre(r) else rj.LATERAL, raio=7 * e)
+            cor = rj.TEXTO
+        texto = rj._cortar(rotulo, largura - 12 * e, 13)
+        rj._txt((r[0] + r[2] - rj._largura(texto, 13)) / 2, r[1] + 11 * e, texto, cor, 13)
+        tela.alvos.append((r, "prop", (prop, valor)))
+    return y - ((len(itens) + colunas - 1) // colunas) * 38 * e
+
+
+def _marcar(tela, x, y, prop):
+    tela.caixa_marcar(x, y, _nome(prop), _valor(prop), "prop", (prop, not _valor(prop)))
+
+
+def _campo(tela, x0, y, x1, prop, dica=""):
+    """Campo de texto (senha vira bolinhas); devolve o y abaixo."""
+    e = tela.e
+    rw._rotulo(x0, y - 12 * e, _nome(prop))
+    r = (x0, y - 50 * e, x1, y - 20 * e)
+    foco = estado.get("foco") == prop
+    rj._moldura(*r, cor=rj.DOURADO if foco else (rj.TEXTO_3 if tela.sobre(r) else rj.BORDA), raio=6 * e,
+                espessura=(2 if foco else 1) * e)
+    texto = _valor(prop)
+    mostrado = "*" * len(texto) if prop == "range_android_password" else texto
+    visivel = mostrado
+    while visivel and rj._largura(visivel, 14) > x1 - x0 - 24 * e:
+        visivel = visivel[1:]
+    rj._txt(r[0] + 10 * e, r[1] + 10 * e, visivel or ("" if foco else dica), rj.TEXTO if visivel else rj.TEXTO_3, 14)
+    if foco:
+        corte = len(visivel) - (len(texto) - min(estado.get("cursor", 0), len(texto)))
+        cx = r[0] + 10 * e + rj._largura(visivel[:max(0, corte)], 14)
+        rj._ret(cx, r[1] + 7 * e, cx + max(1.0, 1.5 * e), r[3] - 7 * e, rj.TEXTO)
+    tela.alvos.append((r, "foco", prop))
+    return r[1] - 16 * e
+
+
+def _caminho(tela, x0, y, x1, prop, vazio, tirar=False):
+    """Linha com o caminho atual e os botões de escolher (e tirar)."""
+    e = tela.e
+    rw._rotulo(x0, y - 12 * e, _nome(prop))
+    r = (x0, y - 50 * e, x1, y - 20 * e)
+    valor = _valor(prop)
+    botoes = 104 * e + (86 * e if tirar and valor else 0)
+    rj._ret(r[0], r[1], r[2] - botoes - 8 * e, r[3], rj.PAINEL, raio=6 * e)
+    rj._txt(r[0] + 10 * e, r[1] + 10 * e, rj._cortar(valor or vazio, r[2] - botoes - r[0] - 28 * e, 13),
+            rj.TEXTO if valor else rj.TEXTO_3, 13)
+    tela.botao((r[2] - botoes, r[1], r[2] - botoes + 104 * e, r[3]), _("Choose..."), "escolher", prop)
+    if tirar and valor:
+        tela.botao((r[2] - 78 * e, r[1], r[2], r[3]), _("Remove"), "prop", (prop, ""))
+    return r[1] - 16 * e
+
+
+def _op(tela, r, nome, rotulo, primario=False, ativo=True):
+    tela.botao(r, rotulo, "op", (nome,), primario=primario, ativo=ativo)
+
+
+def _aviso(tela, x, y, largura, linhas=3):
+    """Mensagem do último comando (verde ou vermelha); devolve o y abaixo."""
+    msg = _mensagem()
+    if msg:
+        y = rw._nota(tela, x, y, msg[1], largura, cor=VERMELHO if msg[0] else rj.VERDE, linhas=linhas)
+    return y
+
+
+# ---------------------------------------------------------------- passos
+
+def _passo_app(tela, x0, y0, x1, y1):
+    e = tela.e
+    meio = x0 + (x1 - x0) / 2
+    rw._titulo(tela, x0, y1, _("Your app on the phone"))
+    topo = y1 - 40 * e
+    esq, dir_ = meio - 20 * e, meio + 20 * e
+    y = _campo(tela, x0, topo, esq, "application_id", "com.yourstudio.yourgame")
+    y = _campo(tela, x0, y, esq, "app_name", _("Name of the Game box"))
+    y = _campo(tela, x0, y, esq, "version_name", "1.0")
+
+    # Direita: código da versão (só cresce), ícone e orientação.
+    rw._rotulo(dir_, topo - 12 * e, _nome("version_code"))
+    r = (dir_, topo - 50 * e, x1, topo - 20 * e)
+    codigo = _valor("version_code")
+    rj._ret(*r, cor=rj.PAINEL, raio=6 * e)
+    texto = str(codigo)
+    rj._txt((r[0] + r[2] - rj._largura(texto, 14)) / 2, r[1] + 10 * e, texto, rj.TEXTO, 14)
+    tela.botao((r[0], r[1], r[0] + 36 * e, r[3]), "-", "prop", ("version_code", max(1, codigo - 1)))
+    tela.botao((r[2] - 36 * e, r[1], r[2], r[3]), "+", "prop", ("version_code", min(2100000000, codigo + 1)))
+    yd = _caminho(tela, dir_, r[1] - 16 * e, x1, "icon", _("Icon of the Game box"), tirar=True)
+    rw._rotulo(dir_, yd - 12 * e, _nome("orientation"))
+    _escolhas(tela, dir_, yd - 22 * e, x1, "orientation", _itens("orientation"), 3)
+    rw._nota(tela, x0, min(y, yd - 80 * e), _("Do not change the App ID after publishing"), x1 - x0)
+
+
+def _passo_build(tela, x0, y0, x1, y1):
+    e = tela.e
+    meio = x0 + (x1 - x0) / 2
+    rw._titulo(tela, x0, y1, _("How is it built?"))
+    topo = y1 - 40 * e
+    rw._rotulo(x0, topo - 12 * e, _nome("build_type"))
+    itens = _itens("build_type")
+    _escolhas(tela, x0, topo - 22 * e, meio - 20 * e, "build_type", itens, 1)
+    y = _caminho(tela, meio + 20 * e, topo, x1, "output_directory", "//android/")
+    y = min(y, topo - 22 * e - 2 * 38 * e) - 8 * e
+    rw._rotulo(x0, y - 12 * e, _nome("touch_layout"))
+    itens = _itens("touch_layout")
+    y = _escolhas(tela, x0, y - 22 * e, x1, "touch_layout", itens, 3)
+    rw._nota(tela, x0, y - 10 * e, next((d for v, _r, d in itens if v == _valor("touch_layout")), ""), x1 - x0)
+
+
+def _passo_signing(tela, x0, y0, x1, y1):
+    e = tela.e
+    meio = x0 + (x1 - x0) / 2
+    rw._titulo(tela, x0, y1, _("Sign the release"))
+    topo = y1 - 40 * e
+    if _valor("build_type") != 'RELEASE':
+        y = rw._nota(tela, x0, topo - 10 * e,
+                     _("Debug builds are signed automatically; a signing key is only needed for Release."),
+                     x1 - x0, linhas=3)
+        tela.botao((x0, y - 44 * e, x0 + 260 * e, y - 10 * e), _("Release (players)"), "prop",
+                   ("build_type", 'RELEASE'))
+        return
+    esq, dir_ = meio - 20 * e, meio + 20 * e
+    y = _caminho(tela, x0, topo, esq, "keystore", _("No key yet"))
+    y = _campo(tela, x0, y, esq, "key_alias", "upload")
+    y = _campo(tela, x0, y, esq, "range_android_password", _("Password of the key"))
+    _marcar(tela, dir_, topo - 22 * e, "aab")
+    _op(tela, (dir_, topo - 90 * e, x1, topo - 54 * e), "range_android_create_key", _("Create key"))
+    y2 = rw._nota(tela, dir_, topo - 112 * e,
+                  _("Keep the key and the password with a backup: updates need the same key."), x1 - dir_, linhas=3)
+    _aviso(tela, dir_, y2 - 6 * e, x1 - dir_)
+
+
+def _achado(jdk, sdk):
+    """O que o editor acha para JDK e SDK (guardado, porque achar varre pastas)."""
+    chave = (jdk, sdk)
+    if chave not in _ferramentas:
+        from range_web import android
+        from range_web.i18n import tr
+        try:
+            _pa()._toolchain(bpy.context)
+            _ferramentas[chave] = (False, _("JDK and Android SDK found."))
+        except android.AndroidError as erro:
+            _ferramentas[chave] = (True, tr(erro.args[0]))
+        except Exception as erro:  # varredura de pastas não pode derrubar o desenho
+            _ferramentas[chave] = (True, str(erro))
+    return _ferramentas[chave]
+
+
+def _passo_tools(tela, x0, y0, x1, y1):
+    e = tela.e
+    rw._titulo(tela, x0, y1, _("Tools to build the app"))
+    topo = y1 - 40 * e
+    y = _caminho(tela, x0, topo, x1, "jdk_directory", _("Automatic"))
+    y = _caminho(tela, x0, y, x1, "sdk_directory", _("Automatic"))
+    y = rw._nota(tela, x0, y - 6 * e, _("Only if not found automatically (Android Studio)"), x1 - x0)
+    falhou, texto = _achado(_valor("jdk_directory"), _valor("sdk_directory"))
+    rw._nota(tela, x0, y - 10 * e, texto, x1 - x0, cor=VERMELHO if falhou else rj.VERDE, linhas=3)
+
+
+def _bloqueio():
+    if not bpy.data.filepath:
+        return _("Save the file before exporting: the package uses the saved .range.")
+    return None
+
+
+def _passo_install(tela, x0, y0, x1, y1):
+    e = tela.e
+    pa = _pa()
+    rw._titulo(tela, x0, y1, _("Build and install on your phone"))
+    why = _bloqueio()
+    trabalho = _ocupado()
+    ultimo = pa._last_build(bpy.context)
+    topo = y1 - 40 * e
+    _op(tela, (x0, topo - 38 * e, x0 + 220 * e, topo), "range_android_build", _("Build APK"),
+        primario=True, ativo=not why and trabalho is None)
+    _op(tela, (x0 + 232 * e, topo - 38 * e, x0 + 452 * e, topo), "range_android_install", _("Install on phone"),
+        ativo=trabalho is None and ultimo is not None)
+    y = topo - 60 * e
+    if why:
+        y = rw._nota(tela, x0, y, why, x1 - x0, cor=VERMELHO)
+        tela.botao((x0, y - 40 * e, x0 + 180 * e, y - 6 * e), _("Save the file..."), "salvar_como")
+        return
+    if trabalho is not None:
+        rj._txt(x0, y - 8 * e, _(trabalho.label) + "...", rj.DOURADO, 15)
+        if trabalho.lines:
+            rj._txt(x0, y - 32 * e, rj._cortar(trabalho.lines[-1], x1 - x0, 12), rj.TEXTO_3, 12)
+    elif _mensagem():
+        _aviso(tela, x0, y, x1 - x0, linhas=4)
+    elif ultimo is None:
+        rw._nota(tela, x0, y, _("No APK in the destination yet."), x1 - x0)
+    base = y0 + 8 * e
+    rw._nota(tela, x0, base + 60 * e,
+             _("Uses the package from the Web panel; exports it again if it is outdated."), x1 - x0)
+    tela.botao((x1 - 170 * e, base, x1, base + 34 * e), _("Open folder"), "pasta",
+               ativo=os.path.isdir(pa._output_dir(bpy.context)))
+
+
+DESENHOS = {"app": _passo_app, "build": _passo_build, "signing": _passo_signing,
+            "tools": _passo_tools, "install": _passo_install}
+
+
+# ---------------------------------------------------------------- moldura
+
+def _desenhar():
+    if not estado or bpy.context.window.as_pointer() != estado["janela"]:
+        return
+    caixa = bgl.Buffer(bgl.GL_INT, 4)
+    bgl.glGetIntegerv(bgl.GL_SCISSOR_BOX, caixa)
+    ligado = bgl.glIsEnabled(bgl.GL_SCISSOR_TEST)
+    escala = rt._escala
+    try:
+        bgl.glEnable(bgl.GL_BLEND)
+        # Janela pequena ou DPI alto: encolhe tudo junto (860x600 + margem), senão os botões saem da moldura.
+        win = bpy.context.window
+        fator = min(escala(), (win.width - 40) / 860, (win.height - 40) / 600)
+        rt._escala = lambda: fator
+        _desenhar_tudo()
+    finally:
+        rt._escala = escala
+        bgl.glScissor(*list(caixa))
+        (bgl.glEnable if ligado else bgl.glDisable)(bgl.GL_SCISSOR_TEST)
+        bgl.glDisable(bgl.GL_BLEND)
+        bgl.glLineWidth(1.0)
+
+
+def _desenhar_tudo():
+    win = bpy.context.window
+    tela = rd._Tela()
+    tela.mouse = estado.get("mouse", (-1, -1))
+    e = tela.e
+    larg, alt = min(860 * e, win.width - 40 * e), min(600 * e, win.height - 40 * e)
+    x0, y0 = int((win.width - larg) / 2), int((win.height - alt) / 2)
+    x1, y1 = x0 + larg, y0 + alt
+    rj._ret(x0 - 1, y0 - 1, x1 + 1, y1 + 1, rj.BORDA, raio=11 * e)
+    rj._ret(x0, y0, x1, y1, rj.FUNDO, raio=10 * e)
+
+    topo = 92 * e
+    m1 = y1 - topo
+    rj._ret(x0, m1, x1, y1, rj.PAINEL, raio=10 * e)
+    rj._ret(x0, m1, x1, m1 + 12 * e, rj.PAINEL)
+    rj._ret(x0, m1, x1, m1 + 1, rj.BORDA)
+    cy = m1 + topo / 2
+    if not rj._imagem(x0 + 24 * e, cy - 28 * e, x0 + 80 * e, cy + 28 * e):
+        rj._icone_cubo(x0 + 52 * e, cy, 20 * e, rj.DOURADO)
+    rj._txt(x0 + 96 * e, cy + 4 * e, "Export to Android", rj.TEXTO, 24)
+    rj._txt(x0 + 96 * e, cy - 20 * e,
+            rj._cortar(_("Turn your file into an app you can install on a phone."), larg - 180 * e, 13),
+            rj.TEXTO_2, 13)
+    ocupado = estado.get("ocupado")
+    fechar = (x1 - 64 * e, cy - 20 * e, x1 - 24 * e, cy + 20 * e)
+    if tela.sobre(fechar):
+        rj._ret(*fechar, cor=rj.BORDA, raio=8 * e)
+    rj._icone_x((fechar[0] + fechar[2]) / 2, cy, 7 * e, rj.TEXTO if tela.sobre(fechar) else rj.TEXTO_2)
+    tela.alvos.append((fechar, "fechar", None))
+
+    # Passos: clicáveis, em qualquer ordem.
+    atual = estado["passo"]
+    faixa = 56 * e
+    s1 = m1 - faixa
+    largura_passo = (larg - 64 * e) / len(catalog.STEPS)
+    for i, passo in enumerate(catalog.STEPS):
+        r = (x0 + 32 * e + i * largura_passo, s1 + 10 * e, x0 + 32 * e + (i + 1) * largura_passo, m1 - 10 * e)
+        if passo != atual and tela.sobre(r):
+            rj._ret(*r, cor=rj.LATERAL, raio=8 * e)
+        cx, ccy = r[0] + 20 * e, (r[1] + r[3]) / 2
+        rj._ret(cx - 13 * e, ccy - 13 * e, cx + 13 * e, ccy + 13 * e,
+                rj.DOURADO if passo == atual else rj.BORDA, raio=13 * e)
+        numero = str(i + 1)
+        rj._txt(cx - rj._largura(numero, 13) / 2, ccy - 5 * e, numero,
+                rj.ESCURO if passo == atual else rj.TEXTO_2, 13)
+        rj._txt(cx + 21 * e, ccy - 5 * e, rj._cortar(_(PASSOS[passo]), largura_passo - 46 * e, 13),
+                rj.TEXTO if passo == atual else rj.TEXTO_2, 13)
+        tela.alvos.append((r, "passo", passo))
+    rj._ret(x0, s1, x1, s1 + 1, rj.BORDA)
+
+    rodape = 68 * e
+    f1 = y0 + rodape
+    rj._ret(x0, y0, x1, f1, rj.LATERAL, raio=10 * e)
+    rj._ret(x0, f1 - 12 * e, x1, f1, rj.LATERAL)
+    rj._ret(x0, f1 - 1, x1, f1, rj.BORDA)
+
+    if ocupado:
+        rw._titulo(tela, x0 + 48 * e, s1 - 28 * e, _("Preparing the package..."))
+        rw._nota(tela, x0 + 48 * e, s1 - 76 * e,
+                 _("The editor does not respond until the build starts."), larg - 96 * e)
+        estado["alvos"] = []
+        return
+    DESENHOS[atual](tela, x0 + 40 * e, f1 + 10 * e, x1 - 40 * e, s1 - 20 * e)
+
+    indice = catalog.STEPS.index(atual)
+    cy = (y0 + f1) / 2
+    if indice:
+        tela.botao((x0 + 32 * e, cy - 19 * e, x0 + 152 * e, cy + 19 * e), _("Previous"), "passo",
+                   catalog.STEPS[indice - 1])
+    direita = (x1 - 192 * e, cy - 20 * e, x1 - 32 * e, cy + 20 * e)
+    if indice + 1 < len(catalog.STEPS):
+        tela.botao(direita, _("Next"), "passo", catalog.STEPS[indice + 1], primario=atual != "install")
+    else:
+        tela.botao(direita, _("Close"), "fechar")
+    estado["alvos"] = tela.alvos
+
+
+# ---------------------------------------------------------------- ações
+
+def _focar(prop):
+    estado["foco"] = prop
+    estado["cursor"] = len(_valor(prop)) if prop else 0
+
+
+def _tecla(context, event):
+    """Edita o campo com foco; True se a tecla foi usada."""
+    prop = estado.get("foco")
+    if not prop or event.value != 'PRESS':
+        return False
+    dono = _dono(prop)
+    texto = getattr(dono, prop)
+    c = min(estado.get("cursor", 0), len(texto))
+    tipo = event.type
+    if tipo in ('RET', 'NUMPAD_ENTER', 'TAB', 'ESC'):
+        _focar(None)
+        return True
+    novo = texto
+    if tipo == 'BACK_SPACE':
+        novo, c = texto[:max(0, c - 1)] + texto[c:], max(0, c - 1)
+    elif tipo == 'DEL':
+        novo = texto[:c] + texto[c + 1:]
+    elif tipo == 'LEFT_ARROW':
+        c = max(0, c - 1)
+    elif tipo == 'RIGHT_ARROW':
+        c = min(len(texto), c + 1)
+    elif tipo == 'HOME':
+        c = 0
+    elif tipo == 'END':
+        c = len(texto)
+    elif tipo == 'V' and (event.ctrl or event.oskey):
+        colar = context.window_manager.clipboard.replace("\r", " ").replace("\n", " ")
+        novo, c = texto[:c] + colar + texto[c:], c + len(colar)
+    elif tipo == 'A' and (event.ctrl or event.oskey):
+        novo, c = "", 0
+    elif event.unicode and event.unicode.isprintable() and not event.ctrl and not event.alt:
+        novo, c = texto[:c] + event.unicode + texto[c:], c + len(event.unicode)
+    else:
+        return False
+    if novo != texto:
+        setattr(dono, prop, novo)
+    estado["cursor"] = c
+    return True
+
+
+def _chamar(nome):
+    """Roda scene.<nome>; a mensagem fica em properties_android._last_message, que a janela mostra."""
+    pa = _pa()
+    pa._last_message = None
+    try:
+        getattr(bpy.ops.scene, nome)()
+    except RuntimeError as erro:
+        pa._last_message = ('ERROR', str(erro))
+        return False
+    return True
+
+
+def _fechar():
+    if not estado:
+        return
+    if estado.get("timer") is not None:
+        bpy.context.window_manager.event_timer_remove(estado["timer"])
+    bpy.types.WindowManager.draw_handler_remove(estado["handle"])
+    estado.clear()
+    rt._redesenhar()
+
+
+class WM_OT_export_to_android(Operator):
+    """Export the game as an Android app, step by step"""
+    bl_idname = "wm.export_to_android"
+    bl_label = "Export to Android"
+
+    step: StringProperty(default="app", options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return not bpy.app.background and hasattr(context.scene, "range_android")
+
+    def invoke(self, context, event):
+        _fechar()
+        rj._aplicar_tema()
+        self.chave = object()
+        estado.update(chave=self.chave, janela=context.window.as_pointer(),
+                      passo=self.step if self.step in catalog.STEPS else "app", alvos=[], foco=None,
+                      mouse=(event.mouse_x, event.mouse_y), ticks=0,
+                      timer=context.window_manager.event_timer_add(0.1, context.window),
+                      handle=bpy.types.WindowManager.draw_handler_add(_desenhar, ()))
+        context.window_manager.modal_handler_add(self)
+        rt._redesenhar()
+        return {'RUNNING_MODAL'}
+
+    def cancel(self, context):
+        _fechar()
+
+    def modal(self, context, event):
+        if estado.get("chave") is not self.chave:
+            return {'CANCELLED'}
+        if event.type == 'TIMER':
+            self.tique()
+            return {'PASS_THROUGH'}
+        estado["mouse"] = (event.mouse_x, event.mouse_y)
+        if estado.get("ocupado"):
+            return {'RUNNING_MODAL'}
+        if _tecla(context, event):
+            rt._redesenhar()
+            return {'RUNNING_MODAL'}
+        if event.type == 'ESC' and event.value == 'PRESS':
+            _fechar()
+            return {'CANCELLED'}
+        if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+            for r, acao, valor in estado.get("alvos", []):
+                if rj._dentro(r, event.mouse_x, event.mouse_y):
+                    resultado = self.clicar(context, acao, valor)
+                    rt._redesenhar()
+                    return resultado
+            _focar(None)
+        rt._redesenhar()
+        return {'RUNNING_MODAL'}  # janela modal: o editor por baixo não recebe nada
+
+    def tique(self):
+        ocupado = estado.get("ocupado")
+        if ocupado:
+            # Espera dois redesenhos para o aviso aparecer: preparar o pacote Web trava o editor.
+            ocupado["espera"] -= 1
+            if not ocupado["espera"]:
+                _chamar(ocupado["op"])
+                estado["ocupado"] = None
+            rt._redesenhar()
+            return
+        estado["ticks"] += 1
+        if _ocupado() is not None:
+            rt._redesenhar()  # andamento do Gradle / adb
+
+    def clicar(self, context, acao, valor):
+        if acao != "foco":
+            _focar(None)
+        if acao == "fechar":
+            _fechar()
+            return {'CANCELLED'}
+        if acao == "foco":
+            _focar(valor)
+        elif acao == "passo":
+            estado["passo"] = valor
+            _pa()._last_message = None  # o aviso é do passo anterior
+            _ferramentas.clear()  # reabrir Ferramentas procura JDK/SDK de novo (o usuário pode ter instalado)
+        elif acao == "prop":
+            setattr(_dono(valor[0]), valor[0], valor[1])
+        elif acao == "pasta":
+            rd._abrir(_pa()._output_dir(context))
+        elif acao == "op":
+            if valor[0] == "range_android_build":
+                estado["ocupado"] = {"op": valor[0], "espera": 2}
+            else:
+                _chamar(valor[0])
+        elif acao == "escolher":
+            passo = estado["passo"]
+            _fechar()
+            bpy.ops.wm.export_android_choose('INVOKE_DEFAULT', prop=valor, step=passo)
+            return {'FINISHED'}
+        elif acao == "salvar_como":
+            _fechar()
+            bpy.ops.wm.save_as_mainfile('INVOKE_DEFAULT')
+            return {'FINISHED'}
+        return {'RUNNING_MODAL'}
+
+
+class WM_OT_export_android_choose(Operator):
+    """Choose a file or folder for the Android export"""
+    bl_idname = "wm.export_android_choose"
+    bl_label = "Choose"
+    bl_options = {'INTERNAL'}
+
+    prop: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    step: StringProperty(default="app", options={'HIDDEN', 'SKIP_SAVE'})
+    filepath: StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
+    directory: StringProperty(subtype='DIR_PATH', options={'SKIP_SAVE'})
+    filter_folder: bpy.props.BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+    filter_image: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        self.filter_image = self.prop == "icon"
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        pasta = self.prop in ("output_directory", "jdk_directory", "sdk_directory")
+        caminho = self.directory if pasta else self.filepath
+        if caminho:
+            try:
+                # A chave fica fora do projeto: caminho absoluto; o resto acompanha o .range.
+                if bpy.data.filepath and self.prop != "keystore":
+                    caminho = bpy.path.relpath(caminho)
+            except ValueError:
+                pass  # outro disco no Windows: fica absoluto
+            setattr(context.scene.range_android, self.prop, caminho)
+        bpy.ops.wm.export_to_android('INVOKE_DEFAULT', step=self.step)
+        return {'FINISHED'}
+
+    def cancel(self, context):
+        bpy.ops.wm.export_to_android('INVOKE_DEFAULT', step=self.step)
+
+
+@bpy.app.handlers.persistent
+def _fechar_ao_abrir(*args):
+    _fechar()  # o modal morre com o arquivo antigo; o desenho não pode ficar
+    _ferramentas.clear()
+    _pa()._last_message = None
+
+
+classes = (WM_OT_export_to_android, WM_OT_export_android_choose)
+
+
+def register():
+    for cls in classes:
+        bpy.utils.register_class(cls)
+    bpy.app.handlers.load_pre.append(_fechar_ao_abrir)
+
+
+def unregister():
+    _fechar()
+    if _fechar_ao_abrir in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(_fechar_ao_abrir)
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)

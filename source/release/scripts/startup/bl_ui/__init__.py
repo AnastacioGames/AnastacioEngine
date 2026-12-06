@@ -328,6 +328,8 @@ def register():
         subtype='PASSWORD',
         options={'SKIP_SAVE'},
     )
+    WindowManager.range_android_sections = BoolVectorProperty(  # caixas abertas do Menu classico (Android)
+        name="Open sections", size=5, default=(True, True, True, False, True), options={'SKIP_SAVE'})
     ########### End Range Web Profile ###########
 
 
@@ -340,6 +342,7 @@ def unregister():
     if hasattr(Scene, "range_android"):
         del Scene.range_android
         del bpy.types.WindowManager.range_android_password
+        del bpy.types.WindowManager.range_android_sections
 
     if hasattr(Scene, "range_web"):
         from range_web import translations as range_web_translations

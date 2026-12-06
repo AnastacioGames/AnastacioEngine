@@ -49,6 +49,13 @@ python tools/web/package-web.py --game caminho/jogo.range --name meu-jogo --vers
 painel em cinco passos: Jogo, Controles, Opções, Exportar e Testar. "Save and export" salva o `.range` antes.
 Os textos seguem o idioma do editor.
 
+## Janela Export to Android
+
+**File > Export Game To Android...** (ou o botão **Export to Android...** no topo do painel Android) abre as mesmas
+opções do painel em cinco passos: App, Build, Assinatura, Ferramentas e Instalar. O Gradle roda numa thread e a
+janela mostra o andamento; se o pacote Web estiver desatualizado, ele é gerado de novo antes (o editor para por
+alguns segundos). O painel Android virou **Export Window** + **Classic Menu** (caixas recolhíveis).
+
 ## Testar localmente
 
 **No editor (recomendado):** em Properties > Export Game > Web (Range), **Abrir no navegador** sobe um servidor local numa

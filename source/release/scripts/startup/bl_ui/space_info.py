@@ -273,6 +273,7 @@ class INFO_MT_file(Menu):
         layout.operator_context = 'INVOKE_DEFAULT'
         layout.operator("wm.export_to_desktop", text="Export Game To Desktop...", icon='DESKTOP')
         layout.operator("wm.export_to_web", text="Export Game To Web...", icon='WORLD')
+        layout.operator("wm.export_to_android", text="Export Game To Android...", icon='ANDROID')
         layout.operator_context = 'INVOKE_AREA'
 
         layout.separator(factor=1)

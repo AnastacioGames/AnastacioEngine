@@ -232,8 +232,8 @@ class RangeAndroidSettings(PropertyGroup):
     )
 
 
-class SCENE_PT_range_android(SceneButtonsPanel, Panel):
-    bl_label = "Android (Web)"
+class SCENE_PT_range_android_main(SceneButtonsPanel, Panel):
+    bl_label = "Export Window"
     bl_context = "export"
     COMPAT_ENGINES = {'BLENDER_GAME'}
 
@@ -246,11 +246,48 @@ class SCENE_PT_range_android(SceneButtonsPanel, Panel):
         self.layout.label(text="", icon='ANDROID')
 
     def draw(self, context):
-        layout = self.layout
-        settings = context.scene.range_android
+        # Mesmas opcoes em passos (range_export_android.py). Opcao nova vai nos dois: range_web/android_catalog.py.
+        self.layout.label(text="You can export in a separate window, step by step,")
+        self.layout.label(text="or use the Classic Menu below.")
+        col = self.layout.column()
+        col.scale_y = 1.6  # do tamanho do botao Export to Desktop
+        col.operator("wm.export_to_android", text="Export to Android...", icon='EXPORT')
 
-        box = layout.box()
-        box.label(text="App:", icon="FILE_IMAGE")
+
+class SCENE_PT_range_android(SceneButtonsPanel, Panel):
+    bl_label = "Classic Menu"
+    bl_context = "export"
+    COMPAT_ENGINES = {'BLENDER_GAME'}
+
+    @classmethod
+    def poll(cls, context):
+        return (context.scene.render.engine in cls.COMPAT_ENGINES and
+                context.window_manager.ae_export_panel_category == 'ANDROID')
+
+    def draw_header(self, context):
+        self.layout.label(text="", icon='ANDROID')
+
+    # (id, titulo, icone); a caixa de assinatura so aparece no release.
+    SECTIONS = (("app", "App", "FILE_IMAGE"), ("build", "Build", "MOD_BUILD"),
+                ("signing", "Release Signing", "KEY_HLT"), ("tools", "Tools", "SETTINGS"),
+                ("install", "Build and Install", "EXPORT"))
+
+    def draw(self, context):
+        wm = context.window_manager
+        settings = context.scene.range_android
+        for index, (name, label, icon) in enumerate(self.SECTIONS):
+            if name == "signing" and settings.build_type != 'RELEASE':
+                continue
+            box = self.layout.box()
+            opened = wm.range_android_sections[index]
+            row = box.row()
+            row.prop(wm, "range_android_sections", index=index, text=label,
+                     icon='TRIA_DOWN' if opened else 'TRIA_RIGHT', emboss=False)
+            if opened:
+                getattr(self, "_sec_" + name)(box, context, settings)
+
+    @staticmethod
+    def _sec_app(box, context, settings):
         box.prop(settings, "application_id")
         box.prop(settings, "app_name")
         box.prop(settings, "version_name")
@@ -259,32 +296,30 @@ class SCENE_PT_range_android(SceneButtonsPanel, Panel):
         box.prop(settings, "orientation")
         box.label(text="Do not change the App ID after publishing", icon='INFO')
 
-        box = layout.box()
-        box.label(text="Build:", icon="MOD_BUILD")
+    @staticmethod
+    def _sec_build(box, context, settings):
         box.prop(settings, "build_type")
         box.prop(settings, "output_directory")
         # Mesma propriedade do painel Web: o APK embute o pacote Web com o controle na tela dele.
         box.prop(context.scene.range_web, "touch_layout")
 
-        if settings.build_type == 'RELEASE':
-            box = layout.box()
-            box.label(text="Release Signing:", icon="KEY_HLT")
-            box.prop(settings, "keystore")
-            box.prop(settings, "key_alias")
-            box.prop(context.window_manager, "range_android_password")
-            box.prop(settings, "aab")
-            box.operator("scene.range_android_create_key", icon='KEY_HLT')
-            box.label(text="Keep the key and the password with a backup: updates need the same key.",
-                      icon='INFO')
+    @staticmethod
+    def _sec_signing(box, context, settings):
+        box.prop(settings, "keystore")
+        box.prop(settings, "key_alias")
+        box.prop(context.window_manager, "range_android_password")
+        box.prop(settings, "aab")
+        box.operator("scene.range_android_create_key", icon='KEY_HLT')
+        box.label(text="Keep the key and the password with a backup: updates need the same key.", icon='INFO')
 
-        box = layout.box()
-        box.label(text="Tools:", icon="SETTINGS")
+    @staticmethod
+    def _sec_tools(box, context, settings):
         box.prop(settings, "jdk_directory")
         box.prop(settings, "sdk_directory")
         box.label(text="Only if not found automatically (Android Studio)", icon='INFO')
 
-        box = layout.box()
-        box.label(text="Build and Install:", icon="EXPORT")
+    @staticmethod
+    def _sec_install(box, context, settings):
         busy = _job is not None
         row = box.row()
         row.enabled = not busy
@@ -422,6 +457,7 @@ classes = (
     SCENE_OT_range_android_create_key,
     SCENE_OT_range_android_build,
     SCENE_OT_range_android_install,
+    SCENE_PT_range_android_main,
     SCENE_PT_range_android,
 )
 

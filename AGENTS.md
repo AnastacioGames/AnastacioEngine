@@ -118,6 +118,9 @@ O painel (`bl_ui/properties_web.py`) e a janela (`startup/range_export_web.py`) 
 botão novo entra em `range_web/export_catalog.py`, é desenhado nos dois, ganha tradução e passa em
 `tools/tests/web_profile/test_export_catalog.py`.
 
+Android segue a mesma regra: painel `bl_ui/properties_android.py`, janela `startup/range_export_android.py`,
+catálogo `range_web/android_catalog.py` e teste `tools/tests/web_profile/test_android_catalog.py`.
+
 ## Modelo de código local (Ollama)
 
 Este repo tem um modelo de código rodando localmente via Ollama (`qwen2.5-coder:14b`), acessível por

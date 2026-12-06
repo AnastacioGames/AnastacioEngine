@@ -14,6 +14,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   Jogo com prévia da tela de carregamento; Exportar com resumo; Testar com três cartões.
   A transparência é misturada na mão (o alfa do bgl é ignorado nesse contexto).
 
+## 2026-12-06: janela Export to Android
+
+- Janela passo a passo (`startup/range_export_android.py`) no mesmo esquema da do Web: App, Build, Assinatura,
+  Ferramentas e Instalar; File > Export Game To Android...
+- Painel Android dividido em Export Window e Classic Menu (caixas recolhíveis, `WindowManager.range_android_sections`).
+- `range_web/android_catalog.py` + `test_android_catalog.py` garantem que painel e janela mostrem as mesmas opções.
+
 ## 2026-12-06: abas do Export com ícones coloridos
 
 - `WEB_TAB`, `DESKTOP_TAB` e `ANDROID_TAB` (slots 301-303 do `UI_icons.h`) só nos três botões do topo do Export;
