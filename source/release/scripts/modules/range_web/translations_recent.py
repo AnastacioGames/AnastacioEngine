@@ -583,6 +583,22 @@ TABLE = (
     ("Text with the GLSL function vec4 transition(vec2 uv)", "Texto com a função GLSL vec4 transition(vec2 uv)", "Texto con la función GLSL vec4 transition(vec2 uv)", "Текст с функцией GLSL vec4 transition(vec2 uv)"),
     ("New Transition Shader", "Novo shader de transição", "Nuevo shader de transición", "Новый шейдер перехода"),
     ("Create a text with an example transition, ready to edit", "Cria um texto com uma transição de exemplo, pronta para editar", "Crea un texto con una transición de ejemplo, lista para editar", "Создаёт текст с примером перехода для редактирования"),
+    # Janela Export to Android: telas do Build
+    ('Prepare the Web package', 'Preparar o pacote Web', 'Preparar el paquete Web', 'Подготовить Web-пакет'),
+    ('Assemble the Android project', 'Montar o projeto Android', 'Armar el proyecto Android', 'Собрать проект Android'),
+    ('Build with Gradle', 'Compilar com o Gradle', 'Compilar con Gradle', 'Собрать с помощью Gradle'),
+    ('Generate the APK', 'Gerar o APK', 'Generar el APK', 'Создать APK'),
+    ('Building the app...', 'Gerando o app...', 'Generando la app...', 'Сборка приложения...'),
+    ('The build stopped', 'A geração parou', 'La generación se detuvo', 'Сборка остановлена'),
+    ('Your app is ready!', 'Seu app está pronto!', '¡Tu app está lista!', 'Ваше приложение готово!'),
+    ('Install it on the phone with the button below, or copy the file to the phone. It is in:',
+     'Instale no celular pelo botão abaixo ou copie o arquivo para o celular. Ele está em:',
+     'Instálala en el teléfono con el botón de abajo o copia el archivo al teléfono. Está en:',
+     'Установите на телефон кнопкой ниже или скопируйте файл на телефон. Он находится в:'),
+    ('Copy log', 'Copiar log', 'Copiar log', 'Копировать лог'),
+    ('Log copied.', 'Log copiado.', 'Log copiado.', 'Лог скопирован.'),
+    ('Try again', 'Tentar de novo', 'Intentar de nuevo', 'Повторить'),
+    ('Build again', 'Gerar de novo', 'Generar de nuevo', 'Собрать снова'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}

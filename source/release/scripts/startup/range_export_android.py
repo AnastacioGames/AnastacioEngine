@@ -10,6 +10,9 @@ Os textos seguem o idioma do editor (nomes das propriedades + range_web/translat
 Cada área clicável é (retângulo, ação, valor); nas ações "prop" e "op" o valor começa com o nome da
 propriedade ou do operador, e é por isso que o teste do catálogo sabe o que foi desenhado.
 A geração do APK roda numa thread do próprio operador; a janela só mostra o andamento.
+
+Como na janela do Export to Desktop, o Build vira três telas no lugar do passo: Gerando (barra e etapas),
+Erro (Copiar log / Tentar de novo) e Pronto (Abrir pasta / Instalar no celular).  `estado["fase"]` guarda qual.
 """
 import os
 
@@ -238,6 +241,29 @@ def _passo_tools(tela, x0, y0, x1, y1):
     rw._nota(tela, x0, y - 10 * e, texto, x1 - x0, cor=VERMELHO if falhou else rj.VERDE, linhas=3)
 
 
+ETAPAS = (("web", "Prepare the Web package"), ("projeto", "Assemble the Android project"),
+          ("gradle", "Build with Gradle"), ("apk", "Generate the APK"))
+
+
+def _etapas(job, fase):
+    """{etapa: 'feito' | 'andando' | 'erro'} do Build, lido das linhas que android.build_apk escreve."""
+    linhas = job.lines if job is not None else []
+    vistas = [any(l.startswith(prefixo) for l in linhas) for prefixo in ("Projeto Android montado", "APK:")]
+    ordem = ["web"] + [n for n, _r in ETAPAS[1:]]
+    feitas = 1 if job is not None else 0  # com o trabalho em andamento o pacote Web já está pronto
+    if vistas[0]:
+        feitas = 2
+    if vistas[1] or fase == "pronto":
+        feitas = len(ordem)
+    resultado = {}
+    for i, nome in enumerate(ordem):
+        if i < feitas:
+            resultado[nome] = "feito"
+        elif i == feitas:
+            resultado[nome] = "erro" if fase == "erro" else "andando"
+    return resultado
+
+
 def _bloqueio():
     if not bpy.data.filepath:
         return _("Save the file before exporting: the package uses the saved .range.")
@@ -274,6 +300,98 @@ def _passo_install(tela, x0, y0, x1, y1):
              _("Uses the package from the Web panel; exports it again if it is outdated."), x1 - x0)
     tela.botao((x1 - 170 * e, base, x1, base + 34 * e), _("Open folder"), "pasta",
                ativo=os.path.isdir(pa._output_dir(bpy.context)))
+
+
+def _rodape(tela, x0, y0, x1, y1, esquerda=(), principal=None):
+    """Botões do rodapé das telas do Build: `esquerda` = [(rótulo, ação, valor)], `principal` = (rótulo, ação, valor)."""
+    e = tela.e
+    cy = (y0 + y1) / 2
+    x = x0 + 32 * e
+    for rotulo, acao, valor in esquerda:
+        largura = max(120 * e, rj._largura(rotulo, 14) + 40 * e)
+        tela.botao((x, cy - 20 * e, x + largura, cy + 20 * e), rotulo, acao, valor)
+        x += largura + 12 * e
+    if principal:
+        rotulo, acao, valor = principal
+        largura = max(160 * e, rj._largura(rotulo, 14) + 48 * e)
+        tela.botao((x1 - 32 * e - largura, cy - 22 * e, x1 - 32 * e, cy + 22 * e), rotulo, acao, valor,
+                   primario=True)
+
+
+def _tela_gerando(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
+    e = tela.e
+    fase = estado.get("fase")
+    job = estado.get("job")
+    erro = fase == "erro"
+    rw._titulo(tela, x0, y1, _("The build stopped") if erro else _("Building the app..."))
+    etapas = _etapas(job, fase)
+    feitas = sum(1 for n, _r in ETAPAS if etapas.get(n) == "feito")
+    by = y1 - 48 * e
+    rj._ret(x0, by, x1, by + 8 * e, rj.BORDA, raio=4 * e)
+    if feitas:
+        rj._ret(x0, by, x0 + (x1 - x0) * feitas / len(ETAPAS), by + 8 * e, rj.DOURADO if erro else rj.VERDE,
+                raio=4 * e)
+    y = by - 40 * e
+    for nome, rotulo in ETAPAS:
+        situacao = etapas.get(nome)
+        cx, cy = x0 + 12 * e, y + 6 * e
+        if situacao == "feito":
+            rj._ret(cx - 11 * e, cy - 11 * e, cx + 11 * e, cy + 11 * e, rj.VERDE, raio=11 * e)
+            rd._visto(cx, cy, 5 * e, rj.ESCURO)
+        elif situacao == "andando":
+            rj._ret(cx - 11 * e, cy - 11 * e, cx + 11 * e, cy + 11 * e, rj.DOURADO, raio=11 * e)
+            rj._ret(cx - 4 * e, cy - 4 * e, cx + 4 * e, cy + 4 * e, rj.ESCURO, raio=4 * e)
+        elif situacao == "erro":
+            rj._ret(cx - 11 * e, cy - 11 * e, cx + 11 * e, cy + 11 * e, VERMELHO, raio=11 * e)
+            rj._icone_x(cx, cy, 4 * e, (1, 1, 1))
+        else:
+            rj._ret(cx - 11 * e, cy - 11 * e, cx + 11 * e, cy + 11 * e, rj.BORDA, raio=11 * e)
+        cor = rj.TEXTO if situacao in ("andando", "erro") else (rj.TEXTO_2 if situacao == "feito" else rj.TEXTO_3)
+        rj._txt(x0 + 36 * e, y, _(rotulo), cor, 15)
+        y -= 38 * e
+    y -= 8 * e
+    if erro:
+        msg = _mensagem()
+        cabem = max(1, int((y - y0) // (20 * e)))
+        for linha in rd._linhas(msg[1] if msg else "", x1 - x0, 13, cabem):
+            rj._txt(x0, y, linha, VERMELHO, 13)
+            y -= 20 * e
+        if estado.get("copiado"):
+            rj._txt(x0, y - 4 * e, _("Log copied."), rj.TEXTO_3, 12)
+        _rodape(tela, fx0, fy0, fx1, fy1, [(_("Previous"), "tela", "install"), (_("Copy log"), "copiar_log", None)],
+                (_("Try again"), "construir", None))
+    else:
+        ultima = next((l for l in reversed(job.lines) if l.strip()), "") if job is not None else ""
+        rj._txt(x0, y, rj._cortar(ultima, x1 - x0, 12), rj.TEXTO_3, 12)
+
+
+def _tela_pronto(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
+    e = tela.e
+    pa = _pa()
+    rj._ret(x0, y1 - 28 * e, x0 + 28 * e, y1, rj.VERDE, raio=14 * e)
+    rd._visto(x0 + 14 * e, y1 - 14 * e, 7 * e, rj.ESCURO)
+    rj._txt(x0 + 40 * e, y1 - 20 * e, _("Your app is ready!"), rj.TEXTO, 20)
+    y = y1 - 64 * e
+    for linha in rj._quebrar(_("Install it on the phone with the button below, or copy the file to the phone. It is in:"),
+                              x1 - x0, 14):
+        rj._txt(x0, y, linha, rj.TEXTO_2, 14)
+        y -= 22 * e
+    y -= 6 * e
+    ultimo = pa._last_build(bpy.context)
+    caminho = ultimo[0] if ultimo else pa._output_dir(bpy.context)
+    rj._ret(x0, y - 18 * e, x1, y + 14 * e, rj.PAINEL, raio=6 * e)
+    rj._txt(x0 + 12 * e, y - 7 * e, rj._cortar(os.path.normpath(caminho), x1 - x0 - 24 * e, 14), rj.TEXTO, 14)
+    y -= 48 * e
+    if ultimo and os.path.isfile(ultimo[0]):
+        rj._txt(x0, y, "%.1f MiB  -  %s" % (os.path.getsize(ultimo[0]) / (1 << 20), ultimo[1]), rj.TEXTO_2, 13)
+        y -= 30 * e
+    tela.botao((x0, y - 40 * e, x0 + 180 * e, y), _("Open folder"), "pasta", ativo=os.path.isdir(pa._output_dir(bpy.context)))
+    tela.botao((x0 + 192 * e, y - 40 * e, x0 + 412 * e, y), _("Install on phone"), "instalar",
+               ativo=ultimo is not None, primario=True)
+    _rodape(tela, fx0, fy0, fx1, fy1, [(_("Build again"), "tela", "install")], (_("Close"), "fechar", None))
+
+
+TELAS = {"gerando": _tela_gerando, "erro": _tela_gerando, "pronto": _tela_pronto}
 
 
 DESENHOS = {"app": _passo_app, "build": _passo_build, "signing": _passo_signing,
@@ -334,23 +452,29 @@ def _desenhar_tudo():
     rj._icone_x((fechar[0] + fechar[2]) / 2, cy, 7 * e, rj.TEXTO if tela.sobre(fechar) else rj.TEXTO_2)
     tela.alvos.append((fechar, "fechar", None))
 
-    # Passos: clicáveis, em qualquer ordem.
+    # Passos: clicáveis, em qualquer ordem; os anteriores ao atual ficam verdes com o visto, como no Desktop.
+    fase = estado.get("fase")
     atual = estado["passo"]
+    indice = catalog.STEPS.index(atual)
     faixa = 56 * e
     s1 = m1 - faixa
     largura_passo = (larg - 64 * e) / len(catalog.STEPS)
     for i, passo in enumerate(catalog.STEPS):
         r = (x0 + 32 * e + i * largura_passo, s1 + 10 * e, x0 + 32 * e + (i + 1) * largura_passo, m1 - 10 * e)
-        if passo != atual and tela.sobre(r):
+        feito = i < indice or fase == "pronto"
+        sendo = i == indice and fase != "pronto"
+        if not sendo and tela.sobre(r):
             rj._ret(*r, cor=rj.LATERAL, raio=8 * e)
         cx, ccy = r[0] + 20 * e, (r[1] + r[3]) / 2
         rj._ret(cx - 13 * e, ccy - 13 * e, cx + 13 * e, ccy + 13 * e,
-                rj.DOURADO if passo == atual else rj.BORDA, raio=13 * e)
-        numero = str(i + 1)
-        rj._txt(cx - rj._largura(numero, 13) / 2, ccy - 5 * e, numero,
-                rj.ESCURO if passo == atual else rj.TEXTO_2, 13)
-        rj._txt(cx + 21 * e, ccy - 5 * e, rj._cortar(_(PASSOS[passo]), largura_passo - 46 * e, 13),
-                rj.TEXTO if passo == atual else rj.TEXTO_2, 13)
+                rj.VERDE if feito else (rj.DOURADO if sendo else rj.BORDA), raio=13 * e)
+        if feito:
+            rd._visto(cx, ccy, 6 * e, rj.ESCURO)
+        else:
+            numero = str(i + 1)
+            rj._txt(cx - rj._largura(numero, 13) / 2, ccy - 5 * e, numero, rj.ESCURO if sendo else rj.TEXTO_2, 13)
+        nome = rj._cortar(_(PASSOS[passo]), largura_passo - 46 * e, 13)
+        rj._txt(cx + 21 * e, ccy - 5 * e, nome, rj.TEXTO if sendo else rj.TEXTO_2, 13)
         tela.alvos.append((r, "passo", passo))
     rj._ret(x0, s1, x1, s1 + 1, rj.BORDA)
 
@@ -360,15 +484,14 @@ def _desenhar_tudo():
     rj._ret(x0, f1 - 12 * e, x1, f1, rj.LATERAL)
     rj._ret(x0, f1 - 1, x1, f1, rj.BORDA)
 
-    if ocupado:
-        rw._titulo(tela, x0 + 48 * e, s1 - 28 * e, _("Preparing the package..."))
-        rw._nota(tela, x0 + 48 * e, s1 - 76 * e,
-                 _("The editor does not respond until the build starts."), larg - 96 * e)
-        estado["alvos"] = []
+    if ocupado and not fase:
+        fase = "gerando"  # pacote Web sendo preparado: o editor trava até o Gradle começar
+    if fase:
+        TELAS[fase](tela, x0 + 48 * e, f1 + 16 * e, x1 - 48 * e, s1 - 32 * e, x0, y0, x1, f1)
+        estado["alvos"] = tela.alvos
         return
     DESENHOS[atual](tela, x0 + 40 * e, f1 + 10 * e, x1 - 40 * e, s1 - 20 * e)
 
-    indice = catalog.STEPS.index(atual)
     cy = (y0 + f1) / 2
     if indice:
         tela.botao((x0 + 32 * e, cy - 19 * e, x0 + 152 * e, cy + 19 * e), _("Previous"), "passo",
@@ -466,7 +589,8 @@ class WM_OT_export_to_android(Operator):
         rj._aplicar_tema()
         self.chave = object()
         estado.update(chave=self.chave, janela=context.window.as_pointer(),
-                      passo=self.step if self.step in catalog.STEPS else "app", alvos=[], foco=None,
+                      passo=self.step if self.step in catalog.STEPS else "app", alvos=[], foco=None, fase=None,
+                      job=None,
                       mouse=(event.mouse_x, event.mouse_y), ticks=0,
                       timer=context.window_manager.event_timer_add(0.1, context.window),
                       handle=bpy.types.WindowManager.draw_handler_add(_desenhar, ()))
@@ -510,10 +634,21 @@ class WM_OT_export_to_android(Operator):
             if not ocupado["espera"]:
                 _chamar(ocupado["op"])
                 estado["ocupado"] = None
+                estado["job"] = _ocupado()
+                msg = _mensagem()
+                if estado["job"] is not None:
+                    estado["fase"] = "gerando"
+                else:  # nem começou (arquivo sem salvar, chave faltando...) ou terminou na hora
+                    estado["fase"] = "erro" if msg and msg[0] else None
             rt._redesenhar()
             return
         estado["ticks"] += 1
-        if _ocupado() is not None:
+        if estado.get("fase") == "gerando" and _ocupado() is None:
+            msg = _mensagem()
+            estado["fase"] = "erro" if msg and msg[0] else "pronto"
+            if estado["fase"] == "pronto":
+                estado["passo"] = "install"
+        if _ocupado() is not None or estado.get("fase"):
             rt._redesenhar()  # andamento do Gradle / adb
 
     def clicar(self, context, acao, valor):
@@ -524,17 +659,27 @@ class WM_OT_export_to_android(Operator):
             return {'CANCELLED'}
         if acao == "foco":
             _focar(valor)
-        elif acao == "passo":
-            estado["passo"] = valor
+        elif acao in ("passo", "tela"):
+            estado.update(passo=valor, fase=None, copiado=False)
             _pa()._last_message = None  # o aviso é do passo anterior
             _ferramentas.clear()  # reabrir Ferramentas procura JDK/SDK de novo (o usuário pode ter instalado)
         elif acao == "prop":
             setattr(_dono(valor[0]), valor[0], valor[1])
         elif acao == "pasta":
             rd._abrir(_pa()._output_dir(context))
+        elif acao == "construir":
+            estado.update(fase=None, copiado=False, ocupado={"op": "range_android_build", "espera": 2})
+        elif acao == "instalar":
+            estado.update(passo="install", fase=None)
+            _chamar("range_android_install")
+        elif acao == "copiar_log":
+            job = estado.get("job")
+            msg = _mensagem()
+            context.window_manager.clipboard = "\n".join((job.lines if job else []) + [msg[1] if msg else ""])
+            estado["copiado"] = True
         elif acao == "op":
             if valor[0] == "range_android_build":
-                estado["ocupado"] = {"op": valor[0], "espera": 2}
+                estado.update(fase=None, ocupado={"op": valor[0], "espera": 2})
             else:
                 _chamar(valor[0])
         elif acao == "escolher":

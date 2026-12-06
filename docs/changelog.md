@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: Export to Android no estilo do Export to Desktop
+
+- Passos concluídos ficam verdes com o visto; o Build vira três telas dentro da janela: **Gerando** (barra e etapas
+  Pacote Web, Projeto Android, Gradle e APK), **Erro** (mensagem, Copiar log, Tentar de novo) e **Pronto**
+  (caminho e tamanho do APK, Abrir pasta, Instalar no celular, Gerar de novo).
+- Textos novos em `translations_recent.py`. O idioma segue o do editor (o seletor PT/EN/ES do Desktop não vale aqui).
+
 ## 2026-12-06: passos da janela Export to Web redesenhados
 
 - Cada passo em cartões com ícone; Controles com prévia do celular e dos controles escolhidos e ícone de microfone;
