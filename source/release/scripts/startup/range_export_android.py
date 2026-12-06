@@ -264,6 +264,30 @@ def _etapas(job, fase):
     return resultado
 
 
+def _passo_do_problema():
+    """Passo onde está o que impede o build (mesmas checagens e ordem de scene.range_android_build), ou None."""
+    from range_web import android
+    if not bpy.data.filepath:
+        return None  # sem passo próprio: a mensagem fica na tela Instalar
+    config = _pa()._config(bpy.context)
+    if android.config_problems(dict(config, buildType="debug")):
+        return "app"  # tudo que não é assinatura
+    if config["buildType"] == "release" and android.keystore_problems(config):
+        return "signing"
+    try:
+        _pa()._toolchain(bpy.context)
+    except android.AndroidError:
+        return "tools"
+    except Exception:
+        return "tools"
+    if config["buildType"] == "release":
+        import os
+        senha = bpy.context.window_manager.range_android_password or os.environ.get(android.PASSWORD_ENV, "")
+        if android.password_problem(senha):
+            return "signing"
+    return None
+
+
 def _bloqueio():
     if not bpy.data.filepath:
         return _("Save the file before exporting: the package uses the saved .range.")
@@ -491,6 +515,8 @@ def _desenhar_tudo():
         estado["alvos"] = tela.alvos
         return
     DESENHOS[atual](tela, x0 + 40 * e, f1 + 10 * e, x1 - 40 * e, s1 - 20 * e)
+    if estado.get("aviso_passo") and atual != "install":
+        rw._nota(tela, x0 + 40 * e, f1 + 56 * e, estado["aviso_passo"], larg - 80 * e, cor=VERMELHO, linhas=2)
 
     cy = (y0 + f1) / 2
     if indice:
@@ -638,8 +664,13 @@ class WM_OT_export_to_android(Operator):
                 msg = _mensagem()
                 if estado["job"] is not None:
                     estado["fase"] = "gerando"
-                else:  # nem começou (arquivo sem salvar, chave faltando...) ou terminou na hora
-                    estado["fase"] = "erro" if msg and msg[0] else None
+                elif msg and msg[0]:
+                    # Nem começou: leva ao passo que tem o problema, com a mensagem ali. Sem passo próprio
+                    # (arquivo sem salvar), fica na tela Instalar, que já mostra a mensagem.
+                    passo = _passo_do_problema()
+                    if passo:
+                        estado.update(passo=passo, aviso_passo=msg[1])
+                    estado["fase"] = None
             rt._redesenhar()
             return
         estado["ticks"] += 1
@@ -665,7 +696,7 @@ class WM_OT_export_to_android(Operator):
         if acao == "foco":
             _focar(valor)
         elif acao in ("passo", "tela"):
-            estado.update(passo=valor, fase=None, copiado=False)
+            estado.update(passo=valor, fase=None, copiado=False, aviso_passo=None)
             _pa()._last_message = None  # o aviso é do passo anterior
             _ferramentas.clear()  # reabrir Ferramentas procura JDK/SDK de novo (o usuário pode ter instalado)
         elif acao == "prop":
@@ -673,7 +704,8 @@ class WM_OT_export_to_android(Operator):
         elif acao == "pasta":
             rd._abrir(_pa()._output_dir(context))
         elif acao == "construir":
-            estado.update(fase=None, copiado=False, job=None, ocupado={"op": "range_android_build", "espera": 2})
+            estado.update(fase=None, copiado=False, job=None, aviso_passo=None,
+                         ocupado={"op": "range_android_build", "espera": 2})
         elif acao == "instalar":
             estado.update(passo="install", fase=None)
             _chamar("range_android_install")
@@ -684,7 +716,8 @@ class WM_OT_export_to_android(Operator):
             estado["copiado"] = True
         elif acao == "op":
             if valor[0] == "range_android_build":
-                estado.update(fase=None, copiado=False, job=None, ocupado={"op": valor[0], "espera": 2})
+                estado.update(fase=None, copiado=False, job=None, aviso_passo=None,
+                             ocupado={"op": valor[0], "espera": 2})
             else:
                 _chamar(valor[0])
         elif acao == "escolher":
