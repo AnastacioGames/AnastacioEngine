@@ -555,12 +555,15 @@ class _Tela:
 
 def _visto(cx, cy, r, cor):
     bgl.glColor4f(cor[0], cor[1], cor[2], 1.0)
-    bgl.glLineWidth(max(1.0, 2.0 * rt._escala()))
+    bgl.glEnable(bgl.GL_BLEND)
+    bgl.glEnable(bgl.GL_LINE_SMOOTH)
+    bgl.glLineWidth(max(1.0, 2.2 * rt._escala()))
     bgl.glBegin(bgl.GL_LINE_STRIP)
-    bgl.glVertex2f(cx - r, cy)
-    bgl.glVertex2f(cx - r * 0.3, cy - r * 0.7)
-    bgl.glVertex2f(cx + r, cy + r * 0.7)
+    bgl.glVertex2f(cx - r * 0.85, cy + r * 0.05)
+    bgl.glVertex2f(cx - r * 0.25, cy - r * 0.55)
+    bgl.glVertex2f(cx + r * 0.9, cy + r * 0.6)
     bgl.glEnd()
+    bgl.glDisable(bgl.GL_LINE_SMOOTH)
     bgl.glLineWidth(1.0)
 
 

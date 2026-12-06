@@ -153,13 +153,26 @@ def _ret(x0, y0, x1, y1, cor, alfa=1.0, raio=0.0):
     if raio <= 0.5:
         bgl.glRectf(x0, y0, x1, y1)
         return
-    bgl.glBegin(bgl.GL_POLYGON)
+    pontos = []
     for cx, cy, a0 in ((x1 - raio, y1 - raio, 0), (x0 + raio, y1 - raio, 90),
                        (x0 + raio, y0 + raio, 180), (x1 - raio, y0 + raio, 270)):
-        for i in range(7):
-            a = math.radians(a0 + 15 * i)
-            bgl.glVertex2f(cx + raio * math.cos(a), cy + raio * math.sin(a))
+        passos = 12 if raio >= 6 else 6
+        for i in range(passos + 1):
+            a = math.radians(a0 + 90.0 * i / passos)
+            pontos.append((cx + raio * math.cos(a), cy + raio * math.sin(a)))
+    bgl.glBegin(bgl.GL_POLYGON)
+    for p in pontos:
+        bgl.glVertex2f(*p)
     bgl.glEnd()
+    # contorno suavizado na mesma cor: tira o serrilhado da borda arredondada
+    bgl.glEnable(bgl.GL_BLEND)
+    bgl.glEnable(bgl.GL_LINE_SMOOTH)
+    bgl.glLineWidth(1.0)
+    bgl.glBegin(bgl.GL_LINE_LOOP)
+    for p in pontos:
+        bgl.glVertex2f(*p)
+    bgl.glEnd()
+    bgl.glDisable(bgl.GL_LINE_SMOOTH)
 
 
 def _moldura(x0, y0, x1, y1, cor, raio, espessura):
