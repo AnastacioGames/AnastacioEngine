@@ -158,8 +158,11 @@ typedef struct ParticleSettings {
 	short type, from, distr, texact;
 	/* physics modes */
 	short phystype, rotmode, avemode, reactevent;
-	int draw, pad1;
-	short draw_as, draw_size, childtype, pad2;
+	/* grass_*, instance_orientation: same names and layout as Range Engine 1.8, so its files keep these values */
+	int draw, grass_preview_limit;
+	short draw_as, draw_size, childtype, grass_shader;
+	float instance_orientation[3], _pad_orientation;
+	float grass_lod_start, grass_lod_end;
 	short ren_as, subframes, draw_col;
 	/* number of path segments, power of 2 except */
 	short draw_step, ren_step;
@@ -203,7 +206,7 @@ typedef struct ParticleSettings {
 	float randlength;
 	/* children */
 	int child_flag;
-	int pad3;
+	int grass_unlit;
 	int child_nbr, ren_child_nbr;
 	float parents, childsize, childrandsize;
 	float childrad, childflat;

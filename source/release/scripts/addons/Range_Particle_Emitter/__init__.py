@@ -745,33 +745,33 @@ class apply_values(bpy.types.Operator):
 
 #### Particle Preset List
 class preset_list(bpy.types.PropertyGroup):
-    particles: bpy.props.StringProperty(default="")
-    particlesScale: bpy.props.StringProperty(default="")
-    addmode: bpy.props.StringProperty(default="")
-    name: bpy.props.StringProperty(default="")
-    emitTime: bpy.props.IntProperty(default=60)
-    lifetime: bpy.props.IntProperty(default=0)
-    randomlifetimevalue: bpy.props.IntProperty(default=0)
-    amount: bpy.props.IntProperty(default=10)
-    cone: bpy.props.FloatVectorProperty(name="",default=(0.261800, 0.261800, 0.261800))
-    rangeEmit: bpy.props.FloatVectorProperty(name="",default=(0.0,0.0,0.0))
-    startcolor: bpy.props.FloatVectorProperty(name="",default=(0.0,0.0,0.0))
-    endcolor: bpy.props.FloatVectorProperty(name="",default=(0.0,0.0,0.0))
-    alpha: bpy.props.FloatProperty(default=1.0)
-    colorfade_start: bpy.props.IntProperty(default=0)
-    colorfade_end: bpy.props.IntProperty(default=60)
-    fadein: bpy.props.IntProperty(default=10)
-    fadeout: bpy.props.IntProperty(default=30)
-    particlerotation: bpy.props.FloatProperty(default=0.0)
-    startspeed: bpy.props.FloatProperty(default=0.0)
-    endspeed: bpy.props.FloatProperty(default=0.1)
-    speedfade_start: bpy.props.IntProperty(default=0)
-    speedfade_end: bpy.props.IntProperty(default=60)
-    randomMovement: bpy.props.FloatProperty(default=0.0)
-    startscale: bpy.props.FloatProperty(default=1.0)
-    endscale: bpy.props.FloatProperty(default=1.0)
-    scalefade_start: bpy.props.IntProperty(default=1)
-    scalefade_end: bpy.props.IntProperty(default=1)
+    particles : bpy.props.StringProperty(default="")
+    particlesScale : bpy.props.StringProperty(default="")
+    addmode : bpy.props.StringProperty(default="")
+    name : bpy.props.StringProperty(default="")
+    emitTime : bpy.props.IntProperty(default=60)
+    lifetime : bpy.props.IntProperty(default=0)
+    randomlifetimevalue : bpy.props.IntProperty(default=0)
+    amount : bpy.props.IntProperty(default=10)
+    cone : bpy.props.FloatVectorProperty(name="",default=(0.261800, 0.261800, 0.261800))
+    rangeEmit : bpy.props.FloatVectorProperty(name="",default=(0.0,0.0,0.0))
+    startcolor : bpy.props.FloatVectorProperty(name="",default=(0.0,0.0,0.0))
+    endcolor : bpy.props.FloatVectorProperty(name="",default=(0.0,0.0,0.0))
+    alpha : bpy.props.FloatProperty(default=1.0)
+    colorfade_start : bpy.props.IntProperty(default=0)
+    colorfade_end : bpy.props.IntProperty(default=60)
+    fadein : bpy.props.IntProperty(default=10)
+    fadeout : bpy.props.IntProperty(default=30)
+    particlerotation : bpy.props.FloatProperty(default=0.0)
+    startspeed : bpy.props.FloatProperty(default=0.0)
+    endspeed : bpy.props.FloatProperty(default=0.1)
+    speedfade_start : bpy.props.IntProperty(default=0)
+    speedfade_end : bpy.props.IntProperty(default=60)
+    randomMovement : bpy.props.FloatProperty(default=0.0)
+    startscale : bpy.props.FloatProperty(default=1.0)
+    endscale : bpy.props.FloatProperty(default=1.0)
+    scalefade_start : bpy.props.IntProperty(default=1)
+    scalefade_end : bpy.props.IntProperty(default=1)
 
 class init_presets(bpy.types.Operator):
     bl_idname = "scene.init_preset" 
@@ -941,9 +941,9 @@ class apply_preset(bpy.types.Operator):
 class particle_list(bpy.types.PropertyGroup):
     def update_values(self, context):
         bpy.ops.object.apply_values()
-    name: bpy.props.StringProperty(default="")
-    scale: bpy.props.FloatProperty(default=1.0,update=update_values)
-    addmode: bpy.props.BoolProperty(default=True)
+    name : bpy.props.StringProperty(default="")
+    scale : bpy.props.FloatProperty(default=1.0,update=update_values)
+    addmode : bpy.props.BoolProperty(default=True)
     
 class particle_to_list(bpy.types.Operator):
     bl_idname = "object.particle_to_list" 
@@ -1315,7 +1315,26 @@ def register():
     bpy.types.Scene.preset_list_index = bpy.props.IntProperty()
     
 def unregister():
-    for cls in classes:
+    # Remove RNA properties before unregistering their PropertyGroup classes.
+    object_properties = (
+        "particlesystem", "particle", "frustumCulling", "frustumRadius",
+        "localEmit", "emitTime", "amount", "lifetime", "randomlifetimevalue",
+        "emitteron", "emitterinvisible", "with_cache", "cone", "startscale",
+        "endscale", "scalefade_start", "scalefade_end", "speedfade_start",
+        "speedfade_end", "rangeEmit", "startcolor", "endcolor", "alpha",
+        "colorfade_start", "colorfade_end", "fadein", "fadeout", "randomMovement",
+        "startspeed", "endspeed", "particlerotation", "halo", "particle_list",
+        "particle_list_index",
+    )
+    for name in object_properties:
+        if hasattr(bpy.types.Object, name):
+            delattr(bpy.types.Object, name)
+
+    for name in ("preset_list", "preset_list_index", "particles"):
+        if hasattr(bpy.types.Scene, name):
+            delattr(bpy.types.Scene, name)
+
+    for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
     
 if __name__ == "__main__":

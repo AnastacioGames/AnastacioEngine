@@ -7,7 +7,7 @@ import os
 import bpy
 from bpy.app.handlers import persistent
 
-ADDONS = ("anastacio_ragdoll",)
+ADDONS = ("anastacio_ragdoll", "Range_Particle_Emitter")
 
 
 def _marker(module):

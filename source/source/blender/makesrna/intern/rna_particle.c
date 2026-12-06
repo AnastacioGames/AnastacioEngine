@@ -2373,6 +2373,43 @@ static void rna_def_particle_settings(BlenderRNA *brna)
 	                         "particle rotation axis)");
 	RNA_def_property_update(prop, 0, "rna_Particle_redo");
 
+	/* Range Engine 1.8 game hair: same identifiers, texts and limits as Range so its files and scripts match */
+	prop = RNA_def_property(srna, "use_grass_shader", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "grass_shader", 1);
+	RNA_def_property_ui_text(prop, "Grass Shader",
+	                         "Grow grass at the hair roots using the active particle image texture");
+	RNA_def_property_update(prop, 0, "rna_Particle_redo");
+
+	prop = RNA_def_property(srna, "use_grass_lighting", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_negative_sdna(prop, NULL, "grass_unlit", 1);
+	RNA_def_property_ui_text(prop, "Scene Lighting", "Shade grass with scene lights and world ambient color");
+	RNA_def_property_update(prop, 0, "rna_Particle_redo");
+
+	prop = RNA_def_property(srna, "grass_lod_start", PROP_FLOAT, PROP_DISTANCE);
+	RNA_def_property_float_sdna(prop, NULL, "grass_lod_start");
+	RNA_def_property_range(prop, 0.0f, FLT_MAX);
+	RNA_def_property_ui_text(prop, "LOD Start", "Distance up to which all grass blades are visible");
+	RNA_def_property_update(prop, 0, "rna_Particle_redo");
+
+	prop = RNA_def_property(srna, "grass_lod_end", PROP_FLOAT, PROP_DISTANCE);
+	RNA_def_property_float_sdna(prop, NULL, "grass_lod_end");
+	RNA_def_property_range(prop, 0.0f, FLT_MAX);
+	RNA_def_property_ui_text(prop, "LOD End", "Distance at which the last grass blade disappears (zero uses 100)");
+	RNA_def_property_update(prop, 0, "rna_Particle_redo");
+
+	prop = RNA_def_property(srna, "grass_preview_limit", PROP_INT, PROP_UNSIGNED);
+	RNA_def_property_int_sdna(prop, NULL, "grass_preview_limit");
+	RNA_def_property_range(prop, 0, 1000000);
+	RNA_def_property_ui_text(prop, "Viewport Instance Limit",
+	                         "Maximum hair instances to draw in the viewport (zero draws all)");
+	RNA_def_property_update(prop, 0, "rna_Particle_redo");
+
+	prop = RNA_def_property(srna, "instance_orientation", PROP_FLOAT, PROP_EULER);
+	RNA_def_property_float_sdna(prop, NULL, "instance_orientation");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_ui_text(prop, "Instance Orientation", "Rotate the model in local space after alignment to the hair");
+	RNA_def_property_update(prop, 0, "rna_Particle_redo");
+
 	prop = RNA_def_property(srna, "use_scale_dupli", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_negative_sdna(prop, NULL, "draw", PART_DRAW_NO_SCALE_OB);
 	RNA_def_property_ui_text(prop, "Scale", "Use object's scale for duplication");

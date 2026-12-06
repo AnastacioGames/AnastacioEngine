@@ -1389,7 +1389,7 @@ class PARTICLE_PT_render(ParticleButtonsPanel, Panel):
 class PARTICLE_PT_draw(ParticleButtonsPanel, Panel):
     bl_label = "Display"
     bl_options = {'DEFAULT_CLOSED'}
-    COMPAT_ENGINES = {'BLENDER_RENDER'}
+    COMPAT_ENGINES = {'BLENDER_RENDER', 'BLENDER_GAME'}
 
     @classmethod
     def poll(cls, context):
@@ -1404,6 +1404,21 @@ class PARTICLE_PT_draw(ParticleButtonsPanel, Panel):
 
         psys = context.particle_system
         part = particle_get_settings(context)
+
+        # Game hair settings with the same layout as Range Engine 1.8.
+        if context.scene.render.engine == 'BLENDER_GAME' and part.type == 'HAIR':
+            layout.prop(part, "use_grass_shader")
+            if part.use_grass_shader:
+                layout.prop(part, "use_grass_lighting")
+                row = layout.row(align=True)
+                row.prop(part, "particle_size")
+                row.prop(part, "size_random", text="Random Size", slider=True)
+                row = layout.row(align=True)
+                row.prop(part, "grass_lod_start")
+                row.prop(part, "grass_lod_end")
+            if part.use_grass_shader or part.render_type == 'OBJECT':
+                layout.prop(part, "grass_preview_limit")
+                layout.prop(part, "instance_orientation")
 
         row = layout.row()
         row.prop(part, "draw_method", expand=True)

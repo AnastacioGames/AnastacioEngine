@@ -205,6 +205,7 @@ void BLO_update_defaults_userpref_blend(void)
   BKE_addon_ensure(&U.addons, "io_sequencer_edl");
   BKE_addon_ensure(&U.addons, "io_blend_utils");
   BKE_addon_ensure(&U.addons, "anastacio_ragdoll"); /* Game Engine: Anastacio Ragdoll */
+  BKE_addon_ensure(&U.addons, "Range_Particle_Emitter"); /* Game Engine: RanGE: Particle Emitter */
 }
 
 /**

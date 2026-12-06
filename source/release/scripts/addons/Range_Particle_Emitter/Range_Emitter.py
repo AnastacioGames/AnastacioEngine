@@ -35,12 +35,6 @@ class Range_Emitter(types.KX_PythonComponent):
         self.object["emitterVisible"] = False
 
         # CACHING
-        self.object["colorCache"] = []
-        self.object["colorCacheProgress"] = -1
-        self.object["scaleCache"] = []
-        self.object["scaleCacheProgress"] = -1
-        self.object["speedCache"] = []
-        self.object["speedCacheProgress"] = -1
         
         # Particle Pool
         self.availableParticlesPool = []
@@ -53,11 +47,19 @@ class Range_Emitter(types.KX_PythonComponent):
         if self.object["kill"]:
             self.object["killTicker"] += 1
             if self.object["killTicker"] >= self.object["lifetime"] + 10:
-                self.object.endObject()
-                
-                # Delete pool
-                for particle in self.availableParticlesPool:
+                # Stop every spawned object before removing the controller.
+                for particle in self.object["particlelist"][:]:
+                    child = particle.get("child")
+                    if child:
+                        child.endObject()
                     particle.endObject()
+                for particle in self.availableParticlesPool:
+                    child = particle.get("child")
+                    if child:
+                        child.endObject()
+                    particle.endObject()
+                self.object.endObject()
+                return
         
         ### CULLING
         if self.object["culling"]:
@@ -68,7 +70,8 @@ class Range_Emitter(types.KX_PythonComponent):
         else: self.object["emitterVisible"] = True
         
         # PARTICLE UPDATE #
-        for particle in self.object["particlelist"]:
+        # particle_update removes expired entries, so iterate a snapshot.
+        for particle in self.object["particlelist"][:]:
             if particle["ticker"] % self.object["multiplier"] == 0:
                 mult = self.object["multiplier"]
                 
@@ -95,7 +98,7 @@ class Range_Emitter(types.KX_PythonComponent):
                     self.object["random"] = random.uniform(1, self.object["randomscale"])
                     
                     # Get a particle from pool
-                    particle = self.availableParticlesPool.pop(0) if self.availableParticlesPool else None
+                    particle = self.availableParticlesPool.pop() if self.availableParticlesPool else None
                     
                     # If not have particle in pool, add a new particle
                     if (not particle):
@@ -132,6 +135,12 @@ class Range_Emitter(types.KX_PythonComponent):
                     particle["randRotY"] = random.uniform(euler[1] - particle["coneY"], euler[1] + particle["coneY"])
                     particle["randRotZ"] = random.uniform(euler[2] - particle["coneZ"], euler[2] + particle["coneZ"])
                     
+                    particle["colorCache"] = []
+                    particle["colorCacheProgress"] = -1.0
+                    particle["scaleCache"] = []
+                    particle["scaleCacheProgress"] = -1.0
+                    particle["speedCache"] = []
+                    particle["speedCacheProgress"] = -1.0
                     particle["lifeticker"] = 0.0
                     particle["scaleticker"] = 0.0
                     particle["colorticker"] = 0.0
@@ -193,7 +202,7 @@ class Range_Emitter(types.KX_PythonComponent):
         obj["child"].applyRotation((obj["rotation"] * multiplier * obj["randomDirection"], 0, 0), True)    
 
         ### Fade between two colors ###
-        if obj["lifeticker"] > self.object["colorCacheProgress"] or not self.object["with_cache"]:
+        if obj["lifeticker"] > obj["colorCacheProgress"] or not self.object["with_cache"]:
             if obj["lifeticker"] < obj["colorfade_start"]:
                 obj["tmpColor"] = obj["startcolor"]
             elif (obj["lifeticker"] >= obj["colorfade_start"]) and (obj["lifeticker"] <= obj["colorfade_end"]):
@@ -248,13 +257,13 @@ class Range_Emitter(types.KX_PythonComponent):
                 obj["finColor"][3] = obj["tmpColor"][3]
                 
             # caching color
-            if (self.object["with_cache"]):
-                self.object["colorCache"].append(mathutils.Vector(obj["finColor"]))
-                self.object["colorCacheProgress"] += multiplier
+            if self.object["with_cache"]:
+                obj["colorCache"].append(mathutils.Vector(obj["finColor"]))
+                obj["colorCacheProgress"] += multiplier
         else:
             # Use Color Cache
-            indexCache = int(obj["lifeticker"] / multiplier)
-            obj["finColor"] = self.object["colorCache"][indexCache]
+            indexCache = min(int(obj["lifeticker"] / multiplier), len(obj["colorCache"]) - 1)
+            obj["finColor"] = obj["colorCache"][max(0, indexCache)]
             
         ## Final Color calculation
         obj["child"].color[0] = obj["finColor"][0]
@@ -263,7 +272,7 @@ class Range_Emitter(types.KX_PythonComponent):
         obj["child"].color[3] = obj["finColor"][3]
 
         ## Calculate speed
-        if obj["lifeticker"] > self.object["speedCacheProgress"] or not self.object["with_cache"]:
+        if obj["lifeticker"] > obj["speedCacheProgress"] or not self.object["with_cache"]:
             speedfade = obj["speedfade_end"] - obj["speedfade_start"]
             speedfactor_down = obj["speedticker"] / speedfade
             speedfactor_up = 1 - speedfactor_down
@@ -287,19 +296,19 @@ class Range_Emitter(types.KX_PythonComponent):
             obj["speed"][2] *= multiplier * 0.01
             
             # caching speed
-            if (self.object["with_cache"]):
-                self.object["speedCache"].append(mathutils.Vector(obj["speed"]))
-                self.object["speedCacheProgress"] += multiplier
+            if self.object["with_cache"]:
+                obj["speedCache"].append(mathutils.Vector(obj["speed"]))
+                obj["speedCacheProgress"] += multiplier
         else:
             # Use Speed Cache
-            indexCache = int(obj["lifeticker"] / multiplier)
-            obj["speed"] = self.object["speedCache"][indexCache]
+            indexCache = min(int(obj["lifeticker"] / multiplier), len(obj["speedCache"]) - 1)
+            obj["speed"] = obj["speedCache"][max(0, indexCache)]
             
         #obj.applyMovement((mathutils.Vector(obj["speed"]) * 60) * logic.deltaTime(), obj["localEmit"])
         obj.applyMovement(mathutils.Vector(obj["speed"]), obj["localEmit"])
 
         ## Calculate scale
-        if obj["lifeticker"] > self.object["scaleCacheProgress"] or not self.object["with_cache"]:
+        if obj["lifeticker"] > obj["scaleCacheProgress"] or not self.object["with_cache"]:
             if obj["lifeticker"] <= obj["scalefade_start"]:
                 obj["child"].localScale[0] = obj["startscale"][0] * obj["scale"]
                 obj["child"].localScale[1] = obj["startscale"][1] * obj["scale"]
@@ -326,13 +335,13 @@ class Range_Emitter(types.KX_PythonComponent):
                 obj["child"].localScale[2] = 0
                  
             # caching scale
-            if (self.object["with_cache"]):
-                self.object["scaleCache"].append(mathutils.Vector(obj["child"].localScale))
-                self.object["scaleCacheProgress"] += multiplier
+            if self.object["with_cache"]:
+                obj["scaleCache"].append(tuple(obj["child"].localScale))
+                obj["scaleCacheProgress"] += multiplier
         else:
             # Use Scale Cache
-            indexCache = int(obj["lifeticker"] / multiplier)
-            obj["child"].localScale = self.object["scaleCache"][indexCache]
+            indexCache = min(int(obj["lifeticker"] / multiplier), len(obj["scaleCache"]) - 1)
+            obj["child"].localScale = obj["scaleCache"][max(0, indexCache)]
             
         ### Random movement
         if obj["lifeticker"] % (30 * 60) * logic.deltaTime() == 0:
@@ -352,8 +361,11 @@ class Range_Emitter(types.KX_PythonComponent):
         
         ### Kill particle after lifetime  
         if (obj["lifeticker"] > obj["lifetime"]) and obj["lifetime"] != 0:
-            list.remove(obj)
-            self.availableParticlesPool.append(obj)
+            if obj in list:
+                list.remove(obj)
+            # Drop per-lifetime samples when the particle returns to the pool.
+            for key in ("colorCache", "scaleCache", "speedCache"):
+                obj[key] = []
             # print("End", obj["lifeticker"])
             # obj["child"].endObject()
             # obj.endObject()

@@ -8,6 +8,21 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: campos de grama e orientação de instância da Range 1.8 nas partículas
+
+- **Problema**: a demo da Range 1.8 aberta e salva pela AGE perdia `grass_shader`, LOD da grama e `instance_orientation`
+  (bambu e árvore da demo deitavam ao reabrir na Range). A AGE não tinha esses campos.
+- **DNA** (`DNA_particle_types.h`): mesmos nomes e layout lidos do SDNA de um arquivo da Range 1.8: `pad1` virou
+  `grass_preview_limit`, `pad2` virou `grass_shader`, `pad3` virou `grass_unlit`; depois de `grass_shader` entram
+  `instance_orientation[3]`, `_pad_orientation`, `grass_lod_start`, `grass_lod_end`. `ParticleSettings` passa de 896 para 920 bytes,
+  igual à Range.
+- **RNA** (`rna_particle.c`): `use_grass_shader`, `use_grass_lighting` (inverso de `grass_unlit`), `grass_lod_start`,
+  `grass_lod_end`, `grass_preview_limit`, `instance_orientation`, com textos e limites copiados da Range.
+- **Interface** (`properties_particle.py`): painel Display também no Game, com os campos no topo como na Range.
+- **Verificado**: a AGE lê da demo original os mesmos valores que a Range; cópia salva pela AGE relida pela Range mantém todos.
+- **Ainda sem efeito no jogo**: a AGE não desenha Hair no jogo (grama, bambu, árvore) nem tem textura `IMAGE_ARRAY` (chão do
+  Terrain). Addon Range_Particle_Emitter atualizado para a versão da 1.8 e ligado por padrão; a demo não o usa.
+
 ## 2026-12-06: Export to Android com cartões e prévia; PT/EN/ES nas janelas Web e Android
 
 - **Android** (`range_export_android.py`): os cinco passos agora usam os cartões com ícone do Export to Web
