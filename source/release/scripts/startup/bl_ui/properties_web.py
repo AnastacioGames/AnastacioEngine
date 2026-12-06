@@ -8,7 +8,7 @@ import os
 import bpy
 from bpy.types import Operator, Panel, PropertyGroup
 
-from bpy.app.translations import pgettext_iface as _
+from range_web.i18n import _
 from range_web import export_catalog
 
 from .properties_scene import SceneButtonsPanel

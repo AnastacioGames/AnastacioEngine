@@ -2,10 +2,38 @@
 # Dentro do editor usa o catálogo registrado em translations.py; fora dele devolve o texto original.
 
 try:
-    from bpy.app.translations import pgettext_iface as _
+    from bpy.app.translations import pgettext_iface as _bpy_gettext
 except ImportError:
-    def _(msgid):
+    def _bpy_gettext(msgid):
         return msgid
+
+# Idioma forçado: a janela Export to Web tem botões PT/EN/ES próprios, então enquanto ela roda
+# um operador ou desenha, as mensagens saem no idioma dela e não no do editor.
+_forcado = None
+
+
+class forcar_idioma:
+    """with forcar_idioma(funcao_de_traducao): ... (None não força nada)."""
+
+    def __init__(self, funcao):
+        self.funcao = funcao
+
+    def __enter__(self):
+        global _forcado
+        self.antes = _forcado
+        _forcado = self.funcao
+        return self
+
+    def __exit__(self, *erro):
+        global _forcado
+        _forcado = self.antes
+        return False
+
+
+def _(msgid):
+    if _forcado is not None and msgid:
+        return _forcado(msgid)
+    return _bpy_gettext(msgid)
 
 
 class Msg(str):

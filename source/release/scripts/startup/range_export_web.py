@@ -782,6 +782,12 @@ def _desenhar():
 
 
 def _desenhar_tudo():
+    from range_web.i18n import forcar_idioma
+    with forcar_idioma(_):
+        _desenhar_tudo_interno()
+
+
+def _desenhar_tudo_interno():
     win = bpy.context.window
     tela = rd._Tela()
     tela.mouse = estado.get("mouse", (-1, -1))
@@ -916,7 +922,13 @@ def _tecla(context, event):
 
 
 def _chamar(nome, indice=None):
-    """Roda scene.<nome> e guarda a mensagem que ele deu, para mostrar na janela."""
+    """Roda scene.<nome> e guarda a mensagem que ele deu, para mostrar na janela (no idioma dela)."""
+    from range_web.i18n import forcar_idioma
+    with forcar_idioma(_):
+        return _chamar_interno(nome, indice)
+
+
+def _chamar_interno(nome, indice=None):
     pw = _pw()
     pw.last_message.clear()
     try:
