@@ -9,6 +9,7 @@ Os textos seguem o idioma do editor (nomes das propriedades + range_web/translat
 Cada área clicável é (retângulo, ação, valor); nas ações "prop" e "op" o valor começa com o nome da
 propriedade ou do operador, e é por isso que o teste do catálogo sabe o que foi desenhado.
 """
+import math
 import os
 
 import bgl
@@ -27,7 +28,7 @@ PASSOS = {"game": "Game", "controls": "Controls", "options": "Options", "export"
 CORES = ((232 / 255, 134 / 255, 42 / 255), (0.86, 0.24, 0.22), (0.80, 0.25, 0.55), (0.48, 0.34, 0.80),
          (0.18, 0.46, 0.86), (0.10, 0.60, 0.62), (0.22, 0.62, 0.30), (0.35, 0.38, 0.44))
 TEXTOS_LIVRES = ("page_title", "runtime_id")  # editados na própria janela
-ACHADOS_POR_PAGINA = 3
+ACHADOS_POR_PAGINA = 2
 
 estado = {}  # vazio = fechada
 
@@ -50,10 +51,139 @@ def _itens(prop):
             for item in _web().bl_rna.properties[prop].enum_items]
 
 
+# ---------------------------------------------------------------- desenho de formas
+# Todo OpenGL cru passa por _gl_poligono e _gl_linhas (o teste do catálogo troca os dois por funções vazias).
+
+_fundo = [None]  # None = rj.PAINEL (o tema muda as cores depois do import)  # cor sobre a qual se desenha: a transparência é misturada na mão, sem depender do blend do GL
+
+
+def _mix(cor, alfa):
+    base = _fundo[0] or rj.PAINEL
+    return tuple(base[i] + (cor[i] - base[i]) * alfa for i in range(3))
+
+
+def _gl_poligono(pontos, cor, alfa=1.0):
+    cor = _mix(cor, alfa)
+    bgl.glColor4f(cor[0], cor[1], cor[2], 1.0)
+    bgl.glBegin(bgl.GL_POLYGON)
+    for p in pontos:
+        bgl.glVertex2f(*p)
+    bgl.glEnd()
+
+
+def _gl_linhas(pontos, cor, espessura, fechar=False, alfa=1.0):
+    cor = _mix(cor, alfa)
+    bgl.glColor4f(cor[0], cor[1], cor[2], 1.0)
+    bgl.glLineWidth(max(1.0, espessura))
+    bgl.glBegin(bgl.GL_LINE_LOOP if fechar else bgl.GL_LINE_STRIP)
+    for p in pontos:
+        bgl.glVertex2f(*p)
+    bgl.glEnd()
+    bgl.glLineWidth(1.0)
+
+
+def _arco(cx, cy, r, a0, a1, n=20, rx=None):
+    rx = r if rx is None else rx
+    return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+             cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+def _disco(cx, cy, r, cor, alfa=1.0):
+    _gl_poligono(_arco(cx, cy, r, 0, 360, 24)[:-1], cor, alfa)
+
+
+def _anel(cx, cy, r, cor, espessura, alfa=1.0):
+    _gl_linhas(_arco(cx, cy, r, 0, 360, 24)[:-1], cor, espessura, True, alfa)
+
+
+def _ic_microfone(cx, cy, r, cor, e):
+    rj._ret(cx - 0.3 * r, cy - 0.1 * r, cx + 0.3 * r, cy + 0.95 * r, cor, raio=0.3 * r)
+    _gl_linhas(_arco(cx, cy + 0.12 * r, 0.62 * r, 185, 355, 12), cor, 2 * e)
+    _gl_linhas([(cx, cy - 0.5 * r), (cx, cy - 0.85 * r)], cor, 2 * e)
+    _gl_linhas([(cx - 0.35 * r, cy - 0.85 * r), (cx + 0.35 * r, cy - 0.85 * r)], cor, 2 * e)
+
+
+def _ic_celular(cx, cy, r, cor, e):
+    rj._ret(cx - 0.9 * r, cy - 0.5 * r, cx + 0.9 * r, cy + 0.5 * r, cor, raio=0.18 * r)
+    rj._ret(cx - 0.78 * r, cy - 0.38 * r, cx + 0.64 * r, cy + 0.38 * r, rj.PAINEL, raio=0.08 * r)
+    _disco(cx + 0.77 * r, cy, 0.05 * r, rj.PAINEL)
+
+
+def _ic_globo(cx, cy, r, cor, e):
+    _anel(cx, cy, 0.85 * r, cor, 2 * e)
+    _gl_linhas(_arco(cx, cy, 0.85 * r, 0, 360, 20, rx=0.38 * r)[:-1], cor, 1.5 * e, True)
+    _gl_linhas([(cx - 0.85 * r, cy), (cx + 0.85 * r, cy)], cor, 1.5 * e)
+
+
+def _ic_pasta(cx, cy, r, cor, e):
+    rj._ret(cx - r, cy - 0.6 * r, cx + r, cy + 0.5 * r, cor, raio=0.12 * r)
+    rj._ret(cx - r, cy + 0.35 * r, cx - 0.1 * r, cy + 0.72 * r, cor, raio=0.1 * r)
+
+
+def _ic_imagem(cx, cy, r, cor, e):
+    rj._moldura(cx - r, cy - 0.75 * r, cx + r, cy + 0.75 * r, cor, 0.12 * r, 2 * e)
+    _disco(cx + 0.42 * r, cy + 0.25 * r, 0.16 * r, cor)
+    _gl_poligono([(cx - 0.75 * r, cy - 0.55 * r), (cx - 0.2 * r, cy + 0.1 * r), (cx + 0.1 * r, cy - 0.25 * r),
+                  (cx + 0.35 * r, cy - 0.05 * r), (cx + 0.75 * r, cy - 0.55 * r)], cor)
+
+
+def _ic_check(cx, cy, r, cor, e):
+    _gl_linhas([(cx - 0.6 * r, cy), (cx - 0.15 * r, cy - 0.5 * r), (cx + 0.65 * r, cy + 0.5 * r)], cor, 3 * e)
+
+
+def _ic_wifi(cx, cy, r, cor, e):
+    for raio in (0.5, 0.95, 1.4):
+        _gl_linhas(_arco(cx, cy - 0.7 * r, raio * r, 50, 130, 8), cor, 2 * e)
+    _disco(cx, cy - 0.7 * r, 0.12 * r, cor)
+
+
+def _ic_ajustes(cx, cy, r, cor, e):
+    for dy, px in ((0.55, -0.3), (0.0, 0.35), (-0.55, -0.05)):
+        _gl_linhas([(cx - r, cy + dy * r), (cx + r, cy + dy * r)], cor, 2 * e)
+        _disco(cx + px * r, cy + dy * r, 0.2 * r, cor)
+
+
+def _ic_controle(cx, cy, r, cor, e):
+    rj._ret(cx - r, cy - 0.55 * r, cx + r, cy + 0.55 * r, cor, raio=0.4 * r)
+    _gl_linhas([(cx - 0.6 * r, cy), (cx - 0.2 * r, cy)], rj.PAINEL, 2.5 * e)
+    _gl_linhas([(cx - 0.4 * r, cy - 0.2 * r), (cx - 0.4 * r, cy + 0.2 * r)], rj.PAINEL, 2.5 * e)
+    _disco(cx + 0.35 * r, cy + 0.1 * r, 0.12 * r, rj.PAINEL)
+    _disco(cx + 0.65 * r, cy - 0.1 * r, 0.12 * r, rj.PAINEL)
+
+
+def _ic_cubo(cx, cy, r, cor, e):
+    rj._icone_cubo(cx, cy, r * 0.9, cor)
+
+
+ICONES = {"microfone": _ic_microfone, "celular": _ic_celular, "globo": _ic_globo, "pasta": _ic_pasta,
+          "imagem": _ic_imagem, "check": _ic_check, "wifi": _ic_wifi, "ajustes": _ic_ajustes,
+          "controle": _ic_controle, "cubo": _ic_cubo}
+
+
+def _selo(tela, cx, cy, icone, raio, cor=None, ativo=True):
+    """Ícone dentro de um disco suave."""
+    cor = cor or rj.DOURADO
+    _disco(cx, cy, raio, cor if ativo else rj.TEXTO_3, 0.16)
+    ICONES[icone](cx, cy, raio * 0.55, cor if ativo else rj.TEXTO_3, tela.e)
+
+
+def _cartao(tela, r, titulo=None, icone=None):
+    """Caixa arredondada com título e ícone; devolve (x0, topo, x1) da parte de dentro."""
+    e = tela.e
+    rj._ret(*r, cor=rj.BORDA, raio=9 * e)
+    rj._ret(r[0] + e, r[1] + e, r[2] - e, r[3] - e, cor=rj.PAINEL, raio=8 * e)
+    topo = r[3] - 8 * e
+    if titulo:
+        _selo(tela, r[0] + 26 * e, r[3] - 22 * e, icone, 14 * e)
+        rj._txt(r[0] + 48 * e, r[3] - 27 * e, rj._cortar(titulo, r[2] - r[0] - 64 * e, 14), rj.TEXTO, 14)
+        topo = r[3] - 40 * e
+    return r[0] + 16 * e, topo, r[2] - 16 * e
+
+
 # ---------------------------------------------------------------- peças
 
 def _titulo(tela, x, y, texto):
-    rj._txt(x, y - 18 * tela.e, texto, rj.TEXTO, 20)
+    rj._txt(x, y - 16 * tela.e, texto, rj.TEXTO, 18)
 
 
 def _rotulo(x, y, texto):
@@ -68,7 +198,7 @@ def _nota(tela, x, y, texto, largura, cor=None, linhas=2):
     return y
 
 
-def _escolhas(tela, x0, y, x1, prop, itens, colunas, ativo=True):
+def _escolhas(tela, x0, y, x1, prop, itens, colunas, ativo=True, tam=13):
     """Botões lado a lado, um por valor do enum; devolve o y abaixo."""
     e = tela.e
     atual = getattr(_web(), prop)
@@ -85,8 +215,8 @@ def _escolhas(tela, x0, y, x1, prop, itens, colunas, ativo=True):
         else:
             rj._ret(*r, cor=rj.BORDA if ativo and tela.sobre(r) else rj.LATERAL, raio=7 * e)
             cor = rj.TEXTO if ativo else rj.TEXTO_3
-        texto = rj._cortar(rotulo, largura - 12 * e, 13)
-        rj._txt((r[0] + r[2] - rj._largura(texto, 13)) / 2, r[1] + 11 * e, texto, cor, 13)
+        texto = rj._cortar(rotulo, largura - 12 * e, tam)
+        rj._txt((r[0] + r[2] - rj._largura(texto, tam)) / 2, r[1] + 11 * e, texto, cor, tam)
         if ativo:
             tela.alvos.append((r, "prop", (prop, valor)))
     return y - ((len(itens) + colunas - 1) // colunas) * 38 * e
@@ -124,7 +254,7 @@ def _caminho(tela, x0, y, x1, prop, vazio, tirar=False):
     r = (x0, y - 50 * e, x1, y - 20 * e)
     valor = getattr(_web(), prop)
     botoes = 104 * e + (86 * e if tirar and valor else 0)
-    rj._ret(r[0], r[1], r[2] - botoes - 8 * e, r[3], rj.PAINEL, raio=6 * e)
+    rj._ret(r[0], r[1], r[2] - botoes - 8 * e, r[3], rj.LATERAL, raio=6 * e)
     rj._txt(r[0] + 10 * e, r[1] + 10 * e, rj._cortar(valor or vazio, r[2] - botoes - r[0] - 28 * e, 13),
             rj.TEXTO if valor else rj.TEXTO_3, 13)
     tela.botao((r[2] - botoes, r[1], r[2] - botoes + 104 * e, r[3]), _("Choose..."), "escolher", prop)
@@ -137,98 +267,254 @@ def _op(tela, r, nome, rotulo, primario=False, ativo=True):
     tela.botao(r, rotulo, "op", (nome,), primario=primario, ativo=ativo)
 
 
+def _linha_info(tela, x0, y, x1, rotulo, valor, cor=None):
+    """Linha 'rótulo ..... valor' dos resumos; devolve o y abaixo."""
+    e = tela.e
+    rj._txt(x0, y - 12 * e, rotulo, rj.TEXTO_3, 12)
+    largura = x1 - x0 - 96 * e
+    rj._txt(x0 + 96 * e, y - 12 * e, rj._cortar(valor, largura, 13), cor or rj.TEXTO, 13)
+    return y - 20 * e
+
+
+# ---------------------------------------------------------------- prévia dos controles de toque
+
+def _pre_stick(cx, cy, r, fixo=True):
+    _disco(cx, cy, r, rj.TEXTO, 0.14)
+    _anel(cx, cy, r, rj.TEXTO, 1.0, 0.5)
+    _disco(cx + (0 if fixo else 0.25 * r), cy + (0 if fixo else 0.2 * r), r * 0.42, rj.DOURADO, 0.9)
+
+
+def _pre_botao(cx, cy, r, letra, e):
+    _disco(cx, cy, r, rj.DOURADO, 0.85)
+    if letra:
+        rj._txt(cx - rj._largura(letra, 10) / 2, cy - 4 * e, letra, rj.ESCURO, 10)
+
+
+def _pre_pilula(r, texto, e):
+    rj._ret(*r, cor=_mix(rj.DOURADO, 0.85), raio=(r[3] - r[1]) / 2)
+    rj._txt((r[0] + r[2] - rj._largura(texto, 9)) / 2, (r[1] + r[3]) / 2 - 3.5 * e, texto, rj.ESCURO, 9)
+
+
+def _pre_cruz(cx, cy, r, e):
+    for dx, dy in ((0, 1), (0, -1), (-1, 0), (1, 0)):
+        _disco(cx + dx * r * 0.62, cy + dy * r * 0.62, r * 0.36, rj.TEXTO, 0.3)
+    _disco(cx, cy, r * 0.3, rj.TEXTO, 0.18)
+
+
+def _previa_toque(tela, r, layout, dinamico):
+    """Celular deitado com os controles do layout escolhido (esquema, não é o desenho exato do jogo)."""
+    e = tela.e
+    cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+    h = r[3] - r[1]
+    w = min(r[2] - r[0], h * 2.0)
+    corpo = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+    rj._ret(*corpo, cor=rj.TEXTO_3, raio=11 * e)
+    tela_r = (corpo[0] + 5 * e, corpo[1] + 5 * e, corpo[2] - 5 * e, corpo[3] - 5 * e)
+    rj._ret(*tela_r, cor=rj.FUNDO, raio=8 * e)
+    sx0, sy0, sx1, sy1 = tela_r
+    _fundo[0] = rj.FUNDO
+    try:
+        _desenhar_controles(tela, tela_r, cx, cy, layout, dinamico)
+    finally:
+        _fundo[0] = None
+
+
+def _desenhar_controles(tela, tela_r, cx, cy, layout, dinamico):
+    e = tela.e
+    sx0, sy0, sx1, sy1 = tela_r
+    sh = sy1 - sy0
+    esq, dire = sx0 + sh * 0.5, sx1 - sh * 0.5  # centros das duas metades de controles
+    baixo, meio_y = sy0 + sh * 0.32, sy0 + sh * 0.5
+    r1 = sh * 0.2
+    if layout == 'NONE':
+        txt = _("No on-screen controls")
+        rj._txt(cx - rj._largura(txt, 11) / 2, cy - 4 * e, txt, rj.TEXTO_3, 11)
+        return
+    fixo = not dinamico or layout not in catalog.STICK_LAYOUTS
+    if not fixo:  # metade esquerda da tela onde o dedo cria o stick
+        rj._ret(sx0 + 3 * e, sy0 + 3 * e, (sx0 + sx1) / 2 - 2 * e, sy1 - 3 * e, _mix(rj.TEXTO, 0.07), raio=6 * e)
+    sx = esq if fixo else (sx0 + (sx0 + sx1) / 2) / 2
+    sy = baixo if fixo else meio_y
+    if layout == 'STICK':
+        _pre_stick(sx, sy, r1, fixo)
+        _pre_botao(dire + r1 * 0.9, baixo - r1 * 0.1, r1 * 0.55, "A", e)
+        _pre_botao(dire - r1 * 0.2, baixo + r1 * 0.9, r1 * 0.55, "B", e)
+    elif layout == 'DPAD':
+        _pre_cruz(esq, baixo, r1 * 1.1, e)
+        for dx, dy, t in ((0, -1, "A"), (1, 0, "B"), (-1, 0, "X"), (0, 1, "Y")):
+            _pre_botao(dire + dx * r1 * 0.85, baixo + dy * r1 * 0.85, r1 * 0.45, t, e)
+    elif layout == 'TWIN':
+        _pre_stick(sx, sy, r1, fixo)
+        _pre_stick(dire, baixo, r1)
+    elif layout == 'WASD':
+        _pre_stick(sx, sy, r1, fixo)
+        _pre_pilula((dire - r1 * 1.3, baixo - r1 * 0.3, dire + r1 * 1.3, baixo + r1 * 0.3), "Space", e)
+    elif layout == 'ARROWS':
+        _pre_cruz(esq, baixo, r1 * 1.1, e)
+        _pre_pilula((dire - r1 * 1.3, baixo + r1 * 0.5, dire + r1 * 1.3, baixo + r1 * 1.1), "Space", e)
+        _pre_pilula((dire - r1 * 1.3, baixo - r1 * 0.4, dire + r1 * 1.3, baixo + r1 * 0.2), "Enter", e)
+    elif layout == 'FPS':
+        _pre_stick(sx, sy, r1, fixo)
+        _pre_stick(dire, baixo, r1)
+        rj._txt(dire - rj._largura(_("Look"), 9) / 2, baixo - r1 - 12 * e, _("Look"), rj.TEXTO_3, 9)
+        _pre_botao(dire + r1 * 1.1, baixo + r1 * 1.3, r1 * 0.4, "", e)
+        _pre_botao(dire - r1 * 0.5, baixo + r1 * 1.5, r1 * 0.4, "", e)
+    elif layout == 'RACE':
+        _pre_stick(sx, sy, r1, fixo)
+        for k, t in ((-1, "B"), (1, "G")):
+            rj._ret(dire + k * r1 * 0.9 - r1 * 0.35, baixo - r1 * 0.9, dire + k * r1 * 0.9 + r1 * 0.35,
+                    baixo + r1 * 1.2, _mix(rj.DOURADO, 0.85), raio=r1 * 0.3)
+    else:  # CUSTOM
+        for px, py, pr in ((esq, baixo, r1), (dire + r1 * 0.6, baixo, r1 * 0.55), (dire - r1 * 0.5, baixo + r1 * 1.2, r1 * 0.55)):
+            _anel(px, py, pr, rj.DOURADO, 1.5, 0.9)
+        txt = _("Your own layout")
+        rj._txt(cx - rj._largura(txt, 10) / 2, sy1 - 14 * e, txt, rj.TEXTO_3, 10)
+
+
 # ---------------------------------------------------------------- passos
+
+def _previa_carregamento(tela, r):
+    """A tela de carregamento do jogo: fundo (ou imagem), título e o botão na cor escolhida."""
+    e = tela.e
+    web = _web()
+    rj._ret(*r, cor=(0.10, 0.11, 0.14), raio=8 * e)
+    try:
+        imagem = bpy.path.abspath(web.splash_image) if web.splash_image else ""
+        usar = bool(imagem) and os.path.isfile(imagem)
+    except (ValueError, OSError):
+        usar = False
+    if usar:
+        caixa = bgl.Buffer(bgl.GL_INT, 4)
+        bgl.glGetIntegerv(bgl.GL_SCISSOR_BOX, caixa)
+        ligado = bgl.glIsEnabled(bgl.GL_SCISSOR_TEST)
+        try:
+            rj._recortar(*r)
+            rj._imagem(*r, caminho=imagem, cobrir=True)
+        finally:
+            bgl.glScissor(*list(caixa))
+            (bgl.glEnable if ligado else bgl.glDisable)(bgl.GL_SCISSOR_TEST)
+    cx = (r[0] + r[2]) / 2
+    nome = web.page_title or os.path.splitext(os.path.basename(bpy.data.filepath))[0] or _("Your game")
+    nome = rj._cortar(nome, r[2] - r[0] - 24 * e, 15)
+    ln = rj._largura(nome, 15)
+    rj._ret(cx - ln / 2 - 8 * e, (r[1] + r[3]) / 2 + 2 * e, cx + ln / 2 + 8 * e, (r[1] + r[3]) / 2 + 26 * e,
+            (0.09, 0.10, 0.12), raio=6 * e)
+    rj._txt(cx - ln / 2, (r[1] + r[3]) / 2 + 8 * e, nome, (0.95, 0.95, 0.95), 15)
+    botao = (cx - 34 * e, r[1] + 16 * e, cx + 34 * e, r[1] + 40 * e)
+    rj._ret(*botao, cor=tuple(web.button_color), raio=12 * e)
+    rj._icone_play(cx, (botao[1] + botao[3]) / 2, 8 * e, (0.08, 0.08, 0.08))
+
 
 def _passo_game(tela, x0, y0, x1, y1):
     e = tela.e
     web = _web()
-    meio = x0 + (x1 - x0) / 2
     _titulo(tela, x0, y1, _("What the player sees first"))
-    topo = y1 - 40 * e
-
+    topo = y1 - 32 * e
+    divisoria = x0 + (x1 - x0) * 0.56
     # Esquerda: tela de carregamento.
-    y = _campo(tela, x0, topo, meio - 20 * e, "page_title",
-               os.path.splitext(os.path.basename(bpy.data.filepath))[0])
-    y = _caminho(tela, x0, y, meio - 20 * e, "splash_image", _("Plain background"), tirar=True)
-    _rotulo(x0, y - 12 * e, _nome("button_color"))
+    r = (x0, y0, divisoria - 6 * e, topo)
+    ix0, y, ix1 = _cartao(tela, r, _("Loading screen"), "imagem")
+    y = _campo(tela, ix0, y, ix1, "page_title", os.path.splitext(os.path.basename(bpy.data.filepath))[0])
+    y = _caminho(tela, ix0, y, ix1, "splash_image", _("Plain background"), tirar=True)
+    _rotulo(ix0, y - 12 * e, _nome("button_color"))
     atual = tuple(web.button_color)
     cores = list(CORES)
     if not any(max(abs(a - b) for a, b in zip(atual, cor)) < 0.01 for cor in cores):
         cores[-1] = atual  # cor escolhida no painel continua visível
     for i, cor in enumerate(cores):
-        cx = x0 + i * 36 * e
-        r = (cx, y - 48 * e, cx + 28 * e, y - 20 * e)
+        cx = ix0 + i * 36 * e
+        rc = (cx, y - 48 * e, cx + 28 * e, y - 20 * e)
         if max(abs(a - b) for a, b in zip(atual, cor)) < 0.01:
-            rj._ret(r[0] - 3 * e, r[1] - 3 * e, r[2] + 3 * e, r[3] + 3 * e, rj.TEXTO, raio=9 * e)
-        rj._ret(*r, cor=cor, raio=7 * e)
-        tela.alvos.append((r, "prop", ("button_color", cor)))
+            rj._ret(rc[0] - 3 * e, rc[1] - 3 * e, rc[2] + 3 * e, rc[3] + 3 * e, rj.TEXTO, raio=9 * e)
+        rj._ret(*rc, cor=cor, raio=7 * e)
+        tela.alvos.append((rc, "prop", ("button_color", cor)))
 
-    # Direita: o que entra no pacote e onde sai.
-    y = _caminho(tela, meio + 20 * e, topo, x1, "output_directory", "//web/")
-    _rotulo(meio + 20 * e, y - 12 * e, _nome("entry_scene"))
+    # Direita: prévia da tela, e onde o pacote sai.
+    d0 = divisoria + 6 * e
+    previa = (d0, topo - 124 * e, x1, topo)
+    rj._ret(*previa, cor=rj.BORDA, raio=9 * e)
+    _previa_carregamento(tela, (previa[0] + e, previa[1] + e, previa[2] - e, previa[3] - e))
+    r = (d0, y0, x1, previa[1] - 10 * e)
+    ix0, y, ix1 = _cartao(tela, r, _("Package"), "pasta")
+    y = _caminho(tela, ix0, y, ix1, "output_directory", "//web/")
+    _rotulo(ix0, y - 12 * e, _nome("entry_scene"))
     cenas = [""] + [cena.name for cena in bpy.data.scenes]
     indice = cenas.index(web.entry_scene) if web.entry_scene in cenas else 0
-    r = (meio + 20 * e, y - 50 * e, x1, y - 20 * e)
-    rj._ret(*r, cor=rj.PAINEL, raio=6 * e)
-    texto = rj._cortar(web.entry_scene or _("Current scene"), r[2] - r[0] - 100 * e, 13)
-    rj._txt((r[0] + r[2] - rj._largura(texto, 13)) / 2, r[1] + 10 * e, texto, rj.TEXTO, 13)
-    tela.botao((r[0], r[1], r[0] + 36 * e, r[3]), "<", "prop", ("entry_scene", cenas[(indice - 1) % len(cenas)]))
-    tela.botao((r[2] - 36 * e, r[1], r[2], r[3]), ">", "prop", ("entry_scene", cenas[(indice + 1) % len(cenas)]))
+    rc = (ix0, y - 50 * e, ix1, y - 20 * e)
+    rj._ret(*rc, cor=rj.LATERAL, raio=6 * e)
+    texto = rj._cortar(web.entry_scene or _("Current scene"), rc[2] - rc[0] - 100 * e, 13)
+    rj._txt((rc[0] + rc[2] - rj._largura(texto, 13)) / 2, rc[1] + 10 * e, texto, rj.TEXTO, 13)
+    tela.botao((rc[0], rc[1], rc[0] + 36 * e, rc[3]), "<", "prop", ("entry_scene", cenas[(indice - 1) % len(cenas)]))
+    tela.botao((rc[2] - 36 * e, rc[1], rc[2], rc[3]), ">", "prop", ("entry_scene", cenas[(indice + 1) % len(cenas)]))
 
 
 def _passo_controls(tela, x0, y0, x1, y1):
     e = tela.e
     web = _web()
-    _titulo(tela, x0, y1, _("How is it played on a phone?"))
-    itens = _itens("touch_layout")
-    y = _escolhas(tela, x0, y1 - 36 * e, x1, "touch_layout", itens, 3)
-    dica = next((d for v, _r, d in itens if v == web.touch_layout), "")
-    y = _nota(tela, x0, y - 10 * e, dica, x1 - x0)
-
-    meio = x0 + (x1 - x0) / 2
-    y -= 6 * e
-    _rotulo(x0, y - 12 * e, _nome("touch_stick"))
-    _escolhas(tela, x0, y - 22 * e, meio - 20 * e, "touch_stick", _itens("touch_stick"), 2,
-              ativo=web.touch_layout in catalog.STICK_LAYOUTS)
-    _rotulo(meio + 20 * e, y - 12 * e, _nome("microphone"))
-    _escolhas(tela, meio + 20 * e, y - 22 * e, x1, "microphone", _itens("microphone"), 3)
-    y -= 70 * e
-    _op(tela, (x0, y - 34 * e, meio - 20 * e, y), "range_web_touch_editor", _("Edit touch controls"))
-    if web.microphone == 'AUTO':
-        usado = _pw().scene_uses_microphone()
-        rj._txt(meio + 20 * e, y - 14 * e,
-                _("Used by this game: on") if usado else _("Not used by this game: off"), rj.TEXTO_3, 12)
-    y -= 52 * e
     pw = _pw()
+    _titulo(tela, x0, y1, _("How is it played on a phone?"))
+    topo = y1 - 32 * e
+    divisoria = x0 + (x1 - x0) * 0.50
+    # Esquerda: o layout, a descrição e o editor.
+    itens = _itens("touch_layout")
+    y = _escolhas(tela, x0, topo, divisoria - 8 * e, "touch_layout", itens, 2, tam=12)
+    dica = next((d for v, _r, d in itens if v == web.touch_layout), "")
+    y = _nota(tela, x0, y - 10 * e, dica, divisoria - 8 * e - x0, linhas=3)
     caminho = pw.custom_touch_path()
     if web.touch_layout == 'CUSTOM' and (caminho is None or not os.path.isfile(caminho)):
-        _nota(tela, x0, y, _("No custom controls yet: save the .range and click Edit touch controls."), x1 - x0,
-              cor=VERMELHO)
-    else:
-        _nota(tela, x0, y, _("Shown only on touch screens; test on a PC with ?touch=1 in the address."), x1 - x0)
+        y = _nota(tela, x0, y - 2 * e, _("No custom controls yet: save the .range and click Edit touch controls."),
+                  divisoria - 8 * e - x0, cor=VERMELHO, linhas=2)
+    _op(tela, (x0, y0, divisoria - 8 * e, y0 + 34 * e), "range_web_touch_editor", _("Edit touch controls"))
+
+    # Direita: prévia (com o modo do stick) e microfone.
+    d0 = divisoria + 8 * e
+    r = (d0, topo - 176 * e, x1, topo)
+    ix0, y, ix1 = _cartao(tela, r, _("Preview"), "controle")
+    _previa_toque(tela, (ix0, r[1] + 52 * e, ix1, y), web.touch_layout, web.touch_stick == 'DYNAMIC')
+    _escolhas(tela, ix0, r[1] + 44 * e, ix1, "touch_stick", _itens("touch_stick"), 2,
+              ativo=web.touch_layout in catalog.STICK_LAYOUTS, tam=12)
+
+    rm = (d0, y0, x1, r[1] - 10 * e)
+    ix0, y, ix1 = _cartao(tela, rm)
+    usado = None
+    if web.microphone == 'AUTO':
+        usado = pw.scene_uses_microphone()
+    ligado = web.microphone == 'ON' or bool(usado)
+    cy = (rm[1] + rm[3]) / 2
+    _selo(tela, ix0 + 26 * e, cy + 6 * e, "microfone", 28 * e, ativo=ligado)
+    if not ligado:
+        _gl_linhas([(ix0 + 8 * e, cy + 26 * e), (ix0 + 44 * e, cy - 14 * e)], rj.TEXTO_3, 2.5 * e)
+    mx = ix0 + 66 * e
+    rj._txt(mx, rm[3] - 24 * e, _nome("microphone"), rj.TEXTO, 14)
+    if usado is not None:
+        ox = mx + rj._largura(_nome("microphone"), 14) + 14 * e
+        rj._txt(ox, rm[3] - 23 * e, rj._cortar(_("Used by this game: on") if usado else _("Not used by this game: off"),
+                                               ix1 - ox, 12), rj.TEXTO_3, 12)
+    _escolhas(tela, mx, rm[3] - 34 * e, ix1, "microphone", _itens("microphone"), 3, tam=12)
 
 
 def _passo_options(tela, x0, y0, x1, y1):
     e = tela.e
-    meio = x0 + (x1 - x0) / 2
+    meio = x0 + (x1 - x0) * 0.5
     _titulo(tela, x0, y1, _("Package options"))
-    y = y1 - 52 * e
-    _marcar(tela, x0, y, "create_zip")
-    _marcar(tela, meio, y, "auto_preflight")
-    y -= 32 * e
-    _marcar(tela, x0, y, "open_after_export")
-    _marcar(tela, meio, y, "keep_debug_overlays")
-    y -= 22 * e
-    _rotulo(x0, y - 12 * e, _nome("texture_format"))
+    topo = y1 - 32 * e
+    alto = 172 * e
+    r = (x0, topo - alto, meio - 6 * e, topo)
+    ix0, y, ix1 = _cartao(tela, r, _("Package"), "pasta")
+    for prop in ("create_zip", "auto_preflight", "open_after_export", "keep_debug_overlays"):
+        _marcar(tela, ix0, y - 22 * e, prop)
+        y -= 32 * e
+    r = (meio + 6 * e, topo - alto, x1, topo)
+    ix0, y, ix1 = _cartao(tela, r, _nome("texture_format"), "imagem")
     itens = _itens("texture_format")
-    y = _escolhas(tela, x0, y - 22 * e, meio, "texture_format", itens, 2)
-    y = _nota(tela, x0, y - 10 * e, next((d for v, _r, d in itens if v == _web().texture_format), ""), x1 - x0)
+    y = _escolhas(tela, ix0, y - 4 * e, ix1, "texture_format", itens, 2, tam=12)
+    _nota(tela, ix0, y - 4 * e, next((d for v, _r, d in itens if v == _web().texture_format), ""), ix1 - ix0)
 
-    y -= 8 * e
-    rj._txt(x0, y - 12 * e, _("Advanced").upper(), rj.TEXTO_3, 11)
-    y -= 26 * e
-    _campo(tela, x0, y, meio - 20 * e, "runtime_id")
-    _marcar(tela, meio + 20 * e, y - 44 * e, "check_compatibility")
+    r = (x0, y0 + 8 * e, x1, topo - alto - 10 * e)
+    ix0, y, ix1 = _cartao(tela, r, _("Advanced"), "ajustes")
+    mid = ix0 + (ix1 - ix0) * 0.55
+    _campo(tela, ix0, y - 4 * e, mid, "runtime_id")
+    _marcar(tela, mid + 24 * e, y - 40 * e, "check_compatibility")
 
 
 def _bloqueio_export():
@@ -240,35 +526,55 @@ def _bloqueio_export():
 def _passo_export(tela, x0, y0, x1, y1):
     e = tela.e
     pw = _pw()
+    web = _web()
     _titulo(tela, x0, y1, _("Check and export"))
     why = _bloqueio_export()
-    topo = y1 - 40 * e
-    _op(tela, (x0, topo - 36 * e, x0 + 180 * e, topo), "range_web_validate", _("Validate Web"),
+    topo = y1 - 32 * e
+    meio = x0 + (x1 - x0) * 0.52
+    # Resumo do que vai sair.
+    r = (x0, topo - 164 * e, meio - 6 * e, topo)
+    ix0, y, ix1 = _cartao(tela, r, _("Summary"), "cubo")
+    camadas = dict((v, n) for v, n, _d in _itens("touch_layout"))
+    microfone = {"ON": _("On"), "OFF": _("Off")}.get(web.microphone, _("Auto"))
+    for rotulo, valor in ((_("File"), os.path.basename(bpy.data.filepath) or _("Not saved")),
+                          (_("Scene"), web.entry_scene or _("Current scene")),
+                          (_("Destination"), web.output_directory),
+                          (_("Controls"), camadas.get(web.touch_layout, "")),
+                          (_nome("microphone"), microfone),
+                          ("ZIP", _("Yes") if web.create_zip else _("No"))):
+        y = _linha_info(tela, ix0, y, ix1, rotulo, valor)
+    # Ações.
+    d0 = meio + 6 * e
+    _op(tela, (d0, topo - 38 * e, x1, topo), "range_web_validate", _("Validate Web"), ativo=not why)
+    _op(tela, (d0, topo - 84 * e, x1, topo - 46 * e), "range_web_export", _("Save and export"), primario=True,
         ativo=not why)
-    _op(tela, (x0 + 192 * e, topo - 36 * e, x0 + 412 * e, topo), "range_web_export", _("Save and export"),
-        primario=True, ativo=not why)
-    y = topo - 58 * e
+    ya = topo - 98 * e
     if why:
-        _nota(tela, x0, y, why, x1 - x0, cor=VERMELHO)
-        tela.botao((x0, y - 70 * e, x0 + 180 * e, y - 36 * e), _("Save the file..."), "salvar_como")
+        _nota(tela, d0, ya, why, x1 - d0, cor=VERMELHO, linhas=3)
+        tela.botao((d0, topo - 152 * e, d0 + 170 * e, topo - 120 * e), _("Save the file..."), "salvar_como")
         return
     if estado.get("mensagem"):
-        y = _nota(tela, x0, y, estado["mensagem"], x1 - x0, cor=VERMELHO if estado.get("falhou") else rj.VERDE,
-                  linhas=3) - 6 * e
+        _nota(tela, d0, ya, estado["mensagem"], x1 - d0, cor=VERMELHO if estado.get("falhou") else rj.VERDE, linhas=3)
 
+    y = topo - 176 * e
     report = pw._last_report
     if report is None:
-        _nota(tela, x0, y, _("Validates again before exporting; errors block the export"), x1 - x0)
+        _nota(tela, x0, y - 4 * e, _("Validates again before exporting; errors block the export"), x1 - x0)
         return
     from range_web.i18n import tr
-    rj._txt(x0, y, rj._cortar(report.summary(), x1 - x0, 14), VERMELHO if report.errors else rj.VERDE, 14)
-    y -= 14 * e
+    rj._txt(x0, y - 6 * e, rj._cortar(report.summary(), x1 - x0 - 120 * e, 14),
+            VERMELHO if report.errors else rj.VERDE, 14)
     total = len(report.findings)
     paginas = max(1, (total + ACHADOS_POR_PAGINA - 1) // ACHADOS_POR_PAGINA)
     pagina = min(estado.get("achados", 0), paginas - 1)
+    if paginas > 1:
+        rj._txt(x1 - 120 * e, y - 6 * e, "%d / %d" % (pagina + 1, paginas), rj.TEXTO_2, 13)
+        tela.botao((x1 - 78 * e, y - 12 * e, x1 - 40 * e, y + 8 * e), "<", "achados", (pagina - 1) % paginas)
+        tela.botao((x1 - 34 * e, y - 12 * e, x1, y + 8 * e), ">", "achados", (pagina + 1) % paginas)
+    y -= 18 * e
     for indice in range(pagina * ACHADOS_POR_PAGINA, min(total, (pagina + 1) * ACHADOS_POR_PAGINA)):
         achado = report.findings[indice]
-        r = (x0, y - 52 * e, x1, y)
+        r = (x0, y - 46 * e, x1, y)
         rj._ret(*r, cor=rj.PAINEL, raio=6 * e)
         cor = VERMELHO if achado.severity == 'ERROR' else (rj.DOURADO if achado.severity == 'WARNING' else rj.TEXTO_2)
         rj._ret(r[0], r[1], r[0] + 4 * e, r[3], cor)
@@ -276,17 +582,13 @@ def _passo_export(tela, x0, y0, x1, y1):
         com_botao = bool(local.get("object") or local.get("scene"))
         largura = x1 - x0 - (140 if com_botao else 24) * e
         texto = " ".join(("%s  %s" % (achado.rule_id, tr(achado.message))).split())
-        rj._txt(x0 + 14 * e, r[3] - 21 * e, rj._cortar(texto, largura, 13), rj.TEXTO, 13)
+        rj._txt(x0 + 14 * e, r[3] - 19 * e, rj._cortar(texto, largura, 13), rj.TEXTO, 13)
         dica = " ".join((tr(achado.fix) if achado.fix else local.get("chain") or "").split())
-        rj._txt(x0 + 14 * e, r[1] + 11 * e, rj._cortar(dica, largura, 12), rj.TEXTO_3, 12)
+        rj._txt(x0 + 14 * e, r[1] + 9 * e, rj._cortar(dica, largura, 12), rj.TEXTO_3, 12)
         if com_botao:
-            _locate = (r[2] - 116 * e, r[1] + 11 * e, r[2] - 10 * e, r[3] - 11 * e)
+            _locate = (r[2] - 116 * e, r[1] + 8 * e, r[2] - 10 * e, r[3] - 8 * e)
             tela.botao(_locate, _("Locate"), "op", ("range_web_locate", indice))
-        y -= 58 * e
-    if paginas > 1:
-        rj._txt(x0 + 90 * e, y - 20 * e, "%d / %d" % (pagina + 1, paginas), rj.TEXTO_2, 13)
-        tela.botao((x0, y - 28 * e, x0 + 36 * e, y - 2 * e), "<", "achados", (pagina - 1) % paginas)
-        tela.botao((x0 + 44 * e, y - 28 * e, x0 + 80 * e, y - 2 * e), ">", "achados", (pagina + 1) % paginas)
+        y -= 50 * e
 
 
 def _passo_test(tela, x0, y0, x1, y1):
@@ -299,34 +601,44 @@ def _passo_test(tela, x0, y0, x1, y1):
     why_pre = pw._preflight_blocked_reason(context)
     vao = 12 * e
     larg = (x1 - x0 - 2 * vao) / 3
-    topo = y1 - 40 * e
-    for i, (nome, rotulo, ativo) in enumerate((
-            ("range_web_serve", _("Open in browser"), why is None),
-            ("range_web_serve_lan", _("Test on phone (Wi-Fi)"), why is None),
-            ("range_web_preflight", _("Test package in browser"), why_pre is None))):
+    topo = y1 - 32 * e
+    for i, (nome, rotulo, icone, texto, ativo) in enumerate((
+            ("range_web_serve", _("Open in browser"), "globo", _("On this computer, like a player would"),
+             why is None),
+            ("range_web_serve_lan", _("Test on phone (Wi-Fi)"), "wifi", _("On your phone, on the same Wi-Fi"),
+             why is None),
+            ("range_web_preflight", _("Test package in browser"), "check", _("Checks the exported files"),
+             why_pre is None))):
         x = x0 + i * (larg + vao)
-        _op(tela, (x, topo - 40 * e, x + larg, topo), nome, rotulo, primario=i == 0, ativo=ativo)
-    y = topo - 62 * e
+        r = (x, topo - 128 * e, x + larg, topo)
+        ix0, y, ix1 = _cartao(tela, r, None)
+        _selo(tela, ix0 + 18 * e, topo - 30 * e, icone, 20 * e, ativo=ativo)
+        _nota(tela, ix0 + 46 * e, topo - 24 * e, texto, ix1 - ix0 - 46 * e)
+        _op(tela, (ix0, r[1] + 12 * e, ix1, r[1] + 48 * e), nome, rotulo, primario=i == 0, ativo=ativo)
+    y = topo - 140 * e
     for motivo in sorted({why, why_pre} - {None}):
         y = _nota(tela, x0, y, motivo, x1 - x0, cor=VERMELHO)
     if estado.get("mensagem"):
         y = _nota(tela, x0, y, estado["mensagem"], x1 - x0, cor=VERMELHO if estado.get("falhou") else rj.VERDE,
-                  linhas=3)
+                  linhas=2)
 
     servindo = local_server.url()
+    meio = x0 + (x1 - x0) * 0.5
     if servindo and local_server.is_lan():
         rj._txt(x0, y - 8 * e, _("On the phone, same Wi-Fi, type:"), rj.TEXTO, 14)
-        y -= 32 * e
+        ya = y - 32 * e
         for endereco in local_server.lan_urls()[:2]:
-            rj._txt(x0, y, endereco, rj.DOURADO, 18)
-            y -= 26 * e
-        rj._txt(x0, y, _("Devices that opened the page: %d") % local_server.lan_client_count(), rj.TEXTO_2, 13)
-        y = _nota(tela, x0, y - 22 * e, _("Does not open? Allow the editor in the Windows firewall"), x1 - x0)
-        y = _nota(tela, x0, y, _("Anyone on this network can download the game"), x1 - x0, cor=VERMELHO)
+            rj._txt(x0, ya, endereco, rj.DOURADO, 18)
+            ya -= 26 * e
+        rj._txt(x0, ya, _("Devices that opened the page: %d") % local_server.lan_client_count(), rj.TEXTO_2, 13)
+        yb = _nota(tela, meio + 20 * e, y - 8 * e, _("Does not open? Allow the editor in the Windows firewall"),
+                   x1 - meio - 20 * e)
+        _nota(tela, meio + 20 * e, yb, _("Anyone on this network can download the game"), x1 - meio - 20 * e,
+              cor=VERMELHO)
     elif servindo:
         rj._txt(x0, y - 8 * e, rj._cortar(_("Serving at %s") % servindo, x1 - x0, 14), rj.TEXTO, 14)
 
-    base = y0 + 8 * e
+    base = y0 + 4 * e
     if servindo or local_server.editor_running():
         _op(tela, (x0, base, x0 + 170 * e, base + 34 * e), "range_web_stop_server", _("Stop server"))
     tela.botao((x1 - 170 * e, base, x1, base + 34 * e), _("Open folder"), "pasta",
@@ -350,6 +662,7 @@ def _desenhar():
     escala = rt._escala
     try:
         bgl.glEnable(bgl.GL_BLEND)
+        bgl.glBlendFunc(bgl.GL_SRC_ALPHA, bgl.GL_ONE_MINUS_SRC_ALPHA)
         # Janela pequena ou DPI alto: encolhe tudo junto (860x600 + margem), senão os botões saem da moldura.
         win = bpy.context.window
         fator = min(escala(), (win.width - 40) / 860, (win.height - 40) / 600)

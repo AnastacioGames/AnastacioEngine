@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: passos da janela Export to Web redesenhados
+
+- Cada passo em cartões com ícone; Controles com prévia do celular e dos controles escolhidos e ícone de microfone;
+  Jogo com prévia da tela de carregamento; Exportar com resumo; Testar com três cartões.
+  A transparência é misturada na mão (o alfa do bgl é ignorado nesse contexto).
+
 ## 2026-12-06: abas do Export com ícones coloridos
 
 - `WEB_TAB`, `DESKTOP_TAB` e `ANDROID_TAB` (slots 301-303 do `UI_icons.h`) só nos três botões do topo do Export;

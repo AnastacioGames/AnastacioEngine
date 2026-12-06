@@ -76,8 +76,9 @@ def main():
         problems.append("panel does not open the window")
 
     # Janela: mesmas funções de desenho, sem OpenGL.
-    for name in ("_ret", "_moldura", "_txt", "_icone_x"):
+    for name in ("_ret", "_moldura", "_txt", "_icone_x", "_imagem", "_icone_cubo", "_icone_play", "_recortar"):
         setattr(rj, name, lambda *a, **kw: None)
+    janela._gl_poligono = janela._gl_linhas = lambda *a, **kw: None
     rj._largura = lambda text, size: len(text) * size * 0.55
     rj._cortar = lambda text, width, size: text
     janela.rd._visto = lambda *a: None
