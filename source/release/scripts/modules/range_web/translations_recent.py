@@ -600,6 +600,13 @@ TABLE = (
     ('The APK was not generated; see the log.', 'O APK não foi gerado; veja o log.', 'No se generó el APK; mira el log.', 'APK не создан; смотрите лог.'),
     ('Try again', 'Tentar de novo', 'Intentar de nuevo', 'Повторить'),
     ('Build again', 'Gerar de novo', 'Generar de nuevo', 'Собрать снова'),
+    # Janela Export to Web: telas do resultado
+    ('The export stopped', 'A exportação parou', 'La exportación se detuvo', 'Экспорт остановлен'),
+    ('The details are in the Export step.', 'Os detalhes estão no passo Export.', 'Los detalles están en el paso Export.', 'Подробности на шаге Export.'),
+    ('Your game is ready!', 'Seu jogo está pronto!', '¡Tu juego está listo!', 'Ваша игра готова!'),
+    ('It plays in the browser and on phones. The package is in:', 'Roda no navegador e em celulares. O pacote está em:', 'Funciona en el navegador y en teléfonos. El paquete está en:', 'Работает в браузере и на телефонах. Пакет находится в:'),
+    ('Test the game', 'Testar o jogo', 'Probar el juego', 'Проверить игру'),
+    ('Export again', 'Exportar de novo', 'Exportar de nuevo', 'Экспортировать снова'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}

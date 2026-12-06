@@ -647,6 +647,71 @@ def _passo_test(tela, x0, y0, x1, y1):
         _("Import Web preflight"))
 
 
+def _rodape(tela, x0, y0, x1, y1, esquerda=(), principal=None):
+    """Botões do rodapé das telas do resultado: `esquerda` = [(rótulo, ação, valor)], `principal` = (rótulo, ação, valor)."""
+    e = tela.e
+    cy = (y0 + y1) / 2
+    x = x0 + 32 * e
+    for rotulo, acao, valor in esquerda:
+        largura = max(120 * e, rj._largura(rotulo, 14) + 40 * e)
+        tela.botao((x, cy - 20 * e, x + largura, cy + 20 * e), rotulo, acao, valor)
+        x += largura + 12 * e
+    if principal:
+        rotulo, acao, valor = principal
+        largura = max(160 * e, rj._largura(rotulo, 14) + 48 * e)
+        tela.botao((x1 - 32 * e - largura, cy - 22 * e, x1 - 32 * e, cy + 22 * e), rotulo, acao, valor,
+                   primario=True)
+
+
+def _tela_erro(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
+    e = tela.e
+    rj._ret(x0, y1 - 28 * e, x0 + 28 * e, y1, VERMELHO, raio=14 * e)
+    rj._icone_x(x0 + 14 * e, y1 - 14 * e, 7 * e, (1, 1, 1))
+    rj._txt(x0 + 40 * e, y1 - 20 * e, _("The export stopped"), rj.TEXTO, 20)
+    y = y1 - 64 * e
+    cabem = max(1, int((y - y0) // (20 * e)))
+    for linha in rd._linhas(estado.get("mensagem", ""), x1 - x0, 14, cabem):
+        rj._txt(x0, y, linha, VERMELHO, 14)
+        y -= 22 * e
+    y -= 6 * e
+    report = _pw()._last_report
+    if report is not None and report.errors:
+        rj._txt(x0, y, rj._cortar(report.summary(), x1 - x0, 13), rj.TEXTO_2, 13)
+        y -= 22 * e
+        rj._txt(x0, y, _("The details are in the Export step."), rj.TEXTO_3, 12)
+        y -= 22 * e
+    if estado.get("copiado"):
+        rj._txt(x0, y - 4 * e, _("Log copied."), rj.TEXTO_3, 12)
+    _rodape(tela, fx0, fy0, fx1, fy1, [(_("Previous"), "tela", "export"), (_("Copy log"), "copiar_log", None)],
+            (_("Try again"), "exportar", None))
+
+
+def _tela_pronto(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
+    e = tela.e
+    pw = _pw()
+    rj._ret(x0, y1 - 28 * e, x0 + 28 * e, y1, rj.VERDE, raio=14 * e)
+    rd._visto(x0 + 14 * e, y1 - 14 * e, 7 * e, rj.ESCURO)
+    rj._txt(x0 + 40 * e, y1 - 20 * e, _("Your game is ready!"), rj.TEXTO, 20)
+    y = y1 - 64 * e
+    for linha in rj._quebrar(_("It plays in the browser and on phones. The package is in:"), x1 - x0, 14):
+        rj._txt(x0, y, linha, rj.TEXTO_2, 14)
+        y -= 22 * e
+    y -= 6 * e
+    pasta = pw._package_dir(bpy.context)
+    rj._ret(x0, y - 18 * e, x1, y + 14 * e, rj.PAINEL, raio=6 * e)
+    rj._txt(x0 + 12 * e, y - 7 * e, rj._cortar(os.path.normpath(pasta), x1 - x0 - 24 * e, 14), rj.TEXTO, 14)
+    y -= 48 * e
+    if estado.get("mensagem"):
+        y = _nota(tela, x0, y, estado["mensagem"], x1 - x0, cor=rj.VERDE, linhas=3) - 10 * e
+    y -= 8 * e
+    tela.botao((x0, y - 40 * e, x0 + 180 * e, y), _("Open folder"), "pasta", ativo=os.path.isdir(pasta))
+    tela.botao((x0 + 192 * e, y - 40 * e, x0 + 412 * e, y), _("Test the game"), "tela", "test", primario=True)
+    _rodape(tela, fx0, fy0, fx1, fy1, [(_("Export again"), "tela", "export")], (_("Close"), "fechar", None))
+
+
+TELAS = {"erro": _tela_erro, "pronto": _tela_pronto}
+
+
 DESENHOS = {"game": _passo_game, "controls": _passo_controls, "options": _passo_options,
             "export": _passo_export, "test": _passo_test}
 
@@ -706,23 +771,29 @@ def _desenhar_tudo():
     rj._icone_x((fechar[0] + fechar[2]) / 2, cy, 7 * e, rj.TEXTO if tela.sobre(fechar) else rj.TEXTO_2)
     tela.alvos.append((fechar, "fechar", None))
 
-    # Passos: clicáveis, em qualquer ordem.
+    # Passos: clicáveis, em qualquer ordem; os anteriores ao atual ficam verdes com o visto, como no Desktop.
+    fase = estado.get("fase")
     atual = estado["passo"]
+    indice = catalog.STEPS.index(atual)
     faixa = 56 * e
     s1 = m1 - faixa
     largura_passo = (larg - 64 * e) / len(catalog.STEPS)
     for i, passo in enumerate(catalog.STEPS):
         r = (x0 + 32 * e + i * largura_passo, s1 + 10 * e, x0 + 32 * e + (i + 1) * largura_passo, m1 - 10 * e)
-        if passo != atual and tela.sobre(r):
+        feito = i < indice or (fase == "pronto" and passo != "test")
+        sendo = i == indice and not (fase == "pronto" and passo != "test")
+        if not sendo and tela.sobre(r):
             rj._ret(*r, cor=rj.LATERAL, raio=8 * e)
         cx, ccy = r[0] + 20 * e, (r[1] + r[3]) / 2
         rj._ret(cx - 13 * e, ccy - 13 * e, cx + 13 * e, ccy + 13 * e,
-                rj.DOURADO if passo == atual else rj.BORDA, raio=13 * e)
-        numero = str(i + 1)
-        rj._txt(cx - rj._largura(numero, 13) / 2, ccy - 5 * e, numero,
-                rj.ESCURO if passo == atual else rj.TEXTO_2, 13)
+                rj.VERDE if feito else (rj.DOURADO if sendo else rj.BORDA), raio=13 * e)
+        if feito:
+            rd._visto(cx, ccy, 6 * e, rj.ESCURO)
+        else:
+            numero = str(i + 1)
+            rj._txt(cx - rj._largura(numero, 13) / 2, ccy - 5 * e, numero, rj.ESCURO if sendo else rj.TEXTO_2, 13)
         rj._txt(cx + 21 * e, ccy - 5 * e, rj._cortar(_(PASSOS[passo]), largura_passo - 46 * e, 13),
-                rj.TEXTO if passo == atual else rj.TEXTO_2, 13)
+                rj.TEXTO if sendo else rj.TEXTO_2, 13)
         tela.alvos.append((r, "passo", passo))
     rj._ret(x0, s1, x1, s1 + 1, rj.BORDA)
 
@@ -738,9 +809,12 @@ def _desenhar_tudo():
         _nota(tela, x0 + 48 * e, s1 - 76 * e, _("The editor does not respond until it finishes."), larg - 96 * e)
         estado["alvos"] = []
         return
+    if fase:
+        TELAS[fase](tela, x0 + 48 * e, f1 + 16 * e, x1 - 48 * e, s1 - 32 * e, x0, y0, x1, f1)
+        estado["alvos"] = tela.alvos
+        return
     DESENHOS[atual](tela, x0 + 40 * e, f1 + 10 * e, x1 - 40 * e, s1 - 20 * e)
 
-    indice = catalog.STEPS.index(atual)
     cy = (y0 + f1) / 2
     if indice:
         tela.botao((x0 + 32 * e, cy - 19 * e, x0 + 152 * e, cy + 19 * e), _("Previous"), "passo",
@@ -843,7 +917,7 @@ class WM_OT_export_to_web(Operator):
         rj._aplicar_tema()
         self.chave = object()
         estado.update(chave=self.chave, janela=context.window.as_pointer(),
-                      passo=self.step if self.step in catalog.STEPS else "game", alvos=[], foco=None,
+                      passo=self.step if self.step in catalog.STEPS else "game", alvos=[], foco=None, fase=None,
                       mouse=(event.mouse_x, event.mouse_y), ticks=0,
                       timer=context.window_manager.event_timer_add(0.1, context.window),
                       handle=bpy.types.WindowManager.draw_handler_add(_desenhar, ()))
@@ -885,9 +959,11 @@ class WM_OT_export_to_web(Operator):
             # Espera dois redesenhos para o aviso aparecer antes do trabalho que trava o editor.
             ocupado["espera"] -= 1
             if not ocupado["espera"]:
-                _chamar(ocupado["op"])
+                ok = _chamar(ocupado["op"])
                 estado["ocupado"] = None
                 estado["achados"] = 0
+                if ocupado["op"] == "range_web_export":
+                    estado["fase"] = "pronto" if ok and not estado.get("falhou") else "erro"
             rt._redesenhar()
             return
         estado["ticks"] += 1
@@ -903,7 +979,19 @@ class WM_OT_export_to_web(Operator):
         if acao == "foco":
             _focar(valor)
         elif acao == "passo":
-            estado.update(passo=valor, mensagem="", falhou=False)
+            estado.update(passo=valor, mensagem="", falhou=False, fase=None, copiado=False)
+        elif acao == "tela":
+            estado.update(passo=valor, mensagem="", falhou=False, fase=None, copiado=False)
+        elif acao == "exportar":
+            estado.update(fase=None, copiado=False, ocupado={"op": "range_web_export", "espera": 2})
+        elif acao == "copiar_log":
+            report = _pw()._last_report
+            linhas = [estado.get("mensagem", "")]
+            if report is not None:
+                linhas.append(report.summary())
+                linhas += ["%s  %s" % (a.rule_id, a.message) for a in report.findings]
+            context.window_manager.clipboard = "\n".join(linhas)
+            estado["copiado"] = True
         elif acao == "prop":
             setattr(context.scene.range_web, valor[0], valor[1])
         elif acao == "achados":
@@ -913,7 +1001,7 @@ class WM_OT_export_to_web(Operator):
         elif acao == "op":
             nome = valor[0]
             if nome in ("range_web_export", "range_web_preflight"):
-                estado["ocupado"] = {"op": nome, "espera": 2}
+                estado.update(fase=None, copiado=False, ocupado={"op": nome, "espera": 2})
             elif nome == "range_web_locate":
                 if _chamar(nome, valor[1]):
                     _fechar()  # para ver o objeto selecionado

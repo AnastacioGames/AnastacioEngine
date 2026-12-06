@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: Export to Web no estilo do Export to Desktop
+
+- Passos concluídos ficam verdes com o visto. Depois de Save and export a janela mostra **Pronto** (pasta do pacote,
+  Abrir pasta, Testar o jogo, Exportar de novo) ou **Erro** (mensagem, resumo da validação, Copiar log, Tentar de novo).
+- O export Web trava o editor até terminar, então não há barra de etapas como no Android.
+
 ## 2026-12-06: Export to Android no estilo do Export to Desktop
 
 - Passos concluídos ficam verdes com o visto; o Build vira três telas dentro da janela: **Gerando** (barra e etapas
