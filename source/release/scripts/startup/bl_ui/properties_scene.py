@@ -819,6 +819,7 @@ def desktop_project_dir():
 class SCENE_PT_game_info(SceneButtonsPanel, Panel):
     bl_label = "Game"
     bl_context = "export"
+    bl_options = {'PIN_TO_TOP'}  # Game em cima; abaixo dele as abas Desktop / Web / Android
     COMPAT_ENGINES = {'BLENDER_RENDER', 'BLENDER_GAME'}
 
     @classmethod

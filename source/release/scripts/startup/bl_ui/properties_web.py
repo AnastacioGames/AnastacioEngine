@@ -422,7 +422,9 @@ class SCENE_PT_range_web_main(SceneButtonsPanel, Panel):
         # Mesmas opcoes em passos (range_export_web.py). Opcao nova vai nos dois: range_web/export_catalog.py.
         self.layout.label(text="You can export in a separate window, step by step,")
         self.layout.label(text="or use the Classic Menu below.")
-        self.layout.operator("wm.export_to_web", text="Export to Web...", icon='EXPORT')
+        col = self.layout.column()
+        col.scale_y = 1.6  # do tamanho do botão Export to Desktop
+        col.operator("wm.export_to_web", text="Export to Web...", icon='EXPORT')
 
 
 class SCENE_PT_range_web(SceneButtonsPanel, Panel):

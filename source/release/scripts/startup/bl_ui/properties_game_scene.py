@@ -187,9 +187,9 @@ class SCENE_PT_game_physics(SceneButtonsPanel, Panel):
 bpy.types.WindowManager.ae_export_panel_category = EnumProperty(
     name="Export Panels",
     items=(
-        ('RANGEARMOR', "Desktop", "Windows and Linux game, ready to share", 'DESKTOP', 1),
-        ('WEB', "Web", "Package and touch controls for the Web runtime", 'WEB', 2),
-        ('ANDROID', "Android", "App settings for the Android (Web) runtime", 'ANDROID', 3),
+        ('RANGEARMOR', "Desktop", "Windows and Linux game, ready to share", 'DESKTOP_TAB', 1),
+        ('WEB', "Web", "Package and touch controls for the Web runtime", 'WEB_TAB', 2),
+        ('ANDROID', "Android", "App settings for the Android (Web) runtime", 'ANDROID_TAB', 3),
     ),
     default='RANGEARMOR',
 )
@@ -202,7 +202,7 @@ def export_category_is(context, category):
 class SCENE_PT_export_category(SceneButtonsPanel, Panel):
     bl_label = "Export Panels"
     bl_context = "export"
-    bl_options = {'HIDE_HEADER', 'PIN_TO_TOP'}
+    bl_options = {'HIDE_HEADER'}
     COMPAT_ENGINES = {'BLENDER_RENDER', 'BLENDER_GAME'}
 
     def draw(self, context):

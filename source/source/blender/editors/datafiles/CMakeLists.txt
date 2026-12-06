@@ -504,6 +504,9 @@ set(ICON_NAMES
 	file_movie
 	file_script
 	file_script_tab
+	web_tab
+	desktop_tab
+	android_tab
 	file_sound
 	file_font
 	file_text

@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: abas do Export com ícones coloridos
+
+- `WEB_TAB`, `DESKTOP_TAB` e `ANDROID_TAB` (slots 301-303 do `UI_icons.h`) só nos três botões do topo do Export;
+  gerados por `tools/icons/make_export_tab_icons.py` (.dat 16/32 e atlas Blender 5 e UPBGE). Os originais seguem brancos.
+- Game fica no topo e as abas Desktop/Web/Android logo abaixo; botão Export to Web... com a altura do Export to Desktop.
+
 ## 2026-12-05: janela Export to Web
 
 - Janela passo a passo (`startup/range_export_web.py`), no visual do Export to Desktop; o painel Web continua.
