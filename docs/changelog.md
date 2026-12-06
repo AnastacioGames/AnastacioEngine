@@ -18,6 +18,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Testado no Windows: testes do empacotador, export pelo editor com pré-voo sem problemas e captura da tela de
   carregamento no Edge sem janela. Não enviado ao itch.io nem testado no APK.
 
+## 2026-12-05: janela PBR granulada no APK Android
+
+- No APK (WebView, Adreno 660), a janela do Bake Room PBR tremia: `dFdx(surface(uv).position)` saía com
+  ruído. Novos `surface_dpdx()`/`surface_dpdy()` no `@surface` derivam a posição antes da matriz;
+  `interior_room.glsl` passou a usá-los.
+- Janelas PBR já assadas guardam a cópia antiga do shader no `.range`: assar de novo.
+
 ## 2026-12-05: cutscene com transição de câmera e animação de NPC
 
 - Camera Shot e Restore Gameplay Camera ganham Transition, em segundos (0 = corte seco, como nos arquivos antigos).

@@ -244,6 +244,8 @@ vec4 node(vec2 uv) { return vec4(in_mask(uv) * params.scale); }
   `surface_set_normal(n)` (n nesses eixos; sem chamada = normal do polígono), já na convenção do Normal Map
   (mundo com world space shading; senão view com o sinal do BI). Ligue Color e Normal num nó Material para a
   luz da cena.
+  `surface_dpdx()` / `surface_dpdy()` (2026-12-05): derivadas de tela da posição. Use no lugar de
+  `dFdx(surface(uv).position)`, que sai com ruído em alguns celulares (Adreno no APK).
   `surface_set_position(p)` (2026-11-17): luzes e sombras do material passam a ser calculadas no ponto p
   (nesses eixos) em vez do polígono, por exemplo no acerto do impostor atrás do card.
 - `in_<nome>(uv)` com nós antes da entrada (2026-11-11): a cadeia ligada (Image Texture, Mix, Mapping,

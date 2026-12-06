@@ -767,6 +767,11 @@ static char *script_translate_header(const bNode *node, const char *src, HeaderI
 		                      "Surface surface(vec2 uv) { Surface s; s.position = script_surf_pos; "
 		                      "s.normal = script_surf_nor; s.view = script_surf_view; return s; }\n"
 		                      "float covered(vec2 uv) { return 1.0; }\n"
+		                      /* Screen derivatives of surface(uv).position, filled by the wrapper. */
+		                      "vec3 script_surf_dpx;\n"
+		                      "vec3 script_surf_dpy;\n"
+		                      "vec3 surface_dpdx() { return script_surf_dpx; }\n"
+		                      "vec3 surface_dpdy() { return script_surf_dpy; }\n"
 		                      /* Window depth (for gl_FragDepth) of a point in the surface axes (meters),
 		                       * e.g. a ray-marched hit behind the drawn polygon. */
 		                      "mat4 script_surf_lv; vec3 script_surf_sc;\n"
@@ -1350,6 +1355,21 @@ static char *script_wrapper(const ScriptParam *params, int tot, bool use_time, i
 		                      "\t\t-vec3(scr_slv[0].z, scr_slv[1].z, scr_slv[2].z) / max(scr_ssc, vec3(1e-8));\n"
 		                      "\tscript_surf_view = (dot(scr_sv, scr_sv) > 1e-12) ? normalize(scr_sv) : "
 		                      "vec3(0.0, 0.0, -1.0);\n");
+		/* dFdx(script_surf_pos) is noisy on some GPUs (Adreno in the Android WebView): the position
+		 * went through a matrix per pixel. Differentiate the interpolated view position and turn the
+		 * difference afterwards, with the inverse of loc-to-view (cross products: also right for a
+		 * sheared object). varposition, not gpu_fragpos: another node may have moved the latter
+		 * (surface_set_position). Both only exist in the fragment shader. */
+		BLI_dynstr_append(ds, "#ifdef GPU_FRAGPOS\n"
+		                      "\tvec3 scr_dx = dFdx(varposition), scr_dy = dFdy(varposition);\n"
+		                      "\tvec3 scr_i0 = cross(scr_slv[1].xyz, scr_slv[2].xyz);\n"
+		                      "\tvec3 scr_i1 = cross(scr_slv[2].xyz, scr_slv[0].xyz);\n"
+		                      "\tvec3 scr_i2 = cross(scr_slv[0].xyz, scr_slv[1].xyz);\n"
+		                      "\tfloat scr_det = dot(scr_slv[0].xyz, scr_i0);\n"
+		                      "\tvec3 scr_k = scr_ssc / ((scr_det == 0.0) ? 1.0 : scr_det);\n"
+		                      "\tscript_surf_dpx = vec3(dot(scr_i0, scr_dx), dot(scr_i1, scr_dx), dot(scr_i2, scr_dx)) * scr_k;\n"
+		                      "\tscript_surf_dpy = vec3(dot(scr_i0, scr_dy), dot(scr_i1, scr_dy), dot(scr_i2, scr_dy)) * scr_k;\n"
+		                      "#endif\n");
 	}
 
 	/* Uniforms first, then the call. */

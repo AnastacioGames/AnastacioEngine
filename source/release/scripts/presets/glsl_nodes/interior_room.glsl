@@ -62,7 +62,7 @@ vec4 node(vec2 uv)
 {
     Surface s = surface(uv);
     vec3 view = s.view;
-    vec3 dp1 = dFdx(s.position), dp2 = dFdy(s.position);
+    vec3 dp1 = surface_dpdx(), dp2 = surface_dpdy();
     vec2 du1 = dFdx(uv), du2 = dFdy(uv);
     vec3 dv1 = dFdx(view), dv2 = dFdy(view);
     vec2 cell = floor(uv);
