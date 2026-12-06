@@ -381,20 +381,21 @@ class RENDER_PT_game_shading(RenderButtonsPanel, Panel):
         gs = context.scene.game_settings
 
         box = layout.box()
-        box.label(text="Shading:", icon="MATERIAL")
-        split = box.split()
-
-        col = split.column()
+        box.label(text="Rendering Features")
+        col = box.column(align=True)
         col.prop(gs, "use_glsl_lights", text="Lights", icon="LAMP_SPOT")
         col.prop(gs, "use_glsl_shaders", text="Shaders", icon="LAMP_AREA")
         col.prop(gs, "use_glsl_shadows", text="Shadows", icon="SNAP_FACE")
         col.prop(gs, "use_glsl_environment_lighting", text="Environment Lighting", icon="SNAP_VOLUME")
-        col = split.column()
-        col.prop(gs, "use_glsl_ramps", text="Ramps", icon="IPO_BEZIER")
+        col.prop(gs, "use_depth_prepass", text="Depth Pre-Pass", icon="ZOOM_ALL", toggle=True)
+
+        box = layout.box()
+        box.label(text="Material Features")
+        col = box.column(align=True)
         col.prop(gs, "use_glsl_nodes", text="Nodes", icon="NODETREE")
+        col.prop(gs, "use_glsl_ramps", text="Ramps", icon="IPO_BEZIER")
         col.prop(gs, "use_glsl_extra_textures", text="Extra Textures", icon="ASSET_MANAGER")
         col.prop(gs, "use_shading_nodes", text="PBR Shading Nodes", icon="MATERIAL_NODES" if gs.use_shading_nodes else "MATERIAL_DATA")
-        box.prop(gs, "use_depth_prepass", text="Depth Pre-Pass", icon="ZOOM_ALL", toggle=True)
 
         box = layout.box()
         box.label(text="Shader Compilation:", icon="SCRIPT")
