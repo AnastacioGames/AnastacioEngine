@@ -720,19 +720,22 @@ class RangeGameInfo(bpy.types.PropertyGroup):
     """Name, version and icon of the game, shared by the Desktop, Web and Android exports."""
 
     name: bpy.props.StringProperty(
-        name="Game name",
-        description="Name shown to players: executable, window and app name",
+        name="Game Name",
+        description="Name players see. Used for the executable file, the window title, the Android app name "
+                    "and the Web page title. Leave empty to use the .range file name",
         default="",
     )
     version: bpy.props.StringProperty(
         name="Version",
-        description="Version of the game, for example 1.0.0",
+        description="Version number of this build, like 1.0.0. Shown in the Android app info and kept in the "
+                    "exported project. Raise it on each release so updates are easy to tell apart",
         default="1.0.0",
     )
     icon: bpy.props.StringProperty(
-        name="Icon",
-        description="Square PNG image (512x512 recommended) used as the game icon; "
-                    "the Windows .ico is made from it on export",
+        name="Icon (PNG)",
+        description="Square PNG image, 512x512 recommended, with a transparent or solid background. "
+                    "Used as the game icon on Desktop, Web and Android; the Windows .ico is made from it "
+                    "when you export. Leave empty for the default icon",
         default="",
         subtype='FILE_PATH',
     )
@@ -833,9 +836,9 @@ class SCENE_PT_game_info(SceneButtonsPanel, Panel):
     def draw(self, context):
         layout = self.layout
         info = context.scene.range_game_info
-        layout.prop(info, "name", text="Name")
-        layout.prop(info, "version")
-        layout.prop(info, "icon")
+        layout.prop(info, "name", text="Game Name")
+        layout.prop(info, "version", text="Version")
+        layout.prop(info, "icon", text="Icon (PNG)")
         fallback = game_name(context.scene) if not info.name.strip() else ""
         if fallback:
             layout.label(text="Empty name uses: %s" % fallback, icon='INFO')
