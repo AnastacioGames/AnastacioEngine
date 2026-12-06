@@ -4,6 +4,15 @@
 
 TABLE = (
     # Janela Export to Web
+    ('Export Window', 'Janela de exportação', 'Ventana de exportación', 'Окно экспорта'),
+    ('Classic Menu', 'Menu clássico', 'Menú clásico', 'Классическое меню'),
+    ('You can export in a separate window, step by step,', 'Você pode exportar em uma janela separada, passo a passo,', 'Puedes exportar en una ventana aparte, paso a paso,', 'Можно экспортировать в отдельном окне по шагам,'),
+    ('or use the Classic Menu below.', 'ou usar o Menu clássico abaixo.', 'o usar el Menú clásico de abajo.', 'или использовать классическое меню ниже.'),
+    ('Package', 'Pacote', 'Paquete', 'Пакет'),
+    ('Loading Screen', 'Tela de carregamento', 'Pantalla de carga', 'Экран загрузки'),
+    ('Touch Controls', 'Controles de toque', 'Controles táctiles', 'Сенсорное управление'),
+    ('Validation', 'Validação', 'Validación', 'Проверка'),
+    ('Browser Test', 'Teste no navegador', 'Prueba en el navegador', 'Тест в браузере'),
     ('Previous', 'Anterior', 'Anterior', 'Назад'),
     ('Microphone', 'Microfone', 'Micrófono', 'Микрофон'),
     ('Used by this game: on', 'Usado por este jogo: ligado', 'Usado por este juego: activado', 'Используется игрой: вкл.'),

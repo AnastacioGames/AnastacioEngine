@@ -302,6 +302,8 @@ def register():
     from range_web import translations as range_web_translations
 
     Scene.range_web = PointerProperty(type=properties_web.RangeWebSettings)
+    WindowManager.range_web_sections = BoolVectorProperty(  # caixas abertas do Menu clássico
+        name="Open sections", size=7, default=(True, True, True, True, False, True, False), options={'SKIP_SAVE'})
     range_web_translations.register()
 
     from . import properties_android

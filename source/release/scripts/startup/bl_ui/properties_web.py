@@ -405,8 +405,8 @@ class RangeWebSettings(PropertyGroup):
     )
 
 
-class SCENE_PT_range_web(SceneButtonsPanel, Panel):
-    bl_label = "Web"
+class SCENE_PT_range_web_main(SceneButtonsPanel, Panel):
+    bl_label = "Export Window"
     bl_context = "export"
     COMPAT_ENGINES = {'BLENDER_GAME'}
 
@@ -419,26 +419,57 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
         self.layout.label(text="", icon='WEB')
 
     def draw(self, context):
-        layout = self.layout
-        web = context.scene.range_web
         # Mesmas opcoes em passos (range_export_web.py). Opcao nova vai nos dois: range_web/export_catalog.py.
-        layout.operator("wm.export_to_web", text="Export to Web...", icon='EXPORT')
+        self.layout.label(text="You can export in a separate window, step by step,")
+        self.layout.label(text="or use the Classic Menu below.")
+        self.layout.operator("wm.export_to_web", text="Export to Web...", icon='EXPORT')
 
-        box = layout.box()
-        box.label(text="Package:", icon="PACKAGE")
+
+class SCENE_PT_range_web(SceneButtonsPanel, Panel):
+    bl_label = "Classic Menu"
+    bl_context = "export"
+    COMPAT_ENGINES = {'BLENDER_GAME'}
+
+    @classmethod
+    def poll(cls, context):
+        return (context.scene.render.engine in cls.COMPAT_ENGINES and
+                context.window_manager.ae_export_panel_category == 'WEB')
+
+    def draw_header(self, context):
+        self.layout.label(text="", icon='WEB')
+
+    SECTIONS = (("package", "Package", "PACKAGE"), ("loading_screen", "Loading Screen", "IMAGE_DATA"),
+                ("touch_controls", "Touch Controls", "HAND"), ("microphone", "Microphone", "REC"),
+                ("validation", "Validation", "VIEWZOOM"), ("export", "Export", "EXPORT"),
+                ("browser_test", "Browser Test", "WORLD"))
+
+    def draw(self, context):
+        wm = context.window_manager
+        web = context.scene.range_web
+        for index, (name, label, icon) in enumerate(self.SECTIONS):
+            box = self.layout.box()
+            opened = wm.range_web_sections[index]
+            row = box.row()
+            row.prop(wm, "range_web_sections", index=index, text=label, icon='TRIA_DOWN' if opened else 'TRIA_RIGHT',
+                     emboss=False)
+            if opened:
+                getattr(self, "_sec_" + name)(box, context, web)
+
+    @staticmethod
+    def _sec_package(box, context, web):
         box.prop(web, "runtime_id")
         box.prop(web, "entry_scene")
         box.prop(web, "output_directory")
         box.label(text="Empty entry scene uses the current scene", icon='INFO')
 
-        box = layout.box()
-        box.label(text="Loading Screen:", icon="IMAGE_DATA")
+    @staticmethod
+    def _sec_loading_screen(box, context, web):
         box.prop(web, "page_title")
         box.prop(web, "splash_image")
         box.prop(web, "button_color")
 
-        box = layout.box()
-        box.label(text="Touch Controls:", icon="HAND")
+    @staticmethod
+    def _sec_touch_controls(box, context, web):
         box.prop(web, "touch_layout")
         row = box.row()
         row.enabled = web.touch_layout in export_catalog.STICK_LAYOUTS
@@ -451,8 +482,8 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
                           icon='ERROR')
         box.label(text="Shown only on touch screens; test on a PC with ?touch=1 in the address.", icon='INFO')
 
-        box = layout.box()
-        box.label(text="Microphone:", icon="REC")
+    @staticmethod
+    def _sec_microphone(box, context, web):
         box.prop(web, "microphone")
         if web.microphone == 'AUTO':
             used = scene_uses_microphone()
@@ -460,14 +491,14 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
                       icon='CHECKBOX_HLT' if used else 'CHECKBOX_DEHLT')
         box.label(text="Starts after the first tap or click; needs https (or localhost).", icon='INFO')
 
-        box = layout.box()
-        box.label(text="Validation:", icon="VIEWZOOM")
+    @staticmethod
+    def _sec_validation(box, context, web):
         box.prop(web, "check_compatibility")
         box.operator("scene.range_web_validate", icon='FILE_REFRESH')
-        self._draw_report(box)
+        SCENE_PT_range_web._draw_report(box)
 
-        box = layout.box()
-        box.label(text="Export:", icon="EXPORT")
+    @staticmethod
+    def _sec_export(box, context, web):
         row = box.row()
         row.prop(web, "auto_preflight")
         row.prop(web, "open_after_export")
@@ -477,8 +508,8 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
         box.operator("scene.range_web_export", icon='EXPORT')
         box.label(text="Validates again before exporting; errors block the export", icon='INFO')
 
-        box = layout.box()
-        box.label(text="Browser Test:", icon="WORLD")
+    @staticmethod
+    def _sec_browser_test(box, context, web):
         from range_web import local_server
         # Botões só liberam com o ambiente pronto; o motivo aparece em vez de um clique mudo.
         why = _serve_blocked_reason(context)
@@ -939,6 +970,7 @@ classes = (
     SCENE_OT_range_web_touch_editor,
     SCENE_OT_range_web_stop_server,
     SCENE_OT_range_web_import_preflight,
+    SCENE_PT_range_web_main,
     SCENE_PT_range_web,
 )
 

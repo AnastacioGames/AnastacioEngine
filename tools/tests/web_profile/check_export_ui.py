@@ -65,12 +65,13 @@ def main():
 
     # Painel
     props, ops = set(), set()
-    self = types.SimpleNamespace(layout=Layout(props, ops), _draw_report=pw.SCENE_PT_range_web._draw_report)
-    pw.SCENE_PT_range_web.draw(self, bpy.context)
+    for name, label, icon in pw.SCENE_PT_range_web.SECTIONS:
+        getattr(pw.SCENE_PT_range_web, "_sec_" + name)(Layout(props, ops), bpy.context, bpy.context.scene.range_web)
     for name in sorted(set(catalog.PROPERTIES) - props):
         problems.append("panel does not draw property " + name)
     for name in sorted(n for n in catalog.ACTIONS if "scene." + n not in ops):
         problems.append("panel does not draw operator " + name)
+    pw.SCENE_PT_range_web_main.draw(types.SimpleNamespace(layout=Layout(props, ops)), bpy.context)
     if "wm.export_to_web" not in ops:
         problems.append("panel does not open the window")
 
