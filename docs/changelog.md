@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: teste do jogo Web no celular pela rede local
+
+- Painel Web: **Test on phone (Wi-Fi)** serve o pacote na LAN e mostra o endereço. Detalhes em
+  [web-deploy.md](web-deploy.md). Ideia vinda do addon do madnux (código próprio).
+- O servidor lê o arquivo inteiro antes de enviar: no Windows, um download em andamento fazia o export
+  falhar com "Acesso negado".
+- Corrigido: o runtime trocava o título da aba pelo nome do `.range`; o título da página agora prevalece.
+- Testado com Android real no Wi-Fi (carregou e rodou) e reexport durante um download.
+
 ## 2026-12-05: export Web com ZIP para itch.io e tela de carregamento personalizável
 
 - Painel Web: Create ZIP (itch.io), Page title, Loading image e Play button color; no empacotador,

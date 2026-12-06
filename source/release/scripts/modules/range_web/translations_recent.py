@@ -3,6 +3,16 @@
 # es/ru pedem revisao nativa.
 
 TABLE = (
+    # Export Web: teste no celular pela LAN
+    ("Test on phone (Wi-Fi)", "Testar no celular (Wi-Fi)", "Probar en el móvil (Wi-Fi)", "Проверить на телефоне (Wi-Fi)"),
+    ("Serves the exported package to the local network so a phone on the same Wi-Fi can play it. Anyone on this network can download the game until the server is stopped", "Serve o pacote exportado na rede local para um celular no mesmo Wi-Fi jogar. Qualquer pessoa nesta rede pode baixar o jogo até o servidor ser parado", "Sirve el paquete exportado en la red local para que un móvil en la misma Wi-Fi lo juegue. Cualquiera en esta red puede descargar el juego hasta detener el servidor", "Раздаёт экспортированный пакет в локальной сети, чтобы телефон в той же Wi-Fi мог играть. Любой в этой сети может скачать игру, пока сервер не остановлен"),
+    ("No local network found; connect to Wi-Fi or cable and try again.", "Nenhuma rede local encontrada; conecte ao Wi-Fi ou cabo e tente de novo.", "No se encontró red local; conéctate por Wi-Fi o cable e inténtalo de nuevo.", "Локальная сеть не найдена; подключитесь по Wi-Fi или кабелю и повторите."),
+    ("On the phone, open %s", "No celular, abra %s", "En el móvil, abre %s", "На телефоне откройте %s"),
+    ("On the phone, same Wi-Fi, type:", "No celular, no mesmo Wi-Fi, digite:", "En el móvil, en la misma Wi-Fi, escribe:", "На телефоне в той же Wi-Fi введите:"),
+    ("Devices that opened the page: %d", "Aparelhos que abriram a página: %d", "Dispositivos que abrieron la página: %d", "Устройств открыли страницу: %d"),
+    ("Does not open? Allow the editor in the Windows firewall", "Não abre? Libere o editor no firewall do Windows", "¿No abre? Permite el editor en el firewall de Windows", "Не открывается? Разрешите редактор в брандмауэре Windows"),
+    ("No microphone, tilt or keep-screen-on over Wi-Fi (needs https)", "Pelo Wi-Fi não há microfone, inclinação nem tela sempre acesa (exigem https)", "Por Wi-Fi no hay micrófono, inclinación ni pantalla siempre encendida (requieren https)", "По Wi-Fi нет микрофона, наклона и удержания экрана (нужен https)"),
+    ("Anyone on this network can download the game", "Qualquer pessoa nesta rede pode baixar o jogo", "Cualquiera en esta red puede descargar el juego", "Любой в этой сети может скачать игру"),
     # Export Web: ZIP e tela de carregamento
     ("Create ZIP (itch.io)", "Criar ZIP (itch.io)", "Crear ZIP (itch.io)", "Создать ZIP (itch.io)"),
     ("Also writes <game>-web.zip next to the destination folder, with index.html at the root, ready to upload as an HTML game", "Grava também <jogo>-web.zip ao lado da pasta de destino, com index.html na raiz, pronto para enviar como jogo HTML", "Escribe también <juego>-web.zip junto a la carpeta de destino, con index.html en la raíz, listo para subir como juego HTML", "Также создаёт <игра>-web.zip рядом с папкой назначения, с index.html в корне, готовый для загрузки как HTML-игра"),

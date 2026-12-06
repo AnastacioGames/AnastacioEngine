@@ -189,6 +189,10 @@ __PERF_SCRIPT__
   var MICROPHONE = __MICROPHONE__;  // --microphone: aviso de permissao do microfone
   var CARDBOARD = __CARDBOARD__;  // --cardboard: botao VR sempre visivel, sem controle de toque
   var el = function (id) { return document.getElementById(id); };
+  // O runtime troca o titulo da aba pelo nome do .range ao abrir a janela; o da pagina prevalece.
+  var pageTitle = document.title;
+  new MutationObserver(function () { if (document.title !== pageTitle) document.title = pageTitle; })
+    .observe(document.querySelector("title"), { childList: true });
   var debug = /[?&]debug=1/.test(location.search);
   // ?report=1: grava o Performance Report (GAME_TRACE) e manda ao serve.py do PC, que gera o report.html.
   var report = /[?&]report=1/.test(location.search), REPORT_DIR = "/game_trace";

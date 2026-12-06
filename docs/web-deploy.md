@@ -33,6 +33,11 @@ python tools/web/package-web.py --game caminho/jogo.range --name meu-jogo --vers
   itch.io, e o empacotador avisa (`ITCH <código> <valor>`) se passar dos limites de lá.
 - Tela de carregamento: `--title` (aba e tela), `--splash imagem` (fundo; PNG, JPG, WebP ou GIF) e
   `--accent #rrggbb` (botão Jogar e barra; o texto do botão fica preto ou branco pelo contraste).
+- **Browser Test > Test on phone (Wi-Fi)** serve o pacote exportado para a rede local (porta 8765, ou outra
+  livre) e mostra o endereço para digitar no celular. Só saem os arquivos do pacote (sem `serve.py` e
+  `HOSTING.md`); qualquer aparelho da rede pode baixá-los até **Stop server**, abrir outro arquivo ou fechar o
+  editor. Libere o editor no firewall do Windows. Como é `http`, o navegador não dá microfone, sensores de
+  inclinação nem tela sempre acesa; para isso use o cabo (`adb reverse`, endereço `localhost`).
 - No editor, as mesmas opções estão em **Loading Screen** e em **Export > Create ZIP (itch.io)**; o ZIP sai
   como `<jogo>-web.zip` ao lado da pasta de destino. Título vazio usa o nome do arquivo.
 - O pacote contém `index.html` (página de produção), `RangeRuntime.*`, `game/`, `manifest.json` (hashes,

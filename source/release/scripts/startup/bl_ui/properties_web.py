@@ -395,6 +395,9 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
         row = box.row()
         row.enabled = why is None
         row.operator("scene.range_web_serve", icon='URL')
+        row = box.row()
+        row.enabled = why is None
+        row.operator("scene.range_web_serve_lan", icon='WORLD')
         why_pre = _preflight_blocked_reason(context)
         row = box.row()
         row.enabled = why_pre is None
@@ -403,7 +406,17 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
             box.label(text=reason, icon='INFO')
         served = local_server.url()
         if served:
-            box.label(text=_("Serving at %s") % served, icon='WORLD')
+            if local_server.is_lan():
+                column = box.column(align=True)
+                column.label(text="On the phone, same Wi-Fi, type:", icon='WORLD')
+                for address in local_server.lan_urls():
+                    column.label(text=address)
+                column.label(text=_("Devices that opened the page: %d") % local_server.lan_client_count())
+                column.label(text="Does not open? Allow the editor in the Windows firewall", icon='INFO')
+                column.label(text="No microphone, tilt or keep-screen-on over Wi-Fi (needs https)", icon='INFO')
+                column.label(text="Anyone on this network can download the game", icon='ERROR')
+            else:
+                box.label(text=_("Serving at %s") % served, icon='WORLD')
             box.operator("scene.range_web_stop_server", icon='PAUSE')
         box.operator("scene.range_web_import_preflight", icon='FILE_FOLDER')
         box.label(text="Desktop preview (P key) is not a Web test.", icon='INFO')
@@ -576,7 +589,9 @@ class SCENE_OT_range_web_export(Operator):
                     shutil.move(os.path.join(scratch, name, entry), os.path.join(out, entry))
 
         try:
-            export.export_package(_last_report, dest, build, protected=(game,))
+            from range_web import local_server
+            with local_server.paused():  # um celular baixando seguraria arquivos da pasta
+                export.export_package(_last_report, dest, build, protected=(game,))
         except export.ExportBlocked as exc:
             self.report({'WARNING'}, _("%s Fix and validate again.") % tr(exc.args[0]))
             return {'CANCELLED'}
@@ -650,6 +665,37 @@ class SCENE_OT_range_web_serve(Operator):
         return {'FINISHED' if ok else 'CANCELLED'}
 
 
+class SCENE_OT_range_web_serve_lan(Operator):
+    """Serves the exported package to the local network so a phone on the same Wi-Fi can play it. """ \
+    """Anyone on this network can download the game until the server is stopped"""
+    bl_idname = "scene.range_web_serve_lan"
+    bl_label = "Test on phone (Wi-Fi)"
+
+    @classmethod
+    def poll(cls, context):
+        return _serve_blocked_reason(context) is None
+
+    def execute(self, context):
+        from range_web import local_server
+        dest = bpy.path.abspath(context.scene.range_web.output_directory)
+        why = local_server.package_problem(dest, bpy.data.filepath)
+        if why:
+            self.report({'WARNING'}, why)
+            return {'CANCELLED'}
+        try:
+            local_server.start(dest, lan=True)
+        except OSError as exc:
+            self.report({'WARNING'}, _("Could not start the local server: %s") % exc)
+            return {'CANCELLED'}
+        urls = local_server.lan_urls()
+        if not urls:
+            local_server.stop()
+            self.report({'WARNING'}, _("No local network found; connect to Wi-Fi or cable and try again."))
+            return {'CANCELLED'}
+        self.report({'INFO'}, _("On the phone, open %s") % urls[0])
+        return {'FINISHED'}
+
+
 class SCENE_OT_range_web_stop_server(Operator):
     """Stops the local server of the Web package"""
     bl_idname = "scene.range_web_stop_server"
@@ -721,6 +767,18 @@ class SCENE_OT_range_web_locate(Operator):
         return {'FINISHED'}
 
 
+@bpy.app.handlers.persistent
+def _stop_lan_server_on_load(*args):
+    # Abrir outro arquivo nao pode deixar o jogo anterior exposto na rede.
+    from range_web import local_server
+    if local_server.is_lan():
+        local_server.stop()
+
+
+if not any(h.__name__ == "_stop_lan_server_on_load" for h in bpy.app.handlers.load_pre):
+    bpy.app.handlers.load_pre.append(_stop_lan_server_on_load)
+
+
 classes = (
     RangeWebSettings,
     SCENE_OT_range_web_validate,
@@ -728,6 +786,7 @@ classes = (
     SCENE_OT_range_web_export,
     SCENE_OT_range_web_preflight,
     SCENE_OT_range_web_serve,
+    SCENE_OT_range_web_serve_lan,
     SCENE_OT_range_web_stop_server,
     SCENE_OT_range_web_import_preflight,
     SCENE_PT_range_web,
