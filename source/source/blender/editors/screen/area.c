@@ -79,6 +79,7 @@ enum RegionEmbossSide {
 
 /* general area and region code */
 
+#if 0 /* relevo desligado, ver ED_region_do_draw */
 static void region_draw_emboss(const ARegion *ar, const rcti *scirct)
 {
 	rcti rect;
@@ -111,6 +112,7 @@ static void region_draw_emboss(const ARegion *ar, const rcti *scirct)
 
 	glDisable(GL_BLEND);
 }
+#endif
 
 void ED_region_pixelspace(ARegion *ar)
 {
@@ -254,19 +256,16 @@ static void area_draw_azone(short x1, short y1, short x2, short y2)
 	glEnable(GL_BLEND);
 	glEnable(GL_LINE_SMOOTH);
 
-	glColor4ub(255, 255, 255, 180);
-	fdrawline(x1, y2, x2, y1);
-	glColor4ub(255, 255, 255, 130);
-	fdrawline(x1, y2 - dy, x2 - dx, y1);
-	glColor4ub(255, 255, 255, 80);
-	fdrawline(x1, y2 - 2 * dy, x2 - 2 * dx, y1);
+	/* Linhas claras de contraste removidas (visual limpo); ficam só as escuras. */
 
-	glColor4ub(0, 0, 0, 210);
+	glLineWidth(1.5f);
+	glColor4ub(0, 0, 0, 255);
 	fdrawline(x1, y2 + 1, x2 + 1, y1);
-	glColor4ub(0, 0, 0, 180);
+	glColor4ub(0, 0, 0, 235);
 	fdrawline(x1, y2 - dy + 1, x2 - dx + 1, y1);
-	glColor4ub(0, 0, 0, 150);
+	glColor4ub(0, 0, 0, 215);
 	fdrawline(x1, y2 - 2 * dy + 1, x2 - 2 * dx + 1, y1);
+	glLineWidth(1.0f);
 
 	glDisable(GL_LINE_SMOOTH);
 	glDisable(GL_BLEND);
@@ -568,11 +567,14 @@ void ED_region_do_draw(bContext *C, ARegion *ar)
 	if (sa) {
 		/* disable emboss when the area is full,
 		 * unless we need to see division between regions (quad-split for eg) */
+		/* Relevo de 1 px (linha clara no topo/esquerda) desligado: visual limpo, como o 2.8+/Range 1.8. */
+#if 0
 		if (((win->screen->state == SCREENFULL) && (ar->alignment == RGN_ALIGN_NONE)) == 0 &&
 		    !ED_region_is_floating_panels(ar))
 		{
 			region_draw_emboss(ar, &ar->winrct);
 		}
+#endif
 	}
 }
 

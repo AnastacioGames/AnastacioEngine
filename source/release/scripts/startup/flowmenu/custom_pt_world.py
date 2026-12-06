@@ -999,7 +999,7 @@ class CUSTOM_PT_game_global_properties(CustomWorldButtonsPanel, Panel):
         layout = self.layout
         world = context.world
 
-        row = layout.row(align=True)
+        row = layout.row(align=False)
         props = row.operator("world.game_property_new", text="Add World Property", icon='PLUS')
         props.name = ""
         row.operator("world.game_header_add", text="Add Header", icon='PLUS')

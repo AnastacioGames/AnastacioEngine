@@ -283,7 +283,7 @@ class CUSTOM_PT_game_properties(Panel):
                 layout.prop(ob.data, "use_game_text_hide_curve")
             self._draw_text_props(layout, game)
 
-        row = layout.row(align=True)
+        row = layout.row(align=False)
         op = row.operator("object.game_property_new", text="Add Game Property", icon='PLUS')
         op.name = ""
         row.operator("object.game_header_add", text="Add Header", icon='PLUS')
