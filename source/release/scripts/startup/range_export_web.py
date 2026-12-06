@@ -674,7 +674,7 @@ def _tela_erro(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
         rj._txt(x0, y, linha, VERMELHO, 14)
         y -= 22 * e
     y -= 6 * e
-    report = _pw()._last_report
+    report = estado.get("relatorio")
     if report is not None and report.errors:
         rj._txt(x0, y, rj._cortar(report.summary(), x1 - x0, 13), rj.TEXTO_2, 13)
         y -= 22 * e
@@ -702,7 +702,8 @@ def _tela_pronto(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
     rj._txt(x0 + 12 * e, y - 7 * e, rj._cortar(os.path.normpath(pasta), x1 - x0 - 24 * e, 14), rj.TEXTO, 14)
     y -= 48 * e
     if estado.get("mensagem"):
-        y = _nota(tela, x0, y, estado["mensagem"], x1 - x0, cor=rj.VERDE, linhas=3) - 10 * e
+        y = _nota(tela, x0, y, estado["mensagem"], x1 - x0, cor=rj.DOURADO if estado.get("falhou") else rj.VERDE,
+                  linhas=3) - 10 * e
     y -= 8 * e
     tela.botao((x0, y - 40 * e, x0 + 180 * e, y), _("Open folder"), "pasta", ativo=os.path.isdir(pasta))
     tela.botao((x0 + 192 * e, y - 40 * e, x0 + 412 * e, y), _("Test the game"), "tela", "test", primario=True)
@@ -774,14 +775,14 @@ def _desenhar_tudo():
     # Passos: clicáveis, em qualquer ordem; os anteriores ao atual ficam verdes com o visto, como no Desktop.
     fase = estado.get("fase")
     atual = estado["passo"]
-    indice = catalog.STEPS.index(atual)
+    indice = catalog.STEPS.index("test" if fase == "pronto" else atual)  # pronto: o próximo é testar
     faixa = 56 * e
     s1 = m1 - faixa
     largura_passo = (larg - 64 * e) / len(catalog.STEPS)
     for i, passo in enumerate(catalog.STEPS):
         r = (x0 + 32 * e + i * largura_passo, s1 + 10 * e, x0 + 32 * e + (i + 1) * largura_passo, m1 - 10 * e)
-        feito = i < indice or (fase == "pronto" and passo != "test")
-        sendo = i == indice and not (fase == "pronto" and passo != "test")
+        feito = i < indice
+        sendo = i == indice
         if not sendo and tela.sobre(r):
             rj._ret(*r, cor=rj.LATERAL, raio=8 * e)
         cx, ccy = r[0] + 20 * e, (r[1] + r[3]) / 2
@@ -959,11 +960,19 @@ class WM_OT_export_to_web(Operator):
             # Espera dois redesenhos para o aviso aparecer antes do trabalho que trava o editor.
             ocupado["espera"] -= 1
             if not ocupado["espera"]:
-                ok = _chamar(ocupado["op"])
                 estado["ocupado"] = None
                 estado["achados"] = 0
+                antes = _pw()._last_report
+                try:
+                    ok = _chamar(ocupado["op"])
+                except Exception as erro:  # erro inesperado do exportador: sem isto a janela ficaria presa
+                    estado.update(mensagem=str(erro), falhou=True)
+                    ok = False
+                depois = _pw()._last_report
+                estado["relatorio"] = depois if depois is not antes else None  # só o desta exportação
                 if ocupado["op"] == "range_web_export":
-                    estado["fase"] = "pronto" if ok and not estado.get("falhou") else "erro"
+                    # FINISHED com aviso (ZIP, validação) gerou o pacote: vai para Pronto, com o aviso em destaque.
+                    estado["fase"] = "pronto" if ok else "erro"
             rt._redesenhar()
             return
         estado["ticks"] += 1
@@ -978,14 +987,12 @@ class WM_OT_export_to_web(Operator):
             return {'CANCELLED'}
         if acao == "foco":
             _focar(valor)
-        elif acao == "passo":
-            estado.update(passo=valor, mensagem="", falhou=False, fase=None, copiado=False)
-        elif acao == "tela":
+        elif acao in ("passo", "tela"):
             estado.update(passo=valor, mensagem="", falhou=False, fase=None, copiado=False)
         elif acao == "exportar":
             estado.update(fase=None, copiado=False, ocupado={"op": "range_web_export", "espera": 2})
         elif acao == "copiar_log":
-            report = _pw()._last_report
+            report = estado.get("relatorio")
             linhas = [estado.get("mensagem", "")]
             if report is not None:
                 linhas.append(report.summary())
