@@ -100,6 +100,7 @@
 #include "KX_CutsceneManager.h"
 #include "KX_Globals.h"
 #include "KX_KetsjiEngine.h"
+#include "BL_Converter.h"
 #include "KX_LightObject.h"
 #include "KX_LodManager.h"
 #include "KX_Mesh.h"
@@ -193,7 +194,9 @@ extern "C" {
 #include "BKE_object.h"
 extern "C" {
 #include "BKE_curve.h"
+#include "BKE_anim.h"
 }
+#include "DNA_particle_types.h"
 #include "BKE_python_component.h"
 #include "BKE_key.h"
 #include "BKE_mesh.h"
@@ -4038,6 +4041,116 @@ static void BL_StaticBatchObjects(EXP_ListValue<KX_GameObject> *objectlist, bool
 	}
 }
 
+/* Hair particles drawn as an object (Range Engine 1.8 bamboo/tree style): place one replica of the
+ * instanced object at each hair, with the same matrices the 3D View uses (object_duplilist, which also
+ * applies instance_orientation). The replicas are visual only: no physics, like Range's instances. */
+static void BL_InstanceHairObjectParticles(KX_Scene *kxscene, EXP_ListValue<KX_GameObject> *objectlist,
+                                           unsigned int objcount)
+{
+	Main *bmain = G.main;
+	Scene *blenderscene = kxscene->GetBlenderScene();
+	if (!bmain || !blenderscene) {
+		return;
+	}
+
+	/* The instanced object is often only in an inactive layer, and not every converted object is known
+	 * to the logic manager: look it up in both object lists. */
+	std::map<Object *, KX_GameObject *> converted;
+	std::vector<KX_GameObject *> onDemand;
+	for (EXP_ListValue<KX_GameObject> *list : {kxscene->GetInactiveList(), objectlist}) {
+		for (KX_GameObject *gameobj : *list) {
+			if (gameobj->GetBlenderObject()) {
+				converted[gameobj->GetBlenderObject()] = gameobj;
+			}
+		}
+	}
+
+	for (unsigned int i = 0; i < objcount; ++i) {
+		KX_GameObject *emitter = objectlist->GetValue(i);
+		Object *ob = emitter->GetBlenderObject();
+		if (!ob || BLI_listbase_is_empty(&ob->particlesystem)) {
+			continue;
+		}
+
+		bool wanted = false;
+		for (ParticleSystem *psys = (ParticleSystem *)ob->particlesystem.first; psys; psys = psys->next) {
+			ParticleSettings *part = psys->part;
+			if (part && part->type == PART_HAIR && part->ren_as == PART_DRAW_OB && part->dup_ob) {
+				wanted = true;
+				if (!(psys->flag & PSYS_HAIR_DONE) || !psys->pathcache) {
+					CM_Warning("object \"" << ob->id.name + 2 << "\": hair \"" << part->id.name + 2
+					           << "\" has no evaluated hair paths, its object instances are left out");
+				}
+			}
+		}
+		if (!wanted) {
+			continue;
+		}
+
+		ListBase *duplis = object_duplilist(bmain, bmain->eval_ctx, blenderscene, ob);
+		if (!duplis) {
+			continue;
+		}
+
+		std::map<Object *, unsigned int> counts;
+		for (DupliObject *dob = (DupliObject *)duplis->first; dob; dob = dob->next) {
+			ParticleSystem *psys = dob->particle_system;
+			if (!psys || !psys->part || psys->part->type != PART_HAIR || psys->part->ren_as != PART_DRAW_OB) {
+				continue;
+			}
+			auto found = converted.find(dob->ob);
+			if (found == converted.end()) {
+				/* Left out at load (Load Mode On Demand), as Range files usually keep the instanced
+				 * model: convert it for the instances, then hide it below, since in Range only the
+				 * instances show. */
+				KX_GameObject *gameobj = nullptr;
+				if (!(dob->ob->gameflag & OB_TASK_EDITOR_ONLY)) {
+					std::string error;
+					gameobj = KX_GetActiveEngine()->GetConverter()->ConvertSceneObject(
+					        kxscene, dob->ob->id.name + 2, true, error);
+					if (!gameobj) {
+						CM_Warning("hair instances of \"" << dob->ob->id.name + 2 << "\" left out: " << error);
+					}
+				}
+				found = converted.emplace(dob->ob, gameobj).first;
+				if (gameobj) {
+					onDemand.push_back(gameobj);
+				}
+			}
+			KX_GameObject *original = found->second;
+			if (!original || !original->GetNode()) {
+				continue;
+			}
+
+			KX_GameObject *replica = kxscene->AddReplicaObject(original, nullptr, 0.0f);
+			float loc[3], rot[3][3], size[3];
+			mat4_to_loc_rot_size(loc, rot, size, dob->mat);
+			replica->NodeSetLocalPosition(mt::vec3(loc));
+			replica->NodeSetLocalOrientation(mt::mat3(rot));
+			replica->NodeSetLocalScale(mt::vec3(size));
+			replica->GetNode()->UpdateWorldData();
+			replica->UpdateBounds(true);
+			replica->SuspendPhysics(true);
+			replica->SetLayer(emitter->GetLayer());
+			// AddReplicaObject returns an extra reference, the scene keeps its own.
+			replica->Release();
+			counts[dob->ob]++;
+		}
+		free_object_duplilist(duplis);
+
+		for (const auto& item : counts) {
+			CM_Message("[Load] object \"" << ob->id.name + 2 << "\": " << item.second << " hair instances of \""
+			         << item.first->id.name + 2 << "\"");
+		}
+	}
+
+	// Models converted only for the instances stay out of sight and out of the physics world.
+	for (KX_GameObject *gameobj : onDemand) {
+		gameobj->SetVisible(false, true);
+		gameobj->SuspendPhysics(true);
+	}
+}
+
 void BL_PostConvertBlenderObjects(KX_Scene *kxscene, const BL_SceneConverter& sceneconverter)
 {
 	const std::vector<KX_GameObject *>& sumolist = sceneconverter.GetObjects();
@@ -4295,6 +4408,8 @@ void BL_PostConvertBlenderObjects(KX_Scene *kxscene, const BL_SceneConverter& sc
 			kxscene->DupliGroupRecurse(gameobj, 0);
 		}
 	}
+
+	BL_InstanceHairObjectParticles(kxscene, objectlist, objcount);
 
 	BL_StaticBatchObjects(objectlist, (kxscene->GetBlenderScene()->gm.lodflag & SCE_AUTO_STATIC_BATCH) != 0);
 }

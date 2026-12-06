@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: partículas Hair do tipo objeto no jogo (bambu e árvore da demo da Range 1.8)
+
+- **Orientação** (`object_dupli.c`): `instance_orientation` gira o modelo no próprio espaço depois do alinhamento ao fio
+  (matriz da instância × rotação). As 205 matrizes da demo (186 bambus, 19 árvores) ficam idênticas às da Range 1.8
+  (comparadas por `dupli_list_create`, diferença 0). Vale também para a 3D View.
+- **Jogo** (`BL_InstanceHairObjectParticles`, em `BL_BlenderDataConversion.cpp`): ao carregar a cena, depois dos grupos e antes do
+  batch estático, cada fio de Hair com Render Object vira uma réplica do modelo, com as mesmas matrizes da 3D View. As réplicas são
+  só visuais (sem física), como as instâncias da Range. O modelo com Load Mode On Demand (caso da demo) é convertido só para isso
+  e fica escondido e sem física; Editor Only fica de fora. O log mostra `[Load] object "Terrain": 186 hair instances of "bamboo"`.
+- **Medido** na demo, dentro do bambuzal: 57 FPS (limite 60). Grama (Hair de caminho) e chão `IMAGE_ARRAY` ainda faltam.
+
 ## 2026-12-06: campos de grama e orientação de instância da Range 1.8 nas partículas
 
 - **Problema**: a demo da Range 1.8 aberta e salva pela AGE perdia `grass_shader`, LOD da grama e `instance_orientation`

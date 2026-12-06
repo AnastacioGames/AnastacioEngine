@@ -1113,6 +1113,13 @@ static void make_duplis_particle_system(const DupliContext *ctx, ParticleSystem 
 				mul_m4_m4m4(tmat, pamat, obmat);
 				mul_mat3_m4_fl(tmat, size * scale);
 
+				/* Range Engine 1.8: rotate the model in its own space after the alignment to the hair */
+				if (part->type == PART_HAIR && !is_zero_v3(part->instance_orientation)) {
+					float rmat[4][4];
+					eul_to_mat4(rmat, part->instance_orientation);
+					mul_m4_m4m4(tmat, tmat, rmat);
+				}
+
 				copy_m4_m4(mat, tmat);
 
 				if (part->draw & PART_DRAW_GLOBAL_OB)
