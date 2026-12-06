@@ -12,7 +12,7 @@ EDITOR = os.environ.get("ANASTACIO_EDITOR") or os.path.join(
     ROOT, "build", "bin", "AnastacioEngine.exe" if os.name == "nt" else "AnastacioEngine")
 
 
-SCRIPTS = ("startup/range_export_android.py", "startup/bl_ui/properties_android.py", "startup/bl_ui/__init__.py", "modules/range_web/android_catalog.py")
+SCRIPTS = ("startup/range_export_android.py", "startup/range_export_web.py", "startup/range_tutorials_janela.py", "startup/range_export_desktop.py", "modules/range_web/translations_recent.py", "startup/bl_ui/properties_android.py", "startup/bl_ui/__init__.py", "modules/range_web/android_catalog.py")
 
 
 @unittest.skipUnless(os.path.isfile(EDITOR), "editor not built")

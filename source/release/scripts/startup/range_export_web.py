@@ -14,7 +14,7 @@ import os
 
 import bgl
 import bpy
-from bpy.app.translations import pgettext_iface as _
+from bpy.app.translations import pgettext_iface as _pgettext
 from bpy.props import StringProperty
 from bpy.types import Operator
 
@@ -24,6 +24,7 @@ import range_tutorials_janela as rj
 from range_web import export_catalog as catalog
 
 VERMELHO = (0.85, 0.33, 0.30)
+_CODIGOS = {"pt": "pt_BR", "es": "es", "ru": "ru_RU"}  # idioma da janela -> catálogo de range_web/translations.py
 PASSOS = {"game": "Game", "controls": "Controls", "options": "Options", "export": "Export", "test": "Test"}
 CORES = ((232 / 255, 134 / 255, 42 / 255), (0.86, 0.24, 0.22), (0.80, 0.25, 0.55), (0.48, 0.34, 0.80),
          (0.18, 0.46, 0.86), (0.10, 0.60, 0.62), (0.22, 0.62, 0.30), (0.35, 0.38, 0.44))
@@ -31,6 +32,44 @@ TEXTOS_LIVRES = ("page_title", "runtime_id")  # editados na própria janela
 ACHADOS_POR_PAGINA = 2
 
 estado = {}  # vazio = fechada
+
+
+def _(texto):
+    """Texto no idioma escolhido nos botões PT/EN/ES da janela (o mesmo da janela do Export to Desktop).
+
+    Sem escolha vale o idioma do editor.  O inglês é o próprio texto do código; os outros vêm do catálogo
+    do range_web; o que ele não tem cai no catálogo do editor, se o editor estiver nesse idioma.
+    """
+    if not texto:
+        return texto
+    escolhido = rt._idioma()
+    if escolhido == "en":
+        return texto
+    try:
+        from range_web import translations
+        achado = translations.translations_dict.get(_CODIGOS.get(escolhido, ""), {}).get(("*", texto))
+    except Exception:
+        achado = None
+    if achado:
+        return achado
+    traduzido = _pgettext(texto)
+    sistema = bpy.context.user_preferences.system.language
+    return traduzido if sistema[:2].lower() == escolhido[:2] or sistema in ("DEFAULT", "") and escolhido == "en" else texto
+
+
+def _botoes_idioma(tela, fechar, cy):
+    """PT / EN / ES à esquerda do X, como no Export to Desktop."""
+    e = tela.e
+    x = fechar[0] - 16 * e
+    atual = rt._idioma()
+    for codigo in reversed(rt.IDIOMAS):
+        r = (x - 40 * e, cy - 14 * e, x, cy + 14 * e)
+        escolhido = codigo == atual
+        rj._ret(*r, cor=rj.DOURADO if escolhido else (rj.BORDA if tela.sobre(r) else rj.LATERAL), raio=6 * e)
+        rj._txt((r[0] + r[2] - rj._largura(codigo.upper(), 12)) / 2, cy - 4 * e, codigo.upper(),
+                rj.ESCURO if escolhido else rj.TEXTO_2, 12)
+        tela.alvos.append((r, "idioma", codigo))
+        x -= 46 * e
 
 
 def _pw():
@@ -761,16 +800,17 @@ def _desenhar_tudo():
     cy = m1 + topo / 2
     if not rj._imagem(x0 + 24 * e, cy - 28 * e, x0 + 80 * e, cy + 28 * e):
         rj._icone_cubo(x0 + 52 * e, cy, 20 * e, rj.DOURADO)
-    rj._txt(x0 + 96 * e, cy + 4 * e, "Export to Web", rj.TEXTO, 24)
+    rj._txt(x0 + 96 * e, cy + 4 * e, _("Export to Web"), rj.TEXTO, 24)
     rj._txt(x0 + 96 * e, cy - 20 * e,
             rj._cortar(_("Turn your file into a game that plays in the browser and on phones."),
-                       larg - 180 * e, 13), rj.TEXTO_2, 13)
+                       larg - 340 * e, 13), rj.TEXTO_2, 13)
     ocupado = estado.get("ocupado")
     fechar = (x1 - 64 * e, cy - 20 * e, x1 - 24 * e, cy + 20 * e)
     if tela.sobre(fechar):
         rj._ret(*fechar, cor=rj.BORDA, raio=8 * e)
     rj._icone_x((fechar[0] + fechar[2]) / 2, cy, 7 * e, rj.TEXTO if tela.sobre(fechar) else rj.TEXTO_2)
     tela.alvos.append((fechar, "fechar", None))
+    _botoes_idioma(tela, fechar, cy)
 
     # Passos: clicáveis, em qualquer ordem; os anteriores ao atual ficam verdes com o visto, como no Desktop.
     fase = estado.get("fase")
@@ -987,6 +1027,8 @@ class WM_OT_export_to_web(Operator):
             return {'CANCELLED'}
         if acao == "foco":
             _focar(valor)
+        elif acao == "idioma":
+            rt._escolher_idioma(valor)
         elif acao in ("passo", "tela"):
             estado.update(passo=valor, mensagem="", falhou=False, fase=None, copiado=False)
         elif acao == "exportar":

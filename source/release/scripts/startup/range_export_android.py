@@ -18,7 +18,6 @@ import os
 
 import bgl
 import bpy
-from bpy.app.translations import pgettext_iface as _
 from bpy.props import StringProperty
 from bpy.types import Operator
 
@@ -27,6 +26,8 @@ import range_export_web as rw
 import range_tutorials as rt
 import range_tutorials_janela as rj
 from range_web import android_catalog as catalog
+
+_ = rw._  # texto no idioma escolhido nos botões PT/EN/ES
 
 VERMELHO = rw.VERMELHO
 PASSOS = {"app": "App", "build": "Build", "signing": "Signing", "tools": "Tools", "install": "Install"}
@@ -127,7 +128,7 @@ def _caminho(tela, x0, y, x1, prop, vazio, tirar=False):
     r = (x0, y - 50 * e, x1, y - 20 * e)
     valor = _valor(prop)
     botoes = 104 * e + (86 * e if tirar and valor else 0)
-    rj._ret(r[0], r[1], r[2] - botoes - 8 * e, r[3], rj.PAINEL, raio=6 * e)
+    rj._ret(r[0], r[1], r[2] - botoes - 8 * e, r[3], rj.LATERAL, raio=6 * e)
     rj._txt(r[0] + 10 * e, r[1] + 10 * e, rj._cortar(valor or vazio, r[2] - botoes - r[0] - 28 * e, 13),
             rj.TEXTO if valor else rj.TEXTO_3, 13)
     tela.botao((r[2] - botoes, r[1], r[2] - botoes + 104 * e, r[3]), _("Choose..."), "escolher", prop)
@@ -148,70 +149,112 @@ def _aviso(tela, x, y, largura, linhas=3):
     return y
 
 
+def _previa_app(tela, r):
+    """Como o app aparece no celular: o ícone e o nome, sobre o fundo escuro da tela inicial."""
+    e = tela.e
+    pa = _pa()
+    rj._ret(*r, cor=(0.10, 0.11, 0.14), raio=8 * e)
+    cx = (r[0] + r[2]) / 2
+    lado = 54 * e
+    quadro = (cx - lado / 2, r[3] - 14 * e - lado, cx + lado / 2, r[3] - 14 * e)
+    config = _valor("icon")
+    try:
+        imagem = bpy.path.abspath(config) if config else ""
+        usar = bool(imagem) and os.path.isfile(imagem)
+    except (ValueError, OSError):
+        usar = False
+    if usar:
+        caixa = bgl.Buffer(bgl.GL_INT, 4)
+        bgl.glGetIntegerv(bgl.GL_SCISSOR_BOX, caixa)
+        ligado = bgl.glIsEnabled(bgl.GL_SCISSOR_TEST)
+        try:
+            rj._recortar(*quadro)
+            rj._imagem(*quadro, caminho=imagem, cobrir=True)
+        finally:
+            bgl.glScissor(*list(caixa))
+            (bgl.glEnable if ligado else bgl.glDisable)(bgl.GL_SCISSOR_TEST)
+    else:
+        rj._ret(*quadro, cor=(0.18, 0.19, 0.23), raio=13 * e)
+        rj._icone_cubo(cx, (quadro[1] + quadro[3]) / 2, 17 * e, rj.DOURADO)
+    nome = _valor("app_name") or os.path.splitext(os.path.basename(bpy.data.filepath))[0] or _("Your game")
+    nome = rj._cortar(nome, r[2] - r[0] - 24 * e, 14)
+    rj._txt(cx - rj._largura(nome, 14) / 2, quadro[1] - 20 * e, nome, (0.95, 0.95, 0.95), 14)
+    versao = "v%s (%s)" % (_valor("version_name"), _valor("version_code"))
+    rj._txt(cx - rj._largura(versao, 11) / 2, r[1] + 8 * e, versao, (0.60, 0.62, 0.66), 11)
+
+
 # ---------------------------------------------------------------- passos
 
 def _passo_app(tela, x0, y0, x1, y1):
     e = tela.e
-    meio = x0 + (x1 - x0) / 2
     rw._titulo(tela, x0, y1, _("Your app on the phone"))
-    topo = y1 - 40 * e
-    esq, dir_ = meio - 20 * e, meio + 20 * e
-    y = _campo(tela, x0, topo, esq, "application_id", "com.yourstudio.yourgame")
-    y = _campo(tela, x0, y, esq, "app_name", _("Name of the Game box"))
-    y = _campo(tela, x0, y, esq, "version_name", "1.0")
-
-    # Direita: código da versão (só cresce), ícone e orientação.
-    rw._rotulo(dir_, topo - 12 * e, _nome("version_code"))
-    r = (dir_, topo - 50 * e, x1, topo - 20 * e)
+    topo = y1 - 32 * e
+    divisoria = x0 + (x1 - x0) * 0.56
+    # Esquerda: nome, identificador e versão.
+    ix0, y, ix1 = rw._cartao(tela, (x0, y0, divisoria - 6 * e, topo), _("App"), "celular")
+    y = _campo(tela, ix0, y, ix1, "application_id", "com.yourstudio.yourgame")
+    y = _campo(tela, ix0, y, ix1, "app_name", _("Name of the Game box"))
+    y = _campo(tela, ix0, y, ix1, "version_name", "1.0")
+    rw._rotulo(ix0, y - 12 * e, _nome("version_code"))
+    r = (ix0, y - 50 * e, ix1, y - 20 * e)
     codigo = _valor("version_code")
-    rj._ret(*r, cor=rj.PAINEL, raio=6 * e)
+    rj._ret(*r, cor=rj.LATERAL, raio=6 * e)
     texto = str(codigo)
     rj._txt((r[0] + r[2] - rj._largura(texto, 14)) / 2, r[1] + 10 * e, texto, rj.TEXTO, 14)
     tela.botao((r[0], r[1], r[0] + 36 * e, r[3]), "-", "prop", ("version_code", max(1, codigo - 1)))
     tela.botao((r[2] - 36 * e, r[1], r[2], r[3]), "+", "prop", ("version_code", min(2100000000, codigo + 1)))
-    yd = _caminho(tela, dir_, r[1] - 16 * e, x1, "icon", _("Icon of the Game box"), tirar=True)
-    rw._rotulo(dir_, yd - 12 * e, _nome("orientation"))
-    _escolhas(tela, dir_, yd - 22 * e, x1, "orientation", _itens("orientation"), 3)
-    rw._nota(tela, x0, min(y, yd - 80 * e), _("Do not change the App ID after publishing"), x1 - x0)
+    rw._nota(tela, ix0, r[1] - 12 * e, _("Do not change the App ID after publishing"), ix1 - ix0, linhas=1)
+
+    # Direita: prévia no celular, ícone e orientação.
+    d0 = divisoria + 6 * e
+    previa = (d0, topo - 124 * e, x1, topo)
+    rj._ret(*previa, cor=rj.BORDA, raio=9 * e)
+    _previa_app(tela, (previa[0] + e, previa[1] + e, previa[2] - e, previa[3] - e))
+    ix0, y, ix1 = rw._cartao(tela, (d0, y0, x1, previa[1] - 10 * e), _("Appearance"), "imagem")
+    y = _caminho(tela, ix0, y, ix1, "icon", _("Icon of the Game box"), tirar=True)
+    rw._rotulo(ix0, y - 12 * e, _nome("orientation"))
+    _escolhas(tela, ix0, y - 22 * e, ix1, "orientation", _itens("orientation"), 3)
 
 
 def _passo_build(tela, x0, y0, x1, y1):
     e = tela.e
-    meio = x0 + (x1 - x0) / 2
+    meio = x0 + (x1 - x0) * 0.5
     rw._titulo(tela, x0, y1, _("How is it built?"))
-    topo = y1 - 40 * e
-    rw._rotulo(x0, topo - 12 * e, _nome("build_type"))
-    itens = _itens("build_type")
-    _escolhas(tela, x0, topo - 22 * e, meio - 20 * e, "build_type", itens, 1)
-    y = _caminho(tela, meio + 20 * e, topo, x1, "output_directory", "//android/")
-    y = min(y, topo - 22 * e - 2 * 38 * e) - 8 * e
-    rw._rotulo(x0, y - 12 * e, _nome("touch_layout"))
+    topo = y1 - 32 * e
+    alto = 118 * e
+    ix0, y, ix1 = rw._cartao(tela, (x0, topo - alto, meio - 6 * e, topo), _nome("build_type"), "ajustes")
+    _escolhas(tela, ix0, y, ix1, "build_type", _itens("build_type"), 1)
+    ix0, y, ix1 = rw._cartao(tela, (meio + 6 * e, topo - alto, x1, topo), _("Package"), "pasta")
+    _caminho(tela, ix0, y, ix1, "output_directory", "//android/")
+    ix0, y, ix1 = rw._cartao(tela, (x0, y0, x1, topo - alto - 10 * e), _nome("touch_layout"), "controle")
     itens = _itens("touch_layout")
-    y = _escolhas(tela, x0, y - 22 * e, x1, "touch_layout", itens, 3)
-    rw._nota(tela, x0, y - 10 * e, next((d for v, _r, d in itens if v == _valor("touch_layout")), ""), x1 - x0)
+    y = _escolhas(tela, ix0, y, ix1, "touch_layout", itens, 3)
+    rw._nota(tela, ix0, y - 12 * e, next((d for v, _r, d in itens if v == _valor("touch_layout")), ""), ix1 - ix0)
 
 
 def _passo_signing(tela, x0, y0, x1, y1):
     e = tela.e
-    meio = x0 + (x1 - x0) / 2
+    meio = x0 + (x1 - x0) * 0.5
     rw._titulo(tela, x0, y1, _("Sign the release"))
-    topo = y1 - 40 * e
+    topo = y1 - 32 * e
     if _valor("build_type") != 'RELEASE':
-        y = rw._nota(tela, x0, topo - 10 * e,
+        ix0, y, ix1 = rw._cartao(tela, (x0, topo - 150 * e, x1, topo), _("Signing"), "check")
+        y = rw._nota(tela, ix0, y - 12 * e,
                      _("Debug builds are signed automatically; a signing key is only needed for Release."),
-                     x1 - x0, linhas=3)
-        tela.botao((x0, y - 44 * e, x0 + 260 * e, y - 10 * e), _("Release (players)"), "prop",
+                     ix1 - ix0, linhas=3)
+        tela.botao((ix0, y - 44 * e, ix0 + 260 * e, y - 10 * e), _("Release (players)"), "prop",
                    ("build_type", 'RELEASE'))
         return
-    esq, dir_ = meio - 20 * e, meio + 20 * e
-    y = _caminho(tela, x0, topo, esq, "keystore", _("No key yet"))
-    y = _campo(tela, x0, y, esq, "key_alias", "upload")
-    y = _campo(tela, x0, y, esq, "range_android_password", _("Password of the key"))
-    _marcar(tela, dir_, topo - 22 * e, "aab")
-    _op(tela, (dir_, topo - 90 * e, x1, topo - 54 * e), "range_android_create_key", _("Create key"))
-    y2 = rw._nota(tela, dir_, topo - 112 * e,
-                  _("Keep the key and the password with a backup: updates need the same key."), x1 - dir_, linhas=3)
-    _aviso(tela, dir_, y2 - 6 * e, x1 - dir_)
+    ix0, y, ix1 = rw._cartao(tela, (x0, y0, meio - 6 * e, topo), _("Release Signing"), "check")
+    y = _caminho(tela, ix0, y, ix1, "keystore", _("No key yet"))
+    y = _campo(tela, ix0, y, ix1, "key_alias", "upload")
+    _campo(tela, ix0, y, ix1, "range_android_password", _("Password of the key"))
+    dx0, y, dx1 = rw._cartao(tela, (meio + 6 * e, y0, x1, topo))
+    _marcar(tela, dx0, y - 8 * e, "aab")
+    _op(tela, (dx0, y - 62 * e, dx1, y - 26 * e), "range_android_create_key", _("Create key"))
+    y2 = rw._nota(tela, dx0, y - 82 * e,
+                  _("Keep the key and the password with a backup: updates need the same key."), dx1 - dx0, linhas=3)
+    _aviso(tela, dx0, y2 - 6 * e, dx1 - dx0)
 
 
 def _achado(jdk, sdk):
@@ -233,12 +276,22 @@ def _achado(jdk, sdk):
 def _passo_tools(tela, x0, y0, x1, y1):
     e = tela.e
     rw._titulo(tela, x0, y1, _("Tools to build the app"))
-    topo = y1 - 40 * e
-    y = _caminho(tela, x0, topo, x1, "jdk_directory", _("Automatic"))
-    y = _caminho(tela, x0, y, x1, "sdk_directory", _("Automatic"))
-    y = rw._nota(tela, x0, y - 6 * e, _("Only if not found automatically (Android Studio)"), x1 - x0)
+    topo = y1 - 32 * e
+    ix0, y, ix1 = rw._cartao(tela, (x0, topo - 214 * e, x1, topo), _("Tools"), "ajustes")
+    y = _caminho(tela, ix0, y, ix1, "jdk_directory", _("Automatic"))
+    y = _caminho(tela, ix0, y, ix1, "sdk_directory", _("Automatic"))
+    rw._nota(tela, ix0, y - 6 * e, _("Only if not found automatically (Android Studio)"), ix1 - ix0)
     falhou, texto = _achado(_valor("jdk_directory"), _valor("sdk_directory"))
-    rw._nota(tela, x0, y - 10 * e, texto, x1 - x0, cor=VERMELHO if falhou else rj.VERDE, linhas=3)
+    r = (x0, topo - 306 * e, x1, topo - 224 * e)
+    ix0, y, ix1 = rw._cartao(tela, r)
+    cy = (r[1] + r[3]) / 2
+    if falhou:
+        rw._disco(ix0 + 20 * e, cy, 20 * e, VERMELHO, 0.18)
+        rj._txt(ix0 + 20 * e - rj._largura("!", 20) / 2, cy - 8 * e, "!", VERMELHO, 20)
+    else:
+        rw._selo(tela, ix0 + 20 * e, cy, "check", 20 * e, cor=rj.VERDE)
+    rw._nota(tela, ix0 + 54 * e, cy - 3 * e, texto, ix1 - ix0 - 54 * e, cor=VERMELHO if falhou else rj.VERDE,
+             linhas=3)
 
 
 ETAPAS = (("web", "Prepare the Web package"), ("projeto", "Assemble the Android project"),
@@ -301,24 +354,37 @@ def _passo_install(tela, x0, y0, x1, y1):
     why = _bloqueio()
     trabalho = _ocupado()
     ultimo = pa._last_build(bpy.context)
-    topo = y1 - 40 * e
-    _op(tela, (x0, topo - 38 * e, x0 + 220 * e, topo), "range_android_build", _("Build APK"),
+    topo = y1 - 32 * e
+    meio = x0 + (x1 - x0) * 0.52
+    # Resumo do que vai sair.
+    ix0, y, ix1 = rw._cartao(tela, (x0, topo - 164 * e, meio - 6 * e, topo), _("Summary"), "cubo")
+    tipos = dict((v, n) for v, n, _d in _itens("build_type"))
+    layouts = dict((v, n) for v, n, _d in _itens("touch_layout"))
+    for rotulo, valor in ((_nome("app_name"), _valor("app_name") or _("Name of the Game box")),
+                          (_nome("application_id"), _valor("application_id") or "-"),
+                          (_nome("version_name"), "%s (%s)" % (_valor("version_name"), _valor("version_code"))),
+                          (_nome("build_type"), tipos.get(_valor("build_type"), "")),
+                          (_nome("touch_layout"), layouts.get(_valor("touch_layout"), "")),
+                          (_nome("output_directory"), _valor("output_directory"))):
+        y = rw._linha_info(tela, ix0, y, ix1, rotulo, valor)
+    # Ações.
+    d0 = meio + 6 * e
+    _op(tela, (d0, topo - 44 * e, x1, topo), "range_android_build", _("Build APK"),
         primario=True, ativo=not why and trabalho is None)
-    _op(tela, (x0 + 232 * e, topo - 38 * e, x0 + 452 * e, topo), "range_android_install", _("Install on phone"),
+    _op(tela, (d0, topo - 98 * e, x1, topo - 54 * e), "range_android_install", _("Install on phone"),
         ativo=trabalho is None and ultimo is not None)
-    y = topo - 60 * e
+    ya = topo - 114 * e
     if why:
-        y = rw._nota(tela, x0, y, why, x1 - x0, cor=VERMELHO)
-        tela.botao((x0, y - 40 * e, x0 + 180 * e, y - 6 * e), _("Save the file..."), "salvar_como")
-        return
-    if trabalho is not None:
-        rj._txt(x0, y - 8 * e, _(trabalho.label) + "...", rj.DOURADO, 15)
+        rw._nota(tela, d0, ya, why, x1 - d0, cor=VERMELHO, linhas=3)
+        tela.botao((d0, topo - 164 * e, d0 + 180 * e, topo - 130 * e), _("Save the file..."), "salvar_como")
+    elif trabalho is not None:
+        rj._txt(d0, ya - 4 * e, _(trabalho.label) + "...", rj.DOURADO, 15)
         if trabalho.lines:
-            rj._txt(x0, y - 32 * e, rj._cortar(trabalho.lines[-1], x1 - x0, 12), rj.TEXTO_3, 12)
+            rj._txt(d0, ya - 28 * e, rj._cortar(trabalho.lines[-1], x1 - d0, 12), rj.TEXTO_3, 12)
     elif _mensagem():
-        _aviso(tela, x0, y, x1 - x0, linhas=4)
+        _aviso(tela, d0, ya, x1 - d0, linhas=4)
     elif ultimo is None:
-        rw._nota(tela, x0, y, _("No APK in the destination yet."), x1 - x0)
+        rw._nota(tela, d0, ya, _("No APK in the destination yet."), x1 - d0)
     base = y0 + 8 * e
     rw._nota(tela, x0, base + 60 * e,
              _("Uses the package from the Web panel; exports it again if it is outdated."), x1 - x0)
@@ -465,9 +531,9 @@ def _desenhar_tudo():
     cy = m1 + topo / 2
     if not rj._imagem(x0 + 24 * e, cy - 28 * e, x0 + 80 * e, cy + 28 * e):
         rj._icone_cubo(x0 + 52 * e, cy, 20 * e, rj.DOURADO)
-    rj._txt(x0 + 96 * e, cy + 4 * e, "Export to Android", rj.TEXTO, 24)
+    rj._txt(x0 + 96 * e, cy + 4 * e, _("Export to Android"), rj.TEXTO, 24)
     rj._txt(x0 + 96 * e, cy - 20 * e,
-            rj._cortar(_("Turn your file into an app you can install on a phone."), larg - 180 * e, 13),
+            rj._cortar(_("Turn your file into an app you can install on a phone."), larg - 340 * e, 13),
             rj.TEXTO_2, 13)
     ocupado = estado.get("ocupado")
     fechar = (x1 - 64 * e, cy - 20 * e, x1 - 24 * e, cy + 20 * e)
@@ -475,6 +541,7 @@ def _desenhar_tudo():
         rj._ret(*fechar, cor=rj.BORDA, raio=8 * e)
     rj._icone_x((fechar[0] + fechar[2]) / 2, cy, 7 * e, rj.TEXTO if tela.sobre(fechar) else rj.TEXTO_2)
     tela.alvos.append((fechar, "fechar", None))
+    rw._botoes_idioma(tela, fechar, cy)
 
     # Passos: clicáveis, em qualquer ordem; os anteriores ao atual ficam verdes com o visto, como no Desktop.
     fase = estado.get("fase")
@@ -695,6 +762,9 @@ class WM_OT_export_to_android(Operator):
             return {'CANCELLED'}
         if acao == "foco":
             _focar(valor)
+        elif acao == "idioma":
+            rt._escolher_idioma(valor)
+            _ferramentas.clear()  # o texto guardado está no idioma antigo
         elif acao in ("passo", "tela"):
             estado.update(passo=valor, fase=None, copiado=False, aviso_passo=None)
             _pa()._last_message = None  # o aviso é do passo anterior

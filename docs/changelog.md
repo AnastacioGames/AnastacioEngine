@@ -8,6 +8,19 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: Export to Android com cartões e prévia; PT/EN/ES nas janelas Web e Android
+
+- **Android** (`range_export_android.py`): os cinco passos agora usam os cartões com ícone do Export to Web
+  (App, Build, Assinatura, Ferramentas, Instalar). O passo App ganhou a prévia do app no celular (ícone, nome e
+  versão); o Build separa tipo, destino e controles de toque; o Instalar mostra um resumo ao lado de Gerar APK e
+  Instalar no celular.
+- **Idioma**: as janelas Web e Android ganharam os botões PT / EN / ES ao lado do X, os mesmos do Export to
+  Desktop (a escolha é a dos Tutoriais e vale para as três). `range_export_web._()` traduz pelo catálogo de
+  `range_web/translations.py` no idioma escolhido, sem depender do idioma do editor. Mensagens de regras e de erro do
+  build seguem o idioma do editor.
+- **Acabamento**: retângulos arredondados e o visto (✓) com contorno suavizado, sem serrilhado nas esferas dos passos.
+- Textos novos em `translations_recent.py` (Export to Web, Export to Android, Appearance, None).
+
 ## 2026-12-06: Export to Web no estilo do Export to Desktop
 
 - Passos concluídos ficam verdes com o visto. Depois de Save and export a janela mostra **Pronto** (pasta do pacote,

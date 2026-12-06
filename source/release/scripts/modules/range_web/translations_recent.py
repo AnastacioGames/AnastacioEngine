@@ -4,6 +4,10 @@
 
 TABLE = (
     # Janela Export to Web
+    ('Appearance', 'Aparência', 'Apariencia', 'Внешний вид'),
+    ('None', 'Nenhum', 'Ninguno', 'Нет'),
+    ('Export to Web', 'Exportar para Web', 'Exportar a la Web', 'Экспорт в Web'),
+    ('Export to Android', 'Exportar para Android', 'Exportar a Android', 'Экспорт в Android'),
     ('Export Window', 'Janela de exportação', 'Ventana de exportación', 'Окно экспорта'),
     ('Classic Menu', 'Menu clássico', 'Menú clásico', 'Классическое меню'),
     ('You can export in a separate window, step by step,', 'Você pode exportar em uma janela separada, passo a passo,', 'Puedes exportar en una ventana aparte, paso a paso,', 'Можно экспортировать в отдельном окне по шагам,'),
