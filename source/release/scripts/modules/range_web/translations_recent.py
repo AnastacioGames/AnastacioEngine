@@ -597,6 +597,7 @@ TABLE = (
      'Установите на телефон кнопкой ниже или скопируйте файл на телефон. Он находится в:'),
     ('Copy log', 'Copiar log', 'Copiar log', 'Копировать лог'),
     ('Log copied.', 'Log copiado.', 'Log copiado.', 'Лог скопирован.'),
+    ('The APK was not generated; see the log.', 'O APK não foi gerado; veja o log.', 'No se generó el APK; mira el log.', 'APK не создан; смотрите лог.'),
     ('Try again', 'Tentar de novo', 'Intentar de nuevo', 'Повторить'),
     ('Build again', 'Gerar de novo', 'Generar de nuevo', 'Собрать снова'),
 )

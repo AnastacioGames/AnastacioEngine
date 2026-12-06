@@ -645,6 +645,9 @@ class WM_OT_export_to_android(Operator):
         estado["ticks"] += 1
         if estado.get("fase") == "gerando" and _ocupado() is None:
             msg = _mensagem()
+            if not (msg and msg[0]) and _pa()._last_build(bpy.context) is None:
+                _pa()._last_message = ('ERROR', _("The APK was not generated; see the log."))
+                msg = _mensagem()
             estado["fase"] = "erro" if msg and msg[0] else "pronto"
             if estado["fase"] == "pronto":
                 estado["passo"] = "install"
@@ -652,6 +655,8 @@ class WM_OT_export_to_android(Operator):
             rt._redesenhar()  # andamento do Gradle / adb
 
     def clicar(self, context, acao, valor):
+        if estado.get("fase") == "gerando" and acao != "fechar":
+            return {'RUNNING_MODAL'}  # o build segue; só fechar a janela vale até ele terminar
         if acao != "foco":
             _focar(None)
         if acao == "fechar":
@@ -668,7 +673,7 @@ class WM_OT_export_to_android(Operator):
         elif acao == "pasta":
             rd._abrir(_pa()._output_dir(context))
         elif acao == "construir":
-            estado.update(fase=None, copiado=False, ocupado={"op": "range_android_build", "espera": 2})
+            estado.update(fase=None, copiado=False, job=None, ocupado={"op": "range_android_build", "espera": 2})
         elif acao == "instalar":
             estado.update(passo="install", fase=None)
             _chamar("range_android_install")
@@ -679,7 +684,7 @@ class WM_OT_export_to_android(Operator):
             estado["copiado"] = True
         elif acao == "op":
             if valor[0] == "range_android_build":
-                estado.update(fase=None, ocupado={"op": valor[0], "espera": 2})
+                estado.update(fase=None, copiado=False, job=None, ocupado={"op": valor[0], "espera": 2})
             else:
                 _chamar(valor[0])
         elif acao == "escolher":
