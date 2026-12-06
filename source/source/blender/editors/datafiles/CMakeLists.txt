@@ -503,6 +503,7 @@ set(ICON_NAMES
 	file_image
 	file_movie
 	file_script
+	file_script_tab
 	file_sound
 	file_font
 	file_text

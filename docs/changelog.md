@@ -17,8 +17,9 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 ## 2026-12-05: cores nas abas de Propriedades
 
-- Componentes (`ICON_FILE_SCRIPT`) em degradê limão e verde (ícones padrão e Blender 5; UPBGE inalterado),
-  Som do mundo em vermelho e Veículo em laranja. Os ícones levam a mesma cor no resto do editor.
+- Componentes (`ICON_FILE_SCRIPT_TAB`, novo) em degradê limão e verde (ícones padrão e Blender 5; UPBGE inalterado),
+  Som do mundo em vermelho e Veículo em laranja. O verde vale só para a aba lateral: `ICON_FILE_SCRIPT`
+  voltou ao Python branco e transparente nos demais lugares (slot 300 virou `FILE_SCRIPT_TAB`).
 
 ## 2026-12-05: editor visual dos controles de toque (Export Web)
 
