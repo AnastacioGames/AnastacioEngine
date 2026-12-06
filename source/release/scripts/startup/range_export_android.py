@@ -73,7 +73,7 @@ def _ocupado():
 
 # ---------------------------------------------------------------- peças
 
-def _escolhas(tela, x0, y, x1, prop, itens, colunas):
+def _escolhas(tela, x0, y, x1, prop, itens, colunas, tam=13):
     """Botões lado a lado, um por valor do enum; devolve o y abaixo."""
     e = tela.e
     atual = _valor(prop)
@@ -89,8 +89,8 @@ def _escolhas(tela, x0, y, x1, prop, itens, colunas):
         else:
             rj._ret(*r, cor=rj.BORDA if tela.sobre(r) else rj.LATERAL, raio=7 * e)
             cor = rj.TEXTO
-        texto = rj._cortar(rotulo, largura - 12 * e, 13)
-        rj._txt((r[0] + r[2] - rj._largura(texto, 13)) / 2, r[1] + 11 * e, texto, cor, 13)
+        texto = rj._cortar(rotulo, largura - 12 * e, tam)
+        rj._txt((r[0] + r[2] - rj._largura(texto, tam)) / 2, r[1] + 11 * e, texto, cor, tam)
         tela.alvos.append((r, "prop", (prop, valor)))
     return y - ((len(itens) + colunas - 1) // colunas) * 38 * e
 
@@ -228,8 +228,14 @@ def _passo_build(tela, x0, y0, x1, y1):
     _caminho(tela, ix0, y, ix1, "output_directory", "//android/")
     ix0, y, ix1 = rw._cartao(tela, (x0, y0, x1, topo - alto - 10 * e), _nome("touch_layout"), "controle")
     itens = _itens("touch_layout")
-    y = _escolhas(tela, ix0, y, ix1, "touch_layout", itens, 3)
-    rw._nota(tela, ix0, y - 12 * e, next((d for v, _r, d in itens if v == _valor("touch_layout")), ""), ix1 - ix0)
+    meio_c = ix0 + (ix1 - ix0) * 0.66
+    _escolhas(tela, ix0, y, meio_c - 8 * e, "touch_layout", itens, 3, tam=11)
+    # Direita: o celular com os controles do layout escolhido (o mesmo desenho do Export to Web).
+    web = bpy.context.scene.range_web
+    previa = (meio_c + 8 * e, y - 104 * e, ix1, y)
+    rw._previa_toque(tela, previa, web.touch_layout, web.touch_stick == 'DYNAMIC')
+    rw._nota(tela, previa[0], previa[1] - 12 * e,
+             next((d for v, _r, d in itens if v == _valor("touch_layout")), ""), ix1 - previa[0], linhas=2)
 
 
 def _passo_signing(tela, x0, y0, x1, y1):
