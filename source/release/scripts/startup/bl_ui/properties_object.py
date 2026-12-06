@@ -74,7 +74,9 @@ class OBJECT_PT_game_context_object(ObjectButtonsPanel, Panel):
         else:
             layout.template_ID(context.scene.objects, "active", filter='AVAILABLE')
 
-        row = layout.row(align=True)
+        # Abas fora do box, como no Render: dentro dele o fundo escuro esconde as bordas.
+        row = self.layout.row(align=True)
+        row.scale_y = 1.2
         row.prop(context.window_manager, "ae_object_panel_category", expand=True)
 
 class OBJECT_PT_transform(ObjectButtonsPanel, Panel):

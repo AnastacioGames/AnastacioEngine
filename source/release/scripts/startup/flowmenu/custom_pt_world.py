@@ -77,7 +77,8 @@ class CUSTOM_PT_game_context_world(CustomWorldButtonsPanel, Panel):
             split.template_ID(space, "pin_id")
 
         if scene.world:
-            row = box.row(align=True)
+            # Abas fora do box, como no Render: dentro dele o fundo escuro esconde as bordas.
+            row = layout.row(align=True)
             row.scale_y = 1.2
             row.prop(context.window_manager, "ae_world_panel_category", expand=True)
 
