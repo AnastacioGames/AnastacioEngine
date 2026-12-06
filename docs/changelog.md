@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: cores nas abas de Propriedades
+
+- Componentes (`ICON_FILE_SCRIPT`) em degradê limão e verde (ícones padrão e Blender 5; UPBGE inalterado),
+  Som do mundo em vermelho e Veículo em laranja. Os ícones levam a mesma cor no resto do editor.
+
 ## 2026-12-05: editor visual dos controles de toque (Export Web)
 
 - Novo layout **Custom** em Touch Controls e botão **Edit touch controls**: editor no navegador (arrastar, ações,
