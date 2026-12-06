@@ -3,6 +3,23 @@
 # es/ru pedem revisao nativa.
 
 TABLE = (
+    # Export Web: ZIP e tela de carregamento
+    ("Create ZIP (itch.io)", "Criar ZIP (itch.io)", "Crear ZIP (itch.io)", "Создать ZIP (itch.io)"),
+    ("Also writes <game>-web.zip next to the destination folder, with index.html at the root, ready to upload as an HTML game", "Grava também <jogo>-web.zip ao lado da pasta de destino, com index.html na raiz, pronto para enviar como jogo HTML", "Escribe también <juego>-web.zip junto a la carpeta de destino, con index.html en la raíz, listo para subir como juego HTML", "Также создаёт <игра>-web.zip рядом с папкой назначения, с index.html в корне, готовый для загрузки как HTML-игра"),
+    ("Page title", "Título da página", "Título de la página", "Заголовок страницы"),
+    ("Title shown on the browser tab and on the loading screen; empty uses the file name", "Título na aba do navegador e na tela de carregamento; vazio usa o nome do arquivo", "Título en la pestaña del navegador y en la pantalla de carga; vacío usa el nombre del archivo", "Заголовок вкладки браузера и экрана загрузки; пусто — имя файла"),
+    ("Loading image", "Imagem de carregamento", "Imagen de carga", "Изображение загрузки"),
+    ("Background image of the loading screen (PNG, JPG, WebP or GIF); empty keeps it plain", "Imagem de fundo da tela de carregamento (PNG, JPG, WebP ou GIF); vazio deixa o fundo liso", "Imagen de fondo de la pantalla de carga (PNG, JPG, WebP o GIF); vacío deja el fondo liso", "Фон экрана загрузки (PNG, JPG, WebP или GIF); пусто — однотонный фон"),
+    ("Play button color", "Cor do botão Jogar", "Color del botón Jugar", "Цвет кнопки запуска"),
+    ("Color of the Play button and of the loading bar", "Cor do botão Jogar e da barra de carregamento", "Color del botón Jugar y de la barra de carga", "Цвет кнопки запуска и полосы загрузки"),
+    ("Loading Screen:", "Tela de carregamento:", "Pantalla de carga:", "Экран загрузки:"),
+    ("Loading image not found or not PNG, JPG, WebP or GIF: %s", "Imagem de carregamento não encontrada ou não é PNG, JPG, WebP ou GIF: %s", "Imagen de carga no encontrada o no es PNG, JPG, WebP o GIF: %s", "Изображение загрузки не найдено или не PNG, JPG, WebP, GIF: %s"),
+    ("ZIP: %s", "ZIP: %s", "ZIP: %s", "ZIP: %s"),
+    ("The ZIP was NOT updated; do not upload the old one: %s", "O ZIP NÃO foi atualizado; não envie o antigo: %s", "El ZIP NO se actualizó; no subas el antiguo: %s", "ZIP НЕ обновлён; не загружайте старый: %s"),
+    ("itch.io: too many files (%s, limit 1000)", "itch.io: arquivos demais (%s, limite 1000)", "itch.io: demasiados archivos (%s, límite 1000)", "itch.io: слишком много файлов (%s, предел 1000)"),
+    ("itch.io: package too large (%s bytes, limit 500 MB)", "itch.io: pacote grande demais (%s bytes, limite 500 MB)", "itch.io: paquete demasiado grande (%s bytes, límite 500 MB)", "itch.io: пакет слишком велик (%s байт, предел 500 МБ)"),
+    ("itch.io: a file is too large (%s bytes, limit 200 MB)", "itch.io: um arquivo é grande demais (%s bytes, limite 200 MB)", "itch.io: un archivo es demasiado grande (%s bytes, límite 200 MB)", "itch.io: файл слишком велик (%s байт, предел 200 МБ)"),
+    ("itch.io: a file path is too long (%s characters, limit 240)", "itch.io: um caminho é longo demais (%s caracteres, limite 240)", "itch.io: una ruta es demasiado larga (%s caracteres, límite 240)", "itch.io: слишком длинный путь (%s символов, предел 240)"),
     # Impostor de Caixa, grama, atlas
     ("Bake Box Impostor", "Gerar impostor de caixa", "Generar impostor de caja", "Запечь коробочный импостор"),
     ("Distance from the camera where the impostor replaces the object", "Distância da câmera a partir da qual o impostor substitui o objeto", "Distancia de la cámara a partir de la cual el impostor sustituye al objeto", "Расстояние от камеры, с которого импостор заменяет объект"),

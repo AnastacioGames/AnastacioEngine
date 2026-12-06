@@ -90,6 +90,36 @@ def _packager_path():
     return None
 
 
+_SPLASH_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+def _page_args(web, game):
+    """Argumentos da tela de carregamento para o empacotador."""
+    title = web.page_title.strip() or os.path.splitext(os.path.basename(game))[0]
+    color = "#%02x%02x%02x" % tuple(min(255, max(0, round(c * 255))) for c in web.button_color)
+    # --title=...: um titulo que comeca com "-" nao pode ser lido como opcao.
+    args = ["--title=" + title, "--accent", color]
+    if web.splash_image:
+        args += ["--splash", bpy.path.abspath(web.splash_image)]
+    return args
+
+
+def _itch_warnings(output):
+    """Linhas "ITCH <codigo> <valor>" do empacotador, traduzidas."""
+    texts = {
+        "files": _("itch.io: too many files (%s, limit 1000)"),
+        "total": _("itch.io: package too large (%s bytes, limit 500 MB)"),
+        "file": _("itch.io: a file is too large (%s bytes, limit 200 MB)"),
+        "path": _("itch.io: a file path is too long (%s characters, limit 240)"),
+    }
+    found = []
+    for line in output.splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[0] == "ITCH" and parts[1] in texts:
+            found.append(texts[parts[1]] % parts[2])
+    return found
+
+
 def _run_validation(context):
     """Coleta e valida agora; é o único caminho usado pelo botão Validar e pelo Exportar."""
     import sys
@@ -222,6 +252,32 @@ class RangeWebSettings(PropertyGroup):
         subtype='DIR_PATH',
         default="//web/",
     )
+    create_zip: bpy.props.BoolProperty(
+        name="Create ZIP (itch.io)",
+        description="Also writes <game>-web.zip next to the destination folder, with index.html at the root, "
+                    "ready to upload as an HTML game",
+        default=False,
+    )
+    page_title: bpy.props.StringProperty(
+        name="Page title",
+        description="Title shown on the browser tab and on the loading screen; empty uses the file name",
+        default="",
+    )
+    splash_image: bpy.props.StringProperty(
+        name="Loading image",
+        description="Background image of the loading screen (PNG, JPG, WebP or GIF); empty keeps it plain",
+        subtype='FILE_PATH',
+        default="",
+    )
+    button_color: bpy.props.FloatVectorProperty(
+        name="Play button color",
+        description="Color of the Play button and of the loading bar",
+        subtype='COLOR_GAMMA',
+        size=3,
+        min=0.0,
+        max=1.0,
+        default=(232 / 255, 134 / 255, 42 / 255),
+    )
     # Controle na tela (A1): vale para o Web e para o APK, que embute este pacote.
     touch_layout: bpy.props.EnumProperty(
         name="Touch controls",
@@ -292,6 +348,12 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
         box.label(text="Empty entry scene uses the current scene", icon='INFO')
 
         box = layout.box()
+        box.label(text="Loading Screen:", icon="IMAGE_DATA")
+        box.prop(web, "page_title")
+        box.prop(web, "splash_image")
+        box.prop(web, "button_color")
+
+        box = layout.box()
         box.label(text="Touch Controls:", icon="HAND")
         box.prop(web, "touch_layout")
         row = box.row()
@@ -321,6 +383,7 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
         row.prop(web, "open_after_export")
         box.prop(web, "keep_debug_overlays")
         box.prop(web, "texture_format")
+        box.prop(web, "create_zip")
         box.operator("scene.range_web_export", icon='EXPORT')
         box.label(text="Validates again before exporting; errors block the export", icon='INFO')
 
@@ -467,8 +530,18 @@ class SCENE_OT_range_web_export(Operator):
             return {'CANCELLED'}
         dest = bpy.path.abspath(web.output_directory)
         game = bpy.data.filepath
+        splash = bpy.path.abspath(web.splash_image) if web.splash_image else ""
+        if splash and not (os.path.isfile(splash) and splash.lower().endswith(_SPLASH_EXTS)):
+            self.report({'WARNING'}, _("Loading image not found or not PNG, JPG, WebP or GIF: %s") % splash)
+            return {'CANCELLED'}
         from range_web import collect_bpy
         extras = collect_bpy.collect_extra_files()
+        page_args = _page_args(web, game)
+        # O ZIP fica ao lado da pasta (dentro dela iria junto para o APK) e so e trocado apos o export dar certo.
+        zip_name = os.path.splitext(os.path.basename(game))[0] + "-web.zip"
+        zip_path = os.path.join(os.path.dirname(os.path.normpath(dest)), zip_name)
+        zip_scratch = tempfile.TemporaryDirectory() if web.create_zip else None
+        packager_output = []
 
         def build(out):
             with tempfile.TemporaryDirectory() as scratch:
@@ -482,6 +555,9 @@ class SCENE_OT_range_web_export(Operator):
                 cmd += ["--version", time.strftime("%Y%m%d-%H%M%S")]
                 cmd += ["--extra-root", collect_bpy.project_root()]
                 cmd += ["--touch-layout", web.touch_layout.lower(), "--touch-stick", web.touch_stick.lower()]
+                cmd += page_args
+                if zip_scratch:
+                    cmd += ["--zip-out", os.path.join(zip_scratch.name, zip_name)]
                 if web.keep_debug_overlays:
                     cmd.append("--debug-overlays")
                 if web_microphone_enabled(web):
@@ -493,6 +569,7 @@ class SCENE_OT_range_web_export(Operator):
                     f.write("".join(e + "\n" for e in sorted(set(extras) | set(sound_extras))))
                 cmd += ["--extra-list", extra_list]
                 result = subprocess.run(cmd, capture_output=True, text=True)
+                packager_output.append(result.stdout)
                 if result.returncode != 0:
                     raise RuntimeError(result.stderr.strip() or "empacotador falhou")
                 for entry in os.listdir(os.path.join(scratch, name)):
@@ -511,11 +588,28 @@ class SCENE_OT_range_web_export(Operator):
             self.report({'WARNING'}, _("Export failed; the previous one was preserved: %s") % exc)
             return {'CANCELLED'}
         message = _("Web package generated at %s") % dest
+        zip_problems = []
+        if zip_scratch:
+            try:
+                # Copia ao lado e troca de uma vez: uma falha no meio nao trunca o ZIP anterior.
+                shutil.copyfile(os.path.join(zip_scratch.name, zip_name), zip_path + ".tmp")
+                os.replace(zip_path + ".tmp", zip_path)
+                message += ". " + _("ZIP: %s") % zip_path
+                zip_problems = _itch_warnings("".join(packager_output))
+            except OSError as exc:
+                zip_problems = [_("The ZIP was NOT updated; do not upload the old one: %s") % exc]
+                try:
+                    os.remove(zip_path + ".tmp")
+                except OSError:
+                    pass
+            zip_scratch.cleanup()
+        for problem in zip_problems:
+            message += ". " + problem
         if web.auto_preflight:
             message += ". " + _merge_preflight(_last_report, dest)
         if web.open_after_export and not bpy.app.background and not _last_report.errors:
             message += ". " + _open_in_browser(dest, None)[1]
-        self.report({'WARNING' if _last_report.errors else 'INFO'}, message)
+        self.report({'WARNING' if _last_report.errors or zip_problems else 'INFO'}, message)
         return {'FINISHED'}
 
 

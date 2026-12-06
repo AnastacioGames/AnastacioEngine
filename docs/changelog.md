@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: export Web com ZIP para itch.io e tela de carregamento personalizável
+
+- Painel Web: Create ZIP (itch.io), Page title, Loading image e Play button color; no empacotador,
+  `--zip-out`, `--splash` e `--accent`. Detalhes em [web-deploy.md](web-deploy.md). Ideia vinda do
+  Range Web Exporter do madnux (código próprio).
+- Corrigido: a página exportada pelo editor tinha o título "pkg"; o `--zip` punha tudo numa subpasta e levava
+  `serve.py`, que guarda um caminho da máquina de quem exportou.
+- Testado no Windows: testes do empacotador, export pelo editor com pré-voo sem problemas e captura da tela de
+  carregamento no Edge sem janela. Não enviado ao itch.io nem testado no APK.
+
 ## 2026-12-05: cutscene com transição de câmera e animação de NPC
 
 - Camera Shot e Restore Gameplay Camera ganham Transition, em segundos (0 = corte seco, como nos arquivos antigos).

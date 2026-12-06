@@ -28,7 +28,13 @@ python tools/web/package-web.py --game caminho/jogo.range --name meu-jogo --vers
 - `--extra arquivo.py` (repetível) coloca módulos ao lado do `.range` no FS virtual `/` (mesmo diretório
   do jogo, que entra no `sys.path`). Dependências dinâmicas não são descobertas: declare-as.
 - Saída em `build-web/dist/<name>/` (troca o pacote anterior só depois de o novo estar completo) e, com `--zip`,
-  `<name>-<version>-web.zip` + `.sha256`.
+  `<name>-<version>-web.zip` (ou o caminho de `--zip-out`) + `.sha256`. O ZIP tem `index.html` na raiz, sem
+  `serve.py` e `HOSTING.md`, com `manifest.json` e `SHA256SUMS.txt` próprios; serve direto como jogo HTML no
+  itch.io, e o empacotador avisa (`ITCH <código> <valor>`) se passar dos limites de lá.
+- Tela de carregamento: `--title` (aba e tela), `--splash imagem` (fundo; PNG, JPG, WebP ou GIF) e
+  `--accent #rrggbb` (botão Jogar e barra; o texto do botão fica preto ou branco pelo contraste).
+- No editor, as mesmas opções estão em **Loading Screen** e em **Export > Create ZIP (itch.io)**; o ZIP sai
+  como `<jogo>-web.zip` ao lado da pasta de destino. Título vazio usa o nome do arquivo.
 - O pacote contém `index.html` (página de produção), `RangeRuntime.*`, `game/`, `manifest.json` (hashes,
   requisitos, avisos), `SHA256SUMS.txt`, `serve.py` e `HOSTING.md`.
 

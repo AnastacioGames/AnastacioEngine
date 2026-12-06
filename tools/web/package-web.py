@@ -20,6 +20,7 @@ Uso:
 import argparse
 import datetime
 import hashlib
+import html as html_lib
 import json
 import re
 import shutil
@@ -33,6 +34,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNTIME_FILES = ("RangeRuntime.js", "RangeRuntime.wasm", "RangeRuntime.data")
 PERF_FILE = "frame-time-perf.js"
 NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+DEFAULT_ACCENT = "#e8862a"
+SPLASH_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+# So servem para quem hospeda a pasta; ficam fora do ZIP (serve.py ainda guarda um caminho desta maquina).
+ZIP_SKIP = ("serve.py", "HOSTING.md")
+# Limites do itch.io para jogo HTML5, ja extraido (https://itch.io/docs/creators/html5).
+ITCH_MAX_FILES = 1000
+ITCH_MAX_TOTAL = 500 * 1000 * 1000
+ITCH_MAX_FILE = 200 * 1000 * 1000
+ITCH_MAX_PATH = 240
 # Extras mantem o nome original (o jogo os abre pelo caminho, ex.: LibLoad("3rd person.range")):
 # aceita espaco e acentos; recusa so o que quebra FS (\\ e controle).
 EXTRA_PART_RE = re.compile(r"^[^\x00-\x1f\\\\]+$")
@@ -100,9 +111,9 @@ INDEX_TEMPLATE = """<!DOCTYPE html>
   #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px;
              align-items: center; justify-content: center; background: rgba(0,0,0,.85); text-align: center; padding: 16px; }
   #overlay[hidden] { display: none; }
-  button { font-size: 18px; padding: 12px 32px; border: 0; border-radius: 6px; background: #e8862a; color: #111; cursor: pointer; }
+  button { font-size: 18px; padding: 12px 32px; border: 0; border-radius: 6px; background: __ACCENT__; color: __ACCENT_TEXT__; cursor: pointer; }
   button:disabled { background: #555; color: #999; cursor: default; }
-  progress { width: min(360px, 80vw); }
+  progress { width: min(360px, 80vw); accent-color: __ACCENT__; }
   #gpu { font-size: 11px; opacity: .6; }
   #error { color: #ff8a80; white-space: pre-wrap; max-width: 90vw; }
   #log { display: none; position: fixed; left: 0; right: 0; bottom: 0; max-height: 35%; overflow: auto; margin: 0;
@@ -148,7 +159,7 @@ INDEX_TEMPLATE = """<!DOCTYPE html>
     z-index: 20; padding: 10px 16px; border-radius: 10px; background: rgba(0,0,0,.75); color: #fff;
     font: 15px system-ui, sans-serif; pointer-events: none; }
   #mic-note[hidden] { display: none; }
-</style>
+__SPLASH_CSS__</style>
 </head>
 <body>
 <div id="stage">
@@ -1189,6 +1200,56 @@ Este pacote e estatico: basta servir a pasta por HTTP(S). Nao abra `index.html` 
 """
 
 
+def accent_text(color):
+    """Preto ou branco: o que tiver mais contraste (WCAG) sobre a cor do botao."""
+    def linear(c):
+        c = int(c, 16) / 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    lum = 0.2126 * linear(color[1:3]) + 0.7152 * linear(color[3:5]) + 0.0722 * linear(color[5:7])
+    dark = 0.0056  # luminancia do #111
+    return "#111" if (lum + 0.05) / (dark + 0.05) >= 1.05 / (lum + 0.05) else "#fff"
+
+
+def splash_css(name, version):
+    if not name:
+        return ""
+    return ('  #overlay { background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.75)), '
+            'url("%s?v=%s") center / cover no-repeat, #111; text-shadow: 0 1px 4px #000; }\n'
+            '  #overlay button { text-shadow: none; }\n' % (name, version))
+
+
+def write_zip(pkg, archive):
+    """ZIP para hospedagem (itch.io): index.html na raiz, sem os arquivos de servidor, com manifest.json e
+    SHA256SUMS.txt proprios. A pasta do pacote nao muda. Imprime "ITCH <codigo> <valor>" por limite estourado."""
+    manifest = json.loads((pkg / "manifest.json").read_text(encoding="utf-8"))
+    for n in ZIP_SKIP:
+        manifest["files"].pop(n, None)
+    manifest_bytes = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    sums = {rel: info["sha256"] for rel, info in manifest["files"].items()}
+    sums["manifest.json"] = hashlib.sha256(manifest_bytes).hexdigest()
+    sums_bytes = "".join(f"{sums[rel]}  {rel}\n" for rel in sorted(sums)).encode("utf-8")
+    generated = {"manifest.json": manifest_bytes, "SHA256SUMS.txt": sums_bytes}
+
+    sizes = {rel: info["bytes"] for rel, info in manifest["files"].items()}
+    sizes.update((rel, len(data)) for rel, data in generated.items())
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    partial = archive.with_name(archive.name + ".tmp")
+    with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in sorted(sizes):
+            if rel in generated:
+                z.writestr(rel, generated[rel])
+            else:
+                z.write(pkg / rel, rel)
+    partial.replace(archive)
+
+    for code, value, limit in (("files", len(sizes), ITCH_MAX_FILES),
+                               ("total", sum(sizes.values()), ITCH_MAX_TOTAL),
+                               ("file", max(sizes.values()), ITCH_MAX_FILE),
+                               ("path", max(map(len, sizes)), ITCH_MAX_PATH)):
+        if value > limit:
+            print(f"ITCH {code} {value}")
+
+
 def safe_name(name):
     """Nome aceito pelo FS virtual: tira acentos e troca espaco/caractere invalido por '_'."""
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
@@ -1242,7 +1303,11 @@ def main():
     ap.add_argument("--height", type=int, default=540)
     ap.add_argument("--perf", action="store_true",
                     help="inclui frame-time-perf.js (ativo so com ?perf=1 na URL)")
-    ap.add_argument("--zip", action="store_true", help="tambem gera <name>-<version>-web.zip")
+    ap.add_argument("--zip", action="store_true",
+                    help="tambem gera <name>-<version>-web.zip (index.html na raiz, pronto para o itch.io)")
+    ap.add_argument("--zip-out", type=Path, help="caminho do ZIP (implica --zip)")
+    ap.add_argument("--splash", type=Path, help="imagem de fundo da tela de carregamento (png, jpg, webp, gif)")
+    ap.add_argument("--accent", default=DEFAULT_ACCENT, help="cor do botao Jogar, #rrggbb")
     ap.add_argument("--touch-layout", choices=["none", "stick", "dpad", "twin", "wasd", "arrows", "fps", "race"],
                     default="stick",
                     help="controle na tela em aparelhos de toque: stick/dpad/twin viram gamepad 0; wasd/arrows "
@@ -1285,6 +1350,16 @@ def main():
     if len(set(names)) != len(names):
         die("nomes duplicados entre jogo e extras (colidiriam no FS virtual)")
 
+    if not COLOR_RE.match(args.accent):
+        die("--accent precisa ser #rrggbb")
+    splash_name = ""
+    if args.splash:
+        if args.splash.suffix.lower() not in SPLASH_EXTS:
+            die(f"--splash precisa ser {', '.join(SPLASH_EXTS)}")
+        if not args.splash.is_file():
+            die(f"imagem de carregamento nao encontrada: {args.splash}")
+        splash_name = "splash" + args.splash.suffix.lower()
+
     check_game(args.game)
     check_runtime(args.runtime_dir)
     warnings = runtime_warnings(args.runtime_dir)
@@ -1304,10 +1379,14 @@ def main():
         dst = tmp / "game" / extra_rel(x, args.extra_root)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(x, dst)
+    if splash_name:
+        shutil.copy2(args.splash, tmp / splash_name)
 
     title = args.title or name
     html = (INDEX_TEMPLATE
-            .replace("__TITLE__", title.replace("<", "&lt;").replace(">", "&gt;"))
+            .replace("__ACCENT__", args.accent)
+            .replace("__ACCENT_TEXT__", accent_text(args.accent))
+            .replace("__SPLASH_CSS__", splash_css(splash_name, args.version))
             .replace("__GAME__", game_name)
             .replace("__EXTRAS__", json.dumps([extra_rel(x, args.extra_root) for x in args.extra]))
             .replace("__PERF_SCRIPT__", '<script src="%s"></script>' % PERF_FILE if args.perf else "")
@@ -1317,7 +1396,9 @@ def main():
             .replace("__PLAYER_ARGS__", json.dumps(player_args(args.debug_overlays)))
             .replace("__TOUCH__", json.dumps({"layout": args.touch_layout, "stick": args.touch_stick}))
             .replace("__WIDTH__", str(args.width))
-            .replace("__HEIGHT__", str(args.height)))
+            .replace("__HEIGHT__", str(args.height))
+            # Por ultimo: um titulo com "__GAME__" nao pode ser trocado de novo.
+            .replace("__TITLE__", html_lib.escape(title, quote=False)))
     (tmp / "index.html").write_text(html, encoding="utf-8", newline="\n")
     report_tool = REPO_ROOT / "source" / "release" / "scripts" / "modules" / "anastacio_perf_report.py"
     (tmp / "serve.py").write_text(SERVE_PY.replace("__REPORT_TOOL__", repr(str(report_tool))),
@@ -1360,15 +1441,10 @@ def main():
     for w in warnings:
         print(f"AVISO: {w}")
 
-    if args.zip:
-        archive = args.out_dir / f"{name}-{args.version}-web.zip"
-        if archive.exists():
-            archive.unlink()
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            for p in sorted(pkg.rglob("*")):
-                if p.is_file():
-                    z.write(p, f"{name}/{p.relative_to(pkg).as_posix()}")
-        (args.out_dir / (archive.name + ".sha256")).write_text(
+    if args.zip or args.zip_out:
+        archive = args.zip_out or args.out_dir / f"{name}-{args.version}-web.zip"
+        write_zip(pkg, archive)
+        archive.with_name(archive.name + ".sha256").write_text(
             f"{sha256(archive)}  {archive.name}\n", encoding="utf-8", newline="\n")
         print(f"ZIP: {archive}")
 
