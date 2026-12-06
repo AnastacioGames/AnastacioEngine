@@ -2,6 +2,7 @@
 # Somente autoria: guarda configuracoes e mostra o estado. Nao faz I/O no draw()
 # e ainda nao valida nem exporta; o botao Exportar Web fica indisponivel com motivo unico.
 
+import json
 import os
 
 import bpy
@@ -90,6 +91,72 @@ def _packager_path():
     return None
 
 
+def custom_touch_path():
+    """touch_layout.json ao lado do .range; None se o arquivo ainda nao foi salvo."""
+    from range_web import touch
+    if not bpy.data.filepath:
+        return None
+    return os.path.join(os.path.dirname(bpy.data.filepath), touch.CUSTOM_FILE)
+
+
+def _packager_module():
+    """O empacotador como modulo: e a unica fonte do formato do controle personalizado."""
+    import importlib.util
+    path = _packager_path()
+    if path is None:
+        return None
+    spec = importlib.util.spec_from_file_location("range_package_web", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_controls(packager, path):
+    with open(path, "rb") as f:
+        return packager.parse_touch_layout(f.read(packager.TOUCH_FILE_LIMIT + 1))["controls"]
+
+
+def read_custom_touch():
+    """(controles, None) ou (None, motivo)."""
+    path = custom_touch_path()
+    if path is None or not os.path.isfile(path):
+        return None, _("No custom controls yet: save the .range and click Edit touch controls.")
+    packager = _packager_module()
+    if packager is None:
+        return None, _(WEB_EXPORT_BLOCKED_REASON)
+    try:
+        return _load_controls(packager, path), None
+    except (OSError, ValueError) as exc:
+        return None, _("Invalid touch_layout.json: %s") % exc
+
+
+def _touch_editor_callbacks(packager, path, game_url, language):
+    """page/save do servidor do editor. Rodam na thread do servidor: nada de bpy aqui dentro."""
+    from range_web import touch
+    template = os.path.join(os.path.dirname(os.path.abspath(touch.__file__)), "touch_editor.html")
+
+    def save(raw):
+        data = packager.parse_touch_layout(raw)
+        text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(path + ".tmp", path)
+
+    def page(token):
+        try:
+            controls = _load_controls(packager, path)
+        except (OSError, ValueError):
+            controls = touch.preset_controls("stick")
+        config = {"token": token, "controls": controls, "language": language, "game": game_url,
+                  "keys": packager.TOUCH_KEYS, "mouse": packager.TOUCH_MOUSE, "max": packager.TOUCH_MAX_CONTROLS,
+                  "presets": {n: touch.preset_controls(n) for n in touch.LAYOUTS if n != "none"}}
+        with open(template, "r", encoding="utf-8") as f:
+            html = f.read()
+        return html.replace("__CONFIG__", packager.script_json(config)).encode("utf-8")
+
+    return page, save
+
+
 _SPLASH_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
 
@@ -132,7 +199,10 @@ def _run_validation(context):
     stdlib = info.python_modules()
     if stdlib is None:
         stdlib = set(sys.stdlib_module_names) | set(sys.builtin_module_names) | _ENGINE_API_MODULES
-    report = collect_bpy.collect_report(stdlib=stdlib, touch_layout=context.scene.range_web.touch_layout.lower())
+    chosen = context.scene.range_web.touch_layout.lower()
+    if chosen == "custom":
+        chosen = read_custom_touch()[0]  # arquivo ruim: o Exportar para com o motivo
+    report = collect_bpy.collect_report(stdlib=stdlib, touch_layout=chosen)
     report.extend(info.findings)
     return report, info
 
@@ -297,6 +367,8 @@ class RangeWebSettings(PropertyGroup):
             ('RACE', "Racing (steer + pedals)", "For racing games that read gamepad 0: steering on the left stick, "
                                                 "pedals on the triggers, A/B/X/Y, Start and RB. A button lets the "
                                                 "player switch between stick, arrows and tilting the device"),
+            ('CUSTOM', "Custom", "Your own controls, drawn in the visual editor and saved in touch_layout.json "
+                                 "next to the .range"),
         ),
         default='STICK',
     )
@@ -357,8 +429,14 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
         box.label(text="Touch Controls:", icon="HAND")
         box.prop(web, "touch_layout")
         row = box.row()
-        row.enabled = web.touch_layout in {'STICK', 'TWIN', 'WASD', 'FPS', 'RACE'}
+        row.enabled = web.touch_layout in {'STICK', 'TWIN', 'WASD', 'FPS', 'RACE', 'CUSTOM'}
         row.prop(web, "touch_stick", expand=True)
+        box.operator("scene.range_web_touch_editor", icon='GREASEPENCIL')
+        if web.touch_layout == 'CUSTOM':
+            path = custom_touch_path()
+            if path is None or not os.path.isfile(path):
+                box.label(text="No custom controls yet: save the .range and click Edit touch controls.",
+                          icon='ERROR')
         box.label(text="Shown only on touch screens; test on a PC with ?touch=1 in the address.", icon='INFO')
 
         box = layout.box()
@@ -405,6 +483,8 @@ class SCENE_PT_range_web(SceneButtonsPanel, Panel):
         for reason in {why, why_pre} - {None}:
             box.label(text=reason, icon='INFO')
         served = local_server.url()
+        if local_server.editor_running() and not served:
+            box.operator("scene.range_web_stop_server", icon='PAUSE')
         if served:
             if local_server.is_lan():
                 column = box.column(align=True)
@@ -543,6 +623,11 @@ class SCENE_OT_range_web_export(Operator):
             return {'CANCELLED'}
         dest = bpy.path.abspath(web.output_directory)
         game = bpy.data.filepath
+        if web.touch_layout == 'CUSTOM':
+            why = read_custom_touch()[1]
+            if why:
+                self.report({'WARNING'}, why)
+                return {'CANCELLED'}
         splash = bpy.path.abspath(web.splash_image) if web.splash_image else ""
         if splash and not (os.path.isfile(splash) and splash.lower().endswith(_SPLASH_EXTS)):
             self.report({'WARNING'}, _("Loading image not found or not PNG, JPG, WebP or GIF: %s") % splash)
@@ -567,7 +652,11 @@ class SCENE_OT_range_web_export(Operator):
                 # Versao unica por export: o ?v= impede o navegador de misturar runtime antigo em cache com o novo.
                 cmd += ["--version", time.strftime("%Y%m%d-%H%M%S")]
                 cmd += ["--extra-root", collect_bpy.project_root()]
-                cmd += ["--touch-layout", web.touch_layout.lower(), "--touch-stick", web.touch_stick.lower()]
+                cmd += ["--touch-stick", web.touch_stick.lower()]
+                if web.touch_layout == 'CUSTOM':
+                    cmd += ["--touch-file", custom_touch_path()]
+                else:
+                    cmd += ["--touch-layout", web.touch_layout.lower()]
                 cmd += page_args
                 if zip_scratch:
                     cmd += ["--zip-out", os.path.join(zip_scratch.name, zip_name)]
@@ -696,6 +785,52 @@ class SCENE_OT_range_web_serve_lan(Operator):
         return {'FINISHED'}
 
 
+class SCENE_OT_range_web_touch_editor(Operator):
+    """Opens the visual editor of the on-screen touch controls in the browser (this computer only). """ \
+    """It saves touch_layout.json next to the .range"""
+    bl_idname = "scene.range_web_touch_editor"
+    bl_label = "Edit touch controls"
+
+    def execute(self, context):
+        import webbrowser
+        from range_web import local_server, touch
+
+        web = context.scene.range_web
+        path = custom_touch_path()
+        if path is None:
+            self.report({'WARNING'}, _("Save the .range first: the controls are saved next to it."))
+            return {'CANCELLED'}
+        packager = _packager_module()
+        if packager is None:
+            self.report({'WARNING'}, _(WEB_EXPORT_BLOCKED_REASON))
+            return {'CANCELLED'}
+        # Arquivo com erro nao e sobrescrito: o usuario corrige ou apaga.
+        if os.path.isfile(path):
+            why = read_custom_touch()[1]
+            if why:
+                self.report({'WARNING'}, why)
+                return {'CANCELLED'}
+        package = _package_dir(context)
+        game_url = "/index.html?touch=0" if os.path.isfile(os.path.join(package, "index.html")) else ""
+        page, save = _touch_editor_callbacks(packager, path, game_url, bpy.app.translations.locale or "en")
+        try:
+            if not os.path.isfile(path):
+                start_from = web.touch_layout.lower()
+                if start_from in ("custom", "none"):
+                    start_from = "stick"
+                save(json.dumps({"version": packager.TOUCH_FILE_VERSION,
+                                 "controls": touch.preset_controls(start_from)}).encode("utf-8"))
+            url = local_server.start_editor(package, page, save, path)
+        except (OSError, ValueError) as exc:
+            self.report({'WARNING'}, _("Could not open the touch editor: %s") % exc)
+            return {'CANCELLED'}
+        web.touch_layout = 'CUSTOM'
+        if not bpy.app.background:
+            webbrowser.open(url)
+        self.report({'INFO'}, _("Editor open in the browser. Save the .range to keep Custom selected."))
+        return {'FINISHED'}
+
+
 class SCENE_OT_range_web_stop_server(Operator):
     """Stops the local server of the Web package"""
     bl_idname = "scene.range_web_stop_server"
@@ -704,6 +839,7 @@ class SCENE_OT_range_web_stop_server(Operator):
     def execute(self, context):
         from range_web import local_server
         local_server.stop()
+        local_server.stop_editor()
         self.report({'INFO'}, _("Local server stopped."))
         return {'FINISHED'}
 
@@ -773,6 +909,7 @@ def _stop_lan_server_on_load(*args):
     from range_web import local_server
     if local_server.is_lan():
         local_server.stop()
+    local_server.stop_editor()  # o editor grava ao lado do .range anterior
 
 
 if not any(h.__name__ == "_stop_lan_server_on_load" for h in bpy.app.handlers.load_pre):
@@ -787,6 +924,7 @@ classes = (
     SCENE_OT_range_web_preflight,
     SCENE_OT_range_web_serve,
     SCENE_OT_range_web_serve_lan,
+    SCENE_OT_range_web_touch_editor,
     SCENE_OT_range_web_stop_server,
     SCENE_OT_range_web_import_preflight,
     SCENE_PT_range_web,

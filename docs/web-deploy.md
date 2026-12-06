@@ -72,6 +72,18 @@ espaço e Enter) apertam teclas, para jogos que leem teclado — somadas às do 
 `fps` é para primeira pessoa com teclado e mouse: stick esquerdo = W/A/S/D, stick direito move o mouse (olhar em volta,
 só com o cursor escondido, como no mouse-look), botões = espaço e botão esquerdo do mouse.
 Com a página escondida (app em segundo plano, outra aba) o áudio é suspenso e volta ao reabrir.
+
+**Controles personalizados:** o botão **Edit touch controls** (caixa Touch Controls) abre no navegador um editor
+visual: arrastar, escolher o que cada controle aperta (gamepad, tecla ou mouse), tamanho e texto, adicionar e remover,
+prévia em proporções de celular e tablet (com o jogo ao fundo, se já foi exportado) e avisos de sobreposição ou
+controle fora da tela. Ele salva `touch_layout.json` ao lado do `.range` e seleciona **Custom**; exporte de novo para
+aplicar (o APK herda). O servidor do editor só atende este computador, nunca a rede, e o editor não entra no jogo
+publicado. Pela linha de comando: `package-web.py --touch-file touch_layout.json`. Formato (versão 1):
+`{"version": 1, "controls": [...]}`, com `stick` (`side`, `pos`, um de `axes`/`keys`/`look`), `dpad` (`anchor`, `pos`,
+`keys` opcional), `button` (`anchor`, `pos`, um de `bit`/`axis`+`value`/`key`; `size`, `label` opcionais) e `tilt`
+(`axis`, `full`). `pos` é o centro, em unidades do tamanho de botão, a partir do canto `anchor` (`bl`, `br`, `tl`,
+`tr`; no topo conta abaixo dos botões da página). Arquivo ausente ou inválido interrompe o export com o motivo.
+O botão de troca do layout de corrida não existe no personalizado.
 O layout do pacote é escolhido no editor em Properties > Export Game > Web (Range) > **Controle na tela** (o export Android
 usa o mesmo, porque embute este pacote) ou, na linha de comando, por `package-web.py --touch-layout` (`none` desliga)
 e `--touch-stick`; fica registrado em `manifest.json` (`touch_controls`). O Validar Web avisa (WEB-INPUT-001) sensor

@@ -613,7 +613,14 @@ class INPUT_PT_touch(InputButtonsPanel, Panel):
                         maps[name[:-5]] = json.load(file)
                 except (OSError, ValueError):
                     continue
-        findings = touch.check_input_maps(web.touch_layout.lower(), maps)
+        chosen = web.touch_layout.lower()
+        if chosen == "custom":
+            from .properties_web import read_custom_touch
+            chosen, why = read_custom_touch()
+            if chosen is None:
+                layout.label(text=why, icon="ERROR")
+                return
+        findings = touch.check_input_maps(chosen, maps)
         if not findings:
             if maps:
                 layout.label(text="Every action with bindings can be pressed on the touch screen", icon="FILE_TICK")

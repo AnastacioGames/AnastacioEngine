@@ -583,10 +583,22 @@ __PERF_SCRIPT__
   }
   // Stick fixo: o centro e a posicao de repouso. Dinamico: a base vai para onde o dedo tocou dentro da zona.
   // Alvos: axes (gamepad 0), keys (quatro teclas) ou look (mouse; o numero e o giro em janelas por segundo).
+  // Controle da lista personalizada (editor visual): centro em unidades de --u a partir do canto "anchor"
+  // (b/t + l/r). No topo conta a partir de 56px, abaixo do botao "Controles". size: lado do controle em --u.
+  function placeAt(n, anchor, pos, size) {
+    var u = function (v) { return " + var(--u) * " + (v - size / 2) + ")"; };
+    var right = anchor.charAt(1) === "r", top = anchor.charAt(0) === "t";
+    n.style.left = right ? "auto" : "calc(var(--sl)" + u(pos[0]);
+    n.style.right = right ? "calc(var(--sr)" + u(pos[0]) : "auto";
+    n.style.top = top ? "calc(env(safe-area-inset-top, 0px) + 56px" + u(pos[1]) : "auto";
+    n.style.bottom = top ? "auto" : "calc(var(--sb)" + u(pos[1]);
+  }
   function makeStick(c, dynamic) {
     var zone = node("div", "zone " + c.side), base = node("div", "base"), knob = node("div", "knob");
     base.appendChild(knob);
     zone.appendChild(base);
+    if (c.pos) placeAt(base, c.side === "right" ? "br" : "bl", c.pos, 2);
+    var home = base.style.cssText;
     var codes = c.keys ? c.keys.map(keyCode) : null;
     var ctl = { node: zone, axes: codes || c.look ? null : c.axes, look: +c.look || 0, value: [0, 0], bits: 0,
                 held: [] }, cx = 0, cy = 0, r = 1;
@@ -604,14 +616,15 @@ __PERF_SCRIPT__
       ctl.value = [0, 0];
       ctl.held = [];
       knob.style.transform = "";
-      base.removeAttribute("style");
+      base.style.cssText = home;
       zone.classList.remove("on");
     };
     bindPointer(zone, ctl, function (e) {
       var b = base.getBoundingClientRect();
       r = b.width / 2;
-      if (dynamic) {
-        var z = zone.getBoundingClientRect();
+      var z = zone.getBoundingClientRect();
+      // Base personalizada fora da zona: tocar nela usa a posicao desenhada (dinamico puxaria o centro).
+      if (dynamic && e.clientX >= z.left && e.clientX <= z.right && e.clientY >= z.top && e.clientY <= z.bottom) {
         var x = Math.max(r, Math.min(z.width - r, e.clientX - z.left));
         var y = Math.max(r, Math.min(z.height - r, e.clientY - z.top));
         base.style.left = x - r + "px";
@@ -639,6 +652,7 @@ __PERF_SCRIPT__
         box.appendChild(i);
         arms[a[1]] = i;
       });
+    if (c.pos) placeAt(box, c.anchor, c.pos, 2.4);
     var codes = c.keys ? c.keys.map(keyCode) : null;
     var ctl = { node: box, value: null, bits: 0, held: [] };
     function aim(e) {
@@ -666,6 +680,7 @@ __PERF_SCRIPT__
   // axis (eixo do gamepad, com value; gatilho = 1).
   function placeButton(b, c) {
     if (c.size) b.classList.add(c.size);
+    if (c.pos) return placeAt(b, c.anchor, c.pos, c.size === "small" ? 0.7 : c.size === "wide" ? 1.5 : 1.1);
     if (c.left) b.style.left = "calc(var(--sl) + var(--u) * " + (1.35 + c.at[0]) + ")";
     else b.style.right = "calc(var(--sr) + var(--u) * " + (1.35 - c.at[0]) + ")";
     // Abaixo do botao "Controles" (#touch-toggle, 44px + 8px no canto superior direito) e do notch.
@@ -1204,6 +1219,129 @@ Este pacote e estatico: basta servir a pasta por HTTP(S). Nao abra `index.html` 
 """
 
 
+# Controle na tela personalizado (touch_layout.json, feito no editor visual). Unica fonte do formato: o editor
+# carrega este arquivo para validar antes de gravar.
+TOUCH_FILE_VERSION = 1
+TOUCH_FILE_LIMIT = 64 * 1024
+TOUCH_MAX_CONTROLS = 24
+TOUCH_ANCHORS = ("bl", "br", "tl", "tr")
+TOUCH_KEYS = tuple(n + "KEY" for n in (
+    "RET SPACE PADASTER COMMA MINUS PERIOD ZERO ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE "
+    "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z CAPSLOCK LEFTCTRL LEFTALT RIGHTALT RIGHTCTRL RIGHTSHIFT "
+    "LEFTSHIFT ESC TAB LINEFEED BACKSPACE DEL SEMICOLON QUOTE ACCENTGRAVE SLASH BACKSLASH EQUAL LEFTBRACKET "
+    "RIGHTBRACKET LEFTARROW DOWNARROW RIGHTARROW UPARROW").split())
+TOUCH_MOUSE = ("LEFTMOUSE", "MIDDLEMOUSE", "RIGHTMOUSE")
+
+
+def _number(value, low, high, what):
+    # not (low <= v <= high) tambem recusa NaN
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+        raise ValueError(f"{what} must be a number from {low} to {high}")
+    return value
+
+
+def _one_of(value, options, what):
+    # type() evita que true passe por 1
+    if not any(type(value) is type(o) and value == o for o in options):
+        raise ValueError(f"{what} is invalid: {value!r}")
+    return value
+
+
+def _touch_pos(control, what):
+    pos = control.get("pos")
+    if not isinstance(pos, list) or len(pos) != 2:
+        raise ValueError(f"{what}: pos must be [x, y]")
+    return [round(float(_number(v, -2, 20, f"{what}: pos")), 3) for v in pos]
+
+
+def _touch_keys(control, what):
+    keys = control["keys"]
+    if not isinstance(keys, list) or len(keys) != 4:
+        raise ValueError(f"{what}: keys must be [up, down, left, right]")
+    return [_one_of(k, TOUCH_KEYS + TOUCH_MOUSE, f"{what}: key") for k in keys]
+
+
+def _touch_control(c, what):
+    if not isinstance(c, dict):
+        raise ValueError(f"{what} must be an object")
+    kind = _one_of(c.get("type"), ("stick", "dpad", "button", "tilt"), f"{what}: type")
+    if kind == "tilt":
+        return {"type": kind, "axis": _one_of(c.get("axis"), (0, 1, 2, 3), f"{what}: axis"),
+                "full": _number(c.get("full", 0.5), 0.1, 1, f"{what}: full")}
+    out = {"type": kind, "pos": _touch_pos(c, what)}
+    if kind == "stick":
+        out["side"] = _one_of(c.get("side"), ("left", "right"), f"{what}: side")
+        if sum(name in c for name in ("axes", "keys", "look")) != 1:
+            raise ValueError(f"{what}: a stick needs exactly one of axes, keys or look")
+        if "axes" in c:
+            axes = c["axes"]
+            if axes not in ([0, 1], [2, 3]) or not all(type(a) is int for a in axes):
+                raise ValueError(f"{what}: axes must be [0, 1] or [2, 3]")
+            out["axes"] = list(axes)
+        elif "keys" in c:
+            out["keys"] = _touch_keys(c, what)
+        else:
+            out["look"] = _number(c["look"], 0.1, 5, f"{what}: look")
+        return out
+    out["anchor"] = _one_of(c.get("anchor"), TOUCH_ANCHORS, f"{what}: anchor")
+    if kind == "dpad":
+        if "keys" in c:
+            out["keys"] = _touch_keys(c, what)
+        return out
+    if "size" in c:
+        out["size"] = _one_of(c["size"], ("small", "wide"), f"{what}: size")
+    if "label" in c:
+        label = c["label"]
+        if (not isinstance(label, str) or len(label) > 4
+                or any(ord(ch) < 32 or 0xd800 <= ord(ch) < 0xe000 for ch in label)):
+            raise ValueError(f"{what}: label must be up to 4 characters")
+        out["label"] = label
+    if sum(name in c for name in ("bit", "axis", "key")) != 1:
+        raise ValueError(f"{what}: a button needs exactly one of bit, axis or key")
+    if "bit" in c:
+        out["bit"] = _one_of(c["bit"], tuple(range(15)), f"{what}: bit")
+    elif "axis" in c:
+        out["axis"] = _one_of(c["axis"], tuple(range(6)), f"{what}: axis")
+        out["value"] = _one_of(c.get("value", 1), (-1, 1), f"{what}: value")
+    else:
+        out["key"] = _one_of(c["key"], TOUCH_KEYS + TOUCH_MOUSE, f"{what}: key")
+    return out
+
+
+def validate_touch_layout(data):
+    """Devolve {"version", "controls"} so com os campos conhecidos; ValueError diz o que esta errado."""
+    if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != TOUCH_FILE_VERSION:
+        raise ValueError(f'the file must be an object with "version": {TOUCH_FILE_VERSION}')
+    controls = data.get("controls")
+    if not isinstance(controls, list) or not 1 <= len(controls) <= TOUCH_MAX_CONTROLS:
+        raise ValueError(f"controls must be a list with 1 to {TOUCH_MAX_CONTROLS} items")
+    out = [_touch_control(c, f"control {i + 1}") for i, c in enumerate(controls)]
+    sides = [c["side"] for c in out if c["type"] == "stick"]
+    if len(sides) != len(set(sides)):
+        raise ValueError("only one stick on each side")
+    if sum(c["type"] == "tilt" for c in out) > 1:
+        raise ValueError("only one tilt control")
+    out.sort(key=lambda c: c["type"] != "stick")  # a zona do stick e grande: fica por baixo dos botoes
+    return {"version": TOUCH_FILE_VERSION, "controls": out}
+
+
+def parse_touch_layout(raw):
+    """bytes de um touch_layout.json -> dicionario validado."""
+    if len(raw) > TOUCH_FILE_LIMIT:
+        raise ValueError("touch layout file is too large")
+    try:
+        data = json.loads(raw.decode("utf-8-sig"))
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise ValueError(f"not a valid JSON file: {exc}")
+    return validate_touch_layout(data)
+
+
+def script_json(value):
+    """JSON seguro dentro de <script>: um rotulo nao fecha o bloco."""
+    bs = chr(92)
+    return json.dumps(value).replace("<", bs + "u003c").replace(">", bs + "u003e").replace("&", bs + "u0026")
+
+
 def accent_text(color):
     """Preto ou branco: o que tiver mais contraste (WCAG) sobre a cor do botao."""
     def linear(c):
@@ -1319,6 +1457,8 @@ def main():
                          "(padrao: stick + botoes A/B)")
     ap.add_argument("--touch-stick", choices=["dynamic", "fixed"], default="dynamic",
                     help="stick dinamico (nasce onde o dedo toca) ou fixo")
+    ap.add_argument("--touch-file", type=Path,
+                    help="controle personalizado (touch_layout.json); substitui --touch-layout")
     ap.add_argument("--debug-overlays", action="store_true",
                     help="mantem framerate/profile, propriedades de debug e render queries como estao no .range "
                          "(padrao: desligados no jogo exportado)")
@@ -1364,6 +1504,17 @@ def main():
             die(f"imagem de carregamento nao encontrada: {args.splash}")
         splash_name = "splash" + args.splash.suffix.lower()
 
+    touch = {"layout": args.touch_layout, "stick": args.touch_stick}
+    controls = None
+    if args.touch_file and not args.cardboard:
+        if not args.touch_file.is_file():
+            die(f"controle personalizado nao encontrado: {args.touch_file}")
+        try:
+            controls = parse_touch_layout(args.touch_file.read_bytes())["controls"]
+        except ValueError as exc:
+            die(f"{args.touch_file.name}: {exc}")
+        touch["layout"] = "custom"
+
     check_game(args.game)
     check_runtime(args.runtime_dir)
     warnings = runtime_warnings(args.runtime_dir)
@@ -1398,7 +1549,7 @@ def main():
             .replace("__CARDBOARD__", "true" if args.cardboard else "false")
             .replace("__MICROPHONE__", "true" if args.microphone else "false")
             .replace("__PLAYER_ARGS__", json.dumps(player_args(args.debug_overlays)))
-            .replace("__TOUCH__", json.dumps({"layout": args.touch_layout, "stick": args.touch_stick}))
+            .replace("__TOUCH__", script_json(dict(touch, layout=controls) if controls else touch))
             .replace("__WIDTH__", str(args.width))
             .replace("__HEIGHT__", str(args.height))
             # Por ultimo: um titulo com "__GAME__" nao pode ser trocado de novo.
@@ -1422,7 +1573,7 @@ def main():
         "created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "entry_game": f"game/{game_name}",
         "requirements": {"webgl": 2, "threads": False, "cross_origin_isolation": False},
-        "touch_controls": {"layout": args.touch_layout, "stick": args.touch_stick},
+        "touch_controls": dict(touch, controls=controls) if controls else touch,
         "cardboard": args.cardboard,
         "microphone": args.microphone,
         "runtime": {n: files[n] for n in RUNTIME_FILES},

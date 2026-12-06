@@ -4,11 +4,13 @@
 
 import contextlib
 import functools
+import hmac
 import http.server
 import io
 import ipaddress
 import json
 import os
+import secrets
 import socket
 import sys
 import threading
@@ -17,6 +19,11 @@ import urllib.parse
 from .i18n import _
 
 _SERVER = None  # (_Server, directory)
+
+_EDITOR = None  # (_Server, package_dir): editor dos controles de toque, separado e so nesta maquina
+EDITOR_PATH = "/__touch_editor"
+SAVE_PATH = "/__touch_layout"
+SAVE_LIMIT = 64 * 1024
 
 LAN_PORT = 8765  # fixa quando livre: o save do navegador e separado por endereco e porta
 # Nunca saem pela rede, mesmo estando no manifesto (serve.py guarda um caminho desta maquina).
@@ -100,6 +107,81 @@ def _public_file(root, name):
     if not path.startswith(os.path.join(root, "")) or not os.path.isfile(path):
         return None  # link ou juncao apontando para fora do pacote
     return path
+
+
+class _Editor:
+    """Editor visual dos controles de toque. page(token) e save(bytes) vem do editor da engine e nao podem usar
+    bpy (rodam na thread do servidor); save levanta ValueError se o conteudo nao presta."""
+
+    def __init__(self, page, save, key):
+        self.page, self.save, self.key = page, save, key
+        self.token = secrets.token_urlsafe(24)
+        self.writing = threading.Lock()  # duas abas salvando nao dividem o mesmo arquivo temporario
+
+
+class _EditorHandler(_Handler):
+    """Pacote (fundo da previa) mais a pagina do editor e a gravacao do layout. Nunca usado no modo LAN."""
+
+    # O editor so atende como "localhost" e o jogo da previa (iframe) so e carregado como "127.0.0.1": origens
+    # diferentes, entao um script do jogo nao le o token nem a pagina do editor.
+    def _host_is(self, *names):
+        # Host exato: um site que aponte um nome proprio para 127.0.0.1 (DNS rebinding) nao passa.
+        port = self.server.server_address[1]
+        return self.headers.get("Host") in ["%s:%d" % (name, port) for name in names]
+
+    def _token_ok(self, value):
+        return hmac.compare_digest((value or "").encode("utf-8"), self.server.editor.token.encode("ascii"))
+
+    def send_head(self):
+        if not self._host_is("localhost", "127.0.0.1"):
+            self.send_error(403)
+            return None
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path != EDITOR_PATH:
+            return super().send_head()
+        if not self._host_is("localhost") or not self._token_ok(urllib.parse.parse_qs(parsed.query).get("t", [""])[0]):
+            self.send_error(403)
+            return None
+        body = self.server.editor.page(self.server.editor.token)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        return io.BytesIO(body if self.command != "HEAD" else b"")
+
+    def _answer(self, code, message=""):
+        body = message.encode("utf-8", "replace")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+        self.close_connection = True
+
+    def do_POST(self):
+        host = self.headers.get("Host")
+        if (self.path != SAVE_PATH or not self._host_is("localhost")
+                or self.headers.get("Origin") != "http://%s" % host
+                or not self._token_ok(self.headers.get("X-Touch-Token"))
+                or self.headers.get("Content-Type") != "application/json"):
+            return self._answer(403, "refused")
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            length = -1
+        if not 0 < length <= SAVE_LIMIT:
+            return self._answer(413, "invalid size")
+        data = self.rfile.read(length)
+        try:
+            with self.server.editor.writing:
+                self.server.editor.save(data)
+        except ValueError as exc:
+            return self._answer(400, str(exc))
+        except OSError as exc:
+            return self._answer(500, str(exc))
+        self._answer(200)
 
 
 class _Server(http.server.ThreadingHTTPServer):
@@ -195,19 +277,48 @@ def lan_client_count():
     return len({c for c in list(server.clients) if not c.startswith("127.") and c not in server.addresses})
 
 
+def start_editor(package_dir, page, save, key):
+    """Sobe (ou reusa, para o mesmo `key` = arquivo editado) o servidor do editor; devolve a URL com o token."""
+    global _EDITOR
+    package_dir = os.path.abspath(package_dir)
+    if _EDITOR is None or _EDITOR[1] != package_dir or _EDITOR[0].editor.key != key:
+        stop_editor()
+        server = _Server(("127.0.0.1", 0), functools.partial(_EditorHandler, directory=package_dir), False)
+        server.editor = _Editor(page, save, key)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        _EDITOR = (server, package_dir)
+    server = _EDITOR[0]
+    server.editor.page, server.editor.save = page, save
+    return "http://localhost:%d%s?t=%s" % (server.server_address[1], EDITOR_PATH, server.editor.token)
+
+
+def editor_running():
+    return _EDITOR is not None
+
+
+def stop_editor():
+    global _EDITOR
+    if _EDITOR is None:
+        return False
+    server = _EDITOR[0]
+    _EDITOR = None
+    server.shutdown()
+    server.server_close()
+    return True
+
+
 @contextlib.contextmanager
 def paused():
     """Enquanto um export troca a pasta: espera as leituras terminarem e responde 503."""
-    server = _SERVER[0] if _SERVER is not None else None
-    if server is None:
-        yield
-        return
-    with server.files:
-        server.paused = True
+    servers = [entry[0] for entry in (_SERVER, _EDITOR) if entry is not None]
+    for server in servers:
+        with server.files:
+            server.paused = True
     try:
         yield
     finally:
-        server.paused = False
+        for server in servers:
+            server.paused = False
 
 
 def url():

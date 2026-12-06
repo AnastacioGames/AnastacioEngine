@@ -3,6 +3,16 @@
 # es/ru pedem revisao nativa.
 
 TABLE = (
+    # Export Web: editor visual dos controles de toque
+    ("Custom", "Personalizado", "Personalizado", "Свои"),
+    ("Your own controls, drawn in the visual editor and saved in touch_layout.json next to the .range", "Seus próprios controles, desenhados no editor visual e salvos em touch_layout.json ao lado do .range", "Tus propios controles, dibujados en el editor visual y guardados en touch_layout.json junto al .range", "Свои кнопки из визуального редактора, сохранённые в touch_layout.json рядом с .range"),
+    ("Edit touch controls", "Editar controles de toque", "Editar controles táctiles", "Редактировать сенсорные кнопки"),
+    ("Opens the visual editor of the on-screen touch controls in the browser (this computer only). It saves touch_layout.json next to the .range", "Abre no navegador o editor visual dos controles de toque (só neste computador). Ele salva touch_layout.json ao lado do .range", "Abre en el navegador el editor visual de los controles táctiles (solo en este equipo). Guarda touch_layout.json junto al .range", "Открывает в браузере визуальный редактор сенсорных кнопок (только на этом компьютере). Сохраняет touch_layout.json рядом с .range"),
+    ("No custom controls yet: save the .range and click Edit touch controls.", "Ainda não há controles personalizados: salve o .range e clique em Editar controles de toque.", "Aún no hay controles personalizados: guarda el .range y pulsa Editar controles táctiles.", "Своих кнопок пока нет: сохраните .range и нажмите «Редактировать сенсорные кнопки»."),
+    ("Invalid touch_layout.json: %s", "touch_layout.json inválido: %s", "touch_layout.json no válido: %s", "Неверный touch_layout.json: %s"),
+    ("Save the .range first: the controls are saved next to it.", "Salve o .range primeiro: os controles são salvos ao lado dele.", "Guarda primero el .range: los controles se guardan junto a él.", "Сначала сохраните .range: кнопки сохраняются рядом с ним."),
+    ("Could not open the touch editor: %s", "Não foi possível abrir o editor de toque: %s", "No se pudo abrir el editor táctil: %s", "Не удалось открыть редактор кнопок: %s"),
+    ("Editor open in the browser. Save the .range to keep Custom selected.", "Editor aberto no navegador. Salve o .range para manter Personalizado selecionado.", "Editor abierto en el navegador. Guarda el .range para mantener Personalizado.", "Редактор открыт в браузере. Сохраните .range, чтобы оставить выбор «Свои»."),
     # Export Web: teste no celular pela LAN
     ("Test on phone (Wi-Fi)", "Testar no celular (Wi-Fi)", "Probar en el móvil (Wi-Fi)", "Проверить на телефоне (Wi-Fi)"),
     ("Serves the exported package to the local network so a phone on the same Wi-Fi can play it. Anyone on this network can download the game until the server is stopped", "Serve o pacote exportado na rede local para um celular no mesmo Wi-Fi jogar. Qualquer pessoa nesta rede pode baixar o jogo até o servidor ser parado", "Sirve el paquete exportado en la red local para que un móvil en la misma Wi-Fi lo juegue. Cualquiera en esta red puede descargar el juego hasta detener el servidor", "Раздаёт экспортированный пакет в локальной сети, чтобы телефон в той же Wi-Fi мог играть. Любой в этой сети может скачать игру, пока сервер не остановлен"),

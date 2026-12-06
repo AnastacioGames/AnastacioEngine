@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-05: editor visual dos controles de toque (Export Web)
+
+- Novo layout **Custom** em Touch Controls e botão **Edit touch controls**: editor no navegador (arrastar, ações,
+  tamanhos, presets, prévia por aparelho, avisos), que salva `touch_layout.json` ao lado do `.range`.
+- `package-web.py --touch-file` valida o arquivo (formato versionado) e o embute na página e no `manifest.json`;
+  WEB-INPUT-001 e o painel do Input System usam a lista exportada.
+- Servidor do editor separado, só em loopback, com token, conferência de Host/Origin e jogo da prévia em outra origem.
+- Testes: `tools/tests/web_profile/test_touch_editor.py`.
+
 ## 2026-12-05: teste do jogo Web no celular pela rede local
 
 - Painel Web: **Test on phone (Wi-Fi)** serve o pacote na LAN e mostra o endereço. Detalhes em

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anastacio Engine - touch controls</title>
+<style>
+  /* Editor visual dos controles de toque. Servido da memoria so neste computador (local_server.start_editor);
+     nunca entra no pacote do jogo. Tamanhos e posicoes iguais aos de placeAt() em tools/web/package-web.py. */
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; display: flex; background: #1d1d1f; color: #eee; font: 14px system-ui, sans-serif; }
+  #side { width: 300px; flex: none; overflow-y: auto; padding: 10px; background: #26262a; }
+  #view { flex: 1; position: relative; overflow: hidden; }
+  fieldset { border: 1px solid #45454c; border-radius: 6px; margin: 0 0 10px; padding: 8px; }
+  legend { color: #e8862a; padding: 0 4px; }
+  label { display: block; margin: 6px 0 0; }
+  select, input[type=text], input[type=number] { width: 100%; margin-top: 2px; padding: 4px; background: #17171a;
+    color: #eee; border: 1px solid #55555c; border-radius: 4px; }
+  button { padding: 6px 10px; margin: 4px 4px 0 0; background: #3a3a41; color: #eee; border: 1px solid #55555c;
+    border-radius: 4px; cursor: pointer; }
+  button.primary { background: #e8862a; border-color: #e8862a; color: #111; font-weight: bold; }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { min-height: 18px; margin-top: 6px; }
+  #warnings { margin: 0; padding-left: 18px; color: #ffcf66; }
+  #warnings:empty { display: none; }
+  small { color: #aaa; display: block; margin-top: 6px; }
+  #stage { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; background: #000; outline: 2px solid #55555c; }
+  #stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #layer { position: absolute; inset: 0; touch-action: none; user-select: none; }
+  #layer.play { pointer-events: none; }
+  .ctl { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.55);
+    background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center;
+    font-weight: bold; font-size: 20px; color: #fff; cursor: grab; white-space: nowrap; }
+  .ctl.small { font-size: 14px; }
+  .ctl.wide { font-size: 28px; }
+  .ctl.stick::after { content: ""; position: absolute; width: 45%; height: 45%; border-radius: 50%;
+    background: rgba(255,255,255,.45); }
+  .ctl.stick span { position: absolute; bottom: 8%; font-size: 12px; z-index: 1; }
+  .ctl.dpad span { font-size: 38px; }
+  .ctl.sel { border-color: #e8862a; box-shadow: 0 0 0 3px rgba(232,134,42,.6); }
+  .reserved { position: absolute; top: 8px; height: 44px; border: 1px dashed rgba(255,255,255,.35);
+    pointer-events: none; font-size: 11px; color: #aaa; padding: 4px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <fieldset><legend data-t="preview"></legend>
+    <select id="device"></select>
+    <label id="playRow"><input type="checkbox" id="play"> <span data-t="play"></span></label>
+    <small id="nogame" data-t="nogame" hidden></small>
+  </fieldset>
+  <fieldset><legend data-t="controls"></legend>
+    <label><span data-t="preset"></span><select id="preset"></select></label>
+    <div>
+      <button id="addButton" data-t="addButton"></button>
+      <button id="addStick" data-t="addStick"></button>
+      <button id="addDpad" data-t="addDpad"></button>
+      <button id="addTilt" data-t="addTilt"></button>
+    </div>
+    <label><span data-t="list"></span><select id="list" size="7"></select></label>
+  </fieldset>
+  <fieldset id="props" hidden><legend data-t="selected"></legend><div id="fields"></div>
+    <button id="remove" data-t="remove"></button>
+  </fieldset>
+  <fieldset><legend data-t="file"></legend>
+    <button id="save" class="primary" data-t="save"></button>
+    <div id="status" role="status"></div>
+    <small data-t="after"></small>
+  </fieldset>
+  <ul id="warnings"></ul>
+</div>
+<div id="view"><div id="stage"><div id="layer"></div></div></div>
+<script>
+(function () {
+  "use strict";
+  var CONFIG = __CONFIG__;
+  var TEXT = {
+    en: { preview: "Preview", play: "Use the game (controls locked)", nogame: "Export the game once to see it behind the controls.",
+      controls: "Controls", preset: "Start from a ready layout", choose: "choose...", addButton: "+ Button", addStick: "+ Stick",
+      addDpad: "+ D-pad", addTilt: "+ Tilt", list: "In this layout", selected: "Selected control", remove: "Remove",
+      file: "File", save: "Save", after: "Saved as touch_layout.json next to the .range. Export Web again to apply it.",
+      saved: "Saved.", unsaved: "Not saved yet.", failed: "Not saved: ", offline: "the editor was closed; open it again from the engine.",
+      replace: "Replace all controls with this layout?", button: "Button", stick: "Stick", dpad: "D-pad", tilt: "Tilt the device",
+      size: "Size", normal: "Normal", small: "Small", wide: "Large", label: "Text on the button", action: "What it presses",
+      pad: "Gamepad button", axis: "Gamepad axis / trigger", key: "Keyboard key", mouse: "Mouse button", which: "Which one",
+      leftStick: "Gamepad left stick", rightStick: "Gamepad right stick", wasd: "W A S D keys", arrows: "Arrow keys",
+      look: "Mouse look", customKeys: "Keys from the file", gamepad: "Gamepad d-pad", lookSpeed: "Look speed",
+      tiltAxis: "Gamepad axis", tiltFull: "Tilt for full travel (0.5 = 30 degrees)", up: "up / right", down: "down / left",
+      ltrigger: "Left trigger", rtrigger: "Right trigger", lx: "Left stick X", ly: "Left stick Y", rx: "Right stick X",
+      ry: "Right stick Y", overlap: "overlap", off: "is off the screen", under: "is under a page button", empty: "Add at least one control.",
+      phone: "Phone", smallPhone: "Small phone", tablet: "Tablet", landscape: "landscape", portrait: "portrait",
+      pageButtons: "page buttons", full: "No more controls fit." },
+    pt: { preview: "Prévia", play: "Usar o jogo (controles travados)", nogame: "Exporte o jogo uma vez para vê-lo atrás dos controles.",
+      controls: "Controles", preset: "Começar de um layout pronto", choose: "escolher...", addButton: "+ Botão", addStick: "+ Analógico",
+      addDpad: "+ Direcional", addTilt: "+ Inclinar", list: "Neste layout", selected: "Controle selecionado", remove: "Remover",
+      file: "Arquivo", save: "Salvar", after: "Salvo como touch_layout.json ao lado do .range. Exporte para Web de novo para aplicar.",
+      saved: "Salvo.", unsaved: "Ainda não salvo.", failed: "Não salvou: ", offline: "o editor foi fechado; abra de novo pela engine.",
+      replace: "Trocar todos os controles por este layout?", button: "Botão", stick: "Analógico", dpad: "Direcional", tilt: "Inclinar o aparelho",
+      size: "Tamanho", normal: "Normal", small: "Pequeno", wide: "Grande", label: "Texto no botão", action: "O que ele aperta",
+      pad: "Botão do gamepad", axis: "Eixo / gatilho do gamepad", key: "Tecla do teclado", mouse: "Botão do mouse", which: "Qual",
+      leftStick: "Analógico esquerdo do gamepad", rightStick: "Analógico direito do gamepad", wasd: "Teclas W A S D", arrows: "Setas",
+      look: "Olhar com o mouse", customKeys: "Teclas do arquivo", gamepad: "Direcional do gamepad", lookSpeed: "Velocidade do olhar",
+      tiltAxis: "Eixo do gamepad", tiltFull: "Inclinação do curso todo (0.5 = 30 graus)", up: "baixo / direita", down: "cima / esquerda",
+      ltrigger: "Gatilho esquerdo", rtrigger: "Gatilho direito", lx: "Analógico esquerdo X", ly: "Analógico esquerdo Y", rx: "Analógico direito X",
+      ry: "Analógico direito Y", overlap: "se sobrepõem", off: "está fora da tela", under: "está debaixo de um botão da página", empty: "Adicione pelo menos um controle.",
+      phone: "Celular", smallPhone: "Celular pequeno", tablet: "Tablet", landscape: "deitado", portrait: "em pé",
+      pageButtons: "botões da página", full: "Não cabem mais controles." },
+    es: { preview: "Vista previa", play: "Usar el juego (controles bloqueados)", nogame: "Exporta el juego una vez para verlo detrás de los controles.",
+      controls: "Controles", preset: "Empezar desde un diseño listo", choose: "elegir...", addButton: "+ Botón", addStick: "+ Stick",
+      addDpad: "+ Cruceta", addTilt: "+ Inclinar", list: "En este diseño", selected: "Control seleccionado", remove: "Quitar",
+      file: "Archivo", save: "Guardar", after: "Se guarda como touch_layout.json junto al .range. Vuelve a exportar a Web para aplicarlo.",
+      saved: "Guardado.", unsaved: "Sin guardar.", failed: "No se guardó: ", offline: "el editor se cerró; ábrelo de nuevo desde el motor.",
+      replace: "¿Reemplazar todos los controles por este diseño?", button: "Botón", stick: "Stick", dpad: "Cruceta", tilt: "Inclinar el aparato",
+      size: "Tamaño", normal: "Normal", small: "Pequeño", wide: "Grande", label: "Texto del botón", action: "Qué pulsa",
+      pad: "Botón del gamepad", axis: "Eje / gatillo del gamepad", key: "Tecla", mouse: "Botón del ratón", which: "Cuál",
+      leftStick: "Stick izquierdo del gamepad", rightStick: "Stick derecho del gamepad", wasd: "Teclas W A S D", arrows: "Flechas",
+      look: "Mirar con el ratón", customKeys: "Teclas del archivo", gamepad: "Cruceta del gamepad", lookSpeed: "Velocidad de la mirada",
+      tiltAxis: "Eje del gamepad", tiltFull: "Inclinación del recorrido completo (0.5 = 30 grados)", up: "abajo / derecha", down: "arriba / izquierda",
+      ltrigger: "Gatillo izquierdo", rtrigger: "Gatillo derecho", lx: "Stick izquierdo X", ly: "Stick izquierdo Y", rx: "Stick derecho X",
+      ry: "Stick derecho Y", overlap: "se superponen", off: "está fuera de la pantalla", under: "está debajo de un botón de la página", empty: "Añade al menos un control.",
+      phone: "Teléfono", smallPhone: "Teléfono pequeño", tablet: "Tableta", landscape: "horizontal", portrait: "vertical",
+      pageButtons: "botones de la página", full: "No caben más controles." },
+    ru: { preview: "Предпросмотр", play: "Управлять игрой (кнопки закреплены)", nogame: "Экспортируйте игру один раз, чтобы видеть её под кнопками.",
+      controls: "Управление", preset: "Начать с готовой раскладки", choose: "выбрать...", addButton: "+ Кнопка", addStick: "+ Стик",
+      addDpad: "+ Крестовина", addTilt: "+ Наклон", list: "В этой раскладке", selected: "Выбранный элемент", remove: "Удалить",
+      file: "Файл", save: "Сохранить", after: "Сохраняется в touch_layout.json рядом с .range. Экспортируйте в Web снова.",
+      saved: "Сохранено.", unsaved: "Не сохранено.", failed: "Не сохранено: ", offline: "редактор закрыт; откройте его снова из движка.",
+      replace: "Заменить все элементы этой раскладкой?", button: "Кнопка", stick: "Стик", dpad: "Крестовина", tilt: "Наклон устройства",
+      size: "Размер", normal: "Обычный", small: "Маленький", wide: "Большой", label: "Надпись на кнопке", action: "Что нажимает",
+      pad: "Кнопка геймпада", axis: "Ось / курок геймпада", key: "Клавиша", mouse: "Кнопка мыши", which: "Какая",
+      leftStick: "Левый стик геймпада", rightStick: "Правый стик геймпада", wasd: "Клавиши W A S D", arrows: "Стрелки",
+      look: "Обзор мышью", customKeys: "Клавиши из файла", gamepad: "Крестовина геймпада", lookSpeed: "Скорость обзора",
+      tiltAxis: "Ось геймпада", tiltFull: "Наклон на полный ход (0.5 = 30 градусов)", up: "вниз / вправо", down: "вверх / влево",
+      ltrigger: "Левый курок", rtrigger: "Правый курок", lx: "Левый стик X", ly: "Левый стик Y", rx: "Правый стик X",
+      ry: "Правый стик Y", overlap: "перекрываются", off: "за пределами экрана", under: "под кнопкой страницы", empty: "Добавьте хотя бы один элемент.",
+      phone: "Телефон", smallPhone: "Маленький телефон", tablet: "Планшет", landscape: "горизонтально", portrait: "вертикально",
+      pageButtons: "кнопки страницы", full: "Больше элементов не поместится." }
+  };
+  var T = TEXT[String(CONFIG.language).slice(0, 2)] || TEXT.en;
+  var DEVICES = [["phone", "landscape", 844, 390], ["smallPhone", "landscape", 640, 360], ["tablet", "landscape", 1024, 768],
+                 ["phone", "portrait", 390, 844], ["tablet", "portrait", 768, 1024]];
+  var PAD = ["A", "B", "X", "Y", "BACK", "GUIDE", "START", "L3", "R3", "LB", "RB", "UP", "DOWN", "LEFT", "RIGHT"];
+  var AXES = [T.lx, T.ly, T.rx, T.ry, T.ltrigger, T.rtrigger];
+  var WASD = ["WKEY", "SKEY", "AKEY", "DKEY"];
+  var ARROWS = ["UPARROWKEY", "DOWNARROWKEY", "LEFTARROWKEY", "RIGHTARROWKEY"];
+  var el = function (id) { return document.getElementById(id); };
+  var copy = function (v) { return JSON.parse(JSON.stringify(v)); };
+  var controls = copy(CONFIG.controls), selected = -1, dirty = false, scale = 1, W = 844, H = 390;
+
+  function node(tag, text) {
+    var n = document.createElement(tag);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function option(select, value, text) {
+    var o = node("option", text);
+    o.value = value;
+    select.appendChild(o);
+  }
+  document.querySelectorAll("[data-t]").forEach(function (n) { n.textContent = T[n.getAttribute("data-t")]; });
+  DEVICES.forEach(function (d, i) { option(el("device"), i, T[d[0]] + " " + T[d[1]] + " (" + d[2] + "x" + d[3] + ")"); });
+  option(el("preset"), "", T.choose);
+  Object.keys(CONFIG.presets).forEach(function (name) { option(el("preset"), name, name); });
+
+  var frame = null;
+  if (CONFIG.game) {
+    frame = document.createElement("iframe");
+    // Outra origem (127.0.0.1 x localhost): o jogo nao alcanca o editor.
+    frame.src = "http://127.0.0.1:" + location.port + CONFIG.game;
+    frame.tabIndex = -1;
+    el("stage").insertBefore(frame, el("layer"));
+  } else {
+    el("nogame").hidden = false;
+    el("playRow").hidden = true;
+  }
+
+  // Geometria (px do aparelho simulado)
+  function unit(w, h) { return Math.max(46, Math.min(80, 0.12 * Math.min(w, h))); }
+  function sizeOf(c) {
+    return c.type === "stick" ? 2 : c.type === "dpad" ? 2.4 : c.size === "small" ? 0.7 : c.size === "wide" ? 1.5 : 1.1;
+  }
+  function anchorOf(c) { return c.type === "stick" ? (c.side === "right" ? "br" : "bl") : c.anchor; }
+  function center(c, w, h) {
+    var u = unit(w, h), a = anchorOf(c);
+    return { x: a.charAt(1) === "r" ? w - c.pos[0] * u : c.pos[0] * u,
+             y: a.charAt(0) === "t" ? 56 + c.pos[1] * u : h - c.pos[1] * u, r: sizeOf(c) * u / 2 };
+  }
+  function limit(v) { return Math.round(Math.max(-2, Math.min(20, v)) * 1000) / 1000; }
+  // Grava o centro (px no aparelho atual): o canto mais perto vira a ancora, para acompanhar outras proporcoes.
+  function place(c, x, y) {
+    var u = unit(W, H), r = sizeOf(c) * u / 2;
+    x = Math.max(r, Math.min(W - r, x));
+    y = Math.max(r, Math.min(H - r, y));
+    var right = x > W / 2, top = y < H / 2;
+    if (c.type === "stick") {
+      var side = right ? "right" : "left";
+      if (controls.some(function (o) { return o !== c && o.type === "stick" && o.side === side; })) right = c.side === "right";
+      c.side = right ? "right" : "left";
+      top = false;
+    } else c.anchor = (top ? "t" : "b") + (right ? "r" : "l");
+    c.pos = [limit((right ? W - x : x) / u), limit((top ? y - 56 : H - y) / u)];
+  }
+
+  function textOf(c) {
+    if (c.label) return c.label;
+    if (c.key) return c.key.replace(/KEY$/, "");
+    if (c.bit != null) return PAD[c.bit];
+    return c.axis != null ? "↕" : "";
+  }
+  function title(c) {
+    if (c.type === "button") {
+      var what = c.key ? c.key : c.bit != null ? PAD[c.bit] : AXES[c.axis] + (c.value === -1 ? " -" : " +");
+      return T.button + " " + (c.label || "") + " → " + what;
+    }
+    if (c.type === "stick") return T.stick + " (" + stickTarget(c) + ")";
+    return c.type === "dpad" ? T.dpad : T.tilt;
+  }
+  function same(a, b) { return !!a && a.join() === b.join(); }
+  function stickTarget(c) {
+    if (c.axes) return c.axes[0] === 0 ? T.leftStick : T.rightStick;
+    if (c.look) return T.look;
+    return same(c.keys, WASD) ? T.wasd : same(c.keys, ARROWS) ? T.arrows : T.customKeys;
+  }
+
+  var nodes = [];
+  function draw() {
+    var layer = el("layer");
+    layer.textContent = "";
+    nodes = [];
+    [["left", 8, 110], ["right", W - 168, 160]].forEach(function (r) {
+      var box = node("div", T.pageButtons);
+      box.className = "reserved";
+      box.style.left = r[1] + "px";
+      box.style.width = r[2] + "px";
+      layer.appendChild(box);
+    });
+    controls.forEach(function (c, i) {
+      if (c.type === "tilt") return;
+      var n = node("div"), p = center(c, W, H);
+      n.className = "ctl " + c.type + (c.size ? " " + c.size : "") + (i === selected ? " sel" : "");
+      n.appendChild(node("span", c.type === "dpad" ? "✛" : c.type === "stick" ? stickShort(c) : textOf(c)));
+      n.style.width = n.style.height = 2 * p.r + "px";
+      n.style.left = p.x - p.r + "px";
+      n.style.top = p.y - p.r + "px";
+      n.addEventListener("pointerdown", function (e) { startDrag(e, i); });
+      layer.appendChild(n);
+      nodes[i] = n;
+    });
+  }
+  function stickShort(c) { return c.axes ? (c.axes[0] === 0 ? "L" : "R") : c.look ? "◎" : same(c.keys, WASD) ? "WASD" : "✥"; }
+
+  function warnings() {
+    var found = {}, names = {};
+    DEVICES.forEach(function (d) {
+      var w = d[2], h = d[3], shown = [];
+      controls.forEach(function (c, i) { if (c.type !== "tilt") shown.push([i, center(c, w, h)]); });
+      function add(text) {
+        (found[text] = found[text] || []).push(T[d[0]] + " " + T[d[1]]);
+      }
+      shown.forEach(function (a, n) {
+        var i = a[0], p = a[1];
+        var name = (i + 1) + ". " + title(controls[i]);
+        names[i] = name;
+        if (p.x - p.r < -1 || p.y - p.r < -1 || p.x + p.r > w + 1 || p.y + p.r > h + 1) add(name + " " + T.off);
+        else if (p.y - p.r < 52 && (p.x - p.r < 118 || p.x + p.r > w - 168)) add(name + " " + T.under);
+        shown.slice(n + 1).forEach(function (b) {
+          var q = b[1], dx = p.x - q.x, dy = p.y - q.y;
+          if (Math.sqrt(dx * dx + dy * dy) < (p.r + q.r) * 0.92)
+            add((i + 1) + " + " + (b[0] + 1) + " " + T.overlap);
+        });
+      });
+    });
+    var list = el("warnings");
+    list.textContent = "";
+    if (!controls.length) list.appendChild(node("li", T.empty));
+    Object.keys(found).forEach(function (text) { list.appendChild(node("li", text + " (" + found[text].join(", ") + ")")); });
+  }
+
+  function fillList() {
+    var list = el("list");
+    list.textContent = "";
+    controls.forEach(function (c, i) { option(list, i, (i + 1) + ". " + title(c)); });
+    list.value = selected;
+  }
+
+  function field(label, choices, value, set) {
+    var wrap = node("label", label), s = node("select");
+    choices.forEach(function (c) { option(s, c[0], c[1]); });
+    s.value = value;
+    s.addEventListener("change", function () { set(s.value); changed(); });
+    wrap.appendChild(s);
+    el("fields").appendChild(wrap);
+  }
+  function input(label, type, value, set) {
+    var wrap = node("label", label), i = node("input");
+    i.type = type;
+    i.value = value;
+    if (type === "number") { i.step = "0.1"; i.min = "0.1"; }
+    else i.maxLength = 4;
+    // Sem refazer o painel: o foco fica no campo enquanto se digita.
+    i.addEventListener("input", function () { set(i.value); changed(true); });
+    wrap.appendChild(i);
+    el("fields").appendChild(wrap);
+  }
+  var keyChoices = function (names) { return names.map(function (n) { return [n, n.replace(/KEY$/, "")]; }); };
+  function kindOf(c) {
+    if (c.bit != null) return "pad";
+    if (c.axis != null) return "axis";
+    return CONFIG.mouse.indexOf(c.key) >= 0 ? "mouse" : "key";
+  }
+  function setTarget(c, target) {
+    delete c.bit; delete c.axis; delete c.value; delete c.key; delete c.axes; delete c.keys; delete c.look;
+    for (var k in target) c[k] = target[k];
+  }
+  function fields() {
+    var box = el("fields"), c = controls[selected];
+    box.textContent = "";
+    el("props").hidden = !c;
+    if (!c) return;
+    var heading = node("div", title(c));
+    heading.id = "heading";
+    box.appendChild(heading);
+    if (c.type === "button") {
+      field(T.size, [["", T.normal], ["small", T.small], ["wide", T.wide]], c.size || "", function (v) {
+        if (v) c.size = v; else delete c.size;
+      });
+      input(T.label, "text", c.label || "", function (v) { if (v) c.label = v; else delete c.label; });
+      var kind = kindOf(c);
+      field(T.action, [["pad", T.pad], ["axis", T.axis], ["key", T.key], ["mouse", T.mouse]], kind, function (v) {
+        setTarget(c, v === "pad" ? { bit: 0 } : v === "axis" ? { axis: 5, value: 1 } :
+                     v === "key" ? { key: "SPACEKEY" } : { key: "LEFTMOUSE" });
+      });
+      if (kind === "pad") field(T.which, PAD.map(function (n, i) { return [i, n]; }), c.bit, function (v) { c.bit = +v; });
+      else if (kind === "axis") {
+        var choices = [];
+        AXES.forEach(function (n, a) {
+          if (a >= 4) choices.push([a + ":1", n]);
+          else choices.push([a + ":1", n + " + (" + T.up + ")"], [a + ":-1", n + " - (" + T.down + ")"]);
+        });
+        field(T.which, choices, c.axis + ":" + (c.value || 1), function (v) {
+          var parts = v.split(":");
+          c.axis = +parts[0];
+          c.value = +parts[1];
+        });
+      } else field(T.which, keyChoices(kind === "mouse" ? CONFIG.mouse : CONFIG.keys), c.key, function (v) { c.key = v; });
+    } else if (c.type === "stick") {
+      var now = c.axes ? "a" + c.axes[0] : c.look ? "look" : same(c.keys, WASD) ? "wasd" : same(c.keys, ARROWS) ? "arrows" : "file";
+      var options = [["a0", T.leftStick], ["a2", T.rightStick], ["wasd", T.wasd], ["arrows", T.arrows], ["look", T.look]];
+      if (now === "file") options.push(["file", T.customKeys]);
+      field(T.action, options, now, function (v) {
+        if (v === "file") return;
+        setTarget(c, v === "a0" ? { axes: [0, 1] } : v === "a2" ? { axes: [2, 3] } : v === "look" ? { look: 1.5 } :
+                     { keys: copy(v === "wasd" ? WASD : ARROWS) });
+      });
+      if (c.look) input(T.lookSpeed, "number", c.look, function (v) { c.look = Math.max(0.1, Math.min(5, +v || 1.5)); });
+    } else if (c.type === "dpad") {
+      var d = !c.keys ? "pad" : same(c.keys, WASD) ? "wasd" : same(c.keys, ARROWS) ? "arrows" : "file";
+      var list = [["pad", T.gamepad], ["wasd", T.wasd], ["arrows", T.arrows]];
+      if (d === "file") list.push(["file", T.customKeys]);
+      field(T.action, list, d, function (v) {
+        if (v === "file") return;
+        setTarget(c, v === "pad" ? {} : { keys: copy(v === "wasd" ? WASD : ARROWS) });
+      });
+    } else {
+      field(T.tiltAxis, AXES.slice(0, 4).map(function (n, a) { return [a, n]; }), c.axis, function (v) { c.axis = +v; });
+      input(T.tiltFull, "number", c.full || 0.5, function (v) { c.full = Math.max(0.1, Math.min(1, +v || 0.5)); });
+    }
+  }
+
+  function status(text) { el("status").textContent = text; }
+  function refresh(keepFields) {
+    draw();
+    fillList();
+    if (!keepFields) fields();
+    else if (controls[selected]) el("heading").textContent = title(controls[selected]);
+    warnings();
+    var sides = controls.filter(function (c) { return c.type === "stick"; }).length;
+    var full = controls.length >= CONFIG.max;
+    el("addButton").disabled = el("addDpad").disabled = full;
+    el("addStick").disabled = full || sides >= 2;
+    el("addTilt").disabled = full || controls.some(function (c) { return c.type === "tilt"; });
+    el("save").disabled = !controls.length;
+  }
+  function changed(keepFields) {
+    dirty = true;
+    status(T.unsaved);
+    refresh(keepFields);
+  }
+  function select(i) {
+    selected = i;
+    refresh();
+  }
+
+  function startDrag(e, i) {
+    e.preventDefault();
+    if (document.activeElement) document.activeElement.blur();
+    select(i);
+    var c = controls[i], rect = el("stage").getBoundingClientRect(), p = center(c, W, H);
+    var dx = (e.clientX - rect.left) / scale - p.x, dy = (e.clientY - rect.top) / scale - p.y;
+    var sx = e.clientX, sy = e.clientY, moved = false;
+    function move(ev) {
+      // Um clique para selecionar nao pode trocar a ancora nem sujar o arquivo.
+      if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 3) return;
+      moved = true;
+      place(c, (ev.clientX - rect.left) / scale - dx, (ev.clientY - rect.top) / scale - dy);
+      var q = center(c, W, H);
+      nodes[i].style.left = q.x - q.r + "px";
+      nodes[i].style.top = q.y - q.r + "px";
+    }
+    function end() {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (moved) changed();
+    }
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  }
+
+  function fit() {
+    var d = DEVICES[+el("device").value], view = el("view").getBoundingClientRect();
+    W = d[2];
+    H = d[3];
+    scale = Math.min(1.5, (view.width - 40) / W, (view.height - 40) / H);
+    var s = el("stage").style;
+    s.width = W + "px";
+    s.height = H + "px";
+    s.transform = "scale(" + scale + ") translate(-50%, -50%)";
+    refresh();
+  }
+
+  function add(c, x, y) {
+    controls.push(c);
+    selected = controls.length - 1;
+    if (x != null) place(c, x, y);
+    changed();
+  }
+  el("addButton").addEventListener("click", function () {
+    add({ type: "button", anchor: "br", pos: [2, 2], bit: 0, label: "A" }, W / 2, H / 2);
+  });
+  el("addStick").addEventListener("click", function () {
+    var left = controls.some(function (c) { return c.type === "stick" && c.side === "left"; });
+    add({ type: "stick", side: left ? "right" : "left", pos: [1.8, 1.8], axes: left ? [2, 3] : [0, 1] });
+  });
+  el("addDpad").addEventListener("click", function () { add({ type: "dpad", anchor: "bl", pos: [1.9, 1.9] }, W / 2, H / 2); });
+  el("addTilt").addEventListener("click", function () { add({ type: "tilt", axis: 0, full: 0.5 }); });
+  el("remove").addEventListener("click", function () {
+    controls.splice(selected, 1);
+    selected = -1;
+    changed();
+  });
+  el("preset").addEventListener("change", function () {
+    var name = el("preset").value;
+    el("preset").value = "";
+    if (!name || !window.confirm(T.replace)) return;
+    controls = copy(CONFIG.presets[name]);
+    selected = -1;
+    changed();
+  });
+  el("list").addEventListener("change", function () { select(+el("list").value); });
+  el("device").addEventListener("change", fit);
+  el("play").addEventListener("change", function () { el("layer").classList.toggle("play", el("play").checked); });
+  window.addEventListener("resize", fit);
+  window.addEventListener("keydown", function (e) {
+    var tag = document.activeElement && document.activeElement.tagName;
+    if (e.key === "Delete" && selected >= 0 && tag !== "INPUT") el("remove").click();
+  });
+
+  el("save").addEventListener("click", function () {
+    var sent = JSON.stringify({ version: 1, controls: controls });
+    fetch("/__touch_layout", { method: "POST", body: sent,
+                               headers: { "Content-Type": "application/json", "X-Touch-Token": CONFIG.token } })
+      .then(function (r) {
+        return r.text().then(function (text) {
+          if (!r.ok) { status(T.failed + text); return; }
+          dirty = sent !== JSON.stringify({ version: 1, controls: controls });
+          status(dirty ? T.unsaved : T.saved);
+        });
+      })
+      .catch(function () { status(T.failed + T.offline); });
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (dirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+  fit();
+})();
+</script>
+</body>
+</html>
