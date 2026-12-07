@@ -1,4 +1,4 @@
-﻿/*
+/*
  * ***** BEGIN GPL LICENSE BLOCK *****
  *
  * This program is free software; you can redistribute it and/or
@@ -142,6 +142,7 @@
 extern "C" {
 #include "BKE_idprop.h"
 #include "BKE_node.h"
+#include "BKE_particle.h"
 }
 
 // This little block needed for linking to Blender...
@@ -4086,6 +4087,8 @@ static void BL_InstanceHairObjectParticles(KX_Scene *kxscene, EXP_ListValue<KX_G
 		if (!wanted) {
 			continue;
 		}
+		/* Many overlapping leaves: the pre-pass keeps the lit shader to the front one (Range 1.8 speed). */
+		kxscene->SetAutoDepthPrepass(true);
 
 		ListBase *duplis = object_duplilist(bmain, bmain->eval_ctx, blenderscene, ob);
 		if (!duplis) {
@@ -4148,6 +4151,221 @@ static void BL_InstanceHairObjectParticles(KX_Scene *kxscene, EXP_ListValue<KX_G
 	for (KX_GameObject *gameobj : onDemand) {
 		gameobj->SetVisible(false, true);
 		gameobj->SuspendPhysics(true);
+	}
+}
+
+/* Hair drawn as a path with the Grass option (Range Engine 1.8 grass): one tapered ribbon per hair, facing a
+ * random direction, with the particle material. The hair cache is in world space. Ribbons are grouped in
+ * square cells so each cell is culled on its own. Visual only, like the object instances above. */
+static void BL_BuildHairGrass(KX_Scene *kxscene, BL_SceneConverter& converter, EXP_ListValue<KX_GameObject> *objectlist,
+                              unsigned int objcount)
+{
+	const float cellSize = 32.0f;
+
+	for (unsigned int i = 0; i < objcount; ++i) {
+		KX_GameObject *emitter = objectlist->GetValue(i);
+		Object *ob = emitter->GetBlenderObject();
+		if (!ob || BLI_listbase_is_empty(&ob->particlesystem)) {
+			continue;
+		}
+
+		for (ParticleSystem *psys = (ParticleSystem *)ob->particlesystem.first; psys; psys = psys->next) {
+			ParticleSettings *part = psys->part;
+			if (!part || part->type != PART_HAIR || part->ren_as != PART_DRAW_PATH || !part->grass_shader) {
+				continue;
+			}
+			if (!psys->pathcache && !psys->childcache) {
+				CM_Warning("object \"" << ob->id.name + 2 << "\": grass \"" << part->id.name + 2
+				           << "\" has no evaluated hair paths, it is left out");
+				continue;
+			}
+
+			/* Range's grass shader ignores the emitter material (the demo Terrain has only its ground material):
+			 * one shared material, colored by the blade vertex colors, two sided. */
+			static Material grassMaterial;
+			static bool grassMaterialReady = false;
+			if (!grassMaterialReady) {
+				grassMaterial = defmaterial;
+				BLI_strncpy(grassMaterial.id.name, "MARangeGrass", sizeof(grassMaterial.id.name));
+				grassMaterial.r = grassMaterial.g = grassMaterial.b = 1.0f;
+				grassMaterial.spec = 0.05f;
+				grassMaterial.mode |= MA_VERTEXCOLP;
+				grassMaterial.game.flag &= ~GEMAT_BACKCULL;
+				grassMaterialReady = true;
+			}
+			Material *ma = &grassMaterial;
+			RAS_MaterialBucket *bucket = BL_ConvertMaterial(ma, kxscene, converter);
+			const bool twoSided = bucket->GetMaterial()->IsTwoSided();
+
+			RAS_Mesh::LayersInfo layersInfo;
+			layersInfo.activeUv = 0;
+			layersInfo.activeColor = 0;
+			layersInfo.uvLayers.push_back({0, "UVMap"});
+			layersInfo.colorLayers.push_back({0, "Col"});
+			RAS_DisplayArray::Format format;
+			format.uvSize = 1;
+			format.colorSize = 1;
+			format.hasTessData = GPU_material_wants_tessellation(ma);
+
+			/* LOD (grass_lod_start/end): full grass up to start, half of the blades from start, a fifth from
+			 * halfway to end, nothing past end. Each blade draws its random share in the lighter levels. */
+			const bool useLod = part->grass_lod_end > 0.0f;
+			const int lodLevels = useLod ? 3 : 1;
+			const float lodStart = max_ff(part->grass_lod_start, 0.0f);
+			const float lodEnd = max_ff(part->grass_lod_end, lodStart + 1.0f);
+			const float lodDistance[3] = {0.0f, lodStart, 0.5f * (lodStart + lodEnd)};
+			const float lodFraction[3] = {1.0f, 0.5f, 0.2f};
+			struct Cell {
+				RAS_DisplayArray *arrays[3] = {nullptr, nullptr, nullptr};
+				unsigned int vertices[3] = {0, 0, 0};
+				mt::vec3 rootSum = mt::zero3;
+				unsigned int roots = 0;
+			};
+			std::map<std::pair<int, int>, Cell> cells;
+			unsigned int blades = 0;
+
+			const unsigned int total[2] = {(unsigned int)max_ii(psys->totcached, 0), (unsigned int)max_ii(psys->totchildcache, 0)};
+			ParticleCacheKey **caches[2] = {psys->pathcache, psys->childcache};
+			for (int which = 0; which < 2; ++which) {
+				for (unsigned int a = 0; caches[which] && a < total[which]; ++a) {
+					const ParticleCacheKey *keys = caches[which][a];
+					if (!keys || keys->segments < 1) {
+						continue;
+					}
+					const int count = keys->segments + 1;
+					float length = 0.0f;
+					for (int k = 1; k < count; ++k) {
+						length += len_v3v3(keys[k].co, keys[k - 1].co);
+					}
+					if (length <= 1e-6f) {
+						continue;
+					}
+
+					const std::pair<int, int> key((int)floorf(keys[0].co[0] / cellSize), (int)floorf(keys[0].co[1] / cellSize));
+					Cell& cell = cells[key];
+					for (int l = 0; l < lodLevels; ++l) {
+						if (!cell.arrays[l]) {
+							cell.arrays[l] = new RAS_DisplayArray(RAS_DisplayArray::TRIANGLES, format);
+						}
+					}
+					cell.rootSum += mt::vec3(keys[0].co);
+					++cell.roots;
+
+					// A fixed hash of the hair index: each tuft gets its own blade directions, lean and shade.
+					unsigned int seed = (a + 1 + 7919u * which) * 2654435761u;
+					auto rnd = [&seed]() {
+						seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+						return (float)(seed & 0xFFFFFF) / 16777216.0f;
+					};
+
+					const int tuft = 5;
+					for (int b = 0; b < tuft; ++b) {
+						const float angle = rnd() * 6.2831853f;
+						const mt::vec3 across(cosf(angle), sinf(angle), 0.0f);
+						const float leanAngle = rnd() * 6.2831853f;
+						const mt::vec3 lean(cosf(leanAngle), sinf(leanAngle), 0.0f);
+						const float leanAmount = (0.15f + 0.35f * rnd()) * length;
+						const float height = 0.6f + 0.4f * rnd();
+						const float spread = 0.05f * length;
+						const mt::vec3 offset(spread * (rnd() * 2.0f - 1.0f), spread * (rnd() * 2.0f - 1.0f), 0.0f);
+						const float halfWidth = 0.5f * 0.035f * length;
+						const float shade = 0.8f + 0.4f * rnd();
+						const float keep = rnd();
+
+						for (int l = 0; l < lodLevels && keep < lodFraction[l]; ++l) {
+						RAS_DisplayArray *array = cell.arrays[l];
+						unsigned int& vertices = cell.vertices[l];
+						const unsigned int first = vertices;
+						float along = 0.0f;
+						for (int k = 0; k < count; ++k) {
+							if (k > 0) {
+								along += len_v3v3(keys[k].co, keys[k - 1].co);
+							}
+							const float v = along / length;
+							const float width = halfWidth * (1.0f - v);
+							const mt::vec3 root(keys[0].co);
+							// The hair path, shortened per blade, bent outwards towards the tip.
+							const mt::vec3 center = root + offset + (mt::vec3(keys[k].co) - root) * height + lean * (leanAmount * v * v);
+							const mt::vec3 normal = (mt::axisZ3 * 0.8f + lean * 0.2f).SafeNormalized(mt::axisZ3);
+							// Dark at the root, light at the tip.
+							const float green[3] = {0.10f + 0.35f * v, 0.22f + 0.55f * v, 0.03f + 0.10f * v};
+							const unsigned char rgba[4] = {
+								(unsigned char)(255.0f * min_ff(1.0f, green[0] * shade)),
+								(unsigned char)(255.0f * min_ff(1.0f, green[1] * shade)),
+								(unsigned char)(255.0f * min_ff(1.0f, green[2] * shade)), 255};
+							unsigned int color;
+							memcpy(&color, rgba, sizeof(color));
+							for (int side = 0; side < 2; ++side) {
+								const mt::vec3 pos = center + across * (side ? width : -width);
+								mt::vec2_packed uvs[RAS_Texture::MaxUnits];
+								for (unsigned short u = 0; u < RAS_Texture::MaxUnits; ++u) {
+									uvs[u] = mt::vec2_packed(mt::vec2((float)side, v));
+								}
+								unsigned int colors[RAS_Texture::MaxUnits];
+								std::fill(colors, colors + RAS_Texture::MaxUnits, color);
+								array->AddVertex(mt::vec3_packed(pos), mt::vec3_packed(normal),
+								                 mt::vec4_packed(mt::vec4(across.x, across.y, across.z, 1.0f)), uvs, colors,
+								                 vertices, 0, mt::vec4_packed(mt::zero4), mt::vec4_packed(mt::zero4));
+								if (format.hasTessData) {
+									array->SetTessDir(vertices, mt::vec3_packed(normal));
+								}
+								++vertices;
+							}
+						}
+						for (int k = 0; k + 1 < count; ++k) {
+							const unsigned int v0 = first + 2 * k;
+							const unsigned int quad[6] = {v0, v0 + 1, v0 + 3, v0, v0 + 3, v0 + 2};
+							for (unsigned int v : quad) {
+								array->AddPrimitiveIndex(v);
+								array->AddTriangleIndex(v);
+							}
+							if (!twoSided) {
+								const unsigned int back[6] = {v0, v0 + 3, v0 + 1, v0, v0 + 2, v0 + 3};
+								for (unsigned int v : back) {
+									array->AddPrimitiveIndex(v);
+									array->AddTriangleIndex(v);
+								}
+							}
+						}
+						}
+						++blades;
+					}
+				}
+			}
+
+			for (auto& item : cells) {
+				Cell& cell = item.second;
+				std::vector<std::pair<float, KX_Mesh *> > lodMeshes;
+				for (int l = 0; l < lodLevels; ++l) {
+					KX_Mesh *mesh = new KX_Mesh(kxscene, "Grass", layersInfo);
+					mesh->AddMaterial(bucket, 0, cell.arrays[l]);
+					mesh->EndConversion(kxscene->GetBoundingBoxManager());
+					KX_GetActiveEngine()->GetConverter()->RegisterMesh(kxscene, mesh);
+					lodMeshes.emplace_back(lodDistance[l], mesh);
+				}
+
+				KX_GameObject *cellobj = kxscene->AddReplicaObject(emitter, nullptr, 0.0f);
+				cellobj->ReplaceMesh(lodMeshes.front().second, true, false);
+				/* The emitter's own LoD levels do not apply; the grass levels are measured from the middle of the
+				 * cell's hair roots, as the object itself sits at the world origin. */
+				KX_LodManager *lodManager = useLod ?
+				        new KX_LodManager(lodMeshes, lodEnd, cell.rootSum / (float)max_ii(cell.roots, 1)) : nullptr;
+				cellobj->SetLodManager(lodManager);
+				if (lodManager) {
+					lodManager->Release();
+				}
+				// The ribbons are in world space.
+				cellobj->NodeSetLocalPosition(mt::zero3);
+				cellobj->NodeSetLocalOrientation(mt::mat3::Identity());
+				cellobj->NodeSetLocalScale(mt::one3);
+				cellobj->GetNode()->UpdateWorldData();
+				cellobj->SuspendPhysics(true);
+				cellobj->UpdateBounds(true);
+				cellobj->Release();
+			}
+			CM_Message("[Load] object \"" << ob->id.name + 2 << "\": " << blades << " grass blades of \"" << part->id.name + 2
+			           << "\" in " << cells.size() << " cells");
+		}
 	}
 }
 
@@ -4410,6 +4628,7 @@ void BL_PostConvertBlenderObjects(KX_Scene *kxscene, const BL_SceneConverter& sc
 	}
 
 	BL_InstanceHairObjectParticles(kxscene, objectlist, objcount);
+	BL_BuildHairGrass(kxscene, const_cast<BL_SceneConverter&>(sceneconverter), objectlist, objcount);
 
 	BL_StaticBatchObjects(objectlist, (kxscene->GetBlenderScene()->gm.lodflag & SCE_AUTO_STATIC_BATCH) != 0);
 }

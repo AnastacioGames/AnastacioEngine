@@ -65,6 +65,11 @@ bool RAS_IMaterial::IsCutout() const
 	return (m_rasMode & RAS_CUTOUT);
 }
 
+bool RAS_IMaterial::IsCutoutPrepass() const
+{
+	return (m_rasMode & RAS_CUTOUT_PREPASS);
+}
+
 bool RAS_IMaterial::IsColorShadow() const
 {
 	return (m_rasMode & RAS_COLOR_SHADOW);

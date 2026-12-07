@@ -148,7 +148,17 @@ public:
 
 private:
 	void PrepareBuckets(RAS_Rasterizer *rasty, BucketType bucketType);
-	void RenderBasicBuckets(RAS_Rasterizer *rasty, BucketType bucketType, bool skipCutout = false);
+	/// Which Clip / Alpha-to-Coverage materials RenderBasicBuckets draws (depth pre-pass split).
+	enum CutoutFilter {
+		CUTOUT_ALL = 0,
+		/// Pre-pass: every material except the cutouts that can not stop after their alpha.
+		CUTOUT_PREPASS,
+		/// Color pass: every material except the cutouts already in the pre-pass.
+		CUTOUT_NOT_PREPASSED,
+		/// Color pass of the cutouts in the pre-pass (GL_EQUAL, no alpha test).
+		CUTOUT_ONLY_PREPASSED
+	};
+	void RenderBasicBuckets(RAS_Rasterizer *rasty, BucketType bucketType, CutoutFilter filter = CUTOUT_ALL);
 	void RenderSortedBuckets(RAS_Rasterizer *rasty, BucketType bucketType);
 };
 

@@ -34,6 +34,7 @@
 class KX_Scene;
 class BL_SceneConverter;
 class KX_LodLevel;
+class KX_Mesh;
 struct Object;
 
 class KX_LodManager : public EXP_Value
@@ -88,6 +89,9 @@ private:
 
 public:
 	KX_LodManager(Object *ob, KX_Scene *scene, BL_SceneConverter& converter);
+	/** Levels built at load (hair grass): one mesh per distance, then invisible from invisibleDistance on,
+	 * distances measured from origin. */
+	KX_LodManager(const std::vector<std::pair<float, KX_Mesh *> >& meshes, float invisibleDistance, const mt::vec3& origin);
 	virtual ~KX_LodManager();
 
 	virtual std::string GetName();

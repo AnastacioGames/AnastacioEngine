@@ -414,6 +414,13 @@ void GPU_clear_tpage(bool force)
 #endif
 }
 
+static bool g_cutout_after_prepass = false;
+
+void GPU_cutout_after_prepass_set(bool enable)
+{
+	g_cutout_after_prepass = enable;
+}
+
 static void gpu_set_alpha_blend(GPUBlendMode alphablend)
 {
 	/* Alpha-to-coverage só existe com MSAA: sem sample buffer o GL_SAMPLE_ALPHA_TO_COVERAGE
@@ -473,8 +480,15 @@ static void gpu_set_alpha_blend(GPUBlendMode alphablend)
 	else if (alphablend == GPU_BLEND_CLIP) {
 		glDisable(GL_BLEND);
 		glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
-		glEnable(GL_ALPHA_TEST);
-		glAlphaFunc(GL_GREATER, 0.5f);
+		/* After a cutout pre-pass the depth (GL_EQUAL) already holds the cut: no alpha test, so the
+		 * driver keeps the early depth test and hidden leaves skip the lit shader. */
+		if (g_cutout_after_prepass) {
+			glDisable(GL_ALPHA_TEST);
+		}
+		else {
+			glEnable(GL_ALPHA_TEST);
+			glAlphaFunc(GL_GREATER, 0.5f);
+		}
 	}
 	else if (alphablend == GPU_BLEND_ALPHA_TO_COVERAGE) {
 		glEnable(GL_ALPHA_TEST);

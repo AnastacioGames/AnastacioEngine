@@ -105,6 +105,9 @@ KX_BlenderMaterial::KX_BlenderMaterial(Material *mat, const std::string& name, K
 
 	if (ELEM(m_alphablend, GEMAT_CLIP, GEMAT_ALPHA_TO_COVERAGE)) {
 		m_rasMode |= RAS_ALPHA_SHADOW | RAS_CUTOUT;
+		if (m_alphablend == GEMAT_CLIP && GPU_material_cutout_prepass(mat)) {
+			m_rasMode |= RAS_CUTOUT_PREPASS;
+		}
 	}
 	// always zsort alpha + add
 	else if (ELEM(m_alphablend, GEMAT_ALPHA, GEMAT_ALPHA_SORT, GEMAT_ADD)) {

@@ -2738,6 +2738,10 @@ void sky_vlow_point(vec3 r0, vec3 r, float t, vec3 pSun, float rPlanet, vec3 kRl
 }
 #endif
 
+/* 1 while env_sky_atmospheric samples the sky to light an object: its 3 or 4 raymarches per pixel were
+ * most of the cost of leaves and other overdrawn surfaces, and the light from 6 steps is the same. */
+float sky_env_samples = 0.0;
+
 vec3 sky_atmosphere(vec3 r,       // normalized ray direction
 					vec3 r0,       // ray origin
 					vec3 pSun,     // position of the sun
@@ -2760,7 +2764,8 @@ vec3 sky_atmosphere(vec3 r,       // normalized ray direction
 	// a ~24 FPS; 6 passos mantem o degrade do ceu.
 	const float iSteps = 6.0;
 #else
-	const float iSteps = 16.0; // Primary rays.
+	/* High: 6 steps for the lighting samples (sky_env_samples), else 16 */
+	float iSteps = (sky_env_samples > 0.5) ? 6.0 : 16.0; // Primary rays.
 #endif
 	
 	// Normalize the sun and view directions.
@@ -3584,10 +3589,22 @@ void shade_world_vectors(vec3 vp, vec3 vn, mat4 ivm, float ior, out vec3 wv, out
 	wv = refract(wp, -wn, 1.0/ior).xyz;
 }
 
+/* Reflection probe cube and info (see env_probe_mirror below); declared here because the sky functions
+ * skip their samples when a probe will replace them. */
+uniform samplerCube unfprobecube;
+uniform vec4 unfprobeinfo;
+
 void env_sky(vec4 hor, vec4 zen, vec4 nad, float ground, float rough, float turbid,
 					vec3 sundir, vec3 suncol, float energy, float size, 
-					vec3 wv, vec3 wn, vec3 wr, out vec4 mirror, out vec4 diffibl, out vec4 transmit)
+					vec3 wv, vec3 wn, vec3 wr, float probe_ok, out vec4 mirror, out vec4 diffibl, out vec4 transmit)
 {
+	if (probe_ok > 0.5 && unfprobeinfo.x > 0.5) {
+		/* env_probe_mirror replaces mirror and diffibl with the probe cube: only refraction still needs the sky */
+		mirror = vec4(0.0);
+		diffibl = vec4(0.0);
+		do_sky_simple(wv, sundir, suncol, energy, size, turbid, ground, 0.0, 0.01, 0.25, rough, hor, zen, nad, 1.0, transmit);
+		return;
+	}
 	wn *= -0.31831;
 	do_sky_simple(wr, sundir, suncol, energy, size, turbid, ground, 0.0, 0.01, 0.25, rough, hor, zen, nad, 1.0, mirror);
 	do_sky_simple(wn, sundir, suncol, energy, size, turbid, ground, 0.0, 0.01, 0.25, 1.831, hor, zen, nad, 1.0, diffibl);
@@ -3623,9 +3640,22 @@ void env_atmo_sample(vec3 dir, float rough, float soft, vec3 sundir, vec4 rlh, v
 }
 
 void env_sky_atmospheric(vec3 wv, vec3 wn, vec3 wr, vec3 sundir, float rough,
-						vec4 rlh, vec4 atmo, float energy, float sunsize, vec3 suncol, float env_sky,
-						out vec4 mirror, out vec4 diffibl, out vec4 transmit)
+						vec4 rlh, vec4 atmo, float energy, float sunsize, vec3 suncol, float env_sky, float probe_ok,
+						float need_transmit, out vec4 mirror, out vec4 diffibl, out vec4 transmit)
 {
+	/* Lighting samples, not the visible sky: fewer steps (sky_atmosphere), the light they give is smooth. */
+	sky_env_samples = 1.0;
+	if (probe_ok > 0.5 && unfprobeinfo.x > 0.5) {
+		/* a probe cube replaces mirror and diffibl (env_probe_mirror): only refraction still needs the sky */
+		mirror = vec4(0.0);
+		diffibl = vec4(0.0);
+		transmit = vec4(0.0);
+		if (need_transmit > 0.5) {
+			do_sky_atmospheric(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
+		}
+		sky_env_samples = 0.0;
+		return;
+	}
 	float soft = smoothstep(0.05, 0.4, rough);
 #ifdef SKY_VERY_LOW
 	// Very Low: um raymarch por pixel de objeto. Antes o ambiente copiava o reflexo (direcao wr, sem o
@@ -3640,9 +3670,16 @@ void env_sky_atmospheric(vec3 wv, vec3 wn, vec3 wr, vec3 sundir, float rough,
 #ifdef SKY_LOW
 	transmit = mirror; // celular: um raymarch a menos por pixel (transmissao so vale em refracao)
 #else
-	/* refraction looks through the surface: unchanged */
-	do_sky_atmospheric(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
+	/* refraction looks through the surface: only for materials that can be see-through (env_apply
+	 * mixes it by the opacity, a constant 1 leaves it out) */
+	if (need_transmit > 0.5) {
+		do_sky_atmospheric(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
+	}
+	else {
+		transmit = mirror;
+	}
 #endif
+	sky_env_samples = 0.0;
 }
 
 /* Diffuse irradiance taps around the outward normal n: n itself plus 4 directions tilted ~50 deg,
@@ -3721,8 +3758,6 @@ void env_cube_tex(float rough, float turbid, samplerCube wtex, vec3 wv, vec3 wn,
 /* Reflection probe (cube map captured in the game), bound per object by GPU_material_bind_probe():
  * x = 1 when a cube is bound (the local probe around the object, or else the World captured at game
  * start), y = highest mip level. The cube replaces the World reflection and diffuse light. */
-uniform samplerCube unfprobecube;
-uniform vec4 unfprobeinfo;
 /* xyz = probe center, w = probe radius (0 for the World capture: no parallax) */
 uniform vec4 unfprobepos;
 /* Second cube blended in near the edge of the first one (a neighbor probe or the World capture):
@@ -3953,6 +3988,12 @@ void shade_alpha_fresnel(vec3 view, vec3 vn, float alpha, float fac, float blend
 {
 	float t = blend + (1.0 - blend) * pow(1.0 + abs(dot(view, vn)), fac);
 	outalpha = alpha * clamp(t, 0.0, 1.0);
+}
+
+/* Marker: the depth pre-pass returns after this call with the alpha (see gpu_codegen.c). */
+void depth_prepass_cutout(float alpha, out float outalpha)
+{
+	outalpha = alpha;
 }
 
 void shadow_cast_alpha_discard(vec4 col, float shad_alpha, float pass, out vec4 outcol)

@@ -1016,7 +1016,7 @@ static void codegen_call_node(DynStr *ds, GPUNode *node, bool uv_override)
 	}
 }
 
-static void codegen_call_functions(DynStr *ds, ListBase *nodes, GPUNodeLink *finaloutputs[8])
+static void codegen_call_functions(DynStr *ds, ListBase *nodes, GPUNodeLink *finaloutputs[8], bool depth_only)
 {
 	GPUNode *node;
 	GPUOutput *output;
@@ -1031,6 +1031,14 @@ static void codegen_call_functions(DynStr *ds, ListBase *nodes, GPUNodeLink *fin
 			continue;
 		}
 		codegen_call_node(ds, node, false);
+
+		if (depth_only && STREQ(node->name, "depth_prepass_cutout")) {
+			/* Clip pre-pass: the alpha test of the pass cuts the leaf with this alpha, the lights
+			 * are skipped. No discard in the shader, so the color pass keeps the early depth test. */
+			BLI_dynstr_appendf(ds, "\tif (unfdepthonly > 0.5) {\n\t\t%s = vec4(tmp%d);\n\t\treturn;\n\t}\n",
+			                   GPU_CODEGEN_USE_MODERN_QUALIFIERS ? "fragData0" : "gl_FragData[0]",
+			                   ((GPUOutput *)node->outputs.first)->id);
+		}
 
 		if (STREQ(node->name, "user_get")) {
 			BLI_dynstr_appendf(ds, "\tfragment();\n");
@@ -1577,8 +1585,9 @@ static char *code_generate_fragment(ListBase *nodes, const char *usercode, const
 
 	BLI_dynstr_append(ds, "void main()\n{\n");
 
-	/* Depth pre-pass: same program as the color pass (identical depth), color writes are off. */
-	if (depth_only) {
+	/* Depth pre-pass: same program as the color pass (identical depth), color writes are off.
+	 * A Clip material returns later, once its alpha is known (depth_prepass_cutout). */
+	if (depth_only && !codegen_uses_node(nodes, "depth_prepass_cutout", GPU_NODE_STAGE_FRAGMENT)) {
 		BLI_dynstr_append(ds, "\tif (unfdepthonly > 0.5) {\n\t\treturn;\n\t}\n");
 	}
 
@@ -1632,7 +1641,7 @@ static char *code_generate_fragment(ListBase *nodes, const char *usercode, const
 #endif
 
 	codegen_declare_tmps(ds, nodes);
-	codegen_call_functions(ds, nodes, outputs);
+	codegen_call_functions(ds, nodes, outputs, depth_only);
 
 	if (velocity_slot && !outputs[velocity_slot]) {
 		/* Alpha 1 marks a valid motion. Surfaces without one write zero: alpha blending keeps

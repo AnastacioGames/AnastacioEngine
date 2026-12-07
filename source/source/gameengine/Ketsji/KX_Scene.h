@@ -167,6 +167,7 @@ private:
 
 	KX_TextureRendererManager *m_rendererManager;
 	RAS_BucketManager *m_bucketmanager;
+	bool m_autoDepthPrepass = false;
 
 	/// Fase I.2: objects with a GPU particle emitter (KX_GameObject::m_particleBuffer),
 	/// cached so UpdateGpuParticleEmitters/RenderCamera don't need to scan every object
@@ -528,6 +529,8 @@ public:
 	virtual ~KX_Scene();
 
 	RAS_BucketManager *GetBucketManager() const;
+	/* Depth pre-pass turned on by the converter (dense hair-object foliage), on top of the scene setting. */
+	void SetAutoDepthPrepass(bool enable) { m_autoDepthPrepass = enable; }
 	KX_TextureRendererManager *GetTextureRendererManager() const;
 	RAS_BoundingBoxManager *GetBoundingBoxManager() const;
 	void RenderBuckets(const std::vector<KX_GameObject *>& objects, RAS_Rasterizer::DrawType drawingMode,

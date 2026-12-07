@@ -76,7 +76,9 @@ public:
 		/// Alpha blended caster drawn in the shadow color pass instead of the depth pass.
 		RAS_COLOR_SHADOW = (1 << 10),
 		/// Clip / Alpha-to-Coverage: the shader discards fragments, so it is kept out of the depth pre-pass.
-		RAS_CUTOUT = (1 << 11)
+		RAS_CUTOUT = (1 << 11),
+		/// Clip material whose shader stops after its alpha in the depth pre-pass (GPU_material_cutout_prepass).
+		RAS_CUTOUT_PREPASS = (1 << 12)
 	};
 
 	enum DrawingModes
@@ -143,6 +145,7 @@ public:
 	unsigned int GetFlag() const;
 	bool IsAlphaShadow() const;
 	bool IsCutout() const;
+	bool IsCutoutPrepass() const;
 	bool IsColorShadow() const;
 	bool CastsShadows() const;
 	bool OnlyShadow() const;

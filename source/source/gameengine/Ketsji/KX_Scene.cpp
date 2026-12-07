@@ -3277,7 +3277,7 @@ void KX_Scene::RenderBuckets(const std::vector<KX_GameObject *>& objects, RAS_Ra
 
 	/* Between passes 2D filters and others bind textures without telling GPU_texture_bind_cached(). */
 	GPU_texture_unit_cache_reset();
-	m_bucketmanager->SetDepthPrepass((m_blenderScene->gm.lodflag & SCE_DEPTH_PREPASS) != 0);
+	m_bucketmanager->SetDepthPrepass(m_autoDepthPrepass || (m_blenderScene->gm.lodflag & SCE_DEPTH_PREPASS) != 0);
 	if (KX_EngineProfiler::Enabled()) {
 		/* GPU time per pass: the span before the pass goes to "pass.other", the pass itself to its own stage. */
 		static const int idOther = KX_EngineProfiler::Register("pass.other");

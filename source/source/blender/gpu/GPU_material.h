@@ -321,6 +321,12 @@ bool GPU_material_has_error(GPUMaterial *material, const char **r_message, const
 bool GPU_material_node_error(struct Material *ma, const char *node_name, const char **r_message);
 /* The material moves its vertices on the GPU (user vertex/geometry code, vertex or geometry nodes). */
 bool GPU_material_moves_vertices(struct Material *ma);
+/* Clip material whose alpha is final right after the textures: its shader returns there in the
+ * depth pre-pass (depth_prepass_cutout), so the leaves take part in the pre-pass at the cost of
+ * their textures only, and the color pass draws them with GL_EQUAL and no alpha test. */
+bool GPU_material_cutout_prepass(struct Material *ma);
+/* Color pass after a cutout pre-pass: Clip materials bind without the alpha test. */
+void GPU_cutout_after_prepass_set(bool enable);
 
 /* Tessellation (player only, see GPU_tessellation_set_materials). */
 bool GPU_material_wants_tessellation(struct Material *ma);

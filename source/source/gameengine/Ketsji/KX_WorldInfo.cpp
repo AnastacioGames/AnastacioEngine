@@ -43,6 +43,9 @@
 #include "EXP_ListValue.h"
 #include "RAS_Rasterizer.h"
 #include "GPU_material.h"
+#include "GPU_texture.h"
+#include "GPU_glew.h"
+#include "PIL_time.h"
 
 #include "RAS_ILightObject.h"
 
@@ -132,6 +135,13 @@ KX_WorldInfo::KX_WorldInfo(Scene *blenderscene, World *blenderworld)
 
 KX_WorldInfo::~KX_WorldInfo()
 {
+	if (m_skyCube) {
+		GPU_texture_free(m_skyCube);
+	}
+	if (m_skyCubeFbo) {
+		glDeleteFramebuffers(1, &m_skyCubeFbo);
+	}
+
 #ifdef WITH_PYTHON
 	if (m_attr_dict) {
 		PyDict_Clear(m_attr_dict); /* in case of circular refs or other weird cases */
@@ -666,6 +676,130 @@ void KX_WorldInfo::UpdateWorldSettings(RAS_Rasterizer *rasty)
 			GPU_mist_update_enable(false);
 		}
 	}
+}
+
+#define SKY_CUBE_SIZE 64
+#define SKY_CUBE_REFRESH_SECONDS 0.25
+
+GPUTexture *KX_WorldInfo::GetSkyCube(float *maxLod) const
+{
+	if (!m_skyCubeValid) {
+		return nullptr;
+	}
+	*maxLod = 6.0f; /* log2(SKY_CUBE_SIZE) */
+	return m_skyCube;
+}
+
+void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
+{
+	static int disabled = -1;
+	if (disabled == -1) {
+		disabled = getenv("RANGE_NO_WORLD_CUBE") != nullptr;
+	}
+	World *world = m_hasworld ? m_scene->world : nullptr;
+	/* Only the atmospheric sky ray marches per pixel; the other skies are already cheap. */
+	if (disabled || !world || m_skyDirty || !UsesWorldShader() || !(world->skytype & WO_SKYREAL) ||
+	    !(world->mode & WO_ENV_LIGHT) || (m_scene->gm.flag & GAME_GLSL_NO_ENV_LIGHTING))
+	{
+		m_skyCubeValid = false;
+		return;
+	}
+	const double now = PIL_check_seconds_timer();
+	if (m_skyCubeValid && now - m_skyCubeTime < SKY_CUBE_REFRESH_SECONDS) {
+		return;
+	}
+	m_skyCubeTime = now;
+
+	GPUMaterial *gpumat = GPU_material_world(m_scene, world);
+	if (!gpumat) {
+		m_skyCubeValid = false;
+		return;
+	}
+	if (!m_skyCube) {
+		char err[256];
+		m_skyCube = GPU_texture_create_cube(SKY_CUBE_SIZE, GPU_HDR_HALF_FLOAT, err);
+		if (!m_skyCube) {
+			return;
+		}
+	}
+	if (!m_skyCubeFbo) {
+		glGenFramebuffers(1, &m_skyCubeFbo);
+	}
+
+	/* KX_CubeMap::faceViewMatrices3x3 and RAS_Texture::GetCubeMapTargets: the same faces as the probes. */
+	static const float faceOrientation[6][3][3] = {
+		{{1, 0, 0}, {0, -1, 0}, {0, 0, -1}},
+		{{-1, 0, 0}, {0, -1, 0}, {0, 0, 1}},
+		{{0, 0, -1}, {0, -1, 0}, {-1, 0, 0}},
+		{{0, 0, 1}, {0, -1, 0}, {1, 0, 0}},
+		{{1, 0, 0}, {0, 0, 1}, {0, -1, 0}},
+		{{1, 0, 0}, {0, 0, -1}, {0, 1, 0}},
+	};
+	static const GLenum targets[6] = {
+		GL_TEXTURE_CUBE_MAP_POSITIVE_Z, GL_TEXTURE_CUBE_MAP_NEGATIVE_Z,
+		GL_TEXTURE_CUBE_MAP_POSITIVE_X, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+		GL_TEXTURE_CUBE_MAP_POSITIVE_Y, GL_TEXTURE_CUBE_MAP_NEGATIVE_Y,
+	};
+
+	GLint fboPrev, viewport[4];
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fboPrev);
+	glGetIntegerv(GL_VIEWPORT, viewport);
+	GLboolean depthTest = glIsEnabled(GL_DEPTH_TEST);
+	GLboolean blend = glIsEnabled(GL_BLEND);
+	GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+	glBindFramebuffer(GL_FRAMEBUFFER, m_skyCubeFbo);
+	glViewport(0, 0, SKY_CUBE_SIZE, SKY_CUBE_SIZE);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_BLEND);
+	glDisable(GL_SCISSOR_TEST);
+	rasty->SetCullFace(false);
+
+	float winmat[4][4];
+	perspective_m4(winmat, -0.1f, 0.1f, -0.1f, 0.1f, 0.1f, 100.0f);
+	float texcofac[4] = {1.0f, 1.0f, 0.0f, 0.0f};
+	const double time = fmod(KX_GetActiveEngine()->GetFrameTime(), 3600.0);
+	bool ok = true;
+
+	for (int face = 0; face < 6 && ok; face++) {
+		float orient[3][3], view3[3][3];
+		for (int r = 0; r < 3; r++) {
+			for (int c = 0; c < 3; c++) {
+				orient[c][r] = faceOrientation[face][r][c];
+			}
+		}
+		transpose_m3_m3(view3, orient);
+		float viewmat[4][4], viewinv[4][4];
+		unit_m4(viewmat);
+		copy_m4_m3(viewmat, view3);
+		invert_m4_m4(viewinv, viewmat);
+
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, targets[face], GPU_texture_opengl_bindcode(m_skyCube), 0);
+		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+			ok = false;
+			break;
+		}
+		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+		glClear(GL_COLOR_BUFFER_BIT);
+		GPU_material_bind(gpumat, m_scene->lay, time, true, viewmat, viewinv, texcofac, false, winmat);
+		if (!GPU_material_bound(gpumat)) {
+			ok = false;
+		}
+		else {
+			rasty->DrawOverlayPlane();
+		}
+		GPU_material_unbind(gpumat);
+	}
+
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)fboPrev);
+	glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+	if (depthTest) glEnable(GL_DEPTH_TEST);
+	if (blend) glEnable(GL_BLEND);
+	if (scissor) glEnable(GL_SCISSOR_TEST);
+	if (ok) {
+		GPU_texture_generate_mipmap(m_skyCube);
+	}
+	m_skyCubeValid = ok;
 }
 
 bool KX_WorldInfo::UsesWorldShader() const

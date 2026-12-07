@@ -8,6 +8,22 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: demo da Range 1.8 a 60 FPS no jogo (pré-passe das folhas Clip, céu em cubo, LOD da grama)
+
+- **Causa**: o pré-passe de profundidade pulava os materiais Alpha Clip; cada camada de folha de bambu escondida pagava a
+  iluminação inteira (~7 ms por frame na demo).
+- **Pré-passe com recorte** (`GPU_material_cutout_prepass`, nó `depth_prepass_cutout`, `gpu_codegen.c`): em Clip simples (sem
+  nós, código próprio, rampas, Fresnel, Shadows Only, Object Color) o shader do pré-passe sai logo depois das texturas e o
+  Alpha Test recorta a folha. Na passada de cor (`RAS_BucketManager`, `RAS_CUTOUT_PREPASS`) essas folhas vão com `GL_EQUAL` e
+  sem Alpha Test (`GPU_cutout_after_prepass_set`), mantendo o early-Z. Outros Clip seguem como antes.
+- **Pré-passe automático** com folhagem densa de Hair de objeto (`KX_Scene::SetAutoDepthPrepass`).
+- **Céu em cubo no jogo** (`KX_WorldInfo::UpdateSkyCube`): fora de sondas o material liga o cubo do céu em vez de fazer
+  raymarch por pixel; `env_sky_atmospheric` usa 6 passos nas amostras de luz e só calcula a refração quando o material pode ser
+  transparente.
+- **LOD da grama** (`KX_LodManager` com níveis montados na carga).
+- **Corrigido**: `do_material_tex` tinha ficado partido ao meio pelo commit do IMAGE_ARRAY.
+- **Verificado**: demo base de 23,9 ms para 16,66 ms (60 FPS, vsync) no runtime; visual aceito. A 3D View não muda.
+
 ## 2026-12-06: textura IMAGE_ARRAY da Range 1.8 (chão do Terrain da demo)
 
 - **Problema**: o chão do Terrain da demo da Range 1.8 saía branco na AGE; a textura é do tipo `IMAGE_ARRAY` (17), que a AGE

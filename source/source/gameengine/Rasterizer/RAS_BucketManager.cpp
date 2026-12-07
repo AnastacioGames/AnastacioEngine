@@ -44,6 +44,7 @@
 #include "RAS_Rasterizer.h"
 
 #include "GPU_texture.h"
+#include "GPU_draw.h"
 #include "GPU_material.h"
 #include "GPU_shader.h"
 
@@ -167,7 +168,7 @@ void RAS_BucketManager::RenderSortedBuckets(RAS_Rasterizer *rasty, RAS_BucketMan
 	}
 }
 
-void RAS_BucketManager::RenderBasicBuckets(RAS_Rasterizer *rasty, RAS_BucketManager::BucketType bucketType, bool skipCutout)
+void RAS_BucketManager::RenderBasicBuckets(RAS_Rasterizer *rasty, RAS_BucketManager::BucketType bucketType, CutoutFilter filter)
 {
 	PrepareBuckets(rasty, bucketType);
 
@@ -185,8 +186,15 @@ void RAS_BucketManager::RenderBasicBuckets(RAS_Rasterizer *rasty, RAS_BucketMana
 	}
 	else {
 		for (RAS_MaterialBucket *bucket : m_buckets[bucketType]) {
-			if (skipCutout && bucket->GetMaterial()->IsCutout()) {
-				continue;
+			if (filter != CUTOUT_ALL) {
+				const RAS_IMaterial *material = bucket->GetMaterial();
+				const bool prepassed = material->IsCutoutPrepass();
+				if ((filter == CUTOUT_PREPASS && material->IsCutout() && !prepassed) ||
+				    (filter == CUTOUT_NOT_PREPASSED && prepassed) ||
+				    (filter == CUTOUT_ONLY_PREPASSED && !prepassed))
+				{
+					continue;
+				}
 			}
 			bucket->GenerateTree(m_downwardNode, m_upwardNode, leafs, m_nodeData.m_drawingMode, false);
 		}
@@ -363,23 +371,43 @@ void RAS_BucketManager::Renderbuckets(RAS_Rasterizer::DrawType drawingMode, cons
 			rasty->SetDepthMask(RAS_Rasterizer::RAS_DEPTHMASK_ENABLED);
 
 			/* The Draw Call Debugger turns it off: a skipped object must not leave its depth behind. */
-			if (m_depthPrepass && !RAS_DrawDebugger::InMainPass() && (m_buckets[SOLID_BUCKET].size() + m_buckets[SOLID_INSTANCING_BUCKET].size()) > 0) {
+			const bool prepass = m_depthPrepass && !RAS_DrawDebugger::InMainPass() &&
+			                     (m_buckets[SOLID_BUCKET].size() + m_buckets[SOLID_INSTANCING_BUCKET].size()) > 0;
+			if (prepass) {
 				/* Depth pre-pass: same materials and vertex shaders as the color pass (so the depth is
 				 * identical, the color pass keeps LEQUAL), color writes off. Hidden fragments then
 				 * fail the depth test of the color pass before running the lit shader. Alpha
 				 * materials are not here, so smooth transparency is untouched; Clip / Alpha-to-Coverage
 				 * materials are skipped too: their shader discards, so the early depth test would not
-				 * save anything and they would pay the full shading twice (measured +63% GPU). */
+				 * save anything and they would pay the full shading twice (measured +63% GPU).
+				 * Except the Clip materials whose shader returns right after the alpha of its textures
+				 * (RAS_CUTOUT_PREPASS): here the alpha test cuts them at the cost of the textures, and
+				 * the color pass draws them with GL_EQUAL and no alpha test, so the lit shader runs
+				 * once per visible pixel instead of once per leaf layer (bamboo of the 1.8 demo). */
 				rasty->SetColorMask(false, false, false, false);
 				GPU_depth_prepass_set(true);
-				RenderBasicBuckets(rasty, SOLID_BUCKET, true);
-				RenderBasicBuckets(rasty, SOLID_INSTANCING_BUCKET, true);
+				RenderBasicBuckets(rasty, SOLID_BUCKET, CUTOUT_PREPASS);
+				RenderBasicBuckets(rasty, SOLID_INSTANCING_BUCKET, CUTOUT_PREPASS);
 				GPU_depth_prepass_set(false);
 				rasty->SetColorMask(true, true, true, true);
-			}
 
-			RenderBasicBuckets(rasty, SOLID_BUCKET);
-			RenderBasicBuckets(rasty, SOLID_INSTANCING_BUCKET);
+				RenderBasicBuckets(rasty, SOLID_BUCKET, CUTOUT_NOT_PREPASSED);
+				RenderBasicBuckets(rasty, SOLID_INSTANCING_BUCKET, CUTOUT_NOT_PREPASSED);
+
+				/* The alpha blend cache would keep the alpha test of the last Clip bind. */
+				GPU_cutout_after_prepass_set(true);
+				GPU_set_material_alpha_blend(-1);
+				rasty->SetDepthFunc(RAS_Rasterizer::RAS_EQUAL);
+				RenderBasicBuckets(rasty, SOLID_BUCKET, CUTOUT_ONLY_PREPASSED);
+				RenderBasicBuckets(rasty, SOLID_INSTANCING_BUCKET, CUTOUT_ONLY_PREPASSED);
+				rasty->SetDepthFunc(RAS_Rasterizer::RAS_LEQUAL);
+				GPU_cutout_after_prepass_set(false);
+				GPU_set_material_alpha_blend(-1);
+			}
+			else {
+				RenderBasicBuckets(rasty, SOLID_BUCKET);
+				RenderBasicBuckets(rasty, SOLID_INSTANCING_BUCKET);
+			}
 
 			rasty->SetDepthMask(RAS_Rasterizer::RAS_DEPTHMASK_DISABLED);
 

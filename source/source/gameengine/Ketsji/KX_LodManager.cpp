@@ -148,6 +148,21 @@ KX_LodManager::KX_LodManager(Object *ob, KX_Scene *scene, BL_SceneConverter& con
 	m_updatePhysics = (ob->gameflag & OB_LOD_UPDATE_PHYSICS);
 }
 
+KX_LodManager::KX_LodManager(const std::vector<std::pair<float, KX_Mesh *> >& meshes, float invisibleDistance,
+                             const mt::vec3& origin)
+	:m_refcount(1),
+	m_distanceFactor(1.0f),
+	m_updatePhysics(false),
+	m_hasDistanceOrigin(true),
+	m_distanceOrigin(origin)
+{
+	unsigned short level = 0;
+	for (const auto& item : meshes) {
+		m_levels.emplace_back(item.first, 0.0f, level++, item.second, KX_LodLevel::USE_MESH);
+	}
+	m_levels.emplace_back(invisibleDistance, 0.0f, level, meshes.back().second, KX_LodLevel::USE_INVISIBLE);
+}
+
 KX_LodManager::~KX_LodManager()
 {
 }

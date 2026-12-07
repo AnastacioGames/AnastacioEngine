@@ -1052,6 +1052,7 @@ void KX_RenderPipeline::RenderCamera(KX_Scene *scene, const KX_CameraRenderData&
 		KX_WorldInfo *worldInfo = scene->GetWorldInfo();
 		// Update background and render it.
 		worldInfo->UpdateBackGround(rasterizer, scene->GetWorldSun());
+		{ SlowPhaseNote note("cam.skycube", scene); worldInfo->UpdateSkyCube(rasterizer); }
 		/* Sky on its own GPU stage (Performance Report): stars, moon and atmosphere cost per pixel
 		 * and would otherwise hide inside render.cameras with the objects. */
 		if (KX_EngineProfiler::Enabled()) {

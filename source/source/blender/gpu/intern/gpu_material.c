@@ -1007,6 +1007,12 @@ static bool foliage_optimization_active(const GPUMaterial *material)
 }
 
 static float gpu_tess_camera[3];
+/* env_sky / env_sky_atmospheric: 1 when env_probe_mirror follows in the graph (a bound probe cube then
+ * replaces the sky, so the shader skips the sky samples); 0 for the older graph that has no probe. */
+static float sky_probe_yes = 1.0f, sky_probe_no = 0.0f;
+/* env_sky_atmospheric: 1 when its refraction sample is used (env_apply mixes it by the opacity); 0 skips
+ * that raymarch. */
+static float sky_transmit_yes = 1.0f, sky_transmit_no = 0.0f;
 
 void GPU_material_bind(
         GPUMaterial *material, int viewlay, double time, int mipmap,
@@ -3241,33 +3247,6 @@ static void texture_value_blend(
 	}
 }
 
-static void do_material_tex(GPUShadeInput *shi)
-{
-	Material *ma = shi->mat;
-	GPUMaterial *mat = shi->gpumat;
-	MTex *mtex;
-	MTex *room = NULL; /* last Interior slot that is a room box */
-	Tex *tex;
-	GPUNodeLink *texco, *tin, *trgb, *tnor, *tcol, *stencil, *tnorfac, *tangent;
-	GPUNodeLink *texco_norm, *texco_orco, *texco_object, *texco_tangent;
-	GPUNodeLink *texco_global, *texco_uv = NULL;
-	GPUNodeLink *newnor, *orn;
-	float one = 1.0f;
-	GPUNodeLink *parco = NULL;
-	int rgbnor, talpha;
-	bool init_done = false;
-	float discard;
-	int tex_nr;
-	int iBumpSpacePrev = 0; /* Not necessary, quieting gcc warning. */
-	GPUNodeLink *vNorg, *vNacc, *fPrevMagnitude;
-	int iFirstTimeNMap = 1;
-	bool found_deriv_map = false;
-
-	GPU_link(mat, "set_value", GPU_uniform(&one), &stencil);
-
-	GPU_link(mat, "texco_norm", GPU_material_builtin(mat, GPU_VIEW_NORMAL), &texco_norm);
-	GPU_link(mat, "texco_orco", GPU_attribute(CD_ORCO, ""), &texco_orco);
-	GPU_link(mat, "texco_object", GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX),
 /* IMAGE_ARRAY (Range Engine 1.8). The first enabled image is the base; each later image is
  * blended over the result by the stencil layer that follows it, read with the slot's raw UV
  * (the slot transform scales only the images). A texture with array_source (normal, ORM)
@@ -3325,6 +3304,33 @@ static GPUNodeLink *gpu_tex_array_color(GPUMaterial *mat, Material *ma, MTex *mt
 	return color;
 }
 
+static void do_material_tex(GPUShadeInput *shi)
+{
+	Material *ma = shi->mat;
+	GPUMaterial *mat = shi->gpumat;
+	MTex *mtex;
+	MTex *room = NULL; /* last Interior slot that is a room box */
+	Tex *tex;
+	GPUNodeLink *texco, *tin, *trgb, *tnor, *tcol, *stencil, *tnorfac, *tangent;
+	GPUNodeLink *texco_norm, *texco_orco, *texco_object, *texco_tangent;
+	GPUNodeLink *texco_global, *texco_uv = NULL;
+	GPUNodeLink *newnor, *orn;
+	float one = 1.0f;
+	GPUNodeLink *parco = NULL;
+	int rgbnor, talpha;
+	bool init_done = false;
+	float discard;
+	int tex_nr;
+	int iBumpSpacePrev = 0; /* Not necessary, quieting gcc warning. */
+	GPUNodeLink *vNorg, *vNacc, *fPrevMagnitude;
+	int iFirstTimeNMap = 1;
+	bool found_deriv_map = false;
+
+	GPU_link(mat, "set_value", GPU_uniform(&one), &stencil);
+
+	GPU_link(mat, "texco_norm", GPU_material_builtin(mat, GPU_VIEW_NORMAL), &texco_norm);
+	GPU_link(mat, "texco_orco", GPU_attribute(CD_ORCO, ""), &texco_orco);
+	GPU_link(mat, "texco_object", GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX),
 		GPU_material_builtin(mat, GPU_INVERSE_OBJECT_MATRIX), GPU_material_builtin(mat, GPU_VIEW_POSITION), &texco_object);
 	GPU_link(mat, "texco_tangent", GPU_attribute(CD_TANGENT, ""), &texco_tangent);
 	GPU_link(mat, "texco_global", GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX),
@@ -3477,6 +3483,8 @@ static GPUNodeLink *gpu_tex_array_color(GPUMaterial *mat, Material *ma, MTex *mt
 			/* Interior takes the raw UV: the slot transform defines the room grid and is applied
 			 * inside mtex_interior, before the ray is traced. */
 			const bool interior = (mtex->texco == TEXCO_INTERIOR) && tex->type == TEX_IMAGE && tex->ima;
+			/* IMAGE_ARRAY stencils use the coordinates before the slot transform */
+			GPUNodeLink *stencilco = texco;
 
 			/*if parallax has modified uv*/
 			if (use_parallax && parco && !interior) {
@@ -3511,8 +3519,6 @@ static GPUNodeLink *gpu_tex_array_color(GPUMaterial *mat, Material *ma, MTex *mt
 				((tex->type == TEX_IMAGE) ||
 					((tex->type == TEX_ENVMAP) && (mtex->texco == TEXCO_REFL || mtex->texco == TEXCO_WINDOW))))
 			{
-			/* IMAGE_ARRAY stencils use the coordinates before the slot transform */
-			GPUNodeLink *stencilco = texco;
 				if (tex->type == TEX_IMAGE) {
 					if (interior) {
 						MTex *base = (mtex->interior_layer > 0.0f && room) ? room : mtex;
@@ -4314,6 +4320,12 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 			&shi->refl, &shi->amb, &shi->emit, &shi->alpha);
 	}
 
+	/* Depth pre-pass of Clip leaves: the generated shader returns here with this alpha
+	 * (gpu_codegen.c), before the lights. */
+	if (GPU_material_cutout_prepass(ma)) {
+		GPU_link(mat, "depth_prepass_cutout", shi->alpha, &shi->alpha);
+	}
+
 	if (ma->mode & MA_RAMP_COL && ma->rampin_col >= MA_RAMP_IN_ALBEDO_R) ramp_diffuse_result(shi, &shi->rgb);
 	if (ma->mode & MA_RAMP_SPEC && ma->rampin_spec >= MA_RAMP_IN_ALBEDO_R) ramp_spec_result(shi, &shi->specrgb);
 
@@ -4426,8 +4438,21 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 							float env_sky = (mat->ma->mode2 & MA_USEFULLSKY) ? 1.0f : 2.0f; // 1.0f = full sky with no stars, 2.0f = only env_sky
 							GPUNodeLink *rlh, *atmo;
 							gpu_world_atmosphere_links(mat, mat->scene->world, &rlh, &atmo);
+							/* read by the sky and the probe below: a node output can be used more than once */
+							GPU_link(mat, "set_value", shi->roughness_bsdf, &shi->roughness_bsdf);
 							GPU_link(mat, "env_sky_atmospheric", wv, wn, wr, sunDir, shi->roughness_bsdf, rlh, atmo,
-								sunEnergy, sunSize, sunCol, GPU_uniform(&env_sky), &mirror, &radiosity, &transmit);
+								sunEnergy, sunSize, sunCol, GPU_uniform(&env_sky), GPU_uniform(&sky_probe_yes),
+									/* same opacity as env_apply below: a constant 1 never shows the refraction */
+									GPU_uniform((!mat->alpha && (GPU_link_changed(shi->alpha) || ma->alpha != 1.0f ||
+									             !gpu_constant_material(ma))) ? &sky_transmit_yes : &sky_transmit_no),
+									&mirror, &radiosity, &transmit);
+							/* the sky cube the game binds (KX_WorldInfo::GetSkyCube) or a local probe replaces the
+							 * ray marched sky, as in GPU_material_world_env */
+							static float legacy_linearize_on = 1.0f, legacy_linearize_off = 0.0f;
+							GPU_link(mat, "env_probe_mirror", mirror, radiosity, wn, wr, shi->roughness_bsdf,
+							         GPU_uniform(GPU_material_do_color_management(mat) ? &legacy_linearize_on : &legacy_linearize_off),
+							         GPU_material_builtin(mat, GPU_VIEW_POSITION), GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX),
+							         &mirror, &radiosity);
 						}
 						else {
 							/* Created only here: a link no node consumes is never freed. */
@@ -4442,7 +4467,7 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 							}
 							GPU_link(mat, "env_sky", hor, zen, nad, GPU_dynamic_uniform(&world->ground, GPU_DYNAMIC_NONE, NULL),
 								shi->roughness_bsdf, GPU_dynamic_uniform(&world->turbidity, GPU_DYNAMIC_NONE, NULL), sunDir, sunCol, sunEnergy, sunSize,
-								wv, wn, wr, &mirror, &radiosity, &transmit);
+								wv, wn, wr, GPU_uniform(&sky_probe_no), &mirror, &radiosity, &transmit);
 						}
 					}
 				}
@@ -5182,7 +5207,8 @@ bool GPU_material_world_env(GPUMaterial *mat, GPUNodeLink *view, GPUNodeLink *vn
 			GPUNodeLink *rlh, *atmo;
 			gpu_world_atmosphere_links(mat, world, &rlh, &atmo);
 			GPU_link(mat, "env_sky_atmospheric", wv, wn, wr, sunDir, rough, rlh, atmo,
-			         sunEnergy, sunSize, sunCol, GPU_uniform(&env_sky), &mirror, &diffibl, &transmit);
+			         sunEnergy, sunSize, sunCol, GPU_uniform(&env_sky), GPU_uniform(&sky_probe_yes),
+			         GPU_uniform(&sky_transmit_no), &mirror, &diffibl, &transmit);
 		}
 		else {
 			/* Created only here: a link no node consumes is never freed. */
@@ -5191,7 +5217,7 @@ bool GPU_material_world_env(GPUMaterial *mat, GPUNodeLink *view, GPUNodeLink *vn
 			GPUNodeLink *nad = GPU_dynamic_uniform(&world->nadr, GPU_DYNAMIC_NADIR_COLOR, NULL);
 			GPU_link(mat, "env_sky", hor, zen, nad, GPU_dynamic_uniform(&world->ground, GPU_DYNAMIC_NONE, NULL),
 			         rough, GPU_dynamic_uniform(&world->turbidity, GPU_DYNAMIC_NONE, NULL), sunDir, sunCol, sunEnergy, sunSize,
-			         wv, wn, wr, &mirror, &diffibl, &transmit);
+			         wv, wn, wr, GPU_uniform(&sky_probe_yes), &mirror, &diffibl, &transmit);
 		}
 	}
 
@@ -5399,6 +5425,28 @@ bool GPU_material_moves_vertices(Material *ma)
 		return true;
 	}
 	return ma->use_nodes && ma->nodetree && gpu_nodetree_moves_vertices(ma->nodetree, 0);
+}
+
+bool GPU_material_cutout_prepass(Material *ma)
+{
+	/* Same conditions as the depth_prepass_cutout link in GPU_shaderesult_set: nothing after the
+	 * textures may change the alpha (ramps, Shadows Only, Fresnel, depth transparency, object
+	 * color, specular alpha, user code). */
+	if (!ma || ma->game.alpha_blend != GPU_BLEND_CLIP || (ma->use_nodes && ma->nodetree)) {
+		return false;
+	}
+	if (ma->fragcode || ma->vertcode || ma->geomcode) {
+		return false;
+	}
+	if ((ma->mode & (MA_RAMP_COL | MA_RAMP_SPEC | MA_ONLYSHADOW)) || (ma->shade_flag & MA_OBCOLOR) ||
+	    (ma->mode2 & MA_DEPTH_TRANSP))
+	{
+		return false;
+	}
+	if ((ma->mode & MA_TRANSP) && (ma->fresnel_tra != 0.0f || (ma->mode & (MA_ZTRANSP | MA_RAYTRANSP)))) {
+		return false;
+	}
+	return true;
 }
 
 bool GPU_material_prefetch_viewport(Scene *scene, Material *ma)

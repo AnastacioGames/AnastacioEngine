@@ -74,6 +74,12 @@ class KX_WorldInfo : public EXP_Value, public mt::SimdClassAllocator
 	mt::vec3 m_con_ambientcolor;
 	/// Sky settings changed from Python: the world shader is rebuilt before the next background.
 	bool m_skyDirty;
+	/// Sky captured into a small cube map, bound as the probe of objects outside every probe:
+	/// the shader then reads it instead of ray marching the atmosphere per pixel.
+	struct GPUTexture *m_skyCube = nullptr;
+	unsigned int m_skyCubeFbo = 0;
+	double m_skyCubeTime = -1.0;
+	bool m_skyCubeValid = false;
 	/// Some sky setting changed during the game: the original World is restored at the end.
 	bool m_skyChanged;
 	struct SkySettings {
@@ -146,6 +152,10 @@ public:
 	bool SetWeatherRuntimeProperty(const char *identifier, float value, bool boolValue, bool useBool);
 	bool GetWeatherRuntimeProperty(const char *identifier, float &value, bool &isBool);
 	void RenderBackground(RAS_Rasterizer *rasty);
+	/// Recaptures the sky cube when due (a few times a second), before the camera passes.
+	void UpdateSkyCube(RAS_Rasterizer *rasty);
+	/// The sky cube for objects without a local probe, or nullptr (the shader samples the sky itself).
+	struct GPUTexture *GetSkyCube(float *maxLod) const;
 	bool UsesWorldShader() const;
 	/// Sends the world shader to the driver (GPU_shader_prefetch pass), when the background uses one.
 	void PrefetchShader();
