@@ -363,7 +363,7 @@ void BL_BlenderShader::Update(RAS_MeshUser *meshUser, short matPassIndex, RAS_Ra
 			static const float zero[3] = {0.0f, 0.0f, 0.0f};
 			float skyLod = 0.0f;
 			GPUTexture *sky = m_scene->GetWorldInfo()->GetSkyCube(&skyLod);
-			GPU_material_bind_probe(m_gpuMat, sky, skyLod, zero, 0.0f, zero, nullptr);
+			GPU_material_bind_probe(m_gpuMat, sky, skyLod, zero, -1.0f /* sky cube */, zero, nullptr);
 		}
 		else {
 			GPU_material_bind_probe(m_gpuMat, probes[0].cube, probes[0].maxLod, probes[0].center, probes[0].radius, probes[0].box, probes[0].sh);

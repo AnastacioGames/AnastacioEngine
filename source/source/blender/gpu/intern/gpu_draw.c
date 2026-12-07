@@ -1904,7 +1904,7 @@ static void gpu_bind_viewport_probe_volume(GPUMaterial *gpumat, Object *ob)
 {
 	if (viewport_world_cube) {
 		static const float zero[3] = {0.0f, 0.0f, 0.0f};
-		GPU_material_bind_probe(gpumat, viewport_world_cube, viewport_world_cube_lod, zero, 0.0f, zero, NULL);
+		GPU_material_bind_probe(gpumat, viewport_world_cube, viewport_world_cube_lod, zero, -1.0f /* sky cube */, zero, NULL);
 	}
 	if (!GPU_material_use_probe_grid_atlas(gpumat)) {
 		return;

@@ -3799,9 +3799,35 @@ uniform vec4 unfprobegridmax;
 uniform vec4 unfprobegriddims;
 #endif
 
+/* The cached sky cube (pos.w < 0) holds the visible sky, so read it the way env_atmo_sample() samples
+ * the sky for objects: ray flattened by roughness, and a ground bounce under the horizon instead of the
+ * dark planet. Mip 0: the per pixel sky does not blur either. */
+vec3 env_sky_cube_flat(vec3 d, float rough)
+{
+	return vec3(d.xy, d.z / pow(rough + 1.0, 3.0));
+}
+
+vec4 env_sky_cube_sample(samplerCube cube, vec3 dir, float rough, float soft)
+{
+	vec3 d = normalize(dir);
+	vec4 sharp = textureCubeLod(cube, env_sky_cube_flat(d, rough), 0.0);
+	if (d.z >= 0.0 || soft <= 0.0) {
+		return sharp;
+	}
+	vec3 up = (length(d.xy) > 1e-4) ? vec3(d.xy, 0.0) : vec3(1.0, 0.0, 0.0);
+	vec4 filled = textureCubeLod(cube, up, 0.0);
+	filled.rgb *= mix(1.0, SKY_ENV_GROUND, smoothstep(0.0, 1.0, -d.z));
+	return mix(sharp, filled, soft);
+}
+
 void env_probe_sample(samplerCube cube, vec4 pos, vec4 box, float maxlod, float hassh, vec3 wpos, vec3 wn, vec3 wr, float rough, out vec4 spec, out vec4 diff)
 {
 	vec3 dir = wr;
+	if (pos.w < 0.0) {
+		spec = env_sky_cube_sample(cube, wr, rough, smoothstep(0.05, 0.4, rough));
+		diff = env_sky_cube_sample(cube, -wn, 1.831, 1.0);
+		return;
+	}
 	if (pos.w > 0.0) {
 		/* parallax: hit the probe sphere from the shaded point and look up the direction from its center */
 		vec3 p = wpos - pos.xyz;
