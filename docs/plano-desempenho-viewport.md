@@ -165,6 +165,12 @@ cache do céu em cubemap/SH.
   2,5, armaduras 2,2, textos 1. A grama não piorou: os 1,8 ms antigos eram num quadro limitado pela GPU.
 - Feito: fios de cabelo/grama num VBO por sistema de partículas: ~21 → ~16,5 ms. `RANGE_NO_PATH_VBO=1` desliga.
   Próximos: malhas (201) e piso.
+- Malhas (cena inteira, `RANGE_SHADER_LOG`): 542 `draw_object` em ~9 ms (~17 µs cada); religar material 2,6 ms
+  (uniforms 1,3, texturas 0,6), desenho GLSL ~1 ms com buffers já guardados. Custo espalhado; o que resta é não religar
+  o material igual entre objetos diferentes (~1,5 a 2 ms, risco de estado GL trocado por overlays no meio). Não feito.
+- Piso: dos ~5 ms sem objetos, só ~2,3 ms são da região 3D (overlays ~1, dos quais HUD da câmera ~0,5; céu e
+  compositor ~1,4); o resto era a janela do teste (cabeçalhos e áreas trocadas por console). Sem alvo que valha.
+  Medidas: `artifacts/testes/mede_malhas.py`, `mede_piso.py`, `mede_piso2.py`.
 
 ## Fase 1: medir
 
