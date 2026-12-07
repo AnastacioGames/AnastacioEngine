@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: ossos da armadura desenhados em lote na 3D View
+
+- Modo objeto, sólido, ossos octaédricos (`drawarmature.c`): as faces sombreadas e o contorno suave de cada osso iam em
+  ~6 chamadas imediatas com troca de estado por osso. Agora vão para dois arrays no espaço do objeto (cor por vértice já
+  calculada como `bone_shade_normal`) e saem com uma chamada cada em `bone_batch_end`, ao fim do laço da armadura.
+- Mesma geometria, cor e estado; o contorno das duas `GL_LINE_LOOP` vira `GL_LINES` com os mesmos segmentos. O lote guarda a
+  orientação de faces da armadura (custom shapes a devolvem para CCW) e não muda a cor corrente das custom shapes.
+- Demo Range 1.8, quadro sem troca de buffer: 26,3 → 21,6 ms. Imagem com a armadura de 49 ossos isolada em X-Ray: 202 pixels
+  de borda de linha diferentes (o contorno agora sai depois de todas as faces). Pose/edição/seleção seguem o caminho antigo.
+- `RANGE_NO_BONE_BATCH=1` desliga. Teste: `artifacts/testes/compara_ossos.py RANGE_NO_BONE_BATCH SOLID`.
+
 ## 2026-12-07: buffer de atributos GLSL não é mais refeito entre a passada opaca e a alpha
 
 - Um objeto com material opaco e material alpha era desenhado duas vezes por quadro; em cada passada os slots que ela

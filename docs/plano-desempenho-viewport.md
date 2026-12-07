@@ -156,6 +156,8 @@ cache do céu em cubemap/SH.
 - Custo por objeto (sem troca de buffer): Textured ~26, Solid ~27, Wireframe ~24, sem objetos 5 ms. Escondendo: armaduras
   −6,7 ms, textos (29) −3,7, malhas (201) −5, terreno −2. Próximos: ossos de cada armadura em lote (um array por armadura em
   vez de ~6 chamadas imediatas por osso; o estilo próprio custa ~5,3 ms a mais que o simples) e textos (curvas preenchidas).
+- Feito: ossos octaédricos no modo objeto em lote por armadura (faces + contorno, 2 chamadas): quadro sem troca 26,3 → 21,6 ms.
+  `RANGE_NO_BONE_BATCH=1` volta ao desenho por osso. Próximo: textos (29, ~3,7 ms).
 
 ## Fase 1: medir
 

@@ -34,6 +34,8 @@
 #include "DNA_view3d_types.h"
 #include "DNA_object_types.h"
 
+#include "MEM_guardedalloc.h"
+
 #include "BLI_blenlib.h"
 #include "BLI_math.h"
 #include "BLI_dlrbTree.h"
@@ -673,6 +675,166 @@ static void draw_bone_octahedral_outline(int boneflag)
 	glDisable(GL_LINE_SMOOTH);
 	glDisable(GL_BLEND);
 	glLineWidth(1.0f);
+}
+
+/* Object mode solid octahedral bones, batched per armature: instead of ~6 immediate mode calls and
+ * state toggles per bone, the shaded faces and the smooth outline of every bone go to two arrays in
+ * object space, drawn with one call each after the bone loop. Same geometry, colors and state as
+ * draw_bone_solid_octahedral_shaded() + draw_bone_octahedral_outline(0). RANGE_NO_BONE_BATCH=1
+ * draws bone by bone as before. */
+#define BONE_BATCH_TRI_VERTS 24   /* 8 triangles */
+#define BONE_BATCH_LINE_VERTS 30  /* 15 segments, the two GL_LINE_LOOPs of draw_bone_octahedral() */
+
+static struct {
+	bool active;
+	float (*tri_co)[3], (*tri_col)[4], (*line_co)[3];
+	int tri_len, line_len, bone_alloc;
+	float objview3[3][3];       /* object modelview, rotation part */
+	float color[4], hint[3];    /* bone_shade_begin() colors */
+	const float (*bone_mat)[4]; /* pose matrix of the bone being drawn */
+	GLint front_face;
+} bone_batch;
+
+static bool bone_batch_enabled(void)
+{
+	static int enabled = -1;
+	if (enabled < 0)
+		enabled = (getenv("RANGE_NO_BONE_BATCH") == NULL);
+	return enabled != 0;
+}
+
+static void bone_batch_begin(int bone_count)
+{
+	float modelview[4][4], prev_color[4];
+
+	bone_batch.active = true;
+	bone_batch.tri_len = bone_batch.line_len = 0;
+	bone_batch.bone_mat = NULL;
+	bone_batch.bone_alloc = max_ii(bone_count, 1);
+	bone_batch.tri_co = MEM_mallocN(sizeof(float[3]) * BONE_BATCH_TRI_VERTS * bone_batch.bone_alloc, __func__);
+	bone_batch.tri_col = MEM_mallocN(sizeof(float[4]) * BONE_BATCH_TRI_VERTS * bone_batch.bone_alloc, __func__);
+	bone_batch.line_co = MEM_mallocN(sizeof(float[3]) * BONE_BATCH_LINE_VERTS * bone_batch.bone_alloc, __func__);
+
+	glGetFloatv(GL_MODELVIEW_MATRIX, (float *)modelview);
+	copy_m3_m4(bone_batch.objview3, modelview);
+	/* the armature winding: a custom shape drawn in the loop resets it to GL_CCW */
+	glGetIntegerv(GL_FRONT_FACE, &bone_batch.front_face);
+	/* the color draw_bone() sets before the shaded faces, current color kept for custom shapes */
+	glGetFloatv(GL_CURRENT_COLOR, prev_color);
+	UI_ThemeColor(TH_BONE_SOLID);
+	glGetFloatv(GL_CURRENT_COLOR, bone_batch.color);
+	mul_v3_v3fl(bone_batch.hint, bone_batch.color, 0.35f);
+	glColor4fv(prev_color);
+}
+
+/* adds the bone drawn with bone_batch.bone_mat scaled by length; false when it does not fit */
+static bool bone_batch_add(float length)
+{
+	static const unsigned int segs[15][2] = {
+		/* GL_LINE_LOOP bone_octahedral_wire_sides */
+		{0, 1}, {1, 5}, {5, 3}, {3, 0}, {0, 4}, {4, 5}, {5, 2}, {2, 0},
+		/* GL_LINE_LOOP bone_octahedral_wire_square: {1, 2, 3, 4, 1, 0, 0, 0}, zero length
+		 * segments left out as they draw nothing */
+		{1, 2}, {2, 3}, {3, 4}, {4, 1}, {1, 0}, {0, 1}, {0, 0},
+	};
+	const float light[3] = {0.1f, 0.1f, 0.8f};
+	const float s = 0.2f;
+	float bone3[3][3], view3[3][3], normal_mat[3][3], co[6][3];
+	float (*tri_co)[3], (*tri_col)[4], (*line_co)[3];
+	int i, j;
+
+	if (bone_batch.bone_mat == NULL ||
+	    bone_batch.tri_len + BONE_BATCH_TRI_VERTS > BONE_BATCH_TRI_VERTS * bone_batch.bone_alloc ||
+	    bone_batch.line_len + BONE_BATCH_LINE_VERTS > BONE_BATCH_LINE_VERTS * bone_batch.bone_alloc)
+	{
+		return false;
+	}
+
+	for (i = 0; i < 6; i++) {
+		float v[3];
+		mul_v3_v3fl(v, bone_octahedral_verts[i], length);
+		mul_v3_m4v3(co[i], (float (*)[4])bone_batch.bone_mat, v);
+	}
+
+	/* normal matrix of modelview * pose_mat * scale(length), as bone_shade_begin() reads it */
+	copy_m3_m4(bone3, (float (*)[4])bone_batch.bone_mat);
+	mul_m3_fl(bone3, length);
+	mul_m3_m3m3(view3, bone_batch.objview3, bone3);
+	invert_m3_m3(normal_mat, view3);
+	transpose_m3(normal_mat);
+
+	tri_co = bone_batch.tri_co + bone_batch.tri_len;
+	tri_col = bone_batch.tri_col + bone_batch.tri_len;
+	for (i = 0; i < 8; i++) {
+		float n[3], fac;
+		mul_v3_m3v3(n, normal_mat, bone_octahedral_solid_normals[i]);
+		normalize_v3(n);
+		fac = clamp_f(dot_v3v3(n, light) * (1.0f - s) + s, 0.0f, 1.0f);
+		for (j = 0; j < 3; j++) {
+			copy_v3_v3(tri_co[i * 3 + j], co[bone_octahedral_solid_tris[i][j]]);
+			interp_v3_v3v3(tri_col[i * 3 + j], bone_batch.hint, bone_batch.color, fac * fac);
+			tri_col[i * 3 + j][3] = bone_batch.color[3];
+		}
+	}
+	bone_batch.tri_len += BONE_BATCH_TRI_VERTS;
+
+	line_co = bone_batch.line_co + bone_batch.line_len;
+	j = 0;
+	for (i = 0; i < 15; i++) {
+		if (segs[i][0] == segs[i][1])
+			continue;
+		copy_v3_v3(line_co[j++], co[segs[i][0]]);
+		copy_v3_v3(line_co[j++], co[segs[i][1]]);
+	}
+	bone_batch.line_len += j;
+	return true;
+}
+
+static void bone_batch_end(const bool is_cull_enabled)
+{
+	bone_batch.active = false;
+
+	if (bone_batch.tri_len) {
+		GLint front_face;
+		glGetIntegerv(GL_FRONT_FACE, &front_face);
+		glFrontFace(bone_batch.front_face);
+		GPU_basic_shader_bind(GPU_SHADER_USE_COLOR);
+		glEnable(GL_CULL_FACE);
+		glEnableClientState(GL_VERTEX_ARRAY);
+
+		glEnable(GL_POLYGON_OFFSET_FILL);
+		glPolygonOffset(1.0f, 1.0f);
+		glEnableClientState(GL_COLOR_ARRAY);
+		glVertexPointer(3, GL_FLOAT, 0, bone_batch.tri_co);
+		glColorPointer(4, GL_FLOAT, 0, bone_batch.tri_col);
+		glDrawArrays(GL_TRIANGLES, 0, bone_batch.tri_len);
+		glDisableClientState(GL_COLOR_ARRAY);
+		glDisable(GL_POLYGON_OFFSET_FILL);
+
+		if (bone_object_wire_col)
+			glColor3ubv(bone_object_wire_col);
+		else
+			UI_ThemeColor(TH_WIRE);
+		glLineWidth(1.0f);
+		glEnable(GL_BLEND);
+		glEnable(GL_LINE_SMOOTH);
+		glVertexPointer(3, GL_FLOAT, 0, bone_batch.line_co);
+		glDrawArrays(GL_LINES, 0, bone_batch.line_len);
+		glDisable(GL_LINE_SMOOTH);
+		glDisable(GL_BLEND);
+
+		glDisableClientState(GL_VERTEX_ARRAY);
+		if (!is_cull_enabled)
+			glDisable(GL_CULL_FACE);
+		glFrontFace(front_face);
+	}
+
+	MEM_freeN(bone_batch.tri_co);
+	MEM_freeN(bone_batch.tri_col);
+	MEM_freeN(bone_batch.line_co);
+	bone_batch.tri_co = bone_batch.line_co = NULL;
+	bone_batch.tri_col = NULL;
+	bone_batch.bone_mat = NULL;
 }
 
 /* *************** Armature drawing, bones ******************* */
@@ -1642,7 +1804,12 @@ static void draw_bone(const short dt, int armflag, int boneflag, short constflag
 		else {
 			/* object mode has no wire pass over solid: thin smooth edges in the object wire
 			 * color (selection color when the armature is selected) */
-			if ((armflag & (ARM_POSEMODE | ARM_EDITMODE)) == 0) {
+			if ((armflag & (ARM_POSEMODE | ARM_EDITMODE)) == 0 && bone_batch.active &&
+			    bone_batch_add(length))
+			{
+				/* faces and outline drawn with the whole armature in bone_batch_end() */
+			}
+			else if ((armflag & (ARM_POSEMODE | ARM_EDITMODE)) == 0) {
 				glEnable(GL_POLYGON_OFFSET_FILL);
 				glPolygonOffset(1.0f, 1.0f);
 				draw_bone_solid_octahedral_shaded();
@@ -2037,6 +2204,12 @@ static void draw_pose_bones(Scene *scene, View3D *v3d, ARegion *ar, Base *base,
 		if (arm->flag & ARM_POSEMODE)
 			index = base->selcol;
 
+		if (arm->drawtype == ARM_OCTA && (arm->flag & (ARM_POSEMODE | ARM_EDITMODE)) == 0 &&
+		    (G.f & G_PICKSEL) == 0 && bone_batch_enabled())
+		{
+			bone_batch_begin(BLI_listbase_count(&ob->pose->chanbase));
+		}
+
 		for (pchan = ob->pose->chanbase.first; pchan; pchan = pchan->next) {
 			bone = pchan->bone;
 			arm->layer_used |= bone->layer;
@@ -2111,7 +2284,9 @@ static void draw_pose_bones(Scene *scene, View3D *v3d, ARegion *ar, Base *base,
 							draw_b_bone(OB_SOLID, arm->flag, flag, 0, index, pchan, NULL);
 						}
 						else {
+							bone_batch.bone_mat = (const float (*)[4])pchan->pose_mat;
 							draw_bone(OB_SOLID, arm->flag, flag, 0, index, bone->length);
+							bone_batch.bone_mat = NULL;
 						}
 					}
 
@@ -2122,6 +2297,9 @@ static void draw_pose_bones(Scene *scene, View3D *v3d, ARegion *ar, Base *base,
 			if (index != -1)
 				index += 0x10000;  /* pose bones count in higher 2 bytes only */
 		}
+
+		if (bone_batch.active)
+			bone_batch_end(is_cull_enabled);
 
 		/* very very confusing... but in object mode, solid draw, we cannot do GPU_select_load_id yet,
 		 * stick bones and/or wire custom-shapes are drawn in next loop
