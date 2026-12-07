@@ -8,6 +8,20 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: buffer de atributos GLSL não é mais refeito entre a passada opaca e a alpha
+
+- Um objeto com material opaco e material alpha era desenhado duas vezes por quadro; em cada passada os slots que ela
+  pulava ficavam fora do layout, a chave do cache (`attrib_key`) trocava e o buffer era refeito duas vezes por quadro,
+  esperando a GPU (preparação do desenho GLSL 7,7 → 0,8 ms por quadro). `GPU_object_material_attribs` agora dá os
+  atributos de todos os slots, menos os que viram `VSM_STORE` na sombra de variância da tessellation. O quadro (~26 ms
+  sem troca de buffer) não mudou: a espera passou para outro ponto. Prints com e sem: 0 pixels diferentes.
+- `RANGE_SHADER_LOG` ganhou `mesh_glsl_parts` (preparação, desenho, refills do buffer) e `RANGE_PROFILE_OBJECT_MS=n`
+  (lista todo objeto acima de n ms; padrão 10).
+- **Custo por objeto da 3D View** (demo da Range 1.8, sem troca de buffer): Textured ~26, Solid ~27, Wireframe ~24 ms,
+  sem objetos 5 ms: o peso é por objeto e não de material. Escondendo grupos: armaduras −6,7 ms (o desenho de ossos
+  "estilo Blender 5" custa ~5,3 ms a mais que o simples: ~1000 ossos por quadro nos 20 inimigos, cada um em modo
+  imediato; o contorno suave é ~2,5 ms), 29 textos −3,7 ms, 201 malhas −5 ms, terreno −2 ms. Revisado pelo Codex.
+
 ## 2026-12-07: primeira entrada no jogo sem reiniciar para preparar shaders
 
 - **Causa da carga dupla**: sem cache de shaders do usuário (primeira vez do arquivo naquela GPU/driver, ou cópia nova em

@@ -2536,13 +2536,16 @@ int GPU_object_material_attribs(int nr, void *attribs)
 		retval = 0;
 	}
 
-	if (!retval || !gattribs || !GMS.gmatbuf[nr]) {
+	/* Attributes of every slot, also the ones this pass skips (opaque pass, then alpha pass): the mesh keeps one
+	 * attribute layout, so its cached attribute buffer (cdDM_drawMappedFacesGLSL) is not refilled each time the
+	 * pass changes. Drawing still follows the return value. */
+	if (!gattribs || !GMS.gmatbuf[nr]) {
 		return retval;
 	}
-
 	GPUMaterial *gpumat = GPU_material_from_blender(GMS.gscene, GMS.gmatbuf[nr], GMS.is_opensubdiv, false, false);
-	/* the variance shadow of a tessellated object binds the plain VSM store shader for its other slots */
-	if (GPU_tessellation_variance_pass() &&
+	/* the variance shadow of a tessellated object binds the plain VSM store shader for its other slots: no
+	 * material attributes (their setup would also write the material's uniform locations into that shader) */
+	if (retval && GPU_tessellation_variance_pass() &&
 	    !(GMS.alphablend[nr] == GPU_BLEND_SOLID && GPU_material_has_tessellation(gpumat)))
 	{
 		return retval;
@@ -3122,6 +3125,7 @@ void GPU_select_to_index_array(unsigned int *col, const unsigned int size)
 double GPU_profile_bind_seconds = 0.0;
 double GPU_profile_begin_seconds = 0.0;
 double GPU_profile_bind_part_seconds[9] = {0.0};
+double GPU_profile_mesh_part_seconds[8] = {0.0};
 
 void GPU_begin_object_materials(
         View3D *v3d, RegionView3D *rv3d, Scene *scene, Object *ob,

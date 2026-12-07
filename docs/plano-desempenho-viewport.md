@@ -153,6 +153,9 @@ cache do céu em cubemap/SH.
   CPU e, com vsync de 60 Hz, aparece como 33 ms: ganhos menores que ~10 ms não mudam o FPS visto.
 - Properties: 15 ms vinham de painéis fora da região; com o corte, aba Render 16,9 → 2,9 ms.
 - Restam: armadura dos grupos `enemy` (2,6 ms, ossos em modo imediato) e bind dos 197 bambus (1,2 ms).
+- Custo por objeto (sem troca de buffer): Textured ~26, Solid ~27, Wireframe ~24, sem objetos 5 ms. Escondendo: armaduras
+  −6,7 ms, textos (29) −3,7, malhas (201) −5, terreno −2. Próximos: ossos de cada armadura em lote (um array por armadura em
+  vez de ~6 chamadas imediatas por osso; o estilo próprio custa ~5,3 ms a mais que o simples) e textos (curvas preenchidas).
 
 ## Fase 1: medir
 

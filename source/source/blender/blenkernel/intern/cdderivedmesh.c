@@ -47,6 +47,8 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "PIL_time.h"
+
 #include "GPU_buffers.h"
 #include "GPU_draw.h"
 #include "GPU_glew.h"
@@ -1053,9 +1055,15 @@ static void cdDM_drawMappedFacesGLSL(
 		bool need_corners = false;
 		unsigned char *loop_corner = NULL;
 
+		const bool prof = GPU_profile_log_enabled();
+		const double prof_t0 = prof ? PIL_check_seconds_timer() : 0.0;
+		double prof_t1 = 0.0, prof_bind0 = 0.0;
+
 		GPU_vertex_setup(dm);
 		GPU_normal_setup(dm);
 		GPU_triangle_setup(dm);
+		const double prof_ts = prof ? PIL_check_seconds_timer() : 0.0;
+		if (prof) GPU_profile_mesh_part_seconds[4] += prof_ts - prof_t0;
 
 		tot_active_mat = dm->drawObject->totmaterial;
 
@@ -1071,12 +1079,12 @@ static void cdDM_drawMappedFacesGLSL(
 			/* map from original material index to new
 			 * GPUBufferMaterial index */
 			mat_orig_to_new[new_matnr] = a;
-			/* only the attributes are needed here: the materials are bound again to draw below */
-			do_draw = (setMaterial == GPU_object_material_bind) ?
-			          GPU_object_material_attribs(new_matnr + 1, &gattribs) :
-			          setMaterial(new_matnr + 1, &gattribs);
+			/* only the attributes are needed here: the materials are bound again to draw below. The query gives
+			 * them also for slots this pass skips, so the layout (and the cached buffer) is the same in every pass. */
+			const bool query = (setMaterial == GPU_object_material_bind);
+			do_draw = query ? GPU_object_material_attribs(new_matnr + 1, &gattribs) : setMaterial(new_matnr + 1, &gattribs);
 
-			if (do_draw) {
+			if (do_draw || query) {
 				int numdata = 0;
 				DM_vertex_attributes_from_gpu(dm, &gattribs, &matconv[a].attribs);
 
@@ -1138,6 +1146,7 @@ static void cdDM_drawMappedFacesGLSL(
 			}
 		}
 
+		if (prof) GPU_profile_mesh_part_seconds[5] += PIL_check_seconds_timer() - prof_ts;
 		/* part two, generate and fill the arrays with the data */
 		const float *uv_xf = DM_draw_uv_transform_get();  /* impostor atlas cell, NULL when not drawing one */
 
@@ -1269,8 +1278,15 @@ static void cdDM_drawMappedFacesGLSL(
 				tot_loops += mpoly->totloop;
 			}
 			GPU_buffer_unlock(buffer, GPU_BINDING_ARRAY);
+			if (prof) { GPU_profile_mesh_part_seconds[6] += 1.0; GPU_profile_mesh_part_seconds[7] += max_element_size * dm->drawObject->tot_loop_verts; }
 			dm->drawObject->attrib_cache = buffer;
 			dm->drawObject->attrib_key = attrib_key;
+		}
+
+		if (prof) {
+			prof_t1 = PIL_check_seconds_timer();
+			prof_bind0 = GPU_profile_bind_seconds;
+			GPU_profile_mesh_part_seconds[0] += prof_t1 - prof_t0;
 		}
 
 		for (a = 0; a < tot_active_mat; a++) {
@@ -1300,12 +1316,19 @@ static void cdDM_drawMappedFacesGLSL(
 			}
 		}
 
+		const double prof_t2 = prof ? PIL_check_seconds_timer() : 0.0;
 		GPU_buffers_unbind();
 		/* buffer belongs to dm->drawObject->attrib_cache now */
 
 		MEM_freeN(mat_orig_to_new);
 		MEM_freeN(matconv);
 		MEM_SAFE_FREE(loop_corner);
+		if (prof) {
+			const double prof_t3 = PIL_check_seconds_timer();
+			GPU_profile_mesh_part_seconds[1] += (prof_t2 - prof_t1) - (GPU_profile_bind_seconds - prof_bind0);
+			GPU_profile_mesh_part_seconds[2] += prof_t3 - prof_t2;
+			GPU_profile_mesh_part_seconds[3] += prof_t3 - prof_t0;
+		}
 	}
 }
 

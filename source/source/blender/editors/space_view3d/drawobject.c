@@ -10015,6 +10015,11 @@ void draw_object_profile_flush(void)
 	             p[6] * 1000.0, p[7] * 1000.0, p[8] * 1000.0);
 	GPU_profile_log_line(text);
 	memset(GPU_profile_bind_part_seconds, 0, sizeof(GPU_profile_bind_part_seconds));
+	double *m = GPU_profile_mesh_part_seconds;
+	BLI_snprintf(text, sizeof(text), "mesh_glsl_parts setup_ms=%.1f (buffers=%.1f attribs=%.1f) draw_ms=%.1f unbind_ms=%.1f total_ms=%.1f refills=%.0f refill_mb=%.1f",
+	             m[0] * 1000.0, m[4] * 1000.0, m[5] * 1000.0, m[1] * 1000.0, m[2] * 1000.0, m[3] * 1000.0, m[6], m[7] / 1048576.0);
+	GPU_profile_log_line(text);
+	memset(GPU_profile_mesh_part_seconds, 0, sizeof(GPU_profile_mesh_part_seconds));
 }
 
 void draw_object(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, Base *base, const short dflag)
@@ -10053,7 +10058,13 @@ void draw_object(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, Base *base
 	draw_profile_acc.bind += (GPU_profile_bind_seconds - bind0) * 1000.0;
 	draw_profile_acc.image += (GPU_profile_image_seconds - image0) * 1000.0;
 	draw_profile_acc.calls++;
-	if (ms >= 10.0) {
+	/* RANGE_PROFILE_OBJECT_MS=n: log every object slower than n ms (10 by default) */
+	static double object_ms = -1.0;
+	if (object_ms < 0.0) {
+		const char *env = getenv("RANGE_PROFILE_OBJECT_MS");
+		object_ms = env ? atof(env) : 10.0;
+	}
+	if (ms >= object_ms) {
 		Object *ob = base->object;
 		DerivedMesh *dm = ob->derivedFinal;
 		char text[256];

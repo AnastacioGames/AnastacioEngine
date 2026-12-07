@@ -280,6 +280,10 @@ extern double GPU_profile_bind_seconds;
  * 3 probe volume, 4 unbind (GPU_end_object_materials), 5 pass images lookup, 6 pass texture binds,
  * 7 pass uniforms, 8 glUseProgram of the pass. */
 extern double GPU_profile_bind_part_seconds[9];
+/* GLSL mesh draw of the 3D View (cdDM_drawMappedFacesGLSL), material binds left out: 0 buffer setup and attribute
+ * query, 1 attribute layout and draw calls, 2 unbind, 3 whole call, 4 of 0: GPU_*_setup, 5 of 0: attribute query,
+ * 6 attribute buffer refills (count), 7 bytes refilled. */
+extern double GPU_profile_mesh_part_seconds[8];
 
 #ifdef __cplusplus
 }
