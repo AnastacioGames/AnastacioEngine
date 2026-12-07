@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: Text Editor parado deixa de gastar CPU
+
+- O cabeçalho (`space_text.py`, `TEXT_HT_header.draw`) gravava `show_line_numbers`, `show_word_wrap` e `show_syntax_highlight` em todo desenho; cada gravação redesenha a área e o editor redesenhava sem parar. Agora grava só quando alguma está desligada. Medido na demo da Range 1.8 parada: 1,71 → 0,06 núcleo (editor vazio com Text Editor: 0,94 → 0,08). Velocidade de desenho e carga da 3D View não mudam.
+
 ## 2026-12-06: demo da Range 1.8 a 60 FPS no jogo (pré-passe das folhas Clip, céu em cubo, LOD da grama)
 
 - **Causa**: o pré-passe de profundidade pulava os materiais Alpha Clip; cada camada de folha de bambu escondida pagava a

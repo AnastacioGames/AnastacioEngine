@@ -217,9 +217,11 @@ class TEXT_HT_header(Header):
         st = context.space_data
         text = st.text
 
-        st.show_line_numbers = True
-        st.show_word_wrap = True
-        st.show_syntax_highlight = True
+        # sempre ligados; gravar só se mudou: toda gravação redesenha a área e, feita no draw,
+        # o editor ficava redesenhando sem parar (~1,5 núcleo com a cena parada)
+        for prop in ("show_line_numbers", "show_word_wrap", "show_syntax_highlight"):
+            if not getattr(st, prop):
+                setattr(st, prop, True)
 
         row = layout.row(align=True)
         row.template_header()
