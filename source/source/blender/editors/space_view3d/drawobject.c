@@ -6108,6 +6108,46 @@ static void draw_particle_data(ParticleSystem *psys, RegionView3D *rv3d,
  * 6. draw the arrays
  * 7. clean up
  */
+/* Hair/path strands used to cost one glDrawArrays per strand (thousands per frame for grass). The cache keeps the
+ * strands in a few big buffers, so strands whose keys sit at a whole number of ParticleCacheKey from the first one
+ * of a run share one vertex pointer and go out in a single glMultiDrawArrays. Strands that don't line up (another
+ * buffer) start a new run, so the result is the same lines as before. */
+#define PATH_BATCH_MAX 1024
+
+static void draw_particle_path_cache(ParticleCacheKey **cache, int tot, const bool normals, const bool colors)
+{
+	GLint first[PATH_BATCH_MAX];
+	GLsizei count[PATH_BATCH_MAX];
+	const ParticleCacheKey *base = NULL;
+	int n = 0;
+
+#define PATH_BATCH_FLUSH() 	if (n > 0) { 		glVertexPointer(3, GL_FLOAT, sizeof(ParticleCacheKey), base->co); 		if (normals) { 			glNormalPointer(GL_FLOAT, sizeof(ParticleCacheKey), base->vel); 		} 		if (colors) { 			glColorPointer(3, GL_FLOAT, sizeof(ParticleCacheKey), base->col); 		} 		glMultiDrawArrays(GL_LINE_STRIP, first, count, n); 		n = 0; 	} (void)0
+
+	for (int a = 0; a < tot; a++) {
+		const ParticleCacheKey *path = cache[a];
+		if (path->segments <= 0) {
+			continue;
+		}
+		if (base != NULL) {
+			const uintptr_t diff = (uintptr_t)path - (uintptr_t)base;
+			if ((uintptr_t)path < (uintptr_t)base || (diff % sizeof(ParticleCacheKey)) != 0 ||
+			    diff / sizeof(ParticleCacheKey) > 0x3FFFFFFF || n == PATH_BATCH_MAX)
+			{
+				PATH_BATCH_FLUSH();
+				base = NULL;
+			}
+		}
+		if (base == NULL) {
+			base = path;
+		}
+		first[n] = (GLint)(((uintptr_t)path - (uintptr_t)base) / sizeof(ParticleCacheKey));
+		count[n] = path->segments + 1;
+		n++;
+	}
+	PATH_BATCH_FLUSH();
+#undef PATH_BATCH_FLUSH
+}
+
 static void draw_new_particle_system(Scene *scene, View3D *v3d, RegionView3D *rv3d,
                                      Base *base, ParticleSystem *psys,
                                      const char ob_dt, const short dflag)
@@ -6528,7 +6568,7 @@ static void draw_new_particle_system(Scene *scene, View3D *v3d, RegionView3D *rv
 	glEnableClientState(GL_VERTEX_ARRAY);
 
 	if (draw_as == PART_DRAW_PATH) {
-		ParticleCacheKey **cache, *path;
+		ParticleCacheKey **cache;
 		float *cdata2 = NULL;
 
 		/* setup gl flags */
@@ -6552,22 +6592,9 @@ static void draw_new_particle_system(Scene *scene, View3D *v3d, RegionView3D *rv
 
 		/* draw actual/parent particles */
 		cache = psys->pathcache;
-		for (a = 0, pa = psys->particles; a < totpart; a++, pa++) {
-			path = cache[a];
-			if (path->segments > 0) {
-				glVertexPointer(3, GL_FLOAT, sizeof(ParticleCacheKey), path->co);
-
-				if (1) { //ob_dt > OB_WIRE) {
-					glNormalPointer(GL_FLOAT, sizeof(ParticleCacheKey), path->vel);
-					if ((dflag & DRAW_CONSTCOLOR) == 0) {
-						if (part->draw_col == PART_DRAW_COL_MAT) {
-							glColorPointer(3, GL_FLOAT, sizeof(ParticleCacheKey), path->col);
-						}
-					}
-				}
-
-				glDrawArrays(GL_LINE_STRIP, 0, path->segments + 1);
-			}
+		const bool path_colors = (dflag & DRAW_CONSTCOLOR) == 0 && part->draw_col == PART_DRAW_COL_MAT;
+		if (totpart > 0) {
+			draw_particle_path_cache(cache, totpart, true, path_colors);
 		}
 
 		if (part->type ==  PART_HAIR) {
@@ -6695,20 +6722,8 @@ static void draw_new_particle_system(Scene *scene, View3D *v3d, RegionView3D *rv
 
 		/* draw child particles */
 		cache = psys->childcache;
-		for (a = 0; a < totchild; a++) {
-			path = cache[a];
-			glVertexPointer(3, GL_FLOAT, sizeof(ParticleCacheKey), path->co);
-
-			if (1) { //ob_dt > OB_WIRE) {
-				glNormalPointer(GL_FLOAT, sizeof(ParticleCacheKey), path->vel);
-				if ((dflag & DRAW_CONSTCOLOR) == 0) {
-					if (part->draw_col == PART_DRAW_COL_MAT) {
-						glColorPointer(3, GL_FLOAT, sizeof(ParticleCacheKey), path->col);
-					}
-				}
-			}
-
-			glDrawArrays(GL_LINE_STRIP, 0, path->segments + 1);
+		if (totchild > 0) {
+			draw_particle_path_cache(cache, totchild, true, path_colors);
 		}
 
 		/* restore & clean up */
@@ -9993,6 +10008,13 @@ void draw_object_profile_flush(void)
 	             draw_profile_acc.begin, draw_profile_acc.bind, draw_profile_acc.image);
 	GPU_profile_log_line(text);
 	memset(&draw_profile_acc, 0, sizeof(draw_profile_acc));
+	double *p = GPU_profile_bind_part_seconds;
+	BLI_snprintf(text, sizeof(text), "bind_parts material_ms=%.1f object_ms=%.1f lamps_ms=%.1f probe_ms=%.1f end_ms=%.1f "
+	             "images_ms=%.1f texbind_ms=%.1f uniforms_ms=%.1f useprogram_ms=%.1f",
+	             p[0] * 1000.0, p[1] * 1000.0, p[2] * 1000.0, p[3] * 1000.0, p[4] * 1000.0, p[5] * 1000.0,
+	             p[6] * 1000.0, p[7] * 1000.0, p[8] * 1000.0);
+	GPU_profile_log_line(text);
+	memset(GPU_profile_bind_part_seconds, 0, sizeof(GPU_profile_bind_part_seconds));
 }
 
 void draw_object(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, Base *base, const short dflag)

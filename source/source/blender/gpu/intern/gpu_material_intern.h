@@ -74,6 +74,7 @@ struct GPUMaterial {
 #endif
 	GPUVertexAttribs attribs;
 	int builtins;
+	int envcheaploc; /* unfenvcheap, see GPU_set_env_cheap() */
 	int baryuniformloc; /* unfbaryattrib, see GPU_material_viewport_barycentric() */
 	int alpha, obcolalpha;
 	int dynproperty;

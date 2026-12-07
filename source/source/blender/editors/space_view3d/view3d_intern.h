@@ -155,6 +155,10 @@ void draw_motion_paths_cleanup(View3D *v3d);
 /* drawobject.c */
 void draw_object_profile_flush(void);
 
+/* Cached sky lighting (view3d_draw_worldcube.c). */
+void view3d_world_cube_begin(struct Scene *scene, struct View3D *v3d);
+void view3d_world_cube_end(void);
+
 /* Progressive loading of a new file or scene (view3d_draw_warmup.c). */
 void view3d_loading_begin_frame(struct Main *bmain, struct Scene *scene, struct View3D *v3d);
 bool view3d_loading_skip(struct Object *ob);

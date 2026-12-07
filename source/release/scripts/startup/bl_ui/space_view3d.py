@@ -3842,6 +3842,8 @@ class VIEW3D_PT_shading(Panel):
             col.prop(view, "show_backface_culling")
         if view.viewport_shade in {'MATERIAL', 'TEXTURED'}:
             col.prop(view, "show_tessellation")
+            col.prop(view, "use_world_cube")
+            col.prop(view, "use_adaptive_quality")
         col.prop(view, "show_icon_components", text="Component Icons")
 
         if view.viewport_shade == 'SOLID':

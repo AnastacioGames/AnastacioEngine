@@ -161,6 +161,13 @@ struct GPUPass {
 	struct GPUPass *next, *prev;
 
 	ListBase inputs;
+	/* Arrays over the inputs above, built with them (they don't change afterwards): the textures
+	 * (image, preview, texture, texture pointer) and the dynamic uniforms with a location. Binding a pass
+	 * walks only these instead of the whole list, ~540 binds per frame in the 3D View. */
+	struct GPUInput **texinputs;
+	int tottexinputs;
+	struct GPUInput **uniforminputs;
+	int totuniforminputs;
 	struct GPUShader *shader;
 	char *fragmentcode;
 	char *geometrycode;

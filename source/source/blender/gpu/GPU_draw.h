@@ -32,6 +32,7 @@ struct DupliObject;
 struct ImBuf;
 struct Image;
 struct ImageUser;
+struct GPUTexture;
 struct MTexPoly;
 struct Object;
 struct RegionView3D;
@@ -75,6 +76,8 @@ typedef struct GPUViewportProbeVolume {
 	float spacing;
 } GPUViewportProbeVolume;
 void GPU_viewport_probe_volumes_set(const GPUViewportProbeVolume *volumes, int count);
+/* Cube of the world sky bound to every viewport material as the probe cube (NULL = off). */
+void GPU_viewport_world_cube_set(struct GPUTexture *cube, float maxlod);
 int GPU_object_material_visible(int nr, void *attribs);
 
 void GPU_begin_dupli_object(struct DupliObject *dob);
@@ -141,6 +144,8 @@ int GPU_update_image_time(struct Image *ima, double time);
 int GPU_verify_image(
         struct Image *ima, struct ImageUser *iuser,
         int textarget, int tftile, bool compare, bool mipmap, bool is_data);
+/* Bindcode of a file image already on the GPU without any GL call, 0 = use GPU_verify_image. */
+unsigned int GPU_image_bindcode_fast(struct Image *ima, int textarget);
 void GPU_create_gl_tex(
         unsigned int *bind, unsigned int *rect, float *frect, int rectw, int recth,
         int textarget, bool mipmap, bool use_hight_bit_depth, struct Image *ima);

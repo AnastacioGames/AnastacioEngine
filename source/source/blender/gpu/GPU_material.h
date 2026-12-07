@@ -628,6 +628,13 @@ void GPU_material_bind_probe2(GPUMaterial *material, struct GPUTexture *cube, fl
                               const float (*sh)[3], float weight);
 /* Probe Volume GI: the grid's SH9 (linear light, interpolated at the object) replaces the probes'
  * diffuse with weight (0 = no volume, sh may be NULL). */
+/* Cheap environment lighting: one sky sample for diffuse, reflection and refraction instead of three.
+ * Set by the viewport quality governor while the view is being navigated; off (0) everywhere else. */
+void GPU_material_probe_cube_linear(bool linear);
+int GPU_material_probe_info_loc(struct GPUMaterial *material);
+void GPU_set_env_cheap(bool cheap);
+bool GPU_env_cheap(void);
+
 void GPU_material_bind_probe_grid(GPUMaterial *material, const float (*sh)[3], float weight);
 /* PROBE_VOLUME_GRID variant: the volume's SH9 atlas (GPU_texture_create_3D_half, 9 slabs of dims[2]
  * along z, rgb premultiplied by "probe read" and a = read in slab 0), box corners and fade scale

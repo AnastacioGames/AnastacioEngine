@@ -59,6 +59,7 @@ set(SRC
 	view3d_draw_reflections.c
 	view3d_draw_shadows.c
 	view3d_draw_warmup.c
+	view3d_draw_worldcube.c
 	view3d_edit.c
 	view3d_fly.c
 	view3d_header.c

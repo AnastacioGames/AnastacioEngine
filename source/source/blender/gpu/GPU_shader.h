@@ -276,6 +276,10 @@ extern double GPU_profile_image_seconds;
 /* Same, for GPU_begin_object_materials and GPU_object_material_bind (gpu_draw.c). */
 extern double GPU_profile_begin_seconds;
 extern double GPU_profile_bind_seconds;
+/* Parts of the GLSL bind: 0 material (lamps update + GPU_material_bind), 1 object uniforms, 2 scene lamps,
+ * 3 probe volume, 4 unbind (GPU_end_object_materials), 5 pass images lookup, 6 pass texture binds,
+ * 7 pass uniforms, 8 glUseProgram of the pass. */
+extern double GPU_profile_bind_part_seconds[9];
 
 #ifdef __cplusplus
 }

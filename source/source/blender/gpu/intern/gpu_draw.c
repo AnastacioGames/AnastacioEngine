@@ -421,6 +421,7 @@ void GPU_cutout_after_prepass_set(bool enable)
 	g_cutout_after_prepass = enable;
 }
 
+
 static void gpu_set_alpha_blend(GPUBlendMode alphablend)
 {
 	/* Alpha-to-coverage só existe com MSAA: sem sample buffer o GL_SAMPLE_ALPHA_TO_COVERAGE
@@ -608,6 +609,41 @@ static void gpu_verify_high_bit_srgb_buffer(float *srgb_frect,
 	}
 }
 
+static bool image_bind_fast_disabled(void)
+{
+	static int no_fast = -1;
+	if (no_fast == -1) {
+		no_fast = getenv("RANGE_NO_IMAGE_BIND_FAST") != NULL;
+	}
+	return no_fast;
+}
+
+/* For GPU_texture_from_blender (GLSL materials): the bindcode of a file image already on the GPU, with the
+ * bookkeeping of GPU_verify_image but no GL call (that one binds it, the caller binds 0, and GPU_pass_bind
+ * binds it again on its own unit; ~540 material binds per frame in the 3D View of the Range 1.8 demo).
+ * The texture matrix only matters to the basic shader: it is left alone while no tiled image came before.
+ * 0 = take the full path. */
+unsigned int GPU_image_bindcode_fast(Image *ima, int textarget)
+{
+	if (image_bind_fast_disabled() || ima == NULL || ima->ok == 0 || GTS.tilemode ||
+	    (ima->tpageflag & (IMA_TILES | IMA_TWINANIM | IMA_TPAGE_REFRESH)) ||
+	    ima->source != IMA_SRC_FILE || ima->type != IMA_TYPE_IMAGE)
+	{
+		return 0;
+	}
+	unsigned int *bind = gpu_get_image_bindcode(ima, textarget);
+	if (bind == NULL || *bind == 0) {
+		return 0;
+	}
+	GTS.ima = ima;
+	GTS.tile = 0;
+	GTS.tileXRep = ima->xrep;
+	GTS.tileYRep = ima->yrep;
+	/* the ImBuf acquire tags it as used: without it GPU_free_images_old would free a texture in use */
+	BKE_image_tag_time(ima);
+	return *bind;
+}
+
 int GPU_verify_image(
         Image *ima, ImageUser *iuser,
         int textarget, int tftile, bool compare, bool mipmap, bool is_data)
@@ -663,6 +699,21 @@ int GPU_verify_image(
 	/* check if we have a valid image */
 	if (ima == NULL || ima->ok == 0)
 		return 0;
+
+	/* A file image already on the GPU: the path below would acquire the ImBuf (image cache lock, and a
+	 * file read when the cache dropped it) only to bind the same bindcode. Every material bind passes
+	 * here, ~540 per frame in the 3D View of the Range 1.8 demo. Movies, sequences, render results and
+	 * tiles keep the full path (their content follows the frame or the render). */
+	if (!GTS.tilemode && ima->source == IMA_SRC_FILE && ima->type == IMA_TYPE_IMAGE &&
+	    !(ima->tpageflag & IMA_TPAGE_REFRESH))
+	{
+		unsigned int *fast = gpu_get_image_bindcode(ima, textarget);
+		if (!image_bind_fast_disabled() && fast && *fast != 0) {
+			BKE_image_tag_time(ima);  /* as the ImBuf acquire does, see GPU_free_images_old */
+			glBindTexture(textarget, *fast);
+			return *fast;
+		}
+	}
 
 	/* RANGE_SHADER_LOG: time an upload from here, as the image file may also be read now. */
 	const double log_start_time = (GPU_profile_log_enabled() || GPU_profile_image_hook) ? PIL_check_seconds_timer() : 0.0;
@@ -1838,8 +1889,23 @@ void GPU_viewport_probe_volumes_set(const GPUViewportProbeVolume *volumes, int c
 	viewport_probe_volume_count = volumes ? count : 0;
 }
 
+/* Viewport world cube (view3d_draw_worldcube.c): the sky captured once, bound to every material as the probe
+ * cube, so the sky is not evaluated per pixel. NULL = off. */
+static GPUTexture *viewport_world_cube = NULL;
+static float viewport_world_cube_lod = 0.0f;
+
+void GPU_viewport_world_cube_set(GPUTexture *cube, float maxlod)
+{
+	viewport_world_cube = cube;
+	viewport_world_cube_lod = maxlod;
+}
+
 static void gpu_bind_viewport_probe_volume(GPUMaterial *gpumat, Object *ob)
 {
+	if (viewport_world_cube) {
+		static const float zero[3] = {0.0f, 0.0f, 0.0f};
+		GPU_material_bind_probe(gpumat, viewport_world_cube, viewport_world_cube_lod, zero, 0.0f, zero, NULL);
+	}
 	if (!GPU_material_use_probe_grid_atlas(gpumat)) {
 		return;
 	}
@@ -2357,21 +2423,29 @@ static int gpu_object_material_bind_impl(int nr, void *attribs)
 				GPU_get_object_info(object_info, mat);
 			}
 
+			const bool prof = GPU_profile_log_enabled();
+			double tp = prof ? PIL_check_seconds_timer() : 0.0;
+#define BIND_PART(i) if (prof) { const double tn = PIL_check_seconds_timer(); GPU_profile_bind_part_seconds[i] += tn - tp; tp = tn; } (void)0
 			GPU_material_update_lamps(gpumat, GMS.gviewmat, GMS.gviewinv);
 			GPU_material_bind(
 			        gpumat, GMS.glay, (double)GMS.gftime, !(GMS.gob->mode & OB_MODE_TEXTURE_PAINT),
 			        GMS.gviewmat, GMS.gviewinv, GMS.gviewcamtexcofac, GMS.gscenelock, NULL);
+			BIND_PART(0);
 
 			auto_bump_scale = GMS.gob->derivedFinal != NULL ? GMS.gob->derivedFinal->auto_bump_scale : 1.0f;
 			GPU_material_bind_uniforms(gpumat, GMS.gob->obmat, GMS.gviewmat, GMS.gob->col, GMS.gob->lay, auto_bump_scale, &partile_info, object_info);
+			BIND_PART(1);
 			if (GMS.scene_lights) {
 				/* The viewport binds textures raw between materials: bind the lamps every time. */
 				GPU_texture_unit_cache_reset();
 				GPU_material_bind_shadow_lamps(gpumat, GMS.shadowlamps);
 				GPU_material_bind_scene_lights(gpumat, GMS.lights);
 			}
+			BIND_PART(2);
 			/* after the lamps: the unit cache reset above would forget the atlas unit */
 			gpu_bind_viewport_probe_volume(gpumat, GMS.gob);
+			BIND_PART(3);
+#undef BIND_PART
 			GMS.gboundmat = mat;
 			if (GPU_shadow_color_pass_get()) {
 				GPU_shadow_color_pass_blend();
@@ -2514,6 +2588,7 @@ bool GPU_object_materials_check(void)
 
 void GPU_end_object_materials(void)
 {
+	const double t_end0 = GPU_profile_log_enabled() ? PIL_check_seconds_timer() : 0.0;
 	GPU_object_material_unbind();
 
 	if (GMS.scene_lights) {
@@ -2521,6 +2596,9 @@ void GPU_end_object_materials(void)
 		GMS.scene_lights = false;
 	}
 	GPU_material_viewport_barycentric(false);
+	if (t_end0 != 0.0) {
+		GPU_profile_bind_part_seconds[4] += PIL_check_seconds_timer() - t_end0;
+	}
 
 	GMS.is_enabled = false;
 
@@ -2989,6 +3067,7 @@ void GPU_select_to_index_array(unsigned int *col, const unsigned int size)
 
 double GPU_profile_bind_seconds = 0.0;
 double GPU_profile_begin_seconds = 0.0;
+double GPU_profile_bind_part_seconds[9] = {0.0};
 
 void GPU_begin_object_materials(
         View3D *v3d, RegionView3D *rv3d, Scene *scene, Object *ob,

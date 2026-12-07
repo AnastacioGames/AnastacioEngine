@@ -2738,6 +2738,7 @@ void sky_vlow_point(vec3 r0, vec3 r, float t, vec3 pSun, float rPlanet, vec3 kRl
 }
 #endif
 
+uniform float unfenvcheap; /* 1 = cheap environment lighting (viewport navigation) */
 /* 1 while env_sky_atmospheric samples the sky to light an object: its 3 or 4 raymarches per pixel were
  * most of the cost of leaves and other overdrawn surfaces, and the light from 6 steps is the same. */
 float sky_env_samples = 0.0;
@@ -2764,8 +2765,8 @@ vec3 sky_atmosphere(vec3 r,       // normalized ray direction
 	// a ~24 FPS; 6 passos mantem o degrade do ceu.
 	const float iSteps = 6.0;
 #else
-	/* High: 6 steps for the lighting samples (sky_env_samples), else 16 */
-	float iSteps = (sky_env_samples > 0.5) ? 6.0 : 16.0; // Primary rays.
+	/* High: 6 steps while the viewport is navigating (unfenvcheap), else 16 */
+	float iSteps = (unfenvcheap > 0.5 || sky_env_samples > 0.5) ? 6.0 : 16.0; // Primary rays.
 #endif
 	
 	// Normalize the sun and view directions.
@@ -3606,6 +3607,12 @@ void env_sky(vec4 hor, vec4 zen, vec4 nad, float ground, float rough, float turb
 		return;
 	}
 	wn *= -0.31831;
+	if (unfenvcheap > 0.5) {
+		do_sky_simple(wn, sundir, suncol, energy, size, turbid, ground, 0.0, 0.01, 0.25, 1.831, hor, zen, nad, 1.0, diffibl);
+		mirror = diffibl;
+		transmit = diffibl;
+		return;
+	}
 	do_sky_simple(wr, sundir, suncol, energy, size, turbid, ground, 0.0, 0.01, 0.25, rough, hor, zen, nad, 1.0, mirror);
 	do_sky_simple(wn, sundir, suncol, energy, size, turbid, ground, 0.0, 0.01, 0.25, 1.831, hor, zen, nad, 1.0, diffibl);
 	do_sky_simple(wv, sundir, suncol, energy, size, turbid, ground, 0.0, 0.01, 0.25, rough, hor, zen, nad, 1.0, transmit);
@@ -3653,6 +3660,13 @@ void env_sky_atmospheric(vec3 wv, vec3 wn, vec3 wr, vec3 sundir, float rough,
 		if (need_transmit > 0.5) {
 			do_sky_atmospheric(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
 		}
+		sky_env_samples = 0.0;
+		return;
+	}
+	if (unfenvcheap > 0.5) {
+		env_atmo_sample(-wn, 1.831, 1.0, sundir, rlh, atmo, energy, sunsize, suncol, env_sky, diffibl);
+		mirror = diffibl;
+		transmit = diffibl;
 		sky_env_samples = 0.0;
 		return;
 	}
@@ -3878,7 +3892,7 @@ void env_probe_mirror(vec4 mirror, vec4 diffibl, vec3 wn, vec3 wr, float rough, 
 			result_diff = mix(result_diff, diff2, unfprobeinfo2.x);
 		}
 		/* the capture holds display colors; back to linear (approximate under Filmic) */
-		if (linearize > 0.5) {
+		if (linearize > 0.5 && unfprobeinfo.w < 0.5) {
 			srgb_to_linearrgb(result, result);
 			srgb_to_linearrgb(result_diff, result_diff);
 		}

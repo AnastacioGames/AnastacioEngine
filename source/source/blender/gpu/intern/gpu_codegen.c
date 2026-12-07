@@ -3055,28 +3055,70 @@ static void gpu_nodes_extract_dynamic_inputs(GPUPass *pass, ListBase *nodes)
 	GPU_shader_unbind();
 }
 
+static bool gpu_input_is_texture(const GPUInput *input)
+{
+	return input->ima || input->tex || input->prv || input->texptr;
+}
+
+static void gpu_pass_build_input_arrays(GPUPass *pass)
+{
+	int tex = 0, uniform = 0;
+	for (GPUInput *input = pass->inputs.first; input; input = input->next) {
+		if (gpu_input_is_texture(input)) {
+			tex++;
+		}
+		else if (input->shaderloc != -1) {
+			uniform++;
+		}
+	}
+	pass->texinputs = tex ? MEM_mallocN(sizeof(GPUInput *) * tex, "GPUPass texinputs") : NULL;
+	pass->uniforminputs = uniform ? MEM_mallocN(sizeof(GPUInput *) * uniform, "GPUPass uniforminputs") : NULL;
+	pass->tottexinputs = pass->totuniforminputs = 0;
+	for (GPUInput *input = pass->inputs.first; input; input = input->next) {
+		if (gpu_input_is_texture(input)) {
+			pass->texinputs[pass->tottexinputs++] = input;
+		}
+		else if (input->shaderloc != -1) {
+			pass->uniforminputs[pass->totuniforminputs++] = input;
+		}
+	}
+}
+
 void GPU_pass_bind(GPUPass *pass, double time, int mipmap)
 {
 	GPUInput *input;
 	GPUShader *shader = pass->shader;
-	ListBase *inputs = &pass->inputs;
 
 	if (!shader)
 		return;
 
+	const bool prof = GPU_profile_log_enabled();
+	double tp = prof ? PIL_check_seconds_timer() : 0.0;
 	GPU_shader_bind(shader);
+	if (prof) {
+		const double tn = PIL_check_seconds_timer();
+		GPU_profile_bind_part_seconds[8] += tn - tp;
+		tp = tn;
+	}
 
 	/* create the textures */
-	for (input = inputs->first; input; input = input->next) {
+	for (int i = 0; i < pass->tottexinputs; i++) {
+		input = pass->texinputs[i];
 		if (input->ima)
 			input->tex = GPU_texture_from_blender(input->ima, input->iuser, input->textarget, input->image_isdata, time, mipmap);
 		else if (input->prv)
 			input->tex = GPU_texture_from_preview(input->prv, mipmap);
 	}
+	if (prof) {
+		const double tn = PIL_check_seconds_timer();
+		GPU_profile_bind_part_seconds[5] += tn - tp;
+		tp = tn;
+	}
 
 	/* bind the textures, in second loop so texture binding during
 	 * create doesn't overwrite already bound textures */
-	for (input = inputs->first; input; input = input->next) {
+	for (int i = 0; i < pass->tottexinputs; i++) {
+		input = pass->texinputs[i];
 		if (input->tex && input->bindtex) {
 			GPU_texture_bind(input->tex, input->texid);
 			GPU_shader_uniform_texture(shader, input->shaderloc, input->tex);
@@ -3085,6 +3127,9 @@ void GPU_pass_bind(GPUPass *pass, double time, int mipmap)
 			GPU_texture_bind(*input->texptr, input->texid);
 			GPU_shader_uniform_texture(shader, input->shaderloc, *input->texptr);
 		}
+	}
+	if (prof) {
+		GPU_profile_bind_part_seconds[6] += PIL_check_seconds_timer() - tp;
 	}
 }
 
@@ -3132,29 +3177,48 @@ void GPU_pass_update_uniforms(GPUPass *pass)
 {
 	GPUInput *input;
 	GPUShader *shader = pass->shader;
-	ListBase *inputs = &pass->inputs;
 
 	if (!shader)
 		return;
 
+	static int no_cache = -1;
+	if (no_cache == -1) {
+		no_cache = getenv("RANGE_NO_PASS_UNIFORM_CACHE") != NULL;
+	}
+
+	const double t_uniforms0 = GPU_profile_log_enabled() ? PIL_check_seconds_timer() : 0.0;
 	/* pass dynamic inputs to opengl, others were removed */
-	for (input = inputs->first; input; input = input->next) {
-		if (!(input->ima || input->tex || input->prv || input->texptr)) {
-			if (input->shaderloc == -1) {
-				continue;
-			}
-			/* Not cached: a last-value cache here skipped nothing in RolimaRacer (~1700 calls per
-			 * frame with and without it, 2026-10-09). */
-			PASS_GL_CALLS++;
+	for (int i = 0; i < pass->totuniforminputs; i++) {
+		input = pass->uniforminputs[i];
+		{
+			/* Last-value cache in the program (programs are shared between materials, so it is kept per
+			 * location in the GPUShader). Nothing else writes these locations. The game binds each
+			 * material once per frame and saved nothing here (RolimaRacer, 2026-10-09); the 3D View binds
+			 * the same material for every object that uses it (~540 binds per frame in the Range 1.8 demo). */
 			if (input->type == GPU_INT) {
-				GPU_shader_uniform_vector_int(shader, input->shaderloc, 1, 1, (int *)input->dynamicvec);
+				if (no_cache) {
+					GPU_shader_uniform_vector_int(shader, input->shaderloc, 1, 1, (int *)input->dynamicvec);
+					PASS_GL_CALLS++;
+				}
+				else {
+					PASS_GL_CALLS += GPU_shader_uniform_int_cached(shader, input->shaderloc, *(int *)input->dynamicvec);
+				}
 			}
 			else {
 				/* Fixed values (RANGE_SHADER_UNIFORM_VALUES) are uploaded from their own copy. */
-				GPU_shader_uniform_vector(shader, input->shaderloc, input->type, 1,
-					input->dynamicvec ? input->dynamicvec : input->vec);
+				const float *value = input->dynamicvec ? input->dynamicvec : input->vec;
+				if (no_cache) {
+					GPU_shader_uniform_vector(shader, input->shaderloc, input->type, 1, value);
+					PASS_GL_CALLS++;
+				}
+				else {
+					PASS_GL_CALLS += GPU_shader_uniform_vector_cached(shader, input->shaderloc, input->type, value);
+				}
 			}
 		}
+	}
+	if (t_uniforms0 != 0.0) {
+		GPU_profile_bind_part_seconds[7] += PIL_check_seconds_timer() - t_uniforms0;
 	}
 }
 
@@ -3162,12 +3226,12 @@ void GPU_pass_unbind(GPUPass *pass)
 {
 	GPUInput *input;
 	GPUShader *shader = pass->shader;
-	ListBase *inputs = &pass->inputs;
 
 	if (!shader)
 		return;
 
-	for (input = inputs->first; input; input = input->next) {
+	for (int i = 0; i < pass->tottexinputs; i++) {
+		input = pass->texinputs[i];
 		if (input->tex && input->bindtex)
 			GPU_texture_unbind(input->tex);
 		if (input->texptr && *input->texptr && input->bindtex) {
@@ -3913,12 +3977,10 @@ static void code_generate_tessellation(ListBase *nodes, const GeomVarying *list,
 	}
 	BLI_dynstr_appendf(te,
 	        "\tvec2 uv = (var%d.xy - 0.5) * vec2(%f, %f) + vec2(%f, %f) + 0.5;\n"
-	        "\tfloat height = textureLod(samp%d, uv, 0.0).r * %f * unftessenable;\n"
+	        "\tfloat height = textureLod(samp%d, uv, 0.0).r;\n"
 	        "\tvec3 dir = normalize(tc_tessdir[0] * w.x + tc_tessdir[1] * w.y + tc_tessdir[2] * w.z);\n"
-	        /* The normal matrix leaves 1 / scale in the length of each direction (gpu_shader_vertex.glsl). */
-	        "\tfloat hscale = dot(w, 1.0 / max(vec3(length(tc_tessdir[0]), length(tc_tessdir[1]),\n"
-	        "\t                                    length(tc_tessdir[2])), vec3(1e-6)));\n"
-	        "\tvarposition += dir * height * hscale;\n",
+	        /* Same as Range 1.8: mid gray stays in place and the height is in scene units (not scaled by the object). */
+	        "\tvarposition += dir * (height - 0.5) * %f * unftessenable;\n",
 	        uv_attrib, stages->tess_size[0], stages->tess_size[1], stages->tess_ofs[0], stages->tess_ofs[1],
 	        height_tex, stages->tess_factor);
 
@@ -3942,7 +4004,7 @@ static void code_generate_tessellation(ListBase *nodes, const GeomVarying *list,
 	        "\t\t              textureLod(samp%d, uv - vec2(0.0, delta.y), 0.0).r) / (2.0 * delta.y);\n"
 	        "\t\tvec3 b1 = cross(e2, facenor) / area;\n"
 	        "\t\tvec3 b2 = cross(facenor, e1) / area;\n"
-	        "\t\tvec3 grad = ((b1 * duv1.x + b2 * duv2.x) * dhdu + (b1 * duv1.y + b2 * duv2.y) * dhdv) * %f * hscale;\n"
+	        "\t\tvec3 grad = ((b1 * duv1.x + b2 * duv2.x) * dhdu + (b1 * duv1.y + b2 * duv2.y) * dhdv) * %f;\n"
 	        /* Flat faces: light with the smooth normal of each corner, so the facets do not show over the
 	         * relief. Corners more than ~37 degrees away from their face keep it (hard edges, cubes). */
 	        "\t\tvec3 base = vec3(0.0);\n"
@@ -4278,6 +4340,7 @@ GPUPass *GPU_generate_pass(
 	/* extract dynamic inputs and throw away nodes */
 	gpu_nodes_extract_dynamic_inputs(pass, nodes);
 	gpu_nodes_free(nodes);
+	gpu_pass_build_input_arrays(pass);
 
 	return pass;
 }
@@ -4285,6 +4348,8 @@ GPUPass *GPU_generate_pass(
 void GPU_pass_free(GPUPass *pass)
 {
 	shader_cache_release(pass->shader);
+	MEM_SAFE_FREE(pass->texinputs);
+	MEM_SAFE_FREE(pass->uniforminputs);
 	gpu_inputs_free(&pass->inputs);
 	if (pass->fragmentcode)
 		MEM_freeN(pass->fragmentcode);

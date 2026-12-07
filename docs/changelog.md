@@ -12,6 +12,27 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 - O cabeçalho (`space_text.py`, `TEXT_HT_header.draw`) gravava `show_line_numbers`, `show_word_wrap` e `show_syntax_highlight` em todo desenho; cada gravação redesenha a área e o editor redesenhava sem parar. Agora grava só quando alguma está desligada. Medido na demo da Range 1.8 parada: 1,71 → 0,06 núcleo (editor vazio com Text Editor: 0,94 → 0,08). Velocidade de desenho e carga da 3D View não mudam.
 
+## 2026-12-07: material religado mais barato na 3D View
+
+- **Medição** (demo da Range 1.8, só a 3D View, Textured): 542 `draw_object` por quadro, 8,8 ms religando material
+  (`GPU_object_material_bind`). Quase tudo em `GPU_material_bind`: percorrer a lista inteira de inputs do passe três vezes
+  (~2,9 ms), reenviar todos os uniforms (3,4 ms), trocar textura (1,2 ms). `RANGE_SHADER_LOG` passa a imprimir `bind_parts`
+  e `dupli <objeto> drawn= list_ms= draw_ms=`.
+- **Listas compactas no passe** (`GPUPass.texinputs/uniforminputs`, `gpu_codegen.c`): montadas uma vez com os inputs; bind,
+  uniforms e unbind percorrem só elas.
+- **Cache de uniforms do passe**: `GPU_pass_update_uniforms` usa o cache por location do `GPUShader`
+  (`GPU_shader_uniform_vector_cached`); só ela escreve nessas locations. `RANGE_NO_PASS_UNIFORM_CACHE=1` desliga.
+- **Imagem já na GPU sem GL** (`GPU_image_bindcode_fast`, `GPU_texture_from_blender`): imagem de arquivo comum já enviada
+  devolve o bindcode sem acquire do ImBuf, sem bind/unbind e sem mexer na matriz de textura (só o shader básico a usa);
+  marca o uso (`BKE_image_tag_time`) para `GPU_free_images_old`. Filmes, sequências, render e tiles seguem o caminho
+  completo. `RANGE_NO_IMAGE_BIND_FAST=1` desliga.
+- **Resultado**: religar material 8,8 → 4,4 ms; quadro da 3D View 36,2 → 33,6 ms (média de 8). Prints com e sem: 0 pixels
+  diferentes. Revisado pelo Codex (marcar o uso da imagem). Não testado no runtime (mesmo código de bind).
+
+## 2026-12-07: relevo da tessellation igual ao da Range 1.8
+
+- Tess. Height: cinza médio não desloca (`altura - 0.5`) e a altura é em unidades da cena, sem seguir a escala do objeto (substitui a decisão de 2026-12-03). Aceite visual pendente.
+
 ## 2026-12-07: carregamento progressivo da 3D View com compilação paralela e objetos em Solid
 
 - **Carregamento progressivo**: ao abrir arquivo/cena, os objetos desenhados pela primeira vez dividem um orçamento por quadro
@@ -89,6 +110,26 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - **Verificado**: a AGE lê da demo original os mesmos valores que a Range; cópia salva pela AGE relida pela Range mantém todos.
 - **Ainda sem efeito no jogo**: a AGE não desenha Hair no jogo (grama, bambu, árvore) nem tem textura `IMAGE_ARRAY` (chão do
   Terrain). Addon Range_Particle_Emitter atualizado para a versão da 1.8 e ligado por padrão; a demo não o usa.
+
+## 2026-12-06: 3D View mais leve na navegação; qualidade adaptativa
+
+- **Fios de partículas em lote** (`drawobject.c`): `glMultiDrawArrays` no lugar de um `glDrawArrays` por fio (mais de 12 mil por
+  frame no Terrain da demo da Range 1.8). Grass 26 para 1,8 ms; Textured da demo ~130 para ~115 ms.
+- **Qualidade adaptativa** (`View3D > Display > Adaptive Quality`, desligada por padrão): com a viewport lenta (> 45 ms por frame)
+  e só enquanto navega, a iluminação do ambiente usa uma amostra de céu em vez de três (uniform `unfenvcheap`,
+  `GPU_set_env_cheap`). Textured da demo: 102 para 88 ms. Qualidade total volta ao parar. Offscreen nunca usa.
+- **Medição**: `RANGE_SHADER_LOG` imprime `draw_objects_frame` (totais por frame) e `loading frame=...`;
+  `RANGE_PROFILE_FINISH=1` separa submissão de espera pela GPU. Resultado e próximos passos em
+  [plano-desempenho-viewport.md](plano-desempenho-viewport.md).
+- **Céu em cubemap na viewport** (`View3D > Display > Cached Sky Lighting`, desligada por padrão; `view3d_draw_worldcube.c`):
+  captura o céu do World num cubo de 128 px (recaptura quando World/sol/cena mudam ou a cada 5 s) e o liga pela sonda de cubo
+  existente; `env_sky`/`env_sky_atmospheric` pulam as amostras por pixel. Funciona (captura válida, sonda ligada), mas **sem ganho
+  na demo** (~110 ms com e sem): o céu por pixel dos objetos não era o gargalo. `RANGE_NO_WORLD_CUBE=1` desliga.
+- **Custo por componente** (demo, Textured, ms ganhos ao desligar): céu atmosférico ~24; Sky Quality Very Low ~20 / Low ~17;
+  iluminação de ambiente ~14; luzes ~12; texturas extras ~11; sombras ~6; SSGI, TAA, compositor, partículas e color management
+  dentro do ruído. O custo está no céu desenhado por pixel (fundo e objetos), não na amostragem de ambiente.
+- **Qualidade adaptativa também no céu de fundo**: enquanto navega, o raymarch do céu em High usa 6 passos em vez de 16
+  (uniform `unfenvcheap`). Demo, navegando: ~109-115 para ~95 ms (−14 a −20 ms). Parado, igual.
 
 ## 2026-12-06: Export to Android com cartões e prévia; PT/EN/ES nas janelas Web e Android
 

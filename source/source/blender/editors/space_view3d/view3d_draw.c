@@ -2513,11 +2513,16 @@ static void draw_dupli_objects_color(
 		UI_GetThemeColorBlend3ubv(color, TH_BACK, 0.5f, color_rgb);
 	}
 
+	const bool profile = GPU_profile_log_enabled();
+	const double t_list0 = profile ? PIL_check_seconds_timer() : 0.0;
+	int profile_count = 0;
+
 	tbase.flag = OB_FROMDUPLI | base->flag;
 	lb = object_duplilist(bmain, bmain->eval_ctx, scene, base->object);
 	// BLI_listbase_sort(lb, dupli_ob_sort); /* might be nice to have if we have a dupli list with mixed objects. */
 
 	apply_data = duplilist_apply(base->object, scene, lb);
+	const double t_list1 = profile ? PIL_check_seconds_timer() : 0.0;
 
 	dob = dupli_step(lb->first);
 	if (dob) dob_next = dupli_step(dob->next);
@@ -2626,6 +2631,7 @@ static void draw_dupli_objects_color(
 				draw_object(bmain, scene, ar, v3d, &tbase, dflag_dupli);
 				GPU_end_dupli_object();
 			}
+			profile_count++;
 		}
 
 		tbase.object->dt = dt;
@@ -2643,6 +2649,14 @@ static void draw_dupli_objects_color(
 
 	if (use_displist)
 		glDeleteLists(displist, 1);
+
+	if (profile) {
+		const double t_end = PIL_check_seconds_timer();
+		char text[160];
+		BLI_snprintf(text, sizeof(text), "dupli %s drawn=%d list_ms=%.2f draw_ms=%.2f", base->object->id.name + 2,
+		             profile_count, (t_list1 - t_list0) * 1000.0, (t_end - t_list1) * 1000.0);
+		GPU_profile_log_line(text);
+	}
 }
 
 static void draw_dupli_objects(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, Base *base)
@@ -5027,6 +5041,39 @@ static bool view3d_paint_stroke_active(Scene *scene)
 }
 
 
+/* Adaptive quality: while the view is being navigated and frames take longer than ADAPTIVE_SLOW_SECONDS,
+ * the environment lighting uses one sky sample instead of three (GPU_set_env_cheap). Full quality returns
+ * with the first frame after the navigation ends. Offscreen passes never use it. One navigation is active
+ * at a time, so a single state is enough. */
+#define ADAPTIVE_SLOW_SECONDS 0.045
+#define ADAPTIVE_GAP_SECONDS 0.5
+
+static bool view3d_adaptive_quality_cheap(const View3D *v3d, const RegionView3D *rv3d)
+{
+	static double last_draw = 0.0;
+	static bool cheap = false;
+	const double now = PIL_check_seconds_timer();
+
+	static int force = -1; /* RANGE_VIEWPORT_FORCE_CHEAP=1: for measuring the cheap path without navigating */
+	if (force < 0) {
+		force = getenv("RANGE_VIEWPORT_FORCE_CHEAP") != NULL;
+	}
+	if (force && (v3d->flag2 & V3D_QUALITY_ADAPTIVE)) {
+		return true;
+	}
+	if (!(v3d->flag2 & V3D_QUALITY_ADAPTIVE) || !(rv3d->rflag & RV3D_NAVIGATING)) {
+		cheap = false;
+		last_draw = now;
+		return false;
+	}
+	const double dt = now - last_draw;
+	last_draw = now;
+	if (dt > ADAPTIVE_SLOW_SECONDS && dt < ADAPTIVE_GAP_SECONDS) {
+		cheap = true;
+	}
+	return cheap;
+}
+
 static void view3d_main_region_draw_objects(const bContext *C, Scene *scene, View3D *v3d,
                                           ARegion *ar, const char **grid_unit)
 {
@@ -5144,7 +5191,11 @@ static void view3d_main_region_draw_objects(const bContext *C, Scene *scene, Vie
 	}
 
 	/* main drawing call */
+	GPU_set_env_cheap(view3d_adaptive_quality_cheap(v3d, rv3d));
+	view3d_world_cube_begin(scene, v3d);
 	view3d_draw_objects(C, bmain, scene, v3d, ar, grid_unit, true, false, do_compositing ? rv3d->compositor : NULL);
+	view3d_world_cube_end();
+	GPU_set_env_cheap(false);
 	/* the grids belong to this view: other draws (offscreen, other scenes) bind none */
 	GPU_viewport_probe_volumes_set(NULL, 0);
 

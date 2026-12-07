@@ -282,6 +282,7 @@ static void gpu_material_set_attrib_id(GPUMaterial *material)
 
 	attribs->barycentric = 0;
 	material->baryuniformloc = GPU_shader_get_uniform(shader, "unfbaryattrib");
+	material->envcheaploc = GPU_shader_get_uniform(shader, "unfenvcheap");
 	if (material->builtins & GPU_BARYCENTRIC) {
 		attribs->barycentric = GPU_shader_get_attribute(shader, "attbary") + 1;
 	}
@@ -1007,12 +1008,30 @@ static bool foliage_optimization_active(const GPUMaterial *material)
 }
 
 static float gpu_tess_camera[3];
+static bool gpu_env_cheap;
 /* env_sky / env_sky_atmospheric: 1 when env_probe_mirror follows in the graph (a bound probe cube then
  * replaces the sky, so the shader skips the sky samples); 0 for the older graph that has no probe. */
 static float sky_probe_yes = 1.0f, sky_probe_no = 0.0f;
 /* env_sky_atmospheric: 1 when its refraction sample is used (env_apply mixes it by the opacity); 0 skips
  * that raymarch. */
 static float sky_transmit_yes = 1.0f, sky_transmit_no = 0.0f;
+/* The probe cube bound by the viewport holds linear light (no display-color conversion in the shader). */
+static bool gpu_probe_cube_linear;
+
+void GPU_material_probe_cube_linear(bool linear)
+{
+	gpu_probe_cube_linear = linear;
+}
+
+void GPU_set_env_cheap(bool cheap)
+{
+	gpu_env_cheap = cheap;
+}
+
+bool GPU_env_cheap(void)
+{
+	return gpu_env_cheap;
+}
 
 void GPU_material_bind(
         GPUMaterial *material, int viewlay, double time, int mipmap,
@@ -1072,6 +1091,11 @@ void GPU_material_bind(
 		}
 		material->objectlay_valid = false;
 		material->invcache_valid = false;
+
+		if (material->envcheaploc != -1) {
+			const float cheap = gpu_env_cheap ? 1.0f : 0.0f;
+			GPU_shader_uniform_vector(shader, material->envcheaploc, 1, 1, &cheap);
+		}
 
 		if (material->baryuniformloc != -1) {
 			float use = (gpu_viewport_barycentric && material->attribs.barycentric) ? 1.0f : 0.0f;
@@ -6817,6 +6841,11 @@ void GPU_material_bind_shadow_lamps(GPUMaterial *material, GPULamp * const lamps
 /* Binds the local reflection probe cube map for this object (NULL = none, the World reflection is
  * used). Must run per object with the program bound. The probe uses its own texture unit, right below
  * the shadow map units, so the samplerCube never shares a unit with a sampler2D. */
+int GPU_material_probe_info_loc(GPUMaterial *material)
+{
+	return material->probeinfoloc;
+}
+
 void GPU_material_bind_probe(GPUMaterial *material, GPUTexture *cube, float maxlod, const float center[3], float radius, const float box[3],
                              const float (*sh)[3])
 {
@@ -6838,6 +6867,7 @@ void GPU_material_bind_probe(GPUMaterial *material, GPUTexture *cube, float maxl
 		GPU_texture_bind(cube, texunit);
 		GPU_shader_uniform_texture(shader, material->probecubeloc, cube);
 		info[0] = 1.0f;
+		info[3] = gpu_probe_cube_linear ? 1.0f : 0.0f;
 		if (sh && material->probeshloc != -1) {
 			GPU_shader_uniform_vector(shader, material->probeshloc, 3, 9, sh[0]);
 			info[2] = 1.0f;

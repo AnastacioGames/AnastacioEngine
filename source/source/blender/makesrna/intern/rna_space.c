@@ -2787,6 +2787,20 @@ static void rna_def_space_view3d(BlenderRNA *brna)
 	                         "Show the displacement of tessellated materials (Edit Mode is always flat)");
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
 
+	prop = RNA_def_property(srna, "use_world_cube", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag2", V3D_WORLD_CUBE);
+	RNA_def_property_ui_text(prop, "Cached Sky Lighting",
+	                         "Light objects from a cube map of the World sky captured once, instead of evaluating the "
+	                         "sky in every pixel; redrawn when the World or the sun change");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "use_adaptive_quality", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag2", V3D_QUALITY_ADAPTIVE);
+	RNA_def_property_ui_text(prop, "Adaptive Quality",
+	                         "While navigating, use cheaper environment lighting when the view is slow; "
+	                         "full quality returns as soon as the navigation stops");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
 	prop = RNA_def_property(srna, "show_backface_culling", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "flag2", V3D_BACKFACE_CULLING);
 	RNA_def_property_ui_text(prop, "Backface Culling", "Use back face culling to hide the back side of faces");

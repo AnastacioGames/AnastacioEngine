@@ -294,6 +294,8 @@ typedef struct View3D {
 	(((view) >= RV3D_VIEW_FRONT) && ((view) <= RV3D_VIEW_BOTTOM))
 
 /* View3d->flag2 (int) */
+#define V3D_WORLD_CUBE				(1 << 0)	/* sky lighting from a cached cube map instead of per pixel (default: off) */
+#define V3D_QUALITY_ADAPTIVE		(1 << 1)	/* cheaper environment lighting while navigating a heavy view (default: off) */
 #define V3D_RENDER_OVERRIDE			(1 << 2)
 #define V3D_SOLID_TEX				(1 << 3)
 #define V3D_SHOW_GPENCIL			(1 << 4)
