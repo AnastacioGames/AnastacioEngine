@@ -73,7 +73,7 @@ static void warn_unsupported_nodes(Scene *scene, Material *ma)
 		return;
 	}
 	char names[512];
-	const bool use_new = BKE_scene_use_new_shading_nodes(scene);
+	const bool use_new = GPU_material_blender_uses_pbr(scene, ma);
 	if (BKE_node_tree_shader_unsupported_in_game(ma->nodetree, use_new, names, sizeof(names)) == 0) {
 		return;
 	}

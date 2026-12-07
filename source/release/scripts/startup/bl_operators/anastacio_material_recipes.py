@@ -1456,8 +1456,10 @@ class MATERIAL_OT_material_to_pbr(Operator):
         mat = active_material(context)
         brought, skipped = build_pbr_from_legacy(mat, context.object)
         if not context.scene.game_settings.use_shading_nodes:
-            context.scene.game_settings.use_shading_nodes = True
-            self.report({'INFO'}, "PBR Shading Nodes was turned on so the new nodes render")
+            # Only this material turns PBR; the scene stays Classic.
+            mat.ae_pbr = True
+        if "ae_pbr_auto" in mat:
+            del mat["ae_pbr_auto"]
         if not self.keep_slots:
             for i, slot in enumerate(mat.texture_slots):
                 if slot is not None and slot.texture is not None:
@@ -1496,6 +1498,9 @@ class MATERIAL_OT_material_to_classic(Operator):
         if not brought:
             self.report({'ERROR'}, warnings[0] if warnings else "The material could not be converted")
             return {'CANCELLED'}
+        if "ae_pbr_auto" in mat:
+            del mat["ae_pbr_auto"]
+        mat.ae_pbr = False
         if context.scene.game_settings.use_shading_nodes:
             context.scene.game_settings.use_shading_nodes = False
         if warnings:
@@ -1503,6 +1508,25 @@ class MATERIAL_OT_material_to_classic(Operator):
         else:
             self.report({'INFO'}, "Converted %d item(s) to Classic nodes" % len(brought))
         return {'FINISHED'}
+
+
+def update_material_pbr(mat, context):
+    """Material.ae_pbr changed: give a plain material its PBR nodes and rebuild its shader."""
+    if mat.ae_pbr:
+        if mat.node_tree is None:
+            build_pbr_from_legacy(mat, context.object)
+            mat["ae_pbr_auto"] = True
+        elif "ae_pbr_auto" in mat:
+            mat.use_nodes = True
+    elif "ae_pbr_auto" in mat:
+        # The nodes were created by this checkbox: back to the untouched Classic material.
+        mat.use_nodes = False
+    mat.update_tag()
+    # The 3D View header shows the PBR icon of the active material.
+    if context.screen:
+        for area in context.screen.areas:
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
 
 
 classes = (
@@ -1517,3 +1541,14 @@ classes = (
     MATERIAL_OT_material_to_pbr,
     MATERIAL_OT_material_to_classic,
 )
+
+
+def register_props():
+    bpy.types.Material.ae_pbr = BoolProperty(
+        name="Use PBR in this Material",
+        description="Draw only this material with PBR nodes, keeping the scene Classic",
+        update=update_material_pbr)
+
+
+def unregister_props():
+    del bpy.types.Material.ae_pbr

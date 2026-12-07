@@ -878,7 +878,11 @@ static bool node_engine_badge(const bContext *C, bNodeTree *ntree, bNode *node,
 		return false;
 
 	is_game = STREQ(scene->r.engine, RE_engine_id_BLENDER_GAME);
-	use_new = BKE_scene_use_new_shading_nodes(scene);
+	{
+		SpaceNode *snode = CTX_wm_space_node(C);
+		Material *ma = (snode && snode->id && GS(snode->id->name) == ID_MA) ? (Material *)snode->id : NULL;
+		use_new = GPU_material_blender_uses_pbr(scene, ma);
+	}
 
 	switch (node->type) {
 		case SH_NODE_SPRITES_ANIMATION:

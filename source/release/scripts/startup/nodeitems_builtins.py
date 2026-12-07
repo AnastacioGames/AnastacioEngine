@@ -43,18 +43,26 @@ class CompositorNodeCategory(SortedNodeCategory):
         return (context.space_data.tree_type == 'CompositorNodeTree')
 
 
+def material_tree_is_pbr(context):
+    """PBR scene, or the edited material uses PBR on its own (Material.ae_pbr)."""
+    if context.scene.render.use_shading_nodes:
+        return True
+    ma = context.space_data.id
+    return isinstance(ma, bpy.types.Material) and bool(ma.get("ae_pbr"))
+
+
 class ShaderNewNodeCategory(SortedNodeCategory):
     @classmethod
     def poll(cls, context):
         return (context.space_data.tree_type == 'ShaderNodeTree' and
-                context.scene.render.use_shading_nodes)
+                material_tree_is_pbr(context))
 
 
 class ShaderOldNodeCategory(SortedNodeCategory):
     @classmethod
     def poll(cls, context):
         return (context.space_data.tree_type == 'ShaderNodeTree' and
-                not context.scene.render.use_shading_nodes)
+                not material_tree_is_pbr(context))
 
 
 class TextureNodeCategory(SortedNodeCategory):

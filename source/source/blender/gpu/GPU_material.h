@@ -414,6 +414,8 @@ bool GPU_material_linear_capture(void);
 bool GPU_material_world_env(GPUMaterial *mat, GPUNodeLink *view, GPUNodeLink *vn, GPUNodeLink *rough,
                             GPUNodeLink **r_mirror, GPUNodeLink **r_diffuse);
 bool GPU_material_use_new_shading_nodes(GPUMaterial *mat);
+/* PBR scene, or a Classic scene material marked "ae_pbr". */
+bool GPU_material_blender_uses_pbr(struct Scene *scene, struct Material *ma);
 bool GPU_material_use_world_space_shading(GPUMaterial *mat);
 
 /* Exported shading */

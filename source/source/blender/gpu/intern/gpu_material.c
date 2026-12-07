@@ -2215,9 +2215,24 @@ bool GPU_material_do_color_management(GPUMaterial *mat)
 	return true;
 }
 
+/* A material with the ID property "ae_pbr" uses PBR shading even in a Classic scene. */
+bool GPU_material_blender_uses_pbr(Scene *scene, Material *ma)
+{
+	if (BKE_scene_use_new_shading_nodes(scene)) {
+		return true;
+	}
+	IDProperty *prop = (ma && ma->id.properties) ? IDP_GetPropertyFromGroup(ma->id.properties, "ae_pbr") : NULL;
+	if (!prop) {
+		return false;
+	}
+	/* The Custom Properties panel adds floats; scripts usually set ints. */
+	return (prop->type == IDP_INT && IDP_Int(prop) != 0) ||
+	       (prop->type == IDP_DOUBLE && IDP_Double(prop) != 0.0);
+}
+
 bool GPU_material_use_new_shading_nodes(GPUMaterial *mat)
 {
-	return BKE_scene_use_new_shading_nodes(mat->scene);
+	return GPU_material_blender_uses_pbr(mat->scene, mat->ma);
 }
 
 bool GPU_material_use_world_space_shading(GPUMaterial *mat)
@@ -5301,7 +5316,7 @@ GPUMaterial *GPU_material_from_blender(Scene *scene, Material *ma, bool use_open
 	mat->values_live = GPU_material_lamp_values_live();
 
 	/* render pipeline option */
-	bool new_shading_nodes = BKE_scene_use_new_shading_nodes(scene);
+	bool new_shading_nodes = GPU_material_blender_uses_pbr(scene, ma);
 	if (!new_shading_nodes && (ma->mode & MA_TRANSP))
 		GPU_material_enable_alpha(mat);
 	else if (new_shading_nodes && ma->alpha < 1.0f)

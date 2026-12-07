@@ -37,6 +37,8 @@
 #include "BLT_translation.h"
 
 #include "BKE_context.h"
+#include "BKE_material.h"
+#include "GPU_material.h"
 #include "BKE_depsgraph.h"
 #include "BKE_main.h"
 #include "BKE_screen.h"
@@ -513,7 +515,10 @@ void view3d_header_tool_controls(uiLayout *row, bContext *C)
 				 * regravava Texture a cada clique e não havia como sair desse modo, que
 				 * não roda o shader do jogo (desenha só a imagem ativa pela UV). Texture
 				 * e Bounding Box ficam no seletor do popover de shading. */
-				const bool pbr = scene && (scene->gm.flag & GAME_USE_SHADING_NODES);
+				/* Também acende quando o material ativo usa PBR sozinho (Material.ae_pbr). */
+				Object *ob = scene ? OBACT : NULL;
+				const bool pbr = scene && ((scene->gm.flag & GAME_USE_SHADING_NODES) ||
+				                           (ob && GPU_material_blender_uses_pbr(scene, give_current_material(ob, ob->actcol))));
 				uiItemEnumR_string(row, &v3dptr, "viewport_shade", it->identifier, "",
 				                   pbr ? ICON_MATERIAL_NODES : it->icon);
 			}

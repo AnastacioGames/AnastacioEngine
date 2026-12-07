@@ -228,7 +228,6 @@ class MATERIAL_PT_context_material(MaterialButtonsPanel, Panel):
 
 class MATERIAL_PT_game_pbr_shading(MaterialButtonsPanel, Panel):
     bl_label = "PBR Shading Nodes"
-    bl_options = {'DEFAULT_CLOSED'}
     COMPAT_ENGINES = {'BLENDER_GAME'}
 
     @classmethod
@@ -236,9 +235,22 @@ class MATERIAL_PT_game_pbr_shading(MaterialButtonsPanel, Panel):
         return super().poll(context) and material_category_visible(context, 'SETUP')
 
     def draw(self, context):
+        gs = context.scene.game_settings
+        mat = context.material
         box = self.layout.box()
-        box.prop(context.scene.game_settings, "use_shading_nodes",
-                 text="PBR Shading Nodes", icon="MATERIAL")
+        if mat and not gs.use_shading_nodes:
+            tree = mat.node_tree if mat.use_nodes else None
+            pbr_nodes = bool(tree) and any(n.bl_idname == "ShaderNodeOutputMaterial" for n in tree.nodes)
+            classic_nodes = bool(tree) and not pbr_nodes
+            row = box.row()
+            row.enabled = mat.ae_pbr or not classic_nodes
+            row.prop(mat, "ae_pbr", toggle=True)
+            if classic_nodes and not mat.ae_pbr:
+                box.label("Classic nodes: use Convert Material > PBR", icon='INFO')
+            elif pbr_nodes and not mat.ae_pbr:
+                box.label("PBR nodes: check the box or Convert > Classic", icon='ERROR')
+        box.prop(gs, "use_shading_nodes", text="PBR for the Whole Scene",
+                 icon='MATERIAL_NODES' if gs.use_shading_nodes else 'MATERIAL_DATA')
 
 
 class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
@@ -260,14 +272,14 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
         mat = context.material
 
         box = layout.box()
-        box.label(text="Create Material:", icon="MATERIAL")
+        box.label(text="Create Material:")
         col = box.column(align=True)
         col.operator("material.recipe_texture_set", icon='IMAGE_DATA')
         col.operator_menu_enum("material.recipe_preset", "preset",
                                text="Ready-made Material", icon='MATERIAL')
 
         box = layout.box()
-        box.label(text="Layered Materials:", icon="GROUP_VCOL")
+        box.label(text="Layered Materials:")
         col = box.column(align=True)
         col.operator("material.recipe_mask_blend", icon='GROUP_VCOL')
 

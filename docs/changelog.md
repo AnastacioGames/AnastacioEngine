@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: PBR por material em cena Classic
+
+- Caixa **Use PBR in this Material** (propriedade `ae_pbr`, sem mudança de DNA): o material marcado compila com os nós PBR
+  numa cena Classic, no editor e no jogo; os outros continuam Classic. A mudança vale na hora.
+- O editor de nós mostra os nós PBR para o material marcado, o botão Material da 3D View mostra a bolinha amarela e o
+  Convert Material > PBR marca o material em vez de ligar o PBR na cena inteira.
+- Só com o PBR na cena toda: SSGI, Probe Volume, nós de World e Exposure/Filmic. Web e Android não testados.
+- Teste: `tools/debug/cenas/criar_cena_pbr_misto.py` e `testar_pbr_por_material.py`.
+
 ## 2026-12-07: fios de cabelo e grama desenhados de um buffer na 3D View
 
 - A grama da demo (`Grass`, 11.204 fios de 5 pontos) custava ~5 ms por quadro: os fios já saíam em lote
