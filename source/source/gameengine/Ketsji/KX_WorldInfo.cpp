@@ -698,7 +698,7 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 	}
 	World *world = m_hasworld ? m_scene->world : nullptr;
 	/* Only the atmospheric sky ray marches per pixel; the other skies are already cheap. */
-	if (disabled || !world || m_skyDirty || !UsesWorldShader() || !(world->skytype & WO_SKYREAL) ||
+	if (disabled || !world || m_skyDirty || !UsesWorldShader() || !(world->skytype & WO_SKYREAL) || (world->skytype & WO_SKY_NO_CUBE) ||
 	    !(world->mode & WO_ENV_LIGHT) || (m_scene->gm.flag & GAME_GLSL_NO_ENV_LIGHTING))
 	{
 		m_skyCubeValid = false;

@@ -2018,6 +2018,13 @@ void RNA_def_world(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Aurora Colors", "Color scheme of the aurora");
 	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
 
+	prop = RNA_def_property(srna, "use_sky_cube", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_negative_sdna(prop, NULL, "skytype", WO_SKY_NO_CUBE);
+	RNA_def_property_ui_text(prop, "Cached Sky Lighting",
+	                         "In the game, materials read the sky light from a small cube updated a few times per "
+	                         "second. Much faster; turn off to compute it per pixel, exactly as in the 3D View");
+	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
+
 	prop = RNA_def_property(srna, "use_sky_atmospheric", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "skytype", WO_SKYATMOSPHERIC);
 	RNA_def_property_ui_text(prop, "Atmospheric Sky", "Render background with a realistic sky");

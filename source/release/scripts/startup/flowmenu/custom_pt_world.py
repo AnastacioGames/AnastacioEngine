@@ -396,8 +396,10 @@ class CUSTOM_PT_game_world(CustomWorldButtonsPanel, Panel):
             # só fica editável aqui com o preset em Custom.
             preset = context.scene.scenefx_settings.quality_preset
             row = box.row()
-            row.enabled = preset == 'CUSTOM'
-            row.prop(world, "sky_quality")
+            sub = row.row()
+            sub.enabled = preset == 'CUSTOM'
+            sub.prop(world, "sky_quality", text="Quality")
+            row.prop(world, "use_sky_cube", text="Cached Light")
             if preset != 'CUSTOM':
                 box.label(text="Set by Quality Preset (Post Processing)", icon='INFO')
 

@@ -307,6 +307,7 @@ typedef struct World {
 #define WO_SKYATMOSPHERIC       (1 << 3)
 #define WO_SKYATMOSPHERIC_STARS (1 << 4) // Draw stars
 #define WO_SKY_MOON_PRECOMPUTED (1 << 7) /* Reuse the visual moon's surface texture. */
+#define WO_SKY_NO_CUBE          (1 << 8) /* Game: sky light computed per pixel instead of read from the cached cube. */
 
 /* star_style */
 #define WO_STARS_SIMPLE         0
