@@ -6276,6 +6276,95 @@ static void draw_particle_path_cache(ParticleCacheKey **cache, int tot, const bo
 #undef PATH_BATCH_FLUSH
 }
 
+/* Hair/grass strands from GPU buffers: the path caches only change when they are rebuilt (and then
+ * psys_free_path_vbo drops the copy), so the ~56k points of the demo's grass stop going to the GPU
+ * every frame. RANGE_NO_PATH_VBO=1 sends them from memory again. */
+static bool particle_path_vbo_enabled(void)
+{
+	static int enabled = -1;
+	if (enabled == -1) {
+		enabled = (getenv("RANGE_NO_PATH_VBO") == NULL);
+	}
+	return enabled != 0;
+}
+
+static void particle_path_vbo_free_one(struct ParticlePathVBO *pv)
+{
+	GPU_buffer_free(pv->vbo);
+	MEM_SAFE_FREE(pv->first);
+	MEM_SAFE_FREE(pv->count);
+	memset(pv, 0, sizeof(*pv));
+}
+
+/* \return false when the strands must be drawn from memory (draw_particle_path_cache) */
+static bool draw_particle_path_vbo(ParticleSystem *psys, int which, ParticleCacheKey **cache, int tot,
+                                   const bool colors)
+{
+	ParticleDrawData *pdd = psys->pdd;
+
+	if (pdd == NULL || cache == NULL || tot <= 0 || !particle_path_vbo_enabled() || (G.f & G_PICKSEL)) {
+		return false;
+	}
+
+	struct ParticlePathVBO *pv = &pdd->path_vbo[which];
+	if (pv->vbo && (pv->key != (const void *)cache || pv->tot != tot)) {
+		particle_path_vbo_free_one(pv);
+	}
+
+	if (pv->vbo == NULL) {
+		int totvert = 0, nstrand = 0;
+		for (int a = 0; a < tot; a++) {
+			if (cache[a]->segments > 0) {
+				totvert += cache[a]->segments + 1;
+				nstrand++;
+			}
+		}
+		if (nstrand == 0) {
+			return true; /* nothing to draw, as the loop would */
+		}
+		pv->vbo = GPU_buffer_alloc(sizeof(float[9]) * (size_t)totvert);
+		if (pv->vbo == NULL) {
+			return false;
+		}
+		pv->first = MEM_mallocN(sizeof(int) * (size_t)nstrand, __func__);
+		pv->count = MEM_mallocN(sizeof(int) * (size_t)nstrand, __func__);
+		float (*vdata)[9] = MEM_mallocN(sizeof(float[9]) * (size_t)totvert, __func__);
+		int v = 0, s = 0;
+		for (int a = 0; a < tot; a++) {
+			const ParticleCacheKey *path = cache[a];
+			if (path->segments <= 0) {
+				continue;
+			}
+			pv->first[s] = v;
+			pv->count[s] = path->segments + 1;
+			s++;
+			for (int k = 0; k <= path->segments; k++, v++) {
+				/* same arrays as draw_particle_path_cache: vel is the normal */
+				copy_v3_v3(&vdata[v][0], path[k].co);
+				copy_v3_v3(&vdata[v][3], path[k].vel);
+				copy_v3_v3(&vdata[v][6], path[k].col);
+			}
+		}
+		glBindBuffer(GL_ARRAY_BUFFER, pv->vbo->id);
+		glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(float[9]) * (size_t)totvert, vdata);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+		MEM_freeN(vdata);
+		pv->key = cache;
+		pv->tot = tot;
+		pv->nstrand = nstrand;
+	}
+
+	glBindBuffer(GL_ARRAY_BUFFER, pv->vbo->id);
+	glVertexPointer(3, GL_FLOAT, sizeof(float[9]), NULL);
+	glNormalPointer(GL_FLOAT, sizeof(float[9]), (const void *)sizeof(float[3]));
+	if (colors) {
+		glColorPointer(3, GL_FLOAT, sizeof(float[9]), (const void *)sizeof(float[6]));
+	}
+	glMultiDrawArrays(GL_LINE_STRIP, pv->first, pv->count, pv->nstrand);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	return true;
+}
+
 static void draw_new_particle_system(Scene *scene, View3D *v3d, RegionView3D *rv3d,
                                      Base *base, ParticleSystem *psys,
                                      const char ob_dt, const short dflag)
@@ -6526,6 +6615,20 @@ static void draw_new_particle_system(Scene *scene, View3D *v3d, RegionView3D *rv
 		pdd->totpart = totpart + totchild;
 		pdd->partsize = partsize;
 	}
+	else if (draw_as == PART_DRAW_PATH && particle_path_vbo_enabled()) {
+		/* paths keep the draw data: it holds their GPU copy (path_vbo); only the point arrays go */
+		if (!pdd) {
+			pdd = psys->pdd = MEM_callocN(sizeof(ParticleDrawData), "ParticleDrawData");
+		}
+		MEM_SAFE_FREE(pdd->vdata);
+		MEM_SAFE_FREE(pdd->cdata);
+		MEM_SAFE_FREE(pdd->ndata);
+		MEM_SAFE_FREE(pdd->vedata);
+		pdd->vd = pdd->cd = pdd->nd = pdd->ved = NULL;
+		pdd->totpart = pdd->partsize = pdd->totpoint = pdd->totve = 0;
+		pdd->flag &= ~PARTICLE_DRAW_DATA_UPDATED;
+		pdd = NULL; /* the steps below only use it for point data */
+	}
 	else if (psys->pdd) {
 		psys_free_pdd(psys);
 		MEM_freeN(psys->pdd);
@@ -6721,7 +6824,7 @@ static void draw_new_particle_system(Scene *scene, View3D *v3d, RegionView3D *rv
 		/* draw actual/parent particles */
 		cache = psys->pathcache;
 		const bool path_colors = (dflag & DRAW_CONSTCOLOR) == 0 && part->draw_col == PART_DRAW_COL_MAT;
-		if (totpart > 0) {
+		if (totpart > 0 && !draw_particle_path_vbo(psys, 0, cache, totpart, path_colors)) {
 			draw_particle_path_cache(cache, totpart, true, path_colors);
 		}
 
@@ -6850,7 +6953,7 @@ static void draw_new_particle_system(Scene *scene, View3D *v3d, RegionView3D *rv
 
 		/* draw child particles */
 		cache = psys->childcache;
-		if (totchild > 0) {
+		if (totchild > 0 && !draw_particle_path_vbo(psys, 1, cache, totchild, path_colors)) {
 			draw_particle_path_cache(cache, totchild, true, path_colors);
 		}
 

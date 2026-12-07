@@ -80,6 +80,8 @@
 
 #include "RE_render_ext.h"
 
+#include "GPU_buffers.h"
+
 #include "particle_private.h"
 
 unsigned int PSYS_FRAND_SEED_OFFSET[PSYS_FRAND_COUNT];
@@ -465,8 +467,24 @@ void free_keyed_keys(ParticleSystem *psys)
 		}
 	}
 }
+void psys_free_path_vbo(ParticleSystem *psys)
+{
+	if (psys->pdd == NULL) {
+		return;
+	}
+	for (int i = 0; i < 2; i++) {
+		struct ParticlePathVBO *pv = &psys->pdd->path_vbo[i];
+		/* thread safe: back to the pool, GL names deleted on the main thread */
+		GPU_buffer_free(pv->vbo);
+		if (pv->first) MEM_freeN(pv->first);
+		if (pv->count) MEM_freeN(pv->count);
+		memset(pv, 0, sizeof(*pv));
+	}
+}
+
 static void free_child_path_cache(ParticleSystem *psys)
 {
+	psys_free_path_vbo(psys);
 	psys_free_path_cache_buffers(psys->childcache, &psys->childcachebufs);
 	psys->childcache = NULL;
 	psys->totchildcache = 0;
@@ -479,6 +497,7 @@ void psys_free_path_cache(ParticleSystem *psys, PTCacheEdit *edit)
 		edit->totcached = 0;
 	}
 	if (psys) {
+		psys_free_path_vbo(psys);
 		psys_free_path_cache_buffers(psys->pathcache, &psys->pathcachebufs);
 		psys->pathcache = NULL;
 		psys->totcached = 0;
@@ -524,6 +543,7 @@ void psys_free_particles(ParticleSystem *psys)
 void psys_free_pdd(ParticleSystem *psys)
 {
 	if (psys->pdd) {
+		psys_free_path_vbo(psys);
 		if (psys->pdd->cdata)
 			MEM_freeN(psys->pdd->cdata);
 		psys->pdd->cdata = NULL;
@@ -2477,7 +2497,8 @@ void psys_cache_child_paths(
 	totparent = ctx.totparent;
 
 	if (editupdate && sim->psys->childcache && totchild == sim->psys->totchildcache) {
-		; /* just overwrite the existing cache */
+		/* just overwrite the existing cache (its copy in the 3D View goes) */
+		psys_free_path_vbo(sim->psys);
 	}
 	else {
 		/* clear out old and create new empty path cache */

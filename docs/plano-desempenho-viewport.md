@@ -161,6 +161,10 @@ cache do céu em cubemap/SH.
 - Feito: textos e curvas planas preenchidas com as faces num VBO guardado na displist (uma chamada por trecho de material,
   em vez de uma por letra, 3037 letras na demo). Medido no mesmo dia (a máquina estava mais lenta que na medida dos ossos):
   ~28 → ~22 ms. `RANGE_NO_TEXT_BATCH=1` volta ao desenho por letra.
+- Custo por grupo medido de novo (quadro ~21 ms): grama 4,5, malhas (201) 5,5, piso sem objetos 5, inimigos 2,7, bambus
+  2,5, armaduras 2,2, textos 1. A grama não piorou: os 1,8 ms antigos eram num quadro limitado pela GPU.
+- Feito: fios de cabelo/grama num VBO por sistema de partículas: ~21 → ~16,5 ms. `RANGE_NO_PATH_VBO=1` desliga.
+  Próximos: malhas (201) e piso.
 
 ## Fase 1: medir
 

@@ -242,7 +242,19 @@ typedef struct ParticleDrawData {
 	int totpart, partsize;
 	int flag;
 	int totpoint, totve;
+
+	/* 3D View: strands of the path caches in GPU buffers ([0] parents, [1] children), freed whenever the
+	 * caches are freed or rewritten */
+	struct ParticlePathVBO {
+		struct GPUBuffer *vbo;
+		const void *key;    /* the cache array it was made from */
+		int tot;            /* strands in that cache */
+		int nstrand;        /* strands drawn (segments > 0) */
+		int *first, *count;
+	} path_vbo[2];
 } ParticleDrawData;
+
+void psys_free_path_vbo(struct ParticleSystem *psys);
 
 #define PARTICLE_DRAW_DATA_UPDATED  1
 

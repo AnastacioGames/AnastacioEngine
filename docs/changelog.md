@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: fios de cabelo e grama desenhados de um buffer na 3D View
+
+- A grama da demo (`Grass`, 11.204 fios de 5 pontos) custava ~5 ms por quadro: os fios já saíam em lote
+  (`glMultiDrawArrays`), mas com os pontos copiados da memória a cada quadro. Os 1,8 ms medidos em 2026-12-06 eram com o
+  quadro em ~115 ms, limitado pela GPU, que escondia esse custo.
+- `draw_particle_path_vbo` (`drawobject.c`) copia os caminhos (`co`, `vel` como normal, `col`) uma vez para um VBO em
+  `ParticleDrawData.path_vbo` (pais e filhos) e desenha de lá. `psys_free_path_vbo` (`particle.c`) solta a cópia sempre que
+  os caches de caminho são liberados ou reescritos (inclusive o `editupdate` dos filhos). No modo caminho o `pdd` deixa de
+  ser liberado a cada quadro.
+- Demo, quadro sem troca de buffer: ~21 → ~16,5 ms. Imagem idêntica na demo e com a grama enquadrada depois de mudar o
+  comprimento e os passos dos fios. `RANGE_NO_PATH_VBO=1` desliga.
+
 ## 2026-12-07: textos e curvas planas desenhados de um buffer na 3D View
 
 - `drawDispListsolid` (`drawobject.c`): cada letra de um texto (um `DL_INDEX3`) era um `glDrawElements` de memória do
