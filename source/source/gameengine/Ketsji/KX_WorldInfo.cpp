@@ -732,8 +732,8 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 		{{-1, 0, 0}, {0, -1, 0}, {0, 0, 1}},
 		{{0, 0, -1}, {0, -1, 0}, {-1, 0, 0}},
 		{{0, 0, 1}, {0, -1, 0}, {1, 0, 0}},
-		{{1, 0, 0}, {0, 0, 1}, {0, -1, 0}},
 		{{1, 0, 0}, {0, 0, -1}, {0, 1, 0}},
+		{{1, 0, 0}, {0, 0, 1}, {0, -1, 0}},
 	};
 	static const GLenum targets[6] = {
 		GL_TEXTURE_CUBE_MAP_POSITIVE_Z, GL_TEXTURE_CUBE_MAP_NEGATIVE_Z,
@@ -780,6 +780,16 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 		}
 		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT);
+#ifndef WITH_GL_PROFILE_CORE
+		/* The world shader reads the fixed function matrices: without this each face showed the
+		 * view of the game camera, and the ambient light changed as the camera turned. */
+		glMatrixMode(GL_PROJECTION);
+		glPushMatrix();
+		glLoadMatrixf(&winmat[0][0]);
+		glMatrixMode(GL_MODELVIEW);
+		glPushMatrix();
+		glLoadMatrixf(&viewmat[0][0]);
+#endif
 		GPU_material_bind(gpumat, m_scene->lay, time, true, viewmat, viewinv, texcofac, false, winmat);
 		if (!GPU_material_bound(gpumat)) {
 			ok = false;
@@ -788,6 +798,12 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 			rasty->DrawOverlayPlane();
 		}
 		GPU_material_unbind(gpumat);
+#ifndef WITH_GL_PROFILE_CORE
+		glMatrixMode(GL_PROJECTION);
+		glPopMatrix();
+		glMatrixMode(GL_MODELVIEW);
+		glPopMatrix();
+#endif
 	}
 
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
@@ -797,7 +813,10 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 	if (blend) glEnable(GL_BLEND);
 	if (scissor) glEnable(GL_SCISSOR_TEST);
 	if (ok) {
+		/* Only works on a bound texture; without the mips the ambient light reads black. */
+		GPU_texture_bind(m_skyCube, 0);
 		GPU_texture_generate_mipmap(m_skyCube);
+		GPU_texture_unbind(m_skyCube);
 	}
 	m_skyCubeValid = ok;
 }

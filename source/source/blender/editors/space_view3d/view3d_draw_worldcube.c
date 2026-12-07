@@ -64,8 +64,8 @@ static const float face_orientation[6][3][3] = {
 	{{-1, 0, 0}, {0, -1, 0}, {0, 0, 1}},   /* -Z */
 	{{0, 0, -1}, {0, -1, 0}, {-1, 0, 0}},  /* +X */
 	{{0, 0, 1}, {0, -1, 0}, {1, 0, 0}},    /* -X */
-	{{1, 0, 0}, {0, 0, 1}, {0, -1, 0}},    /* +Y */
-	{{1, 0, 0}, {0, 0, -1}, {0, 1, 0}},    /* -Y */
+	{{1, 0, 0}, {0, 0, -1}, {0, 1, 0}},    /* +Y */
+	{{1, 0, 0}, {0, 0, 1}, {0, -1, 0}},    /* -Y */
 };
 
 static struct {
@@ -151,6 +151,15 @@ static bool world_cube_capture(Scene *scene)
 		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT);
 
+		/* The world shader reads the fixed function matrices: without this each face showed the
+		 * view of the 3D View camera, and the ambient light changed as the view turned. */
+		glMatrixMode(GL_PROJECTION);
+		glPushMatrix();
+		glLoadMatrixf(&winmat[0][0]);
+		glMatrixMode(GL_MODELVIEW);
+		glPushMatrix();
+		glLoadMatrixf(&viewmat[0][0]);
+
 		GPU_material_bind(gpumat, 1, fmod(PIL_check_seconds_timer(), 3600.0), true, viewmat, viewinv,
 		                  camtexcofac, false, winmat);
 		if (!GPU_material_bound(gpumat)) {
@@ -165,13 +174,21 @@ static bool world_cube_capture(Scene *scene)
 			glEnd();
 		}
 		GPU_material_unbind(gpumat);
+
+		glMatrixMode(GL_PROJECTION);
+		glPopMatrix();
+		glMatrixMode(GL_MODELVIEW);
+		glPopMatrix();
 	}
 
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
 	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)fbo_prev);
 	glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
 	if (ok) {
+		/* Only works on a bound texture; without the mips the ambient light reads black. */
+		GPU_texture_bind(world_cube.cube, 0);
 		GPU_texture_generate_mipmap(world_cube.cube);
+		GPU_texture_unbind(world_cube.cube);
 	}
 	return ok;
 }

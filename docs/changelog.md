@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: luz ambiente escura no começo do jogo e carregamento progressivo desligado
+
+- **Céu em cubo sem mipmaps** (`KX_WorldInfo::UpdateSkyCube`, `view3d_draw_worldcube.c`): `GPU_texture_generate_mipmap` só age em textura ligada. A luz ambiente lê o último mip, que ficava preto na primeira captura (sombra 29,29,29 em vez de 51,66,77 até a captura seguinte). Agora a textura é ligada antes de gerar. Cena de teste: valor constante do quadro 3 ao 345.
+- **Céu em cubo capturava a visão da câmera** (mesmos dois arquivos): o shader do World lê as matrizes fixas do OpenGL, que a captura não trocava, então a luz ambiente mudava ao girar a câmera, em saltos de 0,25 s. Cada face agora carrega as próprias matrizes. Com isso apareceu que as faces +Y e −Y estavam trocadas na tabela de orientações; corrigidas. Medido: 1 quadro e 90 quadros após o giro dão imagens iguais, e o reflexo bate com o de `RANGE_NO_WORLD_CUBE=1`.
+- **Carregamento progressivo da 3D View desligado por enquanto**: os objetos apareciam em Solid antes das texturas. `RANGE_PROGRESSIVE_LOAD=1` religa.
+
 ## 2026-12-07: PBR por material em cena Classic
 
 - Caixa **Use PBR in this Material** (propriedade `ae_pbr`, sem mudança de DNA): o material marcado compila com os nós PBR

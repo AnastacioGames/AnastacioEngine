@@ -457,7 +457,9 @@ void view3d_loading_begin_frame(Main *bmain, Scene *scene, View3D *v3d)
 {
 	static int disabled = -1;
 	if (disabled == -1) {
-		disabled = getenv("RANGE_NO_PROGRESSIVE_LOAD") != NULL;
+		/* Temporarily off by default (2026-12-07): objects showed in Solid before their textures.
+		 * RANGE_PROGRESSIVE_LOAD=1 turns it back on. */
+		disabled = getenv("RANGE_PROGRESSIVE_LOAD") == NULL;
 	}
 	if (disabled || (G.f & G_PICKSEL)) {
 		loading.active = false;
