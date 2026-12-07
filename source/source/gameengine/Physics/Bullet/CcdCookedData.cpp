@@ -548,6 +548,27 @@ void Close()
 	record = cooking = warmUp = false;
 }
 
+void FinishWarmUp()
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	if (!warmUp || userPath.empty()) {
+		return;
+	}
+	char dir[FILE_MAX];
+	BLI_split_dir_part(userPath.c_str(), dir, sizeof(dir));
+	BLI_dir_create_recursive(dir);
+	if (!WriteFile(userPath, true)) {
+		return;  /* Close() tries again */
+	}
+	const std::string marker = WarmUpMarker();
+	if (BLI_exists(marker.c_str())) {
+		BLI_delete(marker.c_str(), false, false);
+	}
+	/* Close() writes the file again only for shaders compiled from now on. */
+	warmUp = false;
+	numShadersAdded = 0;
+}
+
 bool NeedsWarmUp()
 {
 	std::lock_guard<std::mutex> lock(mutex);

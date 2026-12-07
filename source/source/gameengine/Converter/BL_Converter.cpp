@@ -190,7 +190,7 @@ BL_Converter::BL_Converter(Main *maggie, KX_KetsjiEngine *engine, bool alwaysUse
 	static std::set<std::string> warmedUp;
 	BL_SetShaderWarmUp(CcdCookedData::NeedsWarmUp() && warmedUp.insert(maggie->name).second);
 	if (BL_ShaderWarmUp()) {
-		CM_Message("[Cooked] compiling every shader once for this GPU/driver, then restarting");
+		CM_Message("[Cooked] no shader cache for this GPU/driver yet: compiling every shader once");
 	}
 #endif
 }
@@ -1997,6 +1997,19 @@ void BL_Converter::FreeWarmUpLibraries(const std::vector<Main *>& libraries)
 			FreeBlendFile(maggie);
 		}
 	}
+}
+
+bool BL_Converter::HasWarmUpLibraries(Scene *scene)
+{
+	return !warmup_files(m_maggie->name, scene->id.name + 2).empty();
+}
+
+void BL_Converter::FinishShaderWarmUp()
+{
+#ifdef WITH_BULLET
+	CcdCookedData::FinishWarmUp();
+#endif
+	BL_SetShaderWarmUp(false);
 }
 
 void BL_Converter::MergeSceneData(KX_Scene *to, const BL_SceneConverter& converter)

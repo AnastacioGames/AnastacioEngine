@@ -24,6 +24,8 @@ namespace CcdCookedData
 void Open(const std::string& mainFile, unsigned long long deviceKey);
 /// The user shader cache is missing or made by another GPU/driver: every shader should be compiled once.
 bool NeedsWarmUp();
+/// The warm-up ran without restarting the game: write the user shader cache now, not only on Close().
+void FinishWarmUp();
 /// Writes the file back when recording and new entries were added, then forgets everything.
 void Close();
 

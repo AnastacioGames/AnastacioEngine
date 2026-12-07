@@ -69,6 +69,7 @@ bool BL_MaterialUsesWireframe(const struct Material *ma);
 /// Also true during the shader warm-up of an exported game (first start on a GPU/driver, see BL_SetShaderWarmUp()).
 bool BL_CookAll();
 /// Shader warm-up: the game is converted like Cook, one frame drawn, then restarted with the shaders cached.
+/// Without .warmup files LA_Launcher keeps the start scene as the game instead (no restart).
 void BL_SetShaderWarmUp(bool warmUp);
 bool BL_ShaderWarmUp();
 /// The object is converted with its scene: its Load Mode, or everything but editor only objects when cooking.

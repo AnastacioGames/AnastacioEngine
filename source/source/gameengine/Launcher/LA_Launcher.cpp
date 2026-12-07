@@ -600,6 +600,20 @@ void LA_Launcher::InitEngine()
 	// Create a scene converter, create and convert the stratingscene.
 	m_converter = new BL_Converter(m_maggie, m_ketsjiEngine, m_alwaysUseExpandFraming, m_camZoom);
 	m_ketsjiEngine->SetConverter(m_converter);
+	/* Shader warm-up without a restart: the start scene converts as the game converts it (its loading screen
+	 * included) and the shaders it compiles go to the cache after the first frame; the game goes on. Objects it
+	 * loads on demand compile when converted, once, and join the cache on quit. The restart (whole scene
+	 * converted, then loaded again) stays for files the game LibLoads (<game>.warmup) and with
+	 * RANGE_WARMUP_RESTART=1. */
+	bool warmUpInPlace = false;
+	/* not while the Cook button runs (ANASTACIO_COOK): it converts everything and quits */
+	if (BL_ShaderWarmUp() && !getenv("ANASTACIO_COOK") && !getenv("RANGE_WARMUP_RESTART") &&
+	    !m_converter->HasWarmUpLibraries(m_startScene))
+	{
+		warmUpInPlace = true;
+		BL_SetShaderWarmUp(false);
+		CM_Message("[Cooked] shader warm-up while the start scene loads: no restart");
+	}
 	if (BL_ShaderWarmUp()) {
 		DrawWarmUpScreen(m_canvas);
 	}
@@ -650,9 +664,25 @@ void LA_Launcher::InitEngine()
 	m_ketsjiEngine->AddScene(m_kxStartScene);
 	m_kxStartScene->Release();
 
+	if (warmUpInPlace) {
+		/* The other scenes still go through the warm-up (all their objects, then removed). */
+		BL_SetShaderWarmUp(true);
+		for (Scene *sce = (Scene *)m_maggie->scene.first; sce; sce = (Scene *)sce->id.next) {
+			if (sce != m_startScene) {
+				KX_Scene *kxscene = m_ketsjiEngine->CreateScene(sce);
+				m_converter->ConvertScene(kxscene);
+				const std::vector<Main *> libraries = m_converter->WarmUpLibraries(kxscene);
+				m_converter->RemoveScene(kxscene);
+				m_converter->FreeWarmUpLibraries(libraries);
+			}
+		}
+		BL_SetShaderWarmUp(false);
+		KX_SetActiveScene(m_kxStartScene);
+		m_finishWarmUp = true;
+	}
 	/* Cook button: every other scene is converted once too (with all its objects, see BL_ObjectConverted())
 	 * so their shapes go to the cooked file; EngineNextFrame() then draws one frame (shaders) and quits: no logic runs. */
-	if (BL_CookAll()) {
+	else if (BL_CookAll()) {
 		/* Files the game LibLoads later (<game>.warmup) join their scene here so their shaders are
 		 * compiled with its lights. The start scene goes last and keeps them until the quit/restart that
 		 * follows: a file is opened once at a time, so the other scenes load and free theirs first. */
@@ -902,9 +932,14 @@ KX_ExitInfo LA_Launcher::EngineNextFrame()
 	// Cook button: the start scene is suspended (no logic); one frame is drawn for its shaders, then quit.
 	const bool cooking = BL_CookAll();
 	if (exitInfo.m_code == KX_ExitInfo::NO_REQUEST) {
-		if (renderFrame || cooking) {
+		if (renderFrame || cooking || m_finishWarmUp) {
 			RANGE_PROFILE_SCOPE("launcher.render");
 			RenderEngine();
+		}
+		/* Warm-up kept as the game: the first frame compiled the shaders drawing needs (filters, shadows). */
+		if (m_finishWarmUp) {
+			m_finishWarmUp = false;
+			m_converter->FinishShaderWarmUp();
 		}
 	}
 	if (cooking) {

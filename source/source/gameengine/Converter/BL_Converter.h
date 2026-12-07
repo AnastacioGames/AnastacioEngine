@@ -263,6 +263,10 @@ public:
 	 * the caller frees them with FreeWarmUpLibraries() after removing the scene. */
 	std::vector<Main *> WarmUpLibraries(KX_Scene *scene);
 	void FreeWarmUpLibraries(const std::vector<Main *>& libraries);
+	/// The .warmup list names files for this scene.
+	bool HasWarmUpLibraries(Scene *scene);
+	/// Shader warm-up kept as the game (no restart): writes the shader cache and ends the warm-up.
+	void FinishShaderWarmUp();
 
 	/// Convert the Custom Mouse Cursor.
 	void ConvertCustomMouseCursor(KX_Scene *start_scene, const char *filepath);

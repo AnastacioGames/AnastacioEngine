@@ -8,6 +8,20 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: primeira entrada no jogo sem reiniciar para preparar shaders
+
+- **Causa da carga dupla**: sem cache de shaders do usuário (primeira vez do arquivo naquela GPU/driver, ou cópia nova em
+  outra pasta), o runtime convertia a cena com todos os objetos, desenhava um quadro, gravava o cache e reiniciava o jogo
+  (`RESTART_GAME`), que relia o arquivo e convertia tudo de novo (~11 s a mais na demo da Range 1.8).
+- **Agora** (`LA_Launcher::InitEngine`): sem arquivo `.warmup` para a cena inicial, ela é convertida como no jogo normal
+  (com a tela "Carregando a cena..."), as outras cenas passam pelo aquecimento e são removidas, e o cache é gravado depois
+  do primeiro quadro (`CcdCookedData::FinishWarmUp`); o jogo segue. Objetos carregados sob demanda compilam quando
+  convertidos (na demo, 5 materiais de 50-100 ms) e entram no cache ao fechar. Com `.warmup`, com o botão Cook e com
+  `RANGE_WARMUP_RESTART=1` fica o reinício de antes. Gravar logo no primeiro quadro também evita o marcador `.warming`
+  órfão quando o jogo é fechado à força.
+- **Medido** (demo da Range 1.8, cópia nova, RX 6800M, `medir.py`): cena 0,6 s depois da janela, como na segunda entrada
+  (antes 11,4 s depois da janela). Revisado pelo Codex (Cook e falha ao gravar o cache).
+
 ## 2026-12-07: Properties desenha só o que aparece; material ligado uma vez por desenho GLSL
 
 - **Properties** (`UI_block_draw`, `interface.c`): painéis e botões fora da região (aba longa rolada ou cortada) deixavam de

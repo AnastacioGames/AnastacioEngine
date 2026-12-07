@@ -98,6 +98,9 @@ protected:
 	bool m_alwaysUseExpandFraming;
 	float m_camZoom;
 
+	/// Shader warm-up kept as the game: the cache is written after the first frame instead of restarting.
+	bool m_finishWarmUp = false;
+
 	/// The number of render samples.
 	int m_samples;
 
