@@ -81,6 +81,8 @@ unsigned long long GPU_shader_binary_device_key(void);
 bool GPU_shader_prefetch_begin(void);
 void GPU_shader_prefetch_end(void);
 bool GPU_shader_prefetching(void);
+/* Programs sent and not taken yet. */
+int GPU_shader_prefetch_pending_count(void);
 /* Deletes the pending programs nobody took. */
 void GPU_shader_prefetch_clear(void);
 

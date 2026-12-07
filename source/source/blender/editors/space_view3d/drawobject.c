@@ -9979,6 +9979,22 @@ static void impostor_preview_end(Object *ob, const float obmat_backup[4][4])
 }
 #endif
 
+/* Per-frame totals of every draw_object call, written by draw_object_profile_flush() when RANGE_SHADER_LOG is on. */
+static struct { double ms, buffer, shader, begin, bind, image; int calls; } draw_profile_acc;
+
+void draw_object_profile_flush(void)
+{
+	if (!GPU_profile_log_enabled() || draw_profile_acc.calls == 0) {
+		return;
+	}
+	char text[256];
+	BLI_snprintf(text, sizeof(text), "draw_objects_frame calls=%d ms=%.1f buffer_ms=%.1f shader_ms=%.1f begin_ms=%.1f bind_ms=%.1f image_ms=%.1f",
+	             draw_profile_acc.calls, draw_profile_acc.ms, draw_profile_acc.buffer, draw_profile_acc.shader,
+	             draw_profile_acc.begin, draw_profile_acc.bind, draw_profile_acc.image);
+	GPU_profile_log_line(text);
+	memset(&draw_profile_acc, 0, sizeof(draw_profile_acc));
+}
+
 void draw_object(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, Base *base, const short dflag)
 {
 	/* Tessellated materials stay flat in Edit Mode, so the vertices are where they are picked. */
@@ -9996,11 +10012,25 @@ void draw_object(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, Base *base
 		draw_object_impl(bmain, scene, ar, v3d, base, dflag);
 		return;
 	}
+	static int drain = -1;
+	if (drain < 0) {
+		drain = getenv("RANGE_PROFILE_FINISH") != NULL;
+	}
+	if (drain) {
+		glFinish(); /* so the time below is submission only, not waiting on earlier GPU work */
+	}
 	const double t0 = PIL_check_seconds_timer();
 	const double buffer0 = GPU_profile_buffer_seconds, shader0 = GPU_profile_shader_seconds;
 	const double begin0 = GPU_profile_begin_seconds, bind0 = GPU_profile_bind_seconds, image0 = GPU_profile_image_seconds;
 	draw_object_impl(bmain, scene, ar, v3d, base, dflag);
 	const double ms = (PIL_check_seconds_timer() - t0) * 1000.0;
+	draw_profile_acc.ms += ms;
+	draw_profile_acc.buffer += (GPU_profile_buffer_seconds - buffer0) * 1000.0;
+	draw_profile_acc.shader += (GPU_profile_shader_seconds - shader0) * 1000.0;
+	draw_profile_acc.begin += (GPU_profile_begin_seconds - begin0) * 1000.0;
+	draw_profile_acc.bind += (GPU_profile_bind_seconds - bind0) * 1000.0;
+	draw_profile_acc.image += (GPU_profile_image_seconds - image0) * 1000.0;
+	draw_profile_acc.calls++;
 	if (ms >= 10.0) {
 		Object *ob = base->object;
 		DerivedMesh *dm = ob->derivedFinal;

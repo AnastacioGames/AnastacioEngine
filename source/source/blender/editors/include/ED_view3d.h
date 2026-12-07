@@ -361,6 +361,8 @@ bool ED_view3d_context_user_region(struct bContext *C, struct View3D **r_v3d, st
 bool ED_operator_rv3d_user_region_poll(struct bContext *C);
 
 void ED_view3d_init_mats_rv3d(struct Object *ob, struct RegionView3D *rv3d);
+/* Forgets the objects built by the progressive loading (file read: freed objects can reuse addresses). */
+void ED_view3d_loading_reset(void);
 void ED_view3d_init_mats_rv3d_gl(struct Object *ob, struct RegionView3D *rv3d);
 extern void ED_view3d_icons_init(struct Main *bmain);
 extern void ED_view3d_icons_free(void);

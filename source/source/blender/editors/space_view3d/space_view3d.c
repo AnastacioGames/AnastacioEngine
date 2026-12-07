@@ -1493,6 +1493,11 @@ void ED_view3d_realtime_viewport_update(wmWindowManager *wm)
 		}
 	}
 
+	/* No continuous redraw while the scene is still loading; the loading code calls here again when done. */
+	if (view3d_loading_active()) {
+		want_timer = false;
+	}
+
 	if (want_timer && !g_realtime_viewport_timer) {
 		g_realtime_viewport_timer = WM_event_add_timer_notifier(wm, NULL, NC_OBJECT | ND_DRAW, 0.1);
 	}

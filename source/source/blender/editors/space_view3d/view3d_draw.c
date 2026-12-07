@@ -2321,7 +2321,11 @@ typedef struct View3DAfter {
 	struct View3DAfter *next, *prev;
 	struct Base *base;
 	short dflag;
+	bool loading_solid;  /* queued by the loading fallback: drawn in Solid as well */
 } View3DAfter;
+
+/* Set while the loading fallback draws an object, so its transparent pass also stays in Solid. */
+static bool after_add_loading_solid = false;
 
 /* temp storage of Objects that need to be drawn as last */
 void ED_view3d_after_add(ListBase *lb, Base *base, const short dflag)
@@ -2331,6 +2335,21 @@ void ED_view3d_after_add(ListBase *lb, Base *base, const short dflag)
 	BLI_addtail(lb, v3da);
 	v3da->base = base;
 	v3da->dflag = dflag;
+	v3da->loading_solid = after_add_loading_solid;
+}
+
+static void draw_object_after(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, View3DAfter *v3da)
+{
+	Object *ob = v3da->base->object;
+	const char dt = ob->dt;
+	if (v3da->loading_solid) {
+		ob->dt = MIN2(dt, OB_SOLID);
+	}
+	/* the x-ray pass can queue it once more (xray + transp): that entry stays in Solid too */
+	after_add_loading_solid = v3da->loading_solid;
+	draw_object(bmain, scene, ar, v3d, v3da->base, v3da->dflag);
+	after_add_loading_solid = false;
+	ob->dt = dt;
 }
 
 /* disables write in zbuffer and draws it over */
@@ -2342,7 +2361,7 @@ static void view3d_draw_transp(Main *bmain, Scene *scene, ARegion *ar, View3D *v
 	v3d->transp = true;
 
 	while ((v3da = BLI_pophead(&v3d->afterdraw_transp))) {
-		draw_object(bmain, scene, ar, v3d, v3da->base, v3da->dflag);
+		draw_object_after(bmain, scene, ar, v3d, v3da);
 		MEM_freeN(v3da);
 	}
 	v3d->transp = false;
@@ -2363,7 +2382,7 @@ static void view3d_draw_xray(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d
 
 	v3d->xray = true;
 	while ((v3da = BLI_pophead(&v3d->afterdraw_xray))) {
-		draw_object(bmain, scene, ar, v3d, v3da->base, v3da->dflag);
+		draw_object_after(bmain, scene, ar, v3d, v3da);
 		MEM_freeN(v3da);
 	}
 	v3d->xray = false;
@@ -2384,7 +2403,7 @@ static void view3d_draw_xraytransp(Main *bmain, Scene *scene, ARegion *ar, View3
 	glDepthMask(GL_FALSE);
 
 	while ((v3da = BLI_pophead(&v3d->afterdraw_xraytransp))) {
-		draw_object(bmain, scene, ar, v3d, v3da->base, v3da->dflag);
+		draw_object_after(bmain, scene, ar, v3d, v3da);
 		MEM_freeN(v3da);
 	}
 
@@ -3078,6 +3097,24 @@ void ED_view3d_update_viewmat(
 	}
 }
 
+/* Object still waiting for its shader in the progressive loading: drawn in Solid meanwhile, the same as its
+ * Maximum Draw Type set to Solid (see view3d_loading_fallback_allowed). */
+static void draw_object_loading_fallback(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d, Base *base)
+{
+	Object *ob = base->object;
+	if (!view3d_loading_fallback_allowed(ob)) {
+		return;
+	}
+	const double t = PIL_check_seconds_timer();
+	const char dt = ob->dt;
+	ob->dt = OB_SOLID;
+	after_add_loading_solid = true;
+	draw_object(bmain, scene, ar, v3d, base, 0);
+	after_add_loading_solid = false;
+	ob->dt = dt;
+	view3d_loading_fallback_done(PIL_check_seconds_timer() - t);
+}
+
 /**
  * Shared by #ED_view3d_draw_offscreen and #view3d_main_region_draw_objects
  *
@@ -3202,10 +3239,19 @@ static void view3d_draw_objects(
 		unsigned int lay_used = 0;
 
 		/* then draw not selected and the duplis, but skip editmode object */
+		view3d_loading_begin_frame(bmain, scene, v3d);
 		for (base = scene->base.first; base; base = base->next) {
 			lay_used |= base->lay;
 
 			if (v3d->lay & base->lay) {
+				if (view3d_loading_skip(base->object)) {
+					/* builds in a later frame, see view3d_draw_warmup.c; the selected ones go in the loop below */
+					if ((base->flag & SELECT) == 0 && base->object != scene->obedit) {
+						draw_object_loading_fallback(bmain, scene, ar, v3d, base);
+					}
+					continue;
+				}
+				const double t_loading = PIL_check_seconds_timer();
 
 				/* dupli drawing */
 				if (base->object->transflag & OB_DUPLI) {
@@ -3215,8 +3261,10 @@ static void view3d_draw_objects(
 					if (base->object != scene->obedit)
 						draw_object(bmain, scene, ar, v3d, base, 0);
 				}
+				view3d_loading_done(base->object, PIL_check_seconds_timer() - t_loading);
 			}
 		}
+		view3d_loading_end_frame(ar);
 
 		/* mask out localview */
 		v3d->lay_used = lay_used & ((1 << 20) - 1);
@@ -3225,7 +3273,12 @@ static void view3d_draw_objects(
 		for (base = scene->base.first; base; base = base->next) {
 			if (v3d->lay & base->lay) {
 				if (base->object == scene->obedit || (base->flag & SELECT)) {
-					draw_object(bmain, scene, ar, v3d, base, 0);
+					if (!view3d_loading_waiting(base->object)) {
+						draw_object(bmain, scene, ar, v3d, base, 0);
+					}
+					else if (base->object != scene->obedit) {
+						draw_object_loading_fallback(bmain, scene, ar, v3d, base);
+					}
 				}
 			}
 		}
@@ -3295,6 +3348,7 @@ static void view3d_draw_objects(
 	if ((v3d->flag2 & V3D_RENDER_SHADOW) == 0) {
 		GPU_free_images_old(bmain);
 	}
+	draw_object_profile_flush();
 }
 
 static void view3d_main_region_setup_view(
@@ -5374,6 +5428,8 @@ static void view3d_main_region_draw_info(const bContext *C, Scene *scene,
 		view3d_main_region_draw_engine_info(v3d, rv3d, ar, render_border);
 		return;
 	}
+
+	view3d_draw_loading_notice(&rect);
 
 	if ((v3d->flag2 & V3D_RENDER_OVERRIDE) == 0) {
 		if ((U.uiflag & USER_SHOW_FPS) && ED_screen_animation_no_scrub(wm)) {

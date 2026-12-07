@@ -12,6 +12,28 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 - O cabeçalho (`space_text.py`, `TEXT_HT_header.draw`) gravava `show_line_numbers`, `show_word_wrap` e `show_syntax_highlight` em todo desenho; cada gravação redesenha a área e o editor redesenhava sem parar. Agora grava só quando alguma está desligada. Medido na demo da Range 1.8 parada: 1,71 → 0,06 núcleo (editor vazio com Text Editor: 0,94 → 0,08). Velocidade de desenho e carga da 3D View não mudam.
 
+## 2026-12-07: carregamento progressivo da 3D View com compilação paralela e objetos em Solid
+
+- **Carregamento progressivo**: ao abrir arquivo/cena, os objetos desenhados pela primeira vez dividem um orçamento por quadro
+  (60 ms); os que passam dele entram no quadro seguinte e a viewport mostra "Please Wait / Loading scene..." com barra, no estilo
+  da Range 1.8. Avança sozinho por notificador (`ED_region_tag_redraw` é ignorado durante o desenho). `RANGE_NO_PROGRESSIVE_LOAD=1`
+  desliga. `RANGE_SHADER_LOG` imprime `draw_objects_frame` e `loading frame=...`; `RANGE_PROFILE_FINISH=1` separa submissão de
+  espera pela GPU.
+- Durante o carregamento, o timer de tempo real da viewport (sombreamento ao vivo, clima) fica pausado e volta ao terminar.
+- **Compilação paralela ao abrir o arquivo** (`view3d_loading_prefetch_step`, `view3d_draw_warmup.c`): os materiais dos objetos
+  visíveis vão ao driver com `GL_ARB_parallel_shader_compile`, por orçamento de tempo por quadro, e os objetos esperam o envio
+  terminar para nenhum compilar sozinho. Sobras ficam pendentes até a próxima carga (apagar programa que o AMD ainda compila
+  trava). O aquecimento das camadas escondidas espera a carga. A função `view3d_layer_prefetch_materials`, que ninguém chamava,
+  saiu. AMD RX 6800M, demo da Range 1.8 com cache frio (`RANGE_SHADER_SALT`): espera por shaders 39,8 → 2,1 s, cena completa
+  64,6 → 41 s (Range 1.8 ~51 s); com cache, 12,2 s igual. O resto da carga a frio é o driver AMD compilando no primeiro desenho
+  de cada objeto (~1,1 s cada), igual com e sem. `RANGE_NO_PARALLEL_SHADERS=1` volta ao modo antigo. Revisado pelo Codex.
+- **Objeto esperando o shader aparece em Solid** (`draw_object_loading_fallback`, `view3d_draw.c`): em vez de sumir, a malha é
+  desenhada com `ob->dt` trocado para Solid só naquele desenho (cor do material, sem textura). Só malhas já avaliadas, sem
+  partículas nem duplis, com orçamento próprio por quadro. Transparentes ficam em Solid também nas passadas afterdraw
+  (`View3DAfter.loading_solid`); sem isso o bambu e as plantas compilavam GLSL um por um no 1º quadro (+6,8 s). Demo a frio:
+  cena completa 42,7 s com e sem; ~1 ms por quadro para ~190 objetos em Solid. `RANGE_NO_LOADING_FALLBACK=1` desliga.
+  Revisado pelo Codex.
+
 ## 2026-12-06: demo da Range 1.8 a 60 FPS no jogo (pré-passe das folhas Clip, céu em cubo, LOD da grama)
 
 - **Causa**: o pré-passe de profundidade pulava os materiais Alpha Clip; cada camada de folha de bambu escondida pagava a

@@ -670,6 +670,11 @@ static void pending_delete(int i)
 	pending_len--;
 }
 
+int GPU_shader_prefetch_pending_count(void)
+{
+	return pending_len;
+}
+
 void GPU_shader_prefetch_clear(void)
 {
 	while (pending_len > 0) {

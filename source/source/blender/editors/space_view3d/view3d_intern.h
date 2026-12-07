@@ -153,6 +153,18 @@ void draw_motion_paths_cleanup(View3D *v3d);
 
 
 /* drawobject.c */
+void draw_object_profile_flush(void);
+
+/* Progressive loading of a new file or scene (view3d_draw_warmup.c). */
+void view3d_loading_begin_frame(struct Main *bmain, struct Scene *scene, struct View3D *v3d);
+bool view3d_loading_skip(struct Object *ob);
+void view3d_loading_done(struct Object *ob, double seconds);
+void view3d_loading_end_frame(struct ARegion *ar);
+bool view3d_loading_active(void);
+bool view3d_loading_waiting(struct Object *ob);
+bool view3d_loading_fallback_allowed(struct Object *ob);
+void view3d_loading_fallback_done(double seconds);
+void view3d_draw_loading_notice(const struct rcti *rect);
 void draw_object(
         struct Main *bmain, Scene *scene, struct ARegion *ar, View3D *v3d,
         Base *base, const short dflag);
@@ -185,9 +197,6 @@ enum {
 int view3d_effective_drawtype(const struct View3D *v3d);
 /* RANGE_SHADER_LOG on: logs the layer switch timings at the end of the next viewport draw. */
 void view3d_layer_profile_begin(unsigned int lay, double t_begin, double dag_seconds);
-/* Sends the GLSL materials of the objects on lay_new to the driver's compiler threads at once
- * (GL_ARB_parallel_shader_compile), so the next draw only takes the finished programs. */
-void view3d_layer_prefetch_materials(struct Main *bmain, Scene *scene, View3D *v3d, unsigned int lay_new);
 
 /* view3d_draw_warmup.c */
 double view3d_layer_profile_draw_begin(void);

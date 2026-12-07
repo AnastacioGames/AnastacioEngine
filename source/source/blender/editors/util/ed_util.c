@@ -63,6 +63,7 @@
 #include "ED_paint.h"
 #include "ED_space_api.h"
 #include "ED_util.h"
+#include "ED_view3d.h"
 
 #include "UI_interface.h"
 #include "UI_resources.h"
@@ -82,6 +83,9 @@ void ED_editors_init(bContext *C)
 	Scene *sce = CTX_data_scene(C);
 	Object *ob, *obact = (sce && sce->basact) ? sce->basact->object : NULL;
 	ID *data;
+
+	/* new file: the objects of the old one were freed, their addresses can be reused */
+	ED_view3d_loading_reset();
 
 	if (wm->undo_stack == NULL) {
 		wm->undo_stack = BKE_undosys_stack_create();
