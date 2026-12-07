@@ -1071,7 +1071,10 @@ static void cdDM_drawMappedFacesGLSL(
 			/* map from original material index to new
 			 * GPUBufferMaterial index */
 			mat_orig_to_new[new_matnr] = a;
-			do_draw = setMaterial(new_matnr + 1, &gattribs);
+			/* only the attributes are needed here: the materials are bound again to draw below */
+			do_draw = (setMaterial == GPU_object_material_bind) ?
+			          GPU_object_material_attribs(new_matnr + 1, &gattribs) :
+			          setMaterial(new_matnr + 1, &gattribs);
 
 			if (do_draw) {
 				int numdata = 0;

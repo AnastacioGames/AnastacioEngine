@@ -8,6 +8,21 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: Properties desenha só o que aparece; material ligado uma vez por desenho GLSL
+
+- **Properties** (`UI_block_draw`, `interface.c`): painéis e botões fora da região (aba longa rolada ou cortada) deixavam de
+  aparecer mas passavam pelo desenho inteiro. Agora painel fora da região (margem de 3 unidades, por causa do cabeçalho) e
+  botão fora dela (margem de 1 unidade) são pulados; menus, popups e radial não. `RANGE_NO_UI_CULL=1` desliga. Demo da Range
+  1.8, região 260×437: aba Render 16,9 → 2,9 ms, Texture 13,8 → 3,3, Object 6,2 → 1,9, Scene 5,1 → 2,3, Material 4,6 → 2,8.
+  Prints com e sem (topo e rolado): 0 pixels diferentes.
+- **Material ligado duas vezes** (`cdDM_drawMappedFacesGLSL`, `ccgDM_drawMappedFacesGLSL`): a primeira volta ligava cada
+  material só para saber os atributos e a segunda ligava de novo para desenhar (objeto com 9 materiais: 17 binds). Nova
+  `GPU_object_material_attribs` dá o mesmo retorno e os mesmos atributos sem ligar nada. `RANGE_NO_MATERIAL_ATTRIBS_QUERY=1`
+  desliga. Bind por quadro 4,5 → 3,4 ms; quadro sem troca de buffer ~26,7 → ~26,2 ms; com troca fica em ~33 ms nos dois
+  (vsync). Prints com e sem: 0 pixels diferentes.
+- Medido e não mexido: nos grupos `enemy` a armadura é 2,6 dos 3 ms (desenho de ossos em modo imediato); nos 197 bambus o
+  bind é 1,2 de 2,8 ms. O log `dupli` ganhou `begin_ms` e `bind_ms`. Revisado pelo Codex sem apontamentos.
+
 ## 2026-12-07: Text Editor parado deixa de gastar CPU
 
 - O cabeçalho (`space_text.py`, `TEXT_HT_header.draw`) gravava `show_line_numbers`, `show_word_wrap` e `show_syntax_highlight` em todo desenho; cada gravação redesenha a área e o editor redesenhava sem parar. Agora grava só quando alguma está desligada. Medido na demo da Range 1.8 parada: 1,71 → 0,06 núcleo (editor vazio com Text Editor: 0,94 → 0,08). Velocidade de desenho e carga da 3D View não mudam.

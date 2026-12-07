@@ -2497,6 +2497,60 @@ static int gpu_object_material_bind_impl(int nr, void *attribs)
 	return GMS.lastretval;
 }
 
+static bool material_attribs_query_disabled(void)
+{
+	static int disabled = -1;
+	if (disabled < 0) {
+		disabled = getenv("RANGE_NO_MATERIAL_ATTRIBS_QUERY") != NULL;
+	}
+	return disabled;
+}
+
+/* What GPU_object_material_bind(nr, attribs) would return and the attributes it would fill, without binding
+ * anything or changing the bound material. The GLSL mesh draw asks every material for its attributes before
+ * drawing; binding each one there and again to draw doubled the material binds of multi-material objects. */
+int GPU_object_material_attribs(int nr, void *attribs)
+{
+	GPUVertexAttribs *gattribs = attribs;
+
+	if (!GMS.matbuf || material_attribs_query_disabled()) {
+		return GPU_object_material_bind(nr, attribs);
+	}
+
+	if (nr >= GMS.totmat)
+		nr = 0;
+
+	if (gattribs)
+		memset(gattribs, 0, sizeof(*gattribs));
+
+	int retval;
+	if (GMS.use_alpha_pass) {
+		retval = ELEM(GMS.alphablend[nr], GPU_BLEND_SOLID, GPU_BLEND_CLIP);
+		if (GMS.is_alpha_pass)
+			retval = !retval;
+	}
+	else
+		retval = !GMS.is_alpha_pass;
+
+	if (retval && GPU_shadow_color_pass_get() && !GPU_material_casts_colored_shadow(GMS.gmatbuf[nr])) {
+		retval = 0;
+	}
+
+	if (!retval || !gattribs || !GMS.gmatbuf[nr]) {
+		return retval;
+	}
+
+	GPUMaterial *gpumat = GPU_material_from_blender(GMS.gscene, GMS.gmatbuf[nr], GMS.is_opensubdiv, false, false);
+	/* the variance shadow of a tessellated object binds the plain VSM store shader for its other slots */
+	if (GPU_tessellation_variance_pass() &&
+	    !(GMS.alphablend[nr] == GPU_BLEND_SOLID && GPU_material_has_tessellation(gpumat)))
+	{
+		return retval;
+	}
+	GPU_material_vertex_attributes(gpumat, gattribs);
+	return retval;
+}
+
 int GPU_object_material_visible(int nr, void *attribs)
 {
 	GPUVertexAttribs *gattribs = attribs;

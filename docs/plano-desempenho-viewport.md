@@ -149,6 +149,10 @@ cache do céu em cubemap/SH.
   (`GPU_object_material_bind`: shader, texturas, uniforms, lâmpadas e sonda a cada objeto, mesmo quando o material é o do
   objeto anterior); 197 bambus instanciados pelo Terrain 4,8 ms (lista de duplis só 0,26 ms); inimigos (grupos) ~3 ms;
   partículas ao todo ~7 ms. Próximo alvo: não religar o material igual ao anterior (só os uniforms do objeto).
+- Bind 8,8 → 4,4 ms (727580d7a) e 4,4 → 3,4 ms sem o bind duplo do desenho GLSL. O quadro da 3D View está em ~26 ms de
+  CPU e, com vsync de 60 Hz, aparece como 33 ms: ganhos menores que ~10 ms não mudam o FPS visto.
+- Properties: 15 ms vinham de painéis fora da região; com o corte, aba Render 16,9 → 2,9 ms.
+- Restam: armadura dos grupos `enemy` (2,6 ms, ossos em modo imediato) e bind dos 197 bambus (1,2 ms).
 
 ## Fase 1: medir
 

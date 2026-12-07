@@ -1773,6 +1773,19 @@ void UI_block_draw(const bContext *C, uiBlock *block)
 	/* scale block min/max to rect */
 	ui_but_to_pixelrect(&rect, ar, block, NULL);
 
+	/* Panels scrolled out of the region (long Properties tabs) still go through every widget draw:
+	 * skip the ones that cannot reach the region. The margin keeps outlines and shadows that spill out. */
+	static int cull = -1;
+	if (cull < 0) {
+		cull = getenv("RANGE_NO_UI_CULL") == NULL;
+	}
+	const bool use_cull = cull && ar && !(block->flag & (UI_BLOCK_LOOP | UI_BLOCK_RADIAL | UI_BLOCK_POPOVER));
+#define UI_RECT_OUTSIDE_REGION(r, margin) \
+	((r).xmax < -(margin) || (r).ymax < -(margin) || \
+	 (r).xmin > ar->winx + (margin) || (r).ymin > ar->winy + (margin))
+	/* the panel header is drawn above the block rect */
+	const bool block_outside = use_cull && block->panel && UI_RECT_OUTSIDE_REGION(rect, 3 * U.widget_unit);
+
 	/* pixel space for AA widgets */
 	glMatrixMode(GL_PROJECTION);
 	glPushMatrix();
@@ -1791,20 +1804,24 @@ void UI_block_draw(const bContext *C, uiBlock *block)
 		ui_draw_popover_back(ar, &style, block, &rect);
 	else if (block->flag & UI_BLOCK_LOOP)
 		ui_draw_menu_back(&style, block, &rect);
-	else if (block->panel)
+	else if (block->panel && !block_outside)
 		ui_draw_aligned_panel(&style, block, &rect, UI_panel_category_is_visible(ar));
 
 	/* widgets */
-	for (but = block->buttons.first; but; but = but->next) {
+	for (but = (block_outside ? NULL : block->buttons.first); but; but = but->next) {
 		if (!(but->flag & (UI_HIDDEN | UI_SCROLLED))) {
 			ui_but_to_pixelrect(&rect, ar, block, but);
 
 			/* XXX: figure out why invalid coordinates happen when closing render window */
 			/* and material preview is redrawn in main window (temp fix for bug #23848) */
-			if (rect.xmin < rect.xmax && rect.ymin < rect.ymax)
+			if (rect.xmin < rect.xmax && rect.ymin < rect.ymax &&
+			    !(use_cull && UI_RECT_OUTSIDE_REGION(rect, U.widget_unit)))
+			{
 				ui_draw_but(C, ar, &style, but, &rect);
+			}
 		}
 	}
+#undef UI_RECT_OUTSIDE_REGION
 
 	ui_widget_tile_region_set(NULL);
 

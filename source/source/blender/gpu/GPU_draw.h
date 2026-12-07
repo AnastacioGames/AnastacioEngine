@@ -65,6 +65,8 @@ void GPU_end_object_materials(void);
 bool GPU_object_materials_check(void);
 
 int GPU_object_material_bind(int nr, void *attribs);
+/* Same return value and attributes as GPU_object_material_bind, without binding the material. */
+int GPU_object_material_attribs(int nr, void *attribs);
 void GPU_object_material_unbind(void);
 
 /* Probe Volume GI preview (view3d_draw_probes.c): the saved grids of the scene, bound per object by

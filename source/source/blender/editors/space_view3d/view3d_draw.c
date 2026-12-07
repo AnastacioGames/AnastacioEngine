@@ -2515,6 +2515,7 @@ static void draw_dupli_objects_color(
 
 	const bool profile = GPU_profile_log_enabled();
 	const double t_list0 = profile ? PIL_check_seconds_timer() : 0.0;
+	const double bind0 = GPU_profile_bind_seconds, begin0 = GPU_profile_begin_seconds;
 	int profile_count = 0;
 
 	tbase.flag = OB_FROMDUPLI | base->flag;
@@ -2653,8 +2654,9 @@ static void draw_dupli_objects_color(
 	if (profile) {
 		const double t_end = PIL_check_seconds_timer();
 		char text[160];
-		BLI_snprintf(text, sizeof(text), "dupli %s drawn=%d list_ms=%.2f draw_ms=%.2f", base->object->id.name + 2,
-		             profile_count, (t_list1 - t_list0) * 1000.0, (t_end - t_list1) * 1000.0);
+		BLI_snprintf(text, sizeof(text), "dupli %s drawn=%d list_ms=%.2f draw_ms=%.2f begin_ms=%.2f bind_ms=%.2f",
+		             base->object->id.name + 2, profile_count, (t_list1 - t_list0) * 1000.0, (t_end - t_list1) * 1000.0,
+		             (GPU_profile_begin_seconds - begin0) * 1000.0, (GPU_profile_bind_seconds - bind0) * 1000.0);
 		GPU_profile_log_line(text);
 	}
 }
