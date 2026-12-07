@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: Pinned Game Layers com vários layers
+
+- **Clique no pin** (`ui_template_layer_layout_ex`): cada layer liga e desliga sozinho; antes, sem Shift, só ficava o clicado.
+- **Luzes e sons dos layers fixados** (`BL_ConvertBlenderObjects`): os layers fixados viram `scene->lay` durante o jogo, pois luzes, speakers e shaders leem esse campo. O `LA_BlenderLauncher` restaura os do editor ao sair.
+
 ## 2026-12-07: luz ambiente escura no começo do jogo e carregamento progressivo desligado
 
 - **Céu em cubo sem mipmaps** (`KX_WorldInfo::UpdateSkyCube`, `view3d_draw_worldcube.c`): `GPU_texture_generate_mipmap` só age em textura ligada. A luz ambiente lê o último mip, que ficava preto na primeira captura (sombra 29,29,29 em vez de 51,66,77 até a captura seguinte). Agora a textura é ligada antes de gerar. Cena de teste: valor constante do quadro 3 ao 345.

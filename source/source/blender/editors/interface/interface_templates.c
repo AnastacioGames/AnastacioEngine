@@ -2956,7 +2956,9 @@ static void ui_template_layer_layout_ex(uiLayout *layout,
 				ui_layer_name_tooltip_set(but, ptr, layer_index);
 
 				/* For Click Drag Toggle */
-				if (RNA_property_subtype(prop) == PROP_LAYER_MEMBER) {
+				/* Pinned game layers are independent toggles: this handler would keep only the
+				 * clicked one (unless Shift is held). */
+				if (RNA_property_subtype(prop) == PROP_LAYER_MEMBER && !STREQ(propname, "start_layers")) {
 					UI_but_func_set(but, handle_layer_buttons, but, POINTER_FROM_INT(layer_index));
 				}
 

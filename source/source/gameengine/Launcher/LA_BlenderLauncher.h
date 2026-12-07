@@ -24,6 +24,7 @@
  *  \ingroup launcher
  */
 
+#include <map>
 #include "LA_Launcher.h"
 
 #include "DNA_object_types.h"
@@ -59,6 +60,7 @@ protected:
 	/// Saved blender data to restore at the game end as m_savedData from LA_Launcher.
 	struct SavedBlenderData {
 		int sceneLayer;
+		std::map<struct Scene *, int> pinnedSceneLayers;
 		Object *camera;
 	} m_savedBlenderData;
 

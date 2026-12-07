@@ -169,6 +169,13 @@ void LA_BlenderLauncher::InitEngine()
 	// Lock frame and camera enabled - storing global values.
 	m_savedBlenderData.sceneLayer = m_startScene->lay;
 	m_savedBlenderData.camera = m_startScene->camera;
+	/* Pinned game layers overwrite the layers of every converted scene. */
+	m_savedBlenderData.pinnedSceneLayers.clear();
+	for (Scene *sce = (Scene *)m_maggie->scene.first; sce; sce = (Scene *)sce->id.next) {
+		if (sce->gm.start_lay) {
+			m_savedBlenderData.pinnedSceneLayers[sce] = sce->lay;
+		}
+	}
 
 	/* Viewport layers/camera only apply to the file open in the editor; a file loaded by
 	 * startGame() would get a camera from another Main and draw nothing but overlays. */
@@ -212,6 +219,12 @@ void LA_BlenderLauncher::ExitEngine()
 	if (m_view3d->scenelock == 0) {
 		m_startScene->lay = m_savedBlenderData.sceneLayer;
 		m_startScene->camera = m_savedBlenderData.camera;
+	}
+	for (Scene *sce = (Scene *)m_maggie->scene.first; sce; sce = (Scene *)sce->id.next) {
+		const auto it = m_savedBlenderData.pinnedSceneLayers.find(sce);
+		if (it != m_savedBlenderData.pinnedSceneLayers.end()) {
+			sce->lay = it->second;
+		}
 	}
 
 	// Free all window manager events unused.

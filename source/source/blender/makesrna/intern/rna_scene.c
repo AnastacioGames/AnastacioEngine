@@ -5327,7 +5327,7 @@ static void rna_def_scene_game_data(BlenderRNA *brna)
 	RNA_def_property_array(prop, 20);
 	RNA_def_property_ui_text(prop, "Pinned Game Layers",
 	                         "Layers the game starts with, whatever layers are visible in the editor "
-	                         "(none pinned: the visible layers are used) - Shift-Click to pin several");
+	                         "(none pinned: the visible layers are used) - Click to pin or unpin each one");
 	RNA_def_property_update(prop, NC_SCENE | ND_LAYER, NULL);
 
 	prop = RNA_def_property(srna, "network", PROP_POINTER, PROP_NONE);
