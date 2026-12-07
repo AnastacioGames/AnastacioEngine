@@ -30,6 +30,7 @@
 #include "MEM_guardedalloc.h"
 
 #include "BLI_math.h"
+#include "BLI_listbase.h"
 #include "BLI_kdopbvh.h"
 #include "BLI_utildefines.h"
 #include "BLI_math_color.h"
@@ -221,6 +222,7 @@ void BKE_texture_free(Tex *tex)
 		BKE_texture_ocean_free(tex->ot);
 		tex->ot = NULL;
 	}
+	BLI_freelistN(&tex->array_layers);
 
 	BKE_icon_id_delete((ID *)tex);
 	BKE_previewimg_free(&tex->preview);
@@ -528,6 +530,10 @@ void BKE_texture_copy_data(Main *bmain, Tex *tex_dst, const Tex *tex_src, const 
 	if (tex_dst->ot) {
 		tex_dst->ot = BKE_texture_ocean_copy(tex_dst->ot, flag_subdata);
 	}
+	/* IMAGE_ARRAY layers (Range Engine 1.8); image users are counted by library_query */
+	BLI_duplicatelist(&tex_dst->array_layers, &tex_src->array_layers);
+	tex_dst->array_texture = NULL;
+	tex_dst->array_stencil_texture = NULL;
 
 	if (tex_src->nodetree) {
 		if (tex_src->nodetree->execdata) {

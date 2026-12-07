@@ -1988,6 +1988,20 @@ void mtex_normal(vec3 texco, sampler2D ima, float lodbias, out vec3 normal)
 	normal = 2.0 * (vec3(-color.r, color.g, color.b) - vec3(-0.5, 0.5, 0.5));
 }
 
+/* IMAGE_ARRAY (Range Engine 1.8): the layers are blended as colors, then read as a normal map */
+void mtex_normal_from_color(vec4 color, out vec3 normal)
+{
+	color.rgb = normal_map_color(color.rgb);
+	normal = 2.0 * (vec3(-color.r, color.g, color.b) - vec3(-0.5, 0.5, 0.5));
+}
+
+/* IMAGE_ARRAY: a stencil blends the next image over the result so far (red channel = weight) */
+void mtex_array_blend(vec4 first, vec4 second, vec3 stencilco, sampler2D mask, out vec4 color)
+{
+	float weight = clamp(texture2D(mask, clamp(stencilco.xy, 0.0, 1.0)).r, 0.0, 1.0);
+	color = mix(first, second, weight);
+}
+
 void mtex_bump_normals_init(vec3 vN, out vec3 vNorg, out vec3 vNacc, out float fPrevMagnitude)
 {
 	vNorg = vN;

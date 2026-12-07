@@ -3268,6 +3268,63 @@ static void do_material_tex(GPUShadeInput *shi)
 	GPU_link(mat, "texco_norm", GPU_material_builtin(mat, GPU_VIEW_NORMAL), &texco_norm);
 	GPU_link(mat, "texco_orco", GPU_attribute(CD_ORCO, ""), &texco_orco);
 	GPU_link(mat, "texco_object", GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX),
+/* IMAGE_ARRAY (Range Engine 1.8). The first enabled image is the base; each later image is
+ * blended over the result by the stencil layer that follows it, read with the slot's raw UV
+ * (the slot transform scales only the images). A texture with array_source (normal, ORM)
+ * keeps its own images and takes the stencils from the source, matched by image order.
+ * Returns NULL when there is no image to sample. */
+static GPUNodeLink *gpu_tex_array_color(GPUMaterial *mat, Material *ma, MTex *mtex, Tex *tex,
+                                        GPUNodeLink *texco, GPUNodeLink *stencilco)
+{
+	enum { ARRAY_MAX = 16 };
+	Image *images[ARRAY_MAX] = {NULL}; /* by image order; NULL when disabled */
+	Image *stencils[ARRAY_MAX] = {NULL};
+	int tot = 0, first = -1;
+
+	for (TexArrayLayer *layer = tex->array_layers.first; layer && tot < ARRAY_MAX; layer = layer->next) {
+		if (layer->is_stencil)
+			continue;
+		if (!layer->disabled && layer->image) {
+			images[tot] = layer->image;
+			if (first < 0)
+				first = tot;
+		}
+		tot++;
+	}
+	if (first < 0)
+		return NULL;
+
+	/* stencil n belongs to the n-th image of the source (enabled or not, so the order matches) */
+	const Tex *src = tex->array_source ? tex->array_source : tex;
+	int index = -1;
+	for (TexArrayLayer *layer = src->array_layers.first; layer; layer = layer->next) {
+		if (!layer->is_stencil) {
+			if (++index >= ARRAY_MAX)
+				break;
+		}
+		else if (index >= 0 && !layer->disabled && layer->image) {
+			stencils[index] = layer->image;
+		}
+	}
+
+	const bool is_data = (tex->imaflag & TEX_NORMALMAP) != 0;
+	/* A uniform link is freed by the GPU_link that takes it: each sample needs its own. */
+	GPUNodeLink *color, *value;
+	GPU_link(mat, "mtex_image", texco, GPU_image(images[first], &tex->iuser, is_data),
+	         GPU_select_uniform(&mtex->lodbias, GPU_DYNAMIC_TEX_LODBIAS, NULL, ma), &value, &color);
+
+	for (int i = first + 1; i < tot; i++) {
+		if (!images[i] || !stencils[i])
+			continue; /* without a stencil the image has no area to cover */
+		GPUNodeLink *layer_color;
+		GPU_link(mat, "mtex_image", texco, GPU_image(images[i], &tex->iuser, is_data),
+		         GPU_select_uniform(&mtex->lodbias, GPU_DYNAMIC_TEX_LODBIAS, NULL, ma), &value, &layer_color);
+		GPU_link(mat, "mtex_array_blend", color, layer_color, stencilco,
+		         GPU_image(stencils[i], &tex->iuser, true), &color);
+	}
+	return color;
+}
+
 		GPU_material_builtin(mat, GPU_INVERSE_OBJECT_MATRIX), GPU_material_builtin(mat, GPU_VIEW_POSITION), &texco_object);
 	GPU_link(mat, "texco_tangent", GPU_attribute(CD_TANGENT, ""), &texco_tangent);
 	GPU_link(mat, "texco_global", GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX),
@@ -3443,10 +3500,19 @@ static void do_material_tex(GPUShadeInput *shi)
 
 			talpha = 0;
 
-			if (tex && tex->ima &&
+			if (tex && tex->type == TEX_IMAGE_ARRAY) {
+				trgb = gpu_tex_array_color(mat, ma, mtex, tex, texco, stencilco);
+				if (!trgb)
+					continue;
+				GPU_link(mat, "set_value_one", &tin);
+				rgbnor = TEX_RGB;
+			}
+			else if (tex && tex->ima &&
 				((tex->type == TEX_IMAGE) ||
 					((tex->type == TEX_ENVMAP) && (mtex->texco == TEXCO_REFL || mtex->texco == TEXCO_WINDOW))))
 			{
+			/* IMAGE_ARRAY stencils use the coordinates before the slot transform */
+			GPUNodeLink *stencilco = texco;
 				if (tex->type == TEX_IMAGE) {
 					if (interior) {
 						MTex *base = (mtex->interior_layer > 0.0f && room) ? room : mtex;
@@ -3659,7 +3725,7 @@ static void do_material_tex(GPUShadeInput *shi)
 						GPU_link(mat, "mtex_value_invert", tin, &tin);
 				}
 
-				if ((tex->type == TEX_IMAGE) ||
+				if (ELEM(tex->type, TEX_IMAGE, TEX_IMAGE_ARRAY) ||
 				    ((tex->type == TEX_ENVMAP) && (mtex->texco == TEXCO_REFL)))
 				{
 					if (GPU_material_do_color_management(mat)) {
@@ -3718,13 +3784,17 @@ static void do_material_tex(GPUShadeInput *shi)
 
 			/* Interior has no normal mapping: it would sample the flat UV, ignoring walls and cards. */
 			if (!(mat->scene->gm.flag & GAME_GLSL_NO_EXTRA_TEX) && (mtex->mapto & MAP_NORM) && !interior) {
-				if (tex->type == TEX_IMAGE) {
-					found_deriv_map = tex->imaflag & TEX_DERIVATIVEMAP;
+				const bool array_normal = tex->type == TEX_IMAGE_ARRAY && (tex->imaflag & TEX_NORMALMAP);
+				if (tex->type == TEX_IMAGE || array_normal) {
+					found_deriv_map = !array_normal && (tex->imaflag & TEX_DERIVATIVEMAP);
 
 					if (tex->imaflag & TEX_NORMALMAP) {
 						/* normalmap image */
-						GPU_link(mat, "mtex_normal", texco, GPU_image(tex->ima, &tex->iuser, true),
-								 GPU_select_uniform(&mtex->lodbias, GPU_DYNAMIC_TEX_LODBIAS, NULL, ma), &tnor);
+						if (array_normal)
+							GPU_link(mat, "mtex_normal_from_color", trgb, &tnor);
+						else
+							GPU_link(mat, "mtex_normal", texco, GPU_image(tex->ima, &tex->iuser, true),
+									 GPU_select_uniform(&mtex->lodbias, GPU_DYNAMIC_TEX_LODBIAS, NULL, ma), &tnor);
 
 						if (mtex->norfac < 0.0f)
 							GPU_link(mat, "mtex_negate_texnormal", tnor, &tnor);

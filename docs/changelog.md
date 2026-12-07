@@ -8,6 +8,20 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-06: textura IMAGE_ARRAY da Range 1.8 (chão do Terrain da demo)
+
+- **Problema**: o chão do Terrain da demo da Range 1.8 saía branco na AGE; a textura é do tipo `IMAGE_ARRAY` (17), que a AGE
+  não tinha.
+- **DNA** (`DNA_texture_types.h`): `TexArrayLayer` e os campos `array_*` de `Tex` com o layout da Range; leitura, escrita,
+  link entre arquivos (linked), cópia e `library_query` cobrem as imagens das camadas e a textura de origem (`array_source`).
+- **Material** (`gpu_material.c`, `mtex_array_blend`): a primeira imagem ligada é a base; cada imagem seguinte entra por
+  `mix` com a máscara (stencil, canal vermelho, UV sem repetir). Camadas desligadas continuam contando na ordem das máscaras.
+  Com `TEX_NORMALMAP` o resultado vira normal (`mtex_normal_from_color`). Até 16 imagens; a demo usa 15.
+- **Correção durante o teste**: o uniform de `lodbias` era reaproveitado entre amostras, mas `GPU_link` o libera ao usar
+  (heap corruption c0000374 segundos após carregar). Agora cada amostra cria o seu.
+- **Verificado**: demo no runtime com o chão de terra, pedra e folhas como na Range. Falta: "Object Color Channel" por camada
+  (não suportado) e a grama (Hair de caminho).
+
 ## 2026-12-06: partículas Hair do tipo objeto no jogo (bambu e árvore da demo da Range 1.8)
 
 - **Orientação** (`object_dupli.c`): `instance_orientation` gira o modelo no próprio espaço depois do alinhamento ao fio

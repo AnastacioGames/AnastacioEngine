@@ -1,4 +1,4 @@
-# Textos de UI das partículas de jogo vindos da Range 1.8 (grama e orientação de instância).
+# Textos de UI vindos da Range 1.8: partículas de jogo (grama, orientação de instância) e textura Image Array.
 # Ordem de cada linha: ingles (texto do codigo), pt_BR, es, ru. es/ru pedem revisao nativa.
 
 TABLE = (
@@ -15,6 +15,8 @@ TABLE = (
     ("Instance Orientation", "Orientação da instância", "Orientación de la instancia", "Ориентация экземпляра"),
     ("Rotate the model in local space after alignment to the hair", "Gira o modelo no espaço local depois de alinhá-lo ao fio", "Gira el modelo en espacio local después de alinearlo al pelo", "Поворачивает модель в локальном пространстве после выравнивания по волосу"),
     ("Random Size", "Tamanho aleatório", "Tamaño aleatorio", "Случайный размер"),
+    ("Image Array", "Matriz de imagens", "Matriz de imágenes", "Массив изображений"),
+    ("Image layers blended by stencil images (Range Engine 1.8)", "Camadas de imagem misturadas por imagens de stencil (Range Engine 1.8)", "Capas de imagen mezcladas por imágenes de stencil (Range Engine 1.8)", "Слои изображений, смешанные по трафаретам (Range Engine 1.8)"),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE}

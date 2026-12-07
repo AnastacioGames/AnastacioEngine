@@ -4118,6 +4118,11 @@ static void lib_link_texture(FileData *fd, Main *main)
 			if (tex->ot)
 				tex->ot->object = newlibadr(fd, tex->id.lib, tex->ot->object);
 
+			tex->array_source = newlibadr(fd, tex->id.lib, tex->array_source);
+			for (TexArrayLayer *layer = tex->array_layers.first; layer; layer = layer->next) {
+				layer->image = newlibadr_us(fd, tex->id.lib, layer->image);
+			}
+
 			if (tex->nodetree) {
 				lib_link_ntree(fd, &tex->id, tex->nodetree);
 				tex->nodetree->id.lib = tex->id.lib;
@@ -4162,6 +4167,11 @@ static void direct_link_texture(FileData *fd, Tex *tex)
 	}
 
 	tex->ot = newdataadr(fd, tex->ot);
+
+	/* IMAGE_ARRAY (Range Engine 1.8): GPU textures are runtime only */
+	link_list(fd, &tex->array_layers);
+	tex->array_texture = NULL;
+	tex->array_stencil_texture = NULL;
 
 	tex->nodetree = newdataadr(fd, tex->nodetree);
 	if (tex->nodetree) {
@@ -9698,6 +9708,12 @@ static void expand_texture(FileData *fd, Main *mainvar, Tex *tex)
 {
 	expand_doit(fd, mainvar, tex->ima);
 	expand_doit(fd, mainvar, tex->ipo); // XXX deprecated - old animation system
+
+	/* IMAGE_ARRAY (Range Engine 1.8) */
+	expand_doit(fd, mainvar, tex->array_source);
+	for (TexArrayLayer *layer = tex->array_layers.first; layer; layer = layer->next) {
+		expand_doit(fd, mainvar, layer->image);
+	}
 
 	if (tex->adt)
 		expand_animdata(fd, mainvar, tex->adt);

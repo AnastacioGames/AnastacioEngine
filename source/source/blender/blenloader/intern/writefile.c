@@ -2502,6 +2502,8 @@ static void write_texture(WriteData *wd, Tex *tex)
 		if (tex->type == TEX_OCEAN && tex->ot) {
 			writestruct(wd, DATA, OceanTex, 1, tex->ot);
 		}
+		/* IMAGE_ARRAY layers (Range Engine 1.8): kept for any type, as Range does */
+		writelist(wd, DATA, TexArrayLayer, &tex->array_layers);
 
 		/* nodetree is integral part of texture, no libdata */
 		if (tex->nodetree) {

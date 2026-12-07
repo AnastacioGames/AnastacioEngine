@@ -216,6 +216,15 @@ typedef struct OceanTex {
 
 } OceanTex;
 
+/* One layer of an IMAGE_ARRAY texture (Range Engine 1.8 layout).
+ * A stencil layer blends the layer before it over the result so far. */
+typedef struct TexArrayLayer {
+	struct TexArrayLayer *next, *prev;
+	struct Image *image;
+	int is_stencil;
+	int disabled;
+} TexArrayLayer;
+
 typedef struct Tex {
 	ID id;
 	struct AnimData *adt;	/* animation data (must be immediately after id for utilities to use it) */
@@ -272,6 +281,15 @@ typedef struct Tex {
 	struct PointDensity *pd;
 	struct VoxelData *vd;
 	struct OceanTex *ot;
+
+	/* IMAGE_ARRAY: same names and layout as Range Engine 1.8, so its files keep the layers.
+	 * array_texture/array_stencil_texture are runtime only (cleared on read). */
+	struct GPUTexture *array_texture;
+	ListBase array_layers; /* TexArrayLayer */
+	struct GPUTexture *array_stencil_texture;
+	struct Tex *array_source; /* takes the stencils from this texture */
+	int array_active_layer;
+	int array_pad;
 
 	char use_nodes;
 	char pad[7];
@@ -336,6 +354,7 @@ typedef struct ColorMapping {
 #define TEX_POINTDENSITY	14
 #define TEX_VOXELDATA		15
 #define TEX_OCEAN		16
+#define TEX_IMAGE_ARRAY	17 /* Range Engine 1.8 */
 
 /* musgrave stype */
 #define TEX_MFRACTAL		0

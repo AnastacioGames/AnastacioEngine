@@ -753,6 +753,11 @@ void BKE_library_foreach_ID_link(Main *bmain, ID *id, LibraryIDLinkCallback call
 					CALLBACK_INVOKE(texture->vd->object, IDWALK_CB_NOP);
 				if (texture->ot)
 					CALLBACK_INVOKE(texture->ot->object, IDWALK_CB_NOP);
+				/* IMAGE_ARRAY (Range Engine 1.8) */
+				CALLBACK_INVOKE(texture->array_source, IDWALK_CB_NOP);
+				for (TexArrayLayer *layer = texture->array_layers.first; layer; layer = layer->next) {
+					CALLBACK_INVOKE(layer->image, IDWALK_CB_USER);
+				}
 				break;
 			}
 
@@ -1118,7 +1123,7 @@ bool BKE_library_id_can_use_idtype(ID *id_owner, const short id_type_used)
 		case ID_MA:
 			return (ELEM(id_type_used, ID_TE, ID_GR, ID_TXT));
 		case ID_TE:
-			return (ELEM(id_type_used, ID_IM, ID_OB));
+			return (ELEM(id_type_used, ID_IM, ID_OB, ID_TE));
 		case ID_LT:
 			return ELEM(id_type_used, ID_KE);
 		case ID_LA:
