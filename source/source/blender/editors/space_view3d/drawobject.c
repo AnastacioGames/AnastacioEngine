@@ -87,6 +87,7 @@
 #include "BIF_gl.h"
 #include "BIF_glutil.h"
 
+#include "GPU_buffers.h"
 #include "GPU_draw.h"
 #include "GPU_select.h"
 #include "GPU_basic_shader.h"
@@ -5141,6 +5142,105 @@ static bool drawDispListwire(ListBase *dlbase, const short ob_type)
 
 static bool index3_nors_incr = true;
 
+/* Flat filled curves and texts: one DL_INDEX3 per letter, each one a glDrawElements from client
+ * memory every frame. Their faces go once into GPU buffers (on the list's first element) and are
+ * drawn with one call per material. RANGE_NO_TEXT_BATCH=1 draws them one by one again. */
+static bool displist_batch_enabled(void)
+{
+	static int enabled = -1;
+	if (enabled == -1) {
+		enabled = (getenv("RANGE_NO_TEXT_BATCH") == NULL);
+	}
+	return enabled != 0;
+}
+
+static bool displist_batch_dl_ok(const DispList *dl)
+{
+	return (dl->type == DL_INDEX3 && dl->verts && dl->nors && dl->index && dl->parts > 0 && dl->nr > 0);
+}
+
+static DispListDrawCache *displist_draw_cache_get(ListBase *lb)
+{
+	DispList *first = lb->first;
+	DispListDrawCache *dc;
+	int totdl = 0, totparts = 0, totvert = 0;
+	const void *last_verts = NULL;
+
+	for (DispList *dl = first; dl; dl = dl->next) {
+		if (displist_batch_dl_ok(dl)) {
+			totdl++;
+			totparts += dl->parts;
+			totvert += dl->nr;
+			last_verts = dl->verts;
+		}
+	}
+	if (totdl == 0) {
+		return NULL;
+	}
+
+	dc = first->draw_cache;
+	if (dc && (dc->totdl != totdl || dc->totparts != totparts || dc->last_verts != last_verts)) {
+		BKE_displist_draw_cache_free(first);
+		dc = NULL;
+	}
+	if (dc) {
+		return dc;
+	}
+
+	dc = MEM_callocN(sizeof(*dc), __func__);
+	dc->totdl = totdl;
+	dc->totparts = totparts;
+	dc->last_verts = last_verts;
+	dc->verts = GPU_buffer_alloc(sizeof(float[6]) * (size_t)totvert);
+	dc->index = GPU_buffer_alloc(sizeof(unsigned int[3]) * (size_t)totparts);
+	dc->ranges = MEM_mallocN(sizeof(*dc->ranges) * (size_t)totdl, __func__);
+	first->draw_cache = dc;
+	if (dc->verts == NULL || dc->index == NULL) {
+		BKE_displist_draw_cache_free(first);
+		return NULL;
+	}
+
+	float (*vdata)[6] = MEM_mallocN(sizeof(float[6]) * (size_t)totvert, __func__);
+	unsigned int *idata = MEM_mallocN(sizeof(unsigned int[3]) * (size_t)totparts, __func__);
+	int vofs = 0, iofs = 0;
+
+	/* list order kept (blending of overlapping faces): a new range only where the material changes */
+	DispListDrawRange *range = NULL;
+	for (DispList *dl = first; dl; dl = dl->next) {
+		if (!displist_batch_dl_ok(dl)) {
+			continue;
+		}
+		if (range == NULL || range->col != dl->col) {
+			range = &dc->ranges[dc->totrange++];
+			range->col = dl->col;
+			range->start = iofs;
+			range->count = 0;
+		}
+		/* one normal for the whole part, as glNormal3fv(dl->nors) in the loop */
+		for (int v = 0; v < dl->nr; v++) {
+			copy_v3_v3(&vdata[vofs + v][0], &dl->verts[v * 3]);
+			copy_v3_v3(&vdata[vofs + v][3], dl->nors);
+		}
+		for (int i = 0; i < dl->parts * 3; i++) {
+			idata[iofs + i] = (unsigned int)(dl->index[i] + vofs);
+		}
+		vofs += dl->nr;
+		iofs += dl->parts * 3;
+		range->count += dl->parts * 3;
+	}
+
+	glBindBuffer(GL_ARRAY_BUFFER, dc->verts->id);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(float[6]) * (size_t)totvert, vdata);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, dc->index->id);
+	glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, sizeof(unsigned int[3]) * (size_t)totparts, idata);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+	MEM_freeN(vdata);
+	MEM_freeN(idata);
+	return dc;
+}
+
 static void drawDispListsolid(ListBase *lb, Object *ob, const short dflag,
                               const unsigned char ob_wire_col[4], const bool use_glsl)
 {
@@ -5153,8 +5253,36 @@ static void drawDispListsolid(ListBase *lb, Object *ob, const short dflag,
 	/* track current material, -1 for none (needed for lines) */
 	short col = -1;
 
+	DispListDrawCache *dc = NULL;
+	if (!index3_nors_incr && displist_batch_enabled() && !(G.f & G_PICKSEL)) {
+		dc = displist_draw_cache_get(lb);
+	}
+	if (dc) {
+		glBindBuffer(GL_ARRAY_BUFFER, dc->verts->id);
+		glVertexPointer(3, GL_FLOAT, sizeof(float[6]), NULL);
+		glEnableClientState(GL_NORMAL_ARRAY);
+		glNormalPointer(GL_FLOAT, sizeof(float[6]), (const void *)(sizeof(float[3])));
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, dc->index->id);
+		for (int r = 0; r < dc->totrange; r++) {
+			const DispListDrawRange *range = &dc->ranges[r];
+			if (col != range->col) {
+				GPU_object_material_bind(range->col + 1, use_glsl ? &gattribs : NULL);
+				col = range->col;
+			}
+			glDrawElements(GL_TRIANGLES, range->count, GL_UNSIGNED_INT,
+			               (const void *)(sizeof(unsigned int) * (size_t)range->start));
+		}
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+		glDisableClientState(GL_NORMAL_ARRAY);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+	}
+
 	DispList *dl = lb->first;
 	while (dl) {
+		if (dc && displist_batch_dl_ok(dl)) {
+			dl = dl->next;
+			continue;
+		}
 		const float *data = dl->verts;
 		const float *ndata = dl->nors;
 

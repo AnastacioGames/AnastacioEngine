@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-07: textos e curvas planas desenhados de um buffer na 3D View
+
+- `drawDispListsolid` (`drawobject.c`): cada letra de um texto (um `DL_INDEX3`) era um `glDrawElements` de memória do
+  cliente por quadro; a demo da Range 1.8 tem 29 textos e 3037 letras. Agora as faces de todos os `DL_INDEX3` da lista vão
+  uma vez para um VBO (posição + normal) e um buffer de índices, e saem com uma chamada por trecho de mesmo material, na
+  ordem da lista.
+- O cache fica no campo runtime `DispList.draw_cache` do primeiro elemento (`BKE_displist.h`): é liberado com a lista em
+  `BKE_displist_elem_free` (`GPU_buffer_free`, seguro fora da thread principal), nunca copiado em `BKE_displist_copy` e
+  refeito se a lista mudar de contagem. Seleção (`G_PICKSEL`) e listas com normal por vértice seguem o caminho antigo.
+- Demo, quadro sem troca de buffer, medido no mesmo dia: ~28 → ~22 ms. Imagem idêntica (0 pixels) na demo e num texto
+  trocado depois do primeiro desenho com duas cores alternadas, em Solid e Textured. `RANGE_NO_TEXT_BATCH=1` desliga.
+
 ## 2026-12-07: ossos da armadura desenhados em lote na 3D View
 
 - Modo objeto, sólido, ossos octaédricos (`drawarmature.c`): as faces sombreadas e o contorno suave de cada osso iam em

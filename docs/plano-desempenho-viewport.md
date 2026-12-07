@@ -158,6 +158,9 @@ cache do céu em cubemap/SH.
   vez de ~6 chamadas imediatas por osso; o estilo próprio custa ~5,3 ms a mais que o simples) e textos (curvas preenchidas).
 - Feito: ossos octaédricos no modo objeto em lote por armadura (faces + contorno, 2 chamadas): quadro sem troca 26,3 → 21,6 ms.
   `RANGE_NO_BONE_BATCH=1` volta ao desenho por osso. Próximo: textos (29, ~3,7 ms).
+- Feito: textos e curvas planas preenchidas com as faces num VBO guardado na displist (uma chamada por trecho de material,
+  em vez de uma por letra, 3037 letras na demo). Medido no mesmo dia (a máquina estava mais lenta que na medida dos ossos):
+  ~28 → ~22 ms. `RANGE_NO_TEXT_BATCH=1` volta ao desenho por letra.
 
 ## Fase 1: medir
 

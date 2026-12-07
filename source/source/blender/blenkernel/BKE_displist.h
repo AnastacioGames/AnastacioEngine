@@ -68,7 +68,27 @@ typedef struct DispList {
 	int totindex;               /* indexed array drawing surfaces */
 
 	unsigned int *bevel_split;  /* BLI_bitmap */
+
+	/* runtime, 3D View only: the list's flat faces in GPU buffers, kept on the list's first element
+	 * (freed with it, never copied) */
+	struct DispListDrawCache *draw_cache;
 } DispList;
+
+typedef struct DispListDrawRange {
+	short col;
+	int start, count;
+} DispListDrawRange;
+
+typedef struct DispListDrawCache {
+	struct GPUBuffer *verts, *index;
+	DispListDrawRange *ranges;
+	int totrange;
+	/* the list it was made from, to rebuild if the list changed */
+	int totdl, totparts;
+	const void *last_verts;
+} DispListDrawCache;
+
+void BKE_displist_draw_cache_free(DispList *dl);
 
 void BKE_displist_copy(struct ListBase *lbn, struct ListBase *lb);
 void BKE_displist_elem_free(DispList *dl);

@@ -56,11 +56,28 @@
 
 #include "BLI_sys_types.h" // for intptr_t support
 
+#include "GPU_buffers.h"
+
 static void boundbox_displist_object(Object *ob);
+
+void BKE_displist_draw_cache_free(DispList *dl)
+{
+	DispListDrawCache *dc = dl->draw_cache;
+
+	if (dc) {
+		/* thread safe: the buffers go back to the pool, the GL names are deleted on the main thread */
+		GPU_buffer_free(dc->verts);
+		GPU_buffer_free(dc->index);
+		if (dc->ranges) MEM_freeN(dc->ranges);
+		MEM_freeN(dc);
+		dl->draw_cache = NULL;
+	}
+}
 
 void BKE_displist_elem_free(DispList *dl)
 {
 	if (dl) {
+		BKE_displist_draw_cache_free(dl);
 		if (dl->verts) MEM_freeN(dl->verts);
 		if (dl->nors) MEM_freeN(dl->nors);
 		if (dl->index) MEM_freeN(dl->index);
@@ -132,6 +149,7 @@ void BKE_displist_copy(ListBase *lbn, ListBase *lb)
 	dl = lb->first;
 	while (dl) {
 		dln = MEM_dupallocN(dl);
+		dln->draw_cache = NULL;
 		BLI_addtail(lbn, dln);
 		dln->verts = MEM_dupallocN(dl->verts);
 		dln->nors = MEM_dupallocN(dl->nors);
