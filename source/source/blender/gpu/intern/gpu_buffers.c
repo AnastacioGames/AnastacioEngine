@@ -430,6 +430,7 @@ void GPU_drawobject_free(DerivedMesh *dm)
 	GPU_buffer_free(gdo->edges);
 	GPU_buffer_free(gdo->uvedges);
 	GPU_buffer_free(gdo->triangles);
+	GPU_buffer_free(gdo->attrib_cache);
 
 	MEM_freeN(gdo);
 	dm->drawObject = NULL;
@@ -656,6 +657,9 @@ void GPU_color_setup(DerivedMesh *dm, int colType)
 		update = true;
 		dm->dirty &= ~DM_DIRTY_MCOL_UPDATE_DRAW;
 		dm->drawObject->colType = colType;
+		/* the GLSL attribute cache holds the same colors: refill it too */
+		GPU_buffer_free(dm->drawObject->attrib_cache);
+		dm->drawObject->attrib_cache = NULL;
 	}
 
 	if (!gpu_buffer_setup_common(dm, GPU_BUFFER_COLOR, update))

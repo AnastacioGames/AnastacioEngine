@@ -1135,15 +1135,62 @@ static void cdDM_drawMappedFacesGLSL(
 			}
 		}
 
-		if (need_corners) {
+		/* part two, generate and fill the arrays with the data */
+		const float *uv_xf = DM_draw_uv_transform_get();  /* impostor atlas cell, NULL when not drawing one */
+
+		/* The interleaved buffer only depends on the layout and on the source arrays: keep it in the
+		 * draw object and refill it only when one of them changes, instead of streaming it per redraw. */
+		uint64_t attrib_key = 0;
+		bool attrib_cached = false;
+		if (max_element_size > 0) {
+			uint64_t h = 14695981039346656037ULL;
+#define ATTRIB_KEY_MIX(v) (h = (h ^ (uint64_t)(v)) * 1099511628211ULL)
+			ATTRIB_KEY_MIX(max_element_size);
+			ATTRIB_KEY_MIX(dm->drawObject->tot_loop_verts);
+			ATTRIB_KEY_MIX(dm->drawObject->totmaterial);
+			ATTRIB_KEY_MIX((uintptr_t)mvert);
+			ATTRIB_KEY_MIX((uintptr_t)mpoly);
+			ATTRIB_KEY_MIX(uv_xf != NULL);
+			for (a = 0; a < tot_active_mat; a++) {
+				const GPUMaterialConv *mc = &matconv[a];
+				ATTRIB_KEY_MIX(mc->numdata);
+				ATTRIB_KEY_MIX(mc->barycentric | (mc->tessdir << 1));
+				for (b = 0; b < mc->numdata; b++) {
+					ATTRIB_KEY_MIX(mc->datatypes[b].index);
+					ATTRIB_KEY_MIX(mc->datatypes[b].size);
+					ATTRIB_KEY_MIX(mc->datatypes[b].type);
+				}
+				ATTRIB_KEY_MIX((uintptr_t)mc->attribs.orco.array);
+				for (b = 0; b < mc->attribs.tottface; b++) ATTRIB_KEY_MIX((uintptr_t)mc->attribs.tface[b].array);
+				for (b = 0; b < mc->attribs.totmcol; b++) ATTRIB_KEY_MIX((uintptr_t)mc->attribs.mcol[b].array);
+				for (b = 0; b < mc->attribs.tottang; b++) ATTRIB_KEY_MIX((uintptr_t)mc->attribs.tang[b].array);
+			}
+			if (uv_xf) {
+				for (b = 0; b < 4; b++) {
+					unsigned int u;
+					memcpy(&u, &uv_xf[b], sizeof(u));
+					ATTRIB_KEY_MIX(u);
+				}
+			}
+#undef ATTRIB_KEY_MIX
+			attrib_key = h ? h : 1;
+			/* vertex paint edits colors in place: refill while the redraw flag is set */
+			attrib_cached = dm->drawObject->attrib_cache && dm->drawObject->attrib_key == attrib_key &&
+			                !(dm->dirty & DM_DIRTY_MCOL_UPDATE_DRAW);
+		}
+
+		if (need_corners && !attrib_cached) {
 			loop_corner = cdDM_loop_triangle_corners(dm);
 		}
 
-		/* part two, generate and fill the arrays with the data */
-		const float *uv_xf = DM_draw_uv_transform_get();  /* impostor atlas cell, NULL when not drawing one */
-		if (max_element_size > 0) {
+		if (attrib_cached) {
+			buffer = dm->drawObject->attrib_cache;
+		}
+		else if (max_element_size > 0) {
+			GPU_buffer_free(dm->drawObject->attrib_cache);
+			dm->drawObject->attrib_cache = NULL;
+			dm->drawObject->attrib_key = 0;
 			buffer = GPU_buffer_alloc(max_element_size * dm->drawObject->tot_loop_verts);
-
 			varray = GPU_buffer_lock_stream(buffer, GPU_BINDING_ARRAY);
 			if (varray == NULL) {
 				GPU_buffers_unbind();
@@ -1219,6 +1266,8 @@ static void cdDM_drawMappedFacesGLSL(
 				tot_loops += mpoly->totloop;
 			}
 			GPU_buffer_unlock(buffer, GPU_BINDING_ARRAY);
+			dm->drawObject->attrib_cache = buffer;
+			dm->drawObject->attrib_key = attrib_key;
 		}
 
 		for (a = 0; a < tot_active_mat; a++) {
@@ -1249,8 +1298,7 @@ static void cdDM_drawMappedFacesGLSL(
 		}
 
 		GPU_buffers_unbind();
-		if (buffer)
-			GPU_buffer_free(buffer);
+		/* buffer belongs to dm->drawObject->attrib_cache now */
 
 		MEM_freeN(mat_orig_to_new);
 		MEM_freeN(matconv);

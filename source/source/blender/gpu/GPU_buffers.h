@@ -122,6 +122,11 @@ typedef struct GPUDrawObject {
 	/* for subsurf, offset where drawing of interior edges starts */
 	unsigned int interior_offset;
 	unsigned int totinterior;
+
+	/* GLSL viewport: interleaved per-material attributes (UV, tangent, color...), kept between
+	 * redraws and rebuilt only when attrib_key changes (layout, source arrays or UV transform). */
+	GPUBuffer *attrib_cache;
+	uint64_t attrib_key;
 } GPUDrawObject;
 
 /* currently unused */
