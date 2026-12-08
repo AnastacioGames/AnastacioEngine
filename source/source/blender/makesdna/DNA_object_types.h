@@ -855,6 +855,10 @@ typedef struct Object {
 
 	/* Multiplayer replication, opt-in via net.flags & NET_OBJ_REPLICATE. */
 	struct RangeNetObjectSettings net;
+
+	/* Light Probe Group of a Range 1.8 file (same names, so its DNA loads them): gain of the baked
+	 * light and how much the baked sky visibility darkens the World light (docs/plano-gi-range18.md). */
+	float probe_exposure, probe_sky_occlusion;
 } Object;
 
 typedef struct bLogicBrickGroup {

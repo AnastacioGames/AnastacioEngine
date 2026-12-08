@@ -417,7 +417,8 @@ void KX_BlenderMaterial::ActivateInstancing(RAS_Rasterizer *rasty, RAS_Instancin
 	}
 }
 
-void KX_BlenderMaterial::ActivateInstancingLights(RAS_Rasterizer *rasty, const mt::mat3x4& camtrans)
+void KX_BlenderMaterial::ActivateInstancingLights(RAS_Rasterizer *rasty, const mt::mat3x4& camtrans,
+                                                  const std::vector<RAS_MeshSlot *>& slots)
 {
 	if (m_blenderShader && m_blenderShader->Ok()) {
 		/* Same as ActivateMeshUser(): without it node materials got no lamps when instanced. */
@@ -425,6 +426,7 @@ void KX_BlenderMaterial::ActivateInstancingLights(RAS_Rasterizer *rasty, const m
 			rasty->ProcessLighting(true, camtrans);
 		}
 		m_blenderShader->BindShadowLamps(rasty);
+		m_blenderShader->BindInstancingProbeGrid(slots);
 	}
 }
 

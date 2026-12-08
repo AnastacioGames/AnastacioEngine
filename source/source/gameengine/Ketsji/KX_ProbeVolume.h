@@ -48,6 +48,8 @@ public:
 	struct Probe {
 		mt::vec3 position;
 		float sh[9][3];
+		/// Share of open sky seen (Range bake), 1 = all.
+		float sky = 1.0f;
 		/// False until the first SH9 readback of this probe is done.
 		bool valid;
 		/// Frame of the last finished capture, -1 = never.
@@ -115,6 +117,8 @@ private:
 	bool m_idle = false;
 	/// Light read from the saved file: no capture, the moved objects and the World don't wake it.
 	bool m_baked = false;
+	/// Sky occlusion strength of a Range bake, -1 = our own grid.
+	float m_skyOcclusion = -1.0f;
 	/// Largest relative change of a probe's light in the current cycle.
 	float m_cycleDelta = 0.0f;
 	int m_stableCycles = 0;
@@ -154,6 +158,11 @@ public:
 	/// Faces to capture this frame: more during the first cycles (warm up), then GetFacesPerFrame().
 	int GetFaceBudget() const;
 	bool IsIdle() const;
+	/// Sky occlusion strength of a Range bake, -1 = our own grid.
+	float GetSkyOcclusion() const
+	{
+		return m_skyOcclusion;
+	}
 	/// Something the grid sees changed (sun, World): leaves the idle mode.
 	void Wake();
 
@@ -197,6 +206,10 @@ public:
 	void WriteBaked(FILE *file) const;
 	/// Reads one record. False only when the file is broken; a record of an older box is skipped.
 	bool ReadBaked(FILE *file);
+	/** Probe bake of a Range 1.8 file (ID property "_range_probe_bake" of the Empty): replaces the
+	 * grid with the baked one, which is never captured again. False, and the grid untouched, when
+	 * the data is not a bake this reader understands (docs/plano-gi-range18.md). */
+	bool LoadRangeBake(const std::vector<float>& data, float exposure, float skyOcclusion);
 
 	/// True for objects the grid must not capture (moving physics, deformed mesh, probe_volume_skip).
 	static bool SkipObject(KX_GameObject *gameobj);

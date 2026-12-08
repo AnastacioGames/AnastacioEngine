@@ -3899,6 +3899,47 @@ float probe_grid_sample(vec3 wpos, vec3 wn, out vec3 diff)
 }
 #endif
 
+/* Range 1.8 probe bake (unfprobegridmax.w = 2 + sky occlusion), classic materials. As in the classic
+ * shading, vn and wn point into the surface. */
+void probe_range_sky(vec4 skylight, vec3 vn, vec3 viewpos, mat4 viewinv, out vec4 result)
+{
+	result = skylight;
+#ifdef PROBE_VOLUME_GRID
+	if (unfprobegridmax.w < 1.5) {
+		return;
+	}
+	vec3 wn = normalize((viewinv * vec4(vn, 0.0)).xyz);
+	vec3 wpos = (viewinv * vec4(viewpos, 1.0)).xyz - wn * (0.5 / max(unfprobegridmin.w, 1e-4));
+	vec3 outside = max(unfprobegridmin.xyz - wpos, wpos - unfprobegridmax.xyz);
+	float fade = clamp(1.0 - max(max(outside.x, outside.y), outside.z) * unfprobegridmin.w, 0.0, 1.0);
+	vec3 dims = unfprobegriddims.xyz;
+	vec3 g = clamp((wpos - unfprobegridmin.xyz) / max(unfprobegridmax.xyz - unfprobegridmin.xyz, vec3(1e-4)), 0.0, 1.0) * (dims - 1.0);
+	vec2 uv = (g.xy + 0.5) / dims.xy;
+	float slab = 1.0 / (9.0 * dims.z);
+	float read = texture3D(unfprobegridtex, vec3(uv, (g.z + 0.5) * slab)).a;
+	if (read < 1e-3) {
+		return;
+	}
+	float sky = texture3D(unfprobegridtex, vec3(uv, (dims.z + g.z + 0.5) * slab)).a / read;
+	float visible = clamp(1.0 - (1.0 - sky) * (unfprobegridmax.w - 2.0), 0.0, 1.0);
+	result.rgb *= mix(1.0, visible, fade * min(read, 1.0));
+#endif
+}
+
+void probe_range_light(vec4 col, vec4 albedo, float refl, float metal, float opacity, vec3 vn, vec3 viewpos, mat4 viewinv,
+                       out vec4 result)
+{
+	result = col;
+#ifdef PROBE_VOLUME_GRID
+	if (unfprobegridmax.w < 1.5) {
+		return;
+	}
+	vec3 diff;
+	float weight = probe_grid_sample((viewinv * vec4(viewpos, 1.0)).xyz, normalize((viewinv * vec4(vn, 0.0)).xyz), diff);
+	result.rgb += albedo.rgb * diff * (weight * refl * (1.0 - metal) * opacity);
+#endif
+}
+
 void env_probe_mirror(vec4 mirror, vec4 diffibl, vec3 wn, vec3 wr, float rough, float linearize, vec3 viewpos, mat4 viewinv, out vec4 result, out vec4 result_diff)
 {
 	if (unfprobeinfo.x > 0.5) {
@@ -3930,7 +3971,8 @@ void env_probe_mirror(vec4 mirror, vec4 diffibl, vec3 wn, vec3 wr, float rough, 
 	}
 #ifdef PROBE_VOLUME_GRID
 	vec3 griddiff;
-	float gridw = probe_grid_sample((viewinv * vec4(viewpos, 1.0)).xyz, wn, griddiff);
+	/* a Range bake is added by probe_range_light, not mixed over the sky */
+	float gridw = (unfprobegridmax.w < 1.5) ? probe_grid_sample((viewinv * vec4(viewpos, 1.0)).xyz, wn, griddiff) : 0.0;
 	if (gridw > 0.0) {
 		result_diff = mix(result_diff, vec4(griddiff, 1.0), gridw);
 	}

@@ -393,6 +393,19 @@ static bool gpu_has_probe_volume(void)
 	return false;
 }
 
+/* A Light Probe Group of a Range 1.8 file: its baked grid lights the classic materials. */
+static bool gpu_has_range_bake(void)
+{
+	for (Object *ob = G.main ? G.main->object.first : NULL; ob; ob = ob->id.next) {
+		if (ob->type == OB_EMPTY && ob->id.properties &&
+		    IDP_GetPropertyFromGroup(ob->id.properties, "_range_probe_bake"))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 static int gpu_material_construct_end(GPUMaterial *material, const char *passname)
 {
 	gpu_material_node_gbuffer0(material);
@@ -485,10 +498,9 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 #else
 	const bool pv_units = GPU_max_textures() >= 32;
 #endif
-	if (!pv_off && !material->use_simple_profile && pv_units && material->scene &&
-	    GPU_material_use_new_shading_nodes(material))
-	{
-		stages.probe_volume = gpu_has_probe_volume();
+	if (!pv_off && !material->use_simple_profile && pv_units && material->scene) {
+		stages.probe_volume = GPU_material_use_new_shading_nodes(material) ? gpu_has_probe_volume() :
+		                                                                     gpu_has_range_bake();
 	}
 
 	/* With only 16 texture units (Web) the engine samplers leave few for the material, so the light loop
@@ -4588,6 +4600,11 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 				}
 			}
 
+			if (gpu_has_range_bake()) {
+				GPU_link(mat, "probe_range_sky", radiosity, shi->vn, GPU_material_builtin(mat, GPU_VIEW_POSITION),
+				         GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX), &radiosity);
+			}
+
 			GPUNodeLink * specf0, * opacity, * conserv;
 
 			if (!mat->alpha)
@@ -4618,6 +4635,19 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 					&shr->combined);
 			}
 		}
+	}
+
+	/* Range 1.8 probe bake: indirect light added to the classic shading (the World stays out of it). */
+	if (shaded && !GPU_material_use_new_shading_nodes(mat) && gpu_has_range_bake()) {
+		GPUNodeLink *opacity;
+		float one = 1.0f;
+		if (!mat->alpha)
+			opacity = shi->alpha;
+		else
+			opacity = GPU_uniform(&one);
+		GPU_link(mat, "probe_range_light", shr->combined, shi->rgb, shi->refl, shi->metallic_bsdf, opacity, shi->vn,
+		         GPU_material_builtin(mat, GPU_VIEW_POSITION), GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX),
+		         &shr->combined);
 	}
 
 	if (shaded) {
@@ -7029,7 +7059,8 @@ bool GPU_material_use_probe_grid_atlas(GPUMaterial *material)
 }
 
 void GPU_material_bind_probe_grid_atlas(GPUMaterial *material, GPUTexture *atlas, const float min[3],
-                                        const float max[3], const int dims[3], float fadeScale, float gain)
+                                        const float max[3], const int dims[3], float fadeScale, float gain,
+                                        float sky_occlusion)
 {
 	GPUShader *shader = GPU_pass_shader(material->pass);
 	if (!shader || material->probegridtexloc == -1) {
@@ -7047,7 +7078,8 @@ void GPU_material_bind_probe_grid_atlas(GPUMaterial *material, GPUTexture *atlas
 		const float vmin[4] = {min[0], min[1], min[2], fadeScale};
 		const float vdims[4] = {(float)dims[0], (float)dims[1], (float)dims[2], gain};
 		copy_v3_v3(vmax, max);
-		vmax[3] = 1.0f;
+		/* 1 = our grid; 2 + sky occlusion = Range bake, read by the classic materials only */
+		vmax[3] = (sky_occlusion < 0.0f) ? 1.0f : 2.0f + sky_occlusion;
 		GPU_shader_uniform_vector(shader, material->probegridminloc, 4, 1, vmin);
 		GPU_shader_uniform_vector(shader, material->probegriddimsloc, 4, 1, vdims);
 	}

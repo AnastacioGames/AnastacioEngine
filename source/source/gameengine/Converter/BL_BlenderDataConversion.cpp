@@ -4506,6 +4506,21 @@ void BL_PostConvertBlenderObjects(KX_Scene *kxscene, const BL_SceneConverter& sc
 	for (KX_GameObject *gameobj : sumolist) {
 		EXP_Value *spacingProp = gameobj->GetProperty("probe_volume");
 		if (!spacingProp) {
+			// Light Probe Group of a Range 1.8 file: the baked grid is in an ID property of the Empty.
+			Object *ob = gameobj->GetBlenderObject();
+			IDProperty *props = ob ? ob->id.properties : nullptr;
+			IDProperty *bake = props ? IDP_GetPropertyFromGroup(props, "_range_probe_bake") : nullptr;
+			if (bake && bake->type == IDP_ARRAY && (bake->subtype == IDP_FLOAT || bake->subtype == IDP_DOUBLE) &&
+			    presetVolumeQuality >= 0)
+			{
+				std::vector<float> data(bake->len);
+				for (int i = 0; i < bake->len; i++) {
+					data[i] = (bake->subtype == IDP_FLOAT) ? ((float *)IDP_Array(bake))[i] :
+					          (float)((double *)IDP_Array(bake))[i];
+				}
+				kxscene->GetTextureRendererManager()->AddRangeProbeVolume(gameobj, data, ob->probe_exposure,
+					                                                    ob->probe_sky_occlusion);
+			}
 			continue;
 		}
 		float spacing = (float)spacingProp->GetNumber();

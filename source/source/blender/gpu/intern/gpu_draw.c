@@ -1960,10 +1960,10 @@ static void gpu_bind_viewport_probe_volume(GPUMaterial *gpumat, Object *ob)
 	}
 	if (best) {
 		GPU_material_bind_probe_grid_atlas(gpumat, best->atlas, best->min, best->max, best->dims,
-		                                   1.0f / (0.5f * best->spacing), 1.0f);
+		                                   1.0f / (0.5f * best->spacing), 1.0f, -1.0f);
 	}
 	else {
-		GPU_material_bind_probe_grid_atlas(gpumat, NULL, NULL, NULL, NULL, 0.0f, 1.0f);
+		GPU_material_bind_probe_grid_atlas(gpumat, NULL, NULL, NULL, NULL, 0.0f, 1.0f, -1.0f);
 	}
 	GPU_material_bind_probe_grid(gpumat, NULL, 0.0f);
 }

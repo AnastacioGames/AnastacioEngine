@@ -37,6 +37,7 @@
 
 #include "CM_Message.h"
 
+#define _USE_MATH_DEFINES
 #include <algorithm>
 #include <cfloat>
 #include <chrono>
@@ -780,7 +781,8 @@ GPUTexture *KX_ProbeVolume::UpdateAtlas()
 					for (int c = 0; c < 3; c++) {
 						texel[c] = probe.sh[k][c] * read;
 					}
-					texel[3] = read;
+					// Slab 1 carries the sky visibility of a Range bake (probe_range_sky).
+					texel[3] = (k == 1) ? probe.sky * read : read;
 				}
 			}
 		}
@@ -852,6 +854,10 @@ bool KX_ProbeVolume::ReadBaked(FILE *file)
 	if (count && fread(baked.data(), sizeof(BakedProbe), count, file) != (size_t)count) {
 		return false;
 	}
+	// A grid that already has its light (Range bake) keeps it.
+	if (m_baked) {
+		return true;
+	}
 	bool same = count == (int)m_probes.size();
 	for (int i = 0; i < 3; i++) {
 		same = same && dims[i] == m_dims[i] && fabsf(box[i] - m_min[i]) < 1e-3f && fabsf(box[i + 3] - m_max[i]) < 1e-3f;
@@ -878,6 +884,107 @@ bool KX_ProbeVolume::ReadBaked(FILE *file)
 	m_idle = true;
 	m_baked = true;
 	m_atlasDirty = true;
+	return true;
+}
+
+bool KX_ProbeVolume::LoadRangeBake(const std::vector<float>& data, float exposure, float skyOcclusion)
+{
+	/* Header (23 floats): version, dims x y z, flag, world to box matrix (16, column major),
+	 * unknown, blend distance. Then one record index per cell (x fastest, -1 = no probe) and the
+	 * records: 9 RGB SH coefficients of the irradiance and the sky visibility. */
+	const size_t HEADER = 23, RECORD = 28, MAX_CELLS = 1 << 16;
+	if (data.size() < HEADER || data[0] != 3.0f) {
+		return false;
+	}
+	for (const float value : data) {
+		if (!std::isfinite(value)) {
+			return false;
+		}
+	}
+
+	int dims[3];
+	size_t cells = 1;
+	mt::vec3 bmin, bmax;
+	for (int i = 0; i < 3; i++) {
+		const float size = data[1 + i];
+		const float scale = data[5 + i * 5];
+		if (!(size >= 2.0f && size <= 1024.0f) || size != std::floor(size) || !(scale > 1e-6f)) {
+			return false;
+		}
+		dims[i] = (int)size;
+		cells *= dims[i];
+		bmin[i] = (-1.0f - data[17 + i]) / scale;
+		bmax[i] = (1.0f - data[17 + i]) / scale;
+	}
+	// Only axis aligned boxes, like the grid itself.
+	for (int col = 0; col < 3; col++) {
+		for (int row = 0; row < 3; row++) {
+			if (col != row && fabsf(data[5 + col * 4 + row]) > 1e-4f) {
+				return false;
+			}
+		}
+	}
+	if (cells > MAX_CELLS || data.size() < HEADER + cells || (data.size() - HEADER - cells) % RECORD != 0) {
+		return false;
+	}
+	const size_t records = (data.size() - HEADER - cells) / RECORD;
+	for (size_t i = 0; i < cells; i++) {
+		const float index = data[HEADER + i];
+		if (index != std::floor(index) || index < -1.0f || index >= (float)records) {
+			return false;
+		}
+	}
+
+	// A file without the field (resaved by something that dropped it) keeps the baked light.
+	const float gain = (std::isfinite(exposure) && exposure > 0.0f) ? exposure : 1.0f;
+
+	std::vector<Probe> probes(cells);
+	int active = 0;
+	for (int z = 0, i = 0; z < dims[2]; z++) {
+		for (int y = 0; y < dims[1]; y++) {
+			for (int x = 0; x < dims[0]; x++, i++) {
+				const int idx[3] = {x, y, z};
+				Probe& probe = probes[i];
+				for (int k = 0; k < 3; k++) {
+					probe.position[k] = bmin[k] + (bmax[k] - bmin[k]) * (float)idx[k] / (float)(dims[k] - 1);
+				}
+				const int record = (int)data[HEADER + i];
+				probe.valid = record >= 0;
+				probe.disabled = !probe.valid;
+				probe.lastFrame = -1;
+				probe.dirty = false;
+				memset(probe.sh, 0, sizeof(probe.sh));
+				if (probe.valid) {
+					const float *sh = &data[HEADER + cells + record * RECORD];
+					// Same basis as ours, but ours is the irradiance divided by pi.
+					for (int k = 0; k < 27; k++) {
+						probe.sh[k / 3][k % 3] = sh[k] * (float)(1.0 / M_PI) * gain;
+					}
+					probe.sky = std::min(std::max(sh[27], 0.0f), 1.0f);
+					active++;
+				}
+			}
+		}
+	}
+
+	m_probes.swap(probes);
+	m_min = bmin;
+	m_max = bmax;
+	m_spacing = FLT_MAX;
+	for (int i = 0; i < 3; i++) {
+		m_dims[i] = dims[i];
+		m_spacing = std::min(m_spacing, (bmax[i] - bmin[i]) / (float)(dims[i] - 1));
+	}
+	m_activeProbes = active;
+	m_classified = true;
+	m_warmup = false;
+	m_idle = true;
+	m_baked = true;
+	m_skyOcclusion = std::isfinite(skyOcclusion) ? std::max(skyOcclusion, 0.0f) : 0.0f;
+	m_atlasDirty = true;
+
+	CM_Message("probe volume \"" << GetViewpointObject()->GetName() << "\": Range bake " << m_dims[0] << "x" <<
+	           m_dims[1] << "x" << m_dims[2] << ", " << active << " probes with light");
 	return true;
 }
 

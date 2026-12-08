@@ -44,6 +44,11 @@ public:
 	KX_2DFilterManager(RAS_ICanvas *canvas, BuildInFilters filters);
 	virtual ~KX_2DFilterManager();
 
+	void SetScene(class KX_Scene *scene)
+	{
+		m_scene = scene;
+	}
+
 	virtual KX_2DFilter *BloomPass(BuildInFilters filters, int time, int index, float lod, int w, int h);
 	virtual RAS_2DFilter *NewFilter(RAS_2DFilterData& filterData);
 
@@ -116,6 +121,7 @@ private:
 	double m_prevFXTime = 0.0;
 	/** Scene FXAA settings, for an FXAA pass built later from Python. */
 	BuildInFilters m_sceneFilters;
+	class KX_Scene *m_scene = nullptr;
 	/** The FXAA pass, built (disabled) when missing. Its parameters hold the scene values. */
 	RAS_2DFilter *EnsureFxaaPass();
 public:

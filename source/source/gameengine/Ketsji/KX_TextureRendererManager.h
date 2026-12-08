@@ -80,6 +80,8 @@ private:
 	/// Probe Volume GI grids, owned here (not in m_renderers: they capture a few faces per frame).
 	std::vector<KX_ProbeVolume *> m_volumes;
 	float m_ssgiScale = 1.0f;
+	/// The Range bake volumes, switched by changeGlobalIlluminationValues().
+	bool m_rangeProbes = true;
 	/// Frames until the next moved objects check of the volumes.
 	int m_moveCheck = 0;
 	struct MovedObject {
@@ -140,6 +142,8 @@ public:
 	 * Not added on the web without half float render targets (RGBA8 clips the light). */
 	void AddProbeVolume(KX_GameObject *box, float spacing, int quality, float clipEnd, int ignoreLayers, bool freeze,
 	                    float ssgiWeight, float bounce);
+	/// Probe volume from the baked light of a Range 1.8 file; not added when the bake is invalid.
+	void AddRangeProbeVolume(KX_GameObject *box, const std::vector<float>& bake, float exposure, float skyOcclusion);
 	/// Capture the World background (node World of Game PBR) to a cube map once, at game start.
 	void AddWorldProbe(int size);
 
@@ -168,6 +172,9 @@ public:
 	 * Falls back to the captured World. Returns false when none applies (the World reflection is used).
 	 */
 	bool FindProbe(const float position[3], ProbeSlot r_slots[2], float *r_weight2) const;
+
+	/// Turn the Range bake volumes on or off; false when the scene has none.
+	bool SetRangeProbesEnabled(bool enabled);
 
 	bool HasProbeVolumes() const
 	{

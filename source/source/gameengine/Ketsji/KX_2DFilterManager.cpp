@@ -34,6 +34,7 @@
 
 #include "KX_Camera.h"
 #include "KX_Scene.h"
+#include "KX_TextureRendererManager.h"
 #include "KX_WorldInfo.h"
 #include "KX_GameObject.h"
 #include "KX_Globals.h"
@@ -1699,18 +1700,19 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSGIValues,
     Py_RETURN_NONE;
 }
 
-/* Range 1.8 compatibility: its global illumination maps to our SSGI. Only on/off is applied, so the
- * scene's SSGI settings are kept; lod and precision have no equivalent. */
+/* Range 1.8 compatibility: switches the baked probe grids of a Range file and our SSGI. Only on/off is
+ * applied, so the scene's SSGI settings are kept; lod and precision have no equivalent. */
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeGlobalIlluminationValues,
-    "changeGlobalIlluminationValues(enabled, lod=0, precision=0): toggle the scene's SSGI")
+    "changeGlobalIlluminationValues(enabled, lod=0, precision=0): toggle the scene's Range probe bakes and SSGI")
 {
     int enabled, lod = 0, precision = 0;
     if (!PyArg_ParseTuple(args, "p|ii:changeGlobalIlluminationValues", &enabled, &lod, &precision)) return nullptr;
+    const bool grids = m_scene && m_scene->GetTextureRendererManager()->SetRangeProbesEnabled(enabled != 0);
     RAS_2DFilter *trace = GetFilterPass(FILTERPASS_SSGI, true);
     RAS_2DFilter *image = GetFilterPass(FILTERPASS_SSGI_IMAGE, true);
     if (!trace || !image) {
         static bool warned = false;
-        if (!warned) {
+        if (!warned && !grids) {
             CM_Warning("changeGlobalIlluminationValues() has no effect: enable Scene > Native SSGI before Play");
             warned = true;
         }

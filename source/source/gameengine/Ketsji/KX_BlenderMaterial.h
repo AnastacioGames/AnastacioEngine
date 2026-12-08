@@ -38,7 +38,8 @@ public:
 	virtual void Activate(RAS_Rasterizer *rasty);
 	virtual void Desactivate(RAS_Rasterizer *rasty);
 	virtual void ActivateInstancing(RAS_Rasterizer *rasty, RAS_InstancingBuffer *buffer);
-	virtual void ActivateInstancingLights(RAS_Rasterizer *rasty, const mt::mat3x4& camtrans);
+	virtual void ActivateInstancingLights(RAS_Rasterizer *rasty, const mt::mat3x4& camtrans,
+	                                      const std::vector<RAS_MeshSlot *>& slots);
 	virtual void ActivateMeshUser(RAS_MeshUser *meshUser, RAS_Rasterizer *rasty, const mt::mat3x4& camtrans);
 	virtual void UpdateObjectMatrix(RAS_MeshUser *meshUser, RAS_Rasterizer *rasty, const float mat[16]);
 

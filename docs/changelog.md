@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: GI da Range 1.8 (bake de probes) nos materiais clássicos
+
+- O bake `_range_probe_bake` dos Empties é lido, com `probe_exposure` e `probe_sky_occlusion`, e ilumina os materiais
+  clássicos, inclusive com instancing. `changeGlobalIlluminationValues` liga e desliga.
+- Na demo, o efeito é mais fraco que na Range: a AGE já é mais clara sem GI. Formato e limites em `plano-gi-range18.md`.
+
 ## 2026-12-08: botão "PBR Shading Nodes" virou "PBR as Scene Default"
 
 - Só nome, dica, avisos e traduções: cada material já escolhe Classic ou PBR, e o botão vale como padrão da cena.

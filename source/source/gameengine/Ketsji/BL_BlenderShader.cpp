@@ -44,6 +44,7 @@ extern "C" {
 #include "RAS_BucketManager.h"
 #include "RAS_Mesh.h"
 #include "RAS_MeshUser.h"
+#include "RAS_MeshSlot.h"
 #include "RAS_BoundingBox.h"
 #include "RAS_Deformer.h"
 #include "RAS_InstancingBuffer.h"
@@ -398,11 +399,12 @@ void BL_BlenderShader::Update(RAS_MeshUser *meshUser, short matPassIndex, RAS_Ra
 		if (atlas) {
 			const int *dims = volume->GetDims();
 			GPU_material_bind_probe_grid_atlas(m_gpuMat, atlas, volume->GetMin().Data(), volume->GetMax().Data(), dims,
-			                                   1.0f / (0.5f * volume->GetSpacing()), gain);
+			                                   1.0f / (0.5f * volume->GetSpacing()), gain,
+			                                   volume->GetSkyOcclusion());
 			GPU_material_bind_probe_grid(m_gpuMat, nullptr, 0.0f);
 		}
 		else {
-			GPU_material_bind_probe_grid_atlas(m_gpuMat, nullptr, nullptr, nullptr, nullptr, 0.0f, 1.0f);
+			GPU_material_bind_probe_grid_atlas(m_gpuMat, nullptr, nullptr, nullptr, nullptr, 0.0f, 1.0f, -1.0f);
 			float gridSh[9][3];
 			// Center of the object's box, clamped into the grid box when part of it is inside.
 			mt::vec3 at = (boxMin + boxMax) * 0.5f;
@@ -411,7 +413,8 @@ void BL_BlenderShader::Update(RAS_MeshUser *meshUser, short matPassIndex, RAS_Ra
 					at[i] = std::min(std::max(at[i], volume->GetMin()[i]), volume->GetMax()[i]);
 				}
 			}
-			const float gridWeight = volume ? volume->SampleSH(at, gridSh) : 0.0f;
+			// A Range bake only lights the classic materials, per pixel.
+			const float gridWeight = (volume && volume->GetSkyOcclusion() < 0.0f) ? volume->SampleSH(at, gridSh) : 0.0f;
 			for (int k = 0; gridWeight > 0.0f && k < 9; k++) {
 				for (int c = 0; c < 3; c++) {
 					gridSh[k][c] *= gain;
@@ -502,6 +505,43 @@ void BL_BlenderShader::ActivateInstancing(RAS_InstancingBuffer *buffer)
 {
 	GPU_material_bind_instancing_attrib(m_gpuMat, (void *)buffer->GetMatrixOffset(), (void *)buffer->GetPositionOffset(),
 			(void *)buffer->GetColorOffset(), (void *)buffer->GetLayerOffset(), (void *)buffer->GetInfoOffset());
+}
+
+void BL_BlenderShader::BindInstancingProbeGrid(const std::vector<RAS_MeshSlot *>& slots)
+{
+	KX_TextureRendererManager *trm = m_scene->GetTextureRendererManager();
+	if (!GPU_material_bound(m_gpuMat) || !GPU_material_use_probe_grid_atlas(m_gpuMat) || !trm->HasProbeVolumes()) {
+		return;
+	}
+	std::vector<std::pair<KX_ProbeVolume *, int> > count;
+	KX_ProbeVolume *volume = nullptr;
+	int best = 0;
+	for (RAS_MeshSlot *slot : slots) {
+		const mt::vec3 position = slot->m_meshUser->GetMatrix().TranslationVector3D();
+		KX_ProbeVolume *found = trm->FindProbeVolume(position, position);
+		if (!found || found->GetSkyOcclusion() < 0.0f) {
+			continue;
+		}
+		auto it = std::find_if(count.begin(), count.end(),
+		                       [found](const std::pair<KX_ProbeVolume *, int>& item) { return item.first == found; });
+		if (it == count.end()) {
+			it = count.insert(count.end(), {found, 0});
+		}
+		if (++it->second > best) {
+			best = it->second;
+			volume = found;
+		}
+	}
+	GPUTexture *atlas = volume ? volume->GetAtlas() : nullptr;
+	if (atlas) {
+		GPU_material_bind_probe_grid_atlas(m_gpuMat, atlas, volume->GetMin().Data(), volume->GetMax().Data(),
+		                                   volume->GetDims(), 1.0f / (0.5f * volume->GetSpacing()),
+		                                   trm->GetProbeVolumeGain(volume),
+		                                   volume->GetSkyOcclusion());
+	}
+	else {
+		GPU_material_bind_probe_grid_atlas(m_gpuMat, nullptr, nullptr, nullptr, nullptr, 0.0f, 1.0f, -1.0f);
+	}
 }
 
 int BL_BlenderShader::GetAlphaBlend()

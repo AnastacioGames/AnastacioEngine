@@ -41,8 +41,10 @@
 
 #include <string>
 #include <map>
+#include <vector>
 
 class RAS_Rasterizer;
+class RAS_MeshSlot;
 class SCA_IScene;
 struct Material;
 struct Scene;
@@ -116,8 +118,9 @@ public:
 	virtual void Activate(RAS_Rasterizer *rasty) = 0;
 	virtual void Desactivate(RAS_Rasterizer *rasty) = 0;
 	virtual void ActivateInstancing(RAS_Rasterizer *rasty, RAS_InstancingBuffer *buffer) = 0;
-	/// Lamps of an instanced draw, selected by the layer of the client object (every frame).
-	virtual void ActivateInstancingLights(RAS_Rasterizer *rasty, const mt::mat3x4& camtrans)
+	/// Lamps (by the layer of the client object) and baked probe grid of an instanced draw (every frame).
+	virtual void ActivateInstancingLights(RAS_Rasterizer *rasty, const mt::mat3x4& camtrans,
+	                                      const std::vector<RAS_MeshSlot *>& slots)
 	{
 	}
 	virtual void ActivateMeshUser(RAS_MeshUser *meshUser, RAS_Rasterizer *rasty, const mt::mat3x4& camtrans) = 0;

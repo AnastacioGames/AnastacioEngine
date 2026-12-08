@@ -211,6 +211,24 @@ void KX_TextureRendererManager::AddProbeVolume(KX_GameObject *box, float spacing
 	                                         ssgiWeight, bounce));
 }
 
+void KX_TextureRendererManager::AddRangeProbeVolume(KX_GameObject *box, const std::vector<float>& bake,
+                                                    float exposure, float skyOcclusion)
+{
+#ifdef __EMSCRIPTEN__
+	if (!RAS_FloatRenderTargetSupported()) {
+		return;
+	}
+#endif
+	// Wide spacing: the grid built here is replaced by the baked one.
+	KX_ProbeVolume *volume = new KX_ProbeVolume(box, 1e6f, KX_ProbeVolume::QUALITY_LOW, 30.0f, 0, true, 0.5f, 0.0f);
+	if (!volume->LoadRangeBake(bake, exposure, skyOcclusion)) {
+		CM_Warning("probe volume \"" << box->GetName() << "\": unknown Range probe bake, ignored");
+		delete volume;
+		return;
+	}
+	m_volumes.push_back(volume);
+}
+
 KX_PlanarReflector *KX_TextureRendererManager::AddPlanarReflector(KX_GameObject *viewpoint, int size, float clipEnd)
 {
 	for (KX_PlanarReflector *reflector : m_planarReflectors) {
@@ -324,6 +342,13 @@ bool KX_TextureRendererManager::FindProbe(const float position[3], ProbeSlot r_s
 	return true;
 }
 
+bool KX_TextureRendererManager::SetRangeProbesEnabled(bool enabled)
+{
+	m_rangeProbes = enabled;
+	return std::any_of(m_volumes.begin(), m_volumes.end(),
+	                   [](const KX_ProbeVolume *volume) { return volume->GetSkyOcclusion() >= 0.0f; });
+}
+
 float KX_TextureRendererManager::GetProbeVolumeGain(const KX_ProbeVolume *volume) const
 {
 	// Each lap adds one more bounce; the gain keeps the sum finite.
@@ -340,7 +365,7 @@ KX_ProbeVolume *KX_TextureRendererManager::FindProbeVolume(const mt::vec3& aabbM
 	KX_ProbeVolume *best = nullptr;
 	float bestWeight = 0.0f;
 	for (KX_ProbeVolume *volume : m_volumes) {
-		if (!volume->GetViewpointObject()) {
+		if (!volume->GetViewpointObject() || (!m_rangeProbes && volume->GetSkyOcclusion() >= 0.0f)) {
 			continue;
 		}
 		// A box partly inside wins over the fade of a volume next to it (1 + share inside).
@@ -645,7 +670,9 @@ void KX_TextureRendererManager::RenderVolumes(RAS_Rasterizer *rasty, KX_Camera *
 		std::vector<std::pair<float, KX_ProbeVolume *> > awake;
 		int total = 0;
 		/* A track on a weak GPU: live capture costs more than the frame, only saved light is used. */
-		const bool noCapture = !bake && m_volumes.size() > 1 && GPU_device_is_integrated();
+		const bool noCapture = !bake && GPU_device_is_integrated() &&
+		                       std::count_if(m_volumes.begin(), m_volumes.end(),
+		                                     [](const KX_ProbeVolume *volume) { return volume->GetSkyOcclusion() < 0.0f; }) > 1;
 		for (KX_ProbeVolume *volume : m_volumes) {
 			if (!noCapture && volume->GetViewpointObject() && volume->BeginFrame(cameraPos, now)) {
 				// Saving the light: one pass per grid, the budget moves on along the track.
@@ -764,7 +791,7 @@ void KX_TextureRendererManager::RenderVolumes(RAS_Rasterizer *rasty, KX_Camera *
 	 * count twice near the camera. */
 	float ssgiScale = 1.0f;
 	for (KX_ProbeVolume *volume : m_volumes) {
-		if (volume->GetViewpointObject()) {
+		if (volume->GetViewpointObject() && (m_rangeProbes || volume->GetSkyOcclusion() < 0.0f)) {
 			const float w = volume->BoxWeight(cameraPos);
 			ssgiScale = std::min(ssgiScale, 1.0f + (volume->GetSSGIWeight() - 1.0f) * w);
 		}

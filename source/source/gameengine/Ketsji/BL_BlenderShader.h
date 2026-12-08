@@ -94,6 +94,8 @@ public:
 	/// Return true if the shader uses a special vertex shader for geometry instancing.
 	bool UseInstancing() const;
 	void ActivateInstancing(RAS_InstancingBuffer *buffer);
+	/// Range probe bake of an instanced draw: one grid for all, the one holding most instances.
+	void BindInstancingProbeGrid(const std::vector<RAS_MeshSlot *>& slots);
 
 	/// Return true if the shader uses a special vertex shader for GPU bone skinning.
 	bool UseSkinning() const;
