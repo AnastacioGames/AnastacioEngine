@@ -622,6 +622,11 @@ void GPU_material_bind_bone_matrices(GPUMaterial *material, const float *matrice
  * without a shadow buffer (or using CSM/VSM, not implemented for this path) are treated as
  * unshadowed. */
 #define GPU_MATERIAL_NUM_SHADOW_LAMPS 4
+
+/* Texture unit of the Probe Volume atlas. With 32 units: below the outer cascade. With 16 (Web): the
+ * first cascade's unit, free there because the cascaded variant needs 32. */
+#define GPU_PROBE_GRID_UNIT (GPU_max_textures() >= 32 ? 	GPU_max_textures() - 3 * GPU_MATERIAL_NUM_SHADOW_LAMPS - 2 : 	GPU_max_textures() - 2 * GPU_MATERIAL_NUM_SHADOW_LAMPS)
+
 void GPU_material_bind_shadow_lamps(GPUMaterial *material, GPULamp * const lamps[GPU_MATERIAL_NUM_SHADOW_LAMPS]);
 /* sh: the cube's diffuse SH9 (GPU_cube_sh9_reader_poll), or NULL to sample the cube for it */
 void GPU_material_bind_probe(GPUMaterial *material, struct GPUTexture *cube, float maxlod, const float center[3], float radius, const float box[3],

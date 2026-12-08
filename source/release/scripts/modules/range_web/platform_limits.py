@@ -24,7 +24,8 @@ LIMITS = {
     "clouds": (SEVERITY_INFO, "Web/Android: clouds cost more",
                "Volumetric clouds cost more GPU on Web and Android.", ""),
     "probe_volume": (SEVERITY_INFO, "Web/Android: may be darker",
-                     "Light Probe Volume may be darker, or off, on devices without half float render targets.", ""),
+                     "Light Probe Volume costs more GPU per pixel, may use one light sample per object on materials with "
+                     "many textures, and may be darker, or off, without half float render targets.", ""),
     "previous_texture": (SEVERITY_WARNING, "Web/Android: bgl_PreviousTexture is off",
                          "bgl_PreviousTexture is not available on Web and Android.",
                          "Make the filter work without the previous frame."),

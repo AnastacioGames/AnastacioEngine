@@ -46,6 +46,19 @@
 #include "gpu_brdf_lut.h"
 
 #ifdef __EMSCRIPTEN__
+/* glew-es leaves these two WebGL2 entry points null: call Emscripten's own. */
+extern void emscripten_glTexImage3D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height,
+                                    GLsizei depth, GLint border, GLenum format, GLenum type, const void *pixels);
+extern void emscripten_glTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset,
+                                       GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type,
+                                       const void *pixels);
+#  undef glTexImage3D
+#  undef glTexSubImage3D
+#  define glTexImage3D emscripten_glTexImage3D
+#  define glTexSubImage3D emscripten_glTexSubImage3D
+#endif
+
+#ifdef __EMSCRIPTEN__
 /* The SH9 readback calls: GLEW keeps these in function pointers that stay null on the web, route
  * them to the WebGL2 entry points (see gpu_framebuffer.c). */
 #  undef glGenBuffers
@@ -1094,11 +1107,10 @@ void GPU_invalid_tex_init(void)
 	const float color[4] = {1.0f, 0.0f, 1.0f, 1.0f};
 
 #ifdef __EMSCRIPTEN__
-	/* WebGL 1 has no 1D or 3D texture targets.  These are only placeholder
-	 * textures used when a caller tries to bind a missing texture, so leave
-	 * unsupported targets empty instead of creating invalid GL objects. */
+	/* WebGL has no 1D texture target: leave that placeholder empty. The 3D one (WebGL2) keeps the
+	 * probe grid sampler on its own unit when no atlas is bound. */
 	GG.invalid_tex_1D = NULL;
-	GG.invalid_tex_3D = NULL;
+	GG.invalid_tex_3D = GPU_texture_create_3D_half(1, 1, 1);
 #else
 	GG.invalid_tex_1D = GPU_texture_create_1D(1, color, NULL);
 	GG.invalid_tex_3D = GPU_texture_create_3D(1, 1, 1, 4, color);
@@ -1113,12 +1125,6 @@ void GPU_invalid_tex_init(void)
 
 GPUTexture *GPU_texture_create_3D_half(int w, int h, int depth)
 {
-#ifdef __EMSCRIPTEN__
-	(void)w;
-	(void)h;
-	(void)depth;
-	return NULL;
-#else
 	GPUTexture *tex = MEM_callocN(sizeof(GPUTexture), "GPUTexture3DHalf");
 	tex->w = w;
 	tex->h = h;
@@ -1142,19 +1148,13 @@ GPUTexture *GPU_texture_create_3D_half(int w, int h, int depth)
 	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 	GPU_texture_unbind(tex);
 	return tex;
-#endif
 }
 
 void GPU_texture_update_3D_float(GPUTexture *tex, const float *rgba)
 {
-#ifdef __EMSCRIPTEN__
-	(void)tex;
-	(void)rgba;
-#else
 	glBindTexture(GL_TEXTURE_3D, tex->bindcode);
 	glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, tex->w, tex->h, tex->depth, GL_RGBA, GL_FLOAT, rgba);
 	glBindTexture(GL_TEXTURE_3D, 0);
-#endif
 }
 
 /* 2D texture array: `layers` images w x h RGBA8, one after the other in `rgba` (may be NULL to
@@ -1219,12 +1219,10 @@ void GPU_invalid_tex_bind(int mode)
 			glBindTexture(GL_TEXTURE_2D, GG.invalid_tex_2D->bindcode);
 			break;
 		case GL_TEXTURE_3D:
-		#ifdef __EMSCRIPTEN__
+			if (GG.invalid_tex_3D) {
+				glBindTexture(GL_TEXTURE_3D, GG.invalid_tex_3D->bindcode);
+			}
 			break;
-		#else
-			glBindTexture(GL_TEXTURE_3D, GG.invalid_tex_3D->bindcode);
-			break;
-		#endif
 	}
 }
 

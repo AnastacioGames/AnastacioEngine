@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: Probe Volume GI por pixel na Web e no Android
+
+- **Grid por pixel com 16 unidades** (unidade 8). Material com muitas texturas segue com um SH9 por objeto.
+- **Textura 3D ligada na Web**; o glew-es deixa `glTexImage3D` nulo, então `gpu_texture.c` chama o do Emscripten.
+- Testado no Chrome e em Adreno 660 numa cena simples; desempenho em cena pesada não medido.
+
 ## 2026-12-07: Classic e PBR juntos na 3D View e seletor por material
 
 - **A engine olha o material** (`GPU_material_blender_uses_pbr`): só uma saída ligada (Classic ou PBR) decide o shading daquele material, em cena Classic ou PBR; com as duas, ou sem nós, valem a cena e `ae_pbr`. Muda a aparência de arquivos antigos em que a saída não combinava com a cena (antes saíam pretos ou brancos).

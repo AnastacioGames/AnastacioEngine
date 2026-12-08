@@ -4258,10 +4258,16 @@ GPUPass *GPU_generate_pass(
 			}
 		}
 	}
-	/* The probe volume atlas takes unit max - 3 * 4 - 2 (GPU_material_bind_probe_grid_atlas). A
-	 * material with that many textures keeps them and uses the per object SH9 of the grid. */
-	const bool atlas_unit = stages && stages->probe_volume &&
-	                        ntex <= GPU_max_textures() - 3 * GPU_MATERIAL_NUM_SHADOW_LAMPS - 2;
+	/* The probe volume atlas takes GPU_PROBE_GRID_UNIT (GPU_material_bind_probe_grid_atlas). A
+	 * material with that many textures keeps them and uses the per object SH9 of the grid. With 16
+	 * units the limit is the number of samplers the program may link: besides the material's, the
+	 * atlas, 4 shadow maps, 2 probe cubes, the planar mirror and, when declared, the IES atlas and
+	 * 4 colored shadow maps. */
+	int atlas_limit = GPU_PROBE_GRID_UNIT;
+	if (stages && GPU_max_textures() < 32) {
+		atlas_limit = GPU_max_textures() - 8 - (stages->no_lamp_ies ? 0 : 1) - (stages->no_shadow_color ? 0 : 4);
+	}
+	const bool atlas_unit = stages && stages->probe_volume && ntex <= atlas_limit;
 	if (atlas_unit) {
 		flags |= GPU_SHADER_FLAGS_PROBE_VOLUME;
 	}

@@ -473,14 +473,19 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 	 * GPU_material_bind_shadow_lamps). With 16 units (Web) those units overlap the material's own
 	 * textures, so there the cascaded sun keeps no shadow in the Principled loop, as before. */
 	stages.shadow_csm = any_csm && GPU_max_textures() >= 32 && !material->use_simple_profile;
-	/* Probe Volume GI per pixel: a sampler3D on its own unit (max - 3 * 4 - 2), so only with 32
-	 * units; the Web keeps the per object SH9 (unfprobegridsh). */
+	/* Probe Volume GI per pixel: a sampler3D on its own unit (GPU_PROBE_GRID_UNIT). It needs 32 units,
+	 * or the Web (WebGL2); elsewhere the per object SH9 (unfprobegridsh). */
 	stages.probe_volume = false;
 	/* Quality preset Very Low (ae_probe_volume_quality -1) turns every grid off: no variant either. */
 	IDProperty *pv_preset = (material->scene && material->scene->id.properties) ?
 	        IDP_GetPropertyFromGroup(material->scene->id.properties, "ae_probe_volume_quality") : NULL;
 	const bool pv_off = pv_preset && pv_preset->type == IDP_INT && IDP_Int(pv_preset) < 0;
-	if (!pv_off && !material->use_simple_profile && GPU_max_textures() >= 32 && material->scene &&
+#ifdef __EMSCRIPTEN__
+	const bool pv_units = GPU_max_textures() >= 16;
+#else
+	const bool pv_units = GPU_max_textures() >= 32;
+#endif
+	if (!pv_off && !material->use_simple_profile && pv_units && material->scene &&
 	    GPU_material_use_new_shading_nodes(material))
 	{
 		stages.probe_volume = gpu_has_probe_volume();
@@ -1089,7 +1094,7 @@ void GPU_material_bind(
 			GPUShader *gridshader = GPU_pass_shader(material->pass);
 			GPUTexture *none = GPU_texture_invalid_3D();
 			if (none) {
-				GPU_texture_bind(none, GPU_max_textures() - 3 * GPU_MATERIAL_NUM_SHADOW_LAMPS - 2);
+				GPU_texture_bind(none, GPU_PROBE_GRID_UNIT);
 				GPU_shader_uniform_texture(gridshader, material->probegridtexloc, none);
 			}
 			const float off[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -7037,7 +7042,7 @@ void GPU_material_bind_probe_grid_atlas(GPUMaterial *material, GPUTexture *atlas
 
 	float vmax[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 	if (atlas) {
-		GPU_texture_bind(atlas, GPU_max_textures() - 3 * GPU_MATERIAL_NUM_SHADOW_LAMPS - 2);
+		GPU_texture_bind(atlas, GPU_PROBE_GRID_UNIT);
 		GPU_shader_uniform_texture(shader, material->probegridtexloc, atlas);
 		const float vmin[4] = {min[0], min[1], min[2], fadeScale};
 		const float vdims[4] = {(float)dims[0], (float)dims[1], (float)dims[2], gain};

@@ -13,6 +13,7 @@
   /* Core profile has no texture2D/texture2DLod/texture2DProj/textureCubeLod --
    * alias the legacy names used throughout this file to their core equivalents. */
   #define texture2D texture
+  #define texture3D texture
   #define texture2DLod textureLod
   #define texture2DProj textureProj
   #define textureCubeLod textureLod
