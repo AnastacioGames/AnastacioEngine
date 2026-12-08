@@ -395,7 +395,6 @@ class RENDER_PT_game_shading(RenderButtonsPanel, Panel):
         col.prop(gs, "use_glsl_nodes", text="Nodes", icon="NODETREE")
         col.prop(gs, "use_glsl_ramps", text="Ramps", icon="IPO_BEZIER")
         col.prop(gs, "use_glsl_extra_textures", text="Extra Textures", icon="ASSET_MANAGER")
-        col.prop(gs, "use_shading_nodes", text="PBR as Scene Default", icon="MATERIAL_NODES" if gs.use_shading_nodes else "MATERIAL_DATA")
 
         box = layout.box()
         box.label(text="Shader Compilation:", icon="SCRIPT")
@@ -436,8 +435,7 @@ class RENDER_PT_game_ssgi(RenderButtonsPanel, Panel):
         # Only problems that actually block the effect are shown, each with its fix.
         if scene.ae_ssgi_use:
             platform_limits.draw_note(settings_box, "ssgi")
-            if not scene.game_settings.use_shading_nodes:
-                settings_box.label(text="Only PBR materials get bounce light", icon='INFO')
+            settings_box.label(text="Only PBR materials get bounce light", icon='INFO')
             slots = list(scene.game_settings.attachment_slots)
             busy = [str(i + 1) for i, slot in enumerate(slots) if slot is not None and i >= 3]
             if busy:
@@ -514,8 +512,7 @@ class RENDER_PT_game_baked_lighting(RenderButtonsPanel, Panel):
         is_ao = settings.mode == 'AO'
         is_static = settings.mode == 'STATIC'
 
-        if not scene.game_settings.use_shading_nodes:
-            layout.label(text="Only PBR materials receive baked light", icon='INFO')
+        layout.label(text="Only PBR materials receive baked light", icon='INFO')
 
         if scene.ae_lightmap:
             current_names = {

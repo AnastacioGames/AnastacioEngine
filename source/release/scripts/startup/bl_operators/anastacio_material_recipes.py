@@ -53,7 +53,7 @@ def material_uses_pbr(context, mat):
     side = linked_side(mat)
     if side:
         return side == 'PBR'
-    return bool(context.scene.game_settings.use_shading_nodes or (mat and mat.ae_pbr))
+    return bool(mat and mat.ae_pbr)
 
 
 def shading_targets(mat):
@@ -1617,8 +1617,6 @@ class MATERIAL_OT_material_to_classic(Operator):
         if not brought:
             self.report({'ERROR'}, warnings[0] if warnings else "The material could not be converted")
             return {'CANCELLED'}
-        if context.scene.game_settings.use_shading_nodes:
-            warnings.append("the whole scene is PBR: turn it off to see the Classic side")
         if warnings:
             self.report({'WARNING'}, "Converted with approximations: " + "; ".join(warnings))
         else:

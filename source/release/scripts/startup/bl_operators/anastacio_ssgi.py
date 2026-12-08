@@ -69,17 +69,6 @@ class SCENE_OT_anastacio_ssgi_quality(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class SCENE_OT_anastacio_ssgi_enable_nodes(bpy.types.Operator):
-    """Enable PBR as Scene Default, required by Native SSGI (changes how every material is shaded)"""
-    bl_idname = "scene.anastacio_ssgi_enable_nodes"
-    bl_label = "Enable PBR as Scene Default"
-    bl_options = {'REGISTER', 'UNDO'}
-
-    def execute(self, context):
-        context.scene.game_settings.use_shading_nodes = True
-        return {'FINISHED'}
-
-
 # Mirrors gpu_ssgi_closure() in gpu_material.c: keep both in sync.
 _SSGI_ROOTS = {'BSDF_PRINCIPLED', 'BSDF_DIFFUSE', 'EMISSION'}
 _SSGI_EMPTY = {'BSDF_TRANSPARENT', 'HOLDOUT'}
@@ -133,7 +122,7 @@ def _uses_pbr(ma, scene):
                  and getattr(link.to_node, "is_active_output", True)}
         if len(kinds) == 1:
             return 'OUTPUT_MATERIAL' in kinds
-    return scene.game_settings.use_shading_nodes or bool(ma.get("ae_pbr"))
+    return bool(ma.get("ae_pbr"))
 
 
 def ssgi_material_issue(ma, approximate=True, scene=None):
@@ -181,7 +170,7 @@ class SCENE_OT_anastacio_ssgi_check(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (SCENE_OT_anastacio_ssgi_quality, SCENE_OT_anastacio_ssgi_enable_nodes,
+classes = (SCENE_OT_anastacio_ssgi_quality,
            SCENE_OT_anastacio_ssgi_check)
 
 

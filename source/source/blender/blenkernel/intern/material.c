@@ -1405,7 +1405,7 @@ void BKE_texpaint_slot_refresh_cache(Scene *scene, Material *ma)
 				ma->texpaintslot[index].ima = (Image *)node->id;
 
 				/* for new renderer, we need to traverse the treeback in search of a UV node */
-				if (use_nodes) {
+				if (use_nodes || GPU_material_blender_uses_pbr(scene, ma)) {
 					bNode *uvnode = nodetree_uv_node_recursive(node);
 
 					if (uvnode) {

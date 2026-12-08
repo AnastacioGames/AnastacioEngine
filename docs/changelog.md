@@ -52,6 +52,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   clássicos, inclusive com instancing. `changeGlobalIlluminationValues` liga e desliga.
 - Na demo, o efeito é mais fraco que na Range: a AGE já é mais clara sem GI. Formato e limites em `plano-gi-range18.md`.
 
+## 2026-12-08: o botão "PBR as Scene Default" saiu; o material decide
+
+- **Sem modo de cena.** A saída ligada (Classic ou PBR) ou o seletor do material decide. Color Management, World com nós e sombra de lâmpada valem sempre.
+- **Arquivos antigos são convertidos ao abrir** (versão 1.6.121): com o botão ligado, os materiais ficam marcados como PBR; desligado, Color Management volta ao padrão e os nós do World ficam desligados, como eram ignorados.
+- **Limites:** material compartilhado entre uma cena que era PBR e uma Classic fica PBR nas duas; World ou material compartilhado entre bibliotecas diferentes pode mudar. Objeto sem material numa cena que era PBR passa a Classic.
+- `use_shading_nodes` fica como legado para scripts: ligar marca os materiais da cena como PBR.
+
 ## 2026-12-08: botão "PBR Shading Nodes" virou "PBR as Scene Default"
 
 - Só nome, dica, avisos e traduções: cada material já escolhe Classic ou PBR, e o botão vale como padrão da cena.

@@ -388,7 +388,9 @@ void ED_node_shader_default(const bContext *C, ID *id)
 	Material *ma_base = NULL;
 
 	/* Game legado: o nó Extended Material precisa de um material sem nós com os valores atuais. */
-	if (GS(id->name) == ID_MA && !BKE_scene_use_new_shading_nodes(scene)) {
+	const bool pbr = (GS(id->name) != ID_MA) || GPU_material_blender_uses_pbr(scene, (Material *)id);
+
+	if (!pbr) {
 		Main *bmain = CTX_data_main(C);
 		char name[MAX_ID_NAME - 2];
 		ma_base = BKE_material_copy(bmain, (Material *)id);
@@ -405,7 +407,7 @@ void ED_node_shader_default(const bContext *C, ID *id)
 			Material *ma = (Material *)id;
 			ma->nodetree = ntree;
 
-			if (BKE_scene_use_new_shading_nodes(scene)) {
+			if (pbr) {
 				output_type = SH_NODE_OUTPUT_MATERIAL;
 				shader_type = SH_NODE_BSDF_DIFFUSE;
 			}
@@ -469,7 +471,7 @@ void ED_node_shader_default(const bContext *C, ID *id)
 	}
 
 	/* default values */
-	if (BKE_scene_use_new_shading_nodes(scene)) {
+	if (pbr) {
 		PointerRNA sockptr;
 		sock = in->inputs.first;
 		RNA_pointer_create((ID *)ntree, &RNA_NodeSocket, sock, &sockptr);

@@ -18,11 +18,14 @@ def is_pbr_material(mat):
                 any(n.bl_idname == "ShaderNodeOutputMaterial" for n in mat.node_tree.nodes))
 
 
+def draws_pbr(scene, mat):
+    from bl_operators.anastacio_ssgi import _uses_pbr
+    return is_pbr_material(mat) and _uses_pbr(mat, scene)
+
+
 def pbr_source(scene, ob):
-    """The object's first PBR material when the scene draws PBR, else None (classic bake)."""
-    if not scene.game_settings.use_shading_nodes:
-        return None
-    return next((s.material for s in ob.material_slots if is_pbr_material(s.material)), None)
+    """The object's first material drawn as PBR, else None (classic bake)."""
+    return next((s.material for s in ob.material_slots if draws_pbr(scene, s.material)), None)
 
 
 def _surface(mat):
@@ -116,17 +119,16 @@ def bake_materials(scene, ob):
     """Swaps the object's PBR materials for classic shadeless stand-ins while rendering."""
     swapped, textures, proxies = [], [], {}
     try:
-        if scene.game_settings.use_shading_nodes:
-            for slot in ob.material_slots:
-                source = slot.material
-                if not is_pbr_material(source):
-                    continue
-                if source.name not in proxies:
-                    # Listed before it is filled, so an error still removes it.
-                    proxies[source.name] = bpy.data.materials.new("_impostor_bake")
-                    _proxy_material(proxies[source.name], source, ob, textures)
-                swapped.append((slot, source))
-                slot.material = proxies[source.name]
+        for slot in ob.material_slots:
+            source = slot.material
+            if not draws_pbr(scene, source):
+                continue
+            if source.name not in proxies:
+                # Listed before it is filled, so an error still removes it.
+                proxies[source.name] = bpy.data.materials.new("_impostor_bake")
+                _proxy_material(proxies[source.name], source, ob, textures)
+            swapped.append((slot, source))
+            slot.material = proxies[source.name]
         yield bool(swapped)
     finally:
         for slot, source in swapped:

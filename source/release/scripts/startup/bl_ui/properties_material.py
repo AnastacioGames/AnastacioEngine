@@ -236,15 +236,8 @@ class MATERIAL_PT_game_pbr_shading(MaterialButtonsPanel, Panel):
 
     def draw(self, context):
         mat = context.material
-        scene_pbr = context.scene.game_settings.use_shading_nodes
         box = self.layout.box()
-        row = box.row()
-        row.enabled = not scene_pbr
-        row.prop(mat, "ae_shading", expand=True)
-        if scene_pbr:
-            box.label("The whole scene is PBR (Render > PBR as Scene Default)" if mat.ae_shading == 'PBR'
-                      else "This material only has Classic nodes", icon='INFO')
-            return
+        box.row().prop(mat, "ae_shading", expand=True)
         tree = mat.node_tree
         if mat.ae_shading == 'PBR':
             box.operator("material.to_pbr_nodes", text="Rebuild from Classic", icon='FILE_REFRESH')
@@ -1586,7 +1579,7 @@ class MATERIAL_PT_anastacio_atlas(MaterialButtonsPanel, Panel):
         split = layout.split(factor=0.8, align=True)
         action_col = split.column(align=True)
         action_col.enabled = ob.mode == 'OBJECT' and (
-            use_palette or context.scene.game_settings.use_shading_nodes)
+            use_palette or bool(ob.active_material and ob.active_material.ae_pbr))
         op = action_col.operator("material.anastacio_atlas_auto",
                                  text="Palette Atlas" if use_palette else "Bake Material Atlas",
                                  icon='COLOR' if use_palette else 'RENDER_STILL')

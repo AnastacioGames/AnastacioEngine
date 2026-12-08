@@ -44,11 +44,13 @@ class CompositorNodeCategory(SortedNodeCategory):
 
 
 def material_tree_is_pbr(context):
-    """PBR scene, or the edited material uses PBR on its own (Material.ae_pbr)."""
+    """The edited tree takes PBR nodes: a World or lamp tree in the Game, or a PBR material."""
     if context.scene.render.use_shading_nodes:
         return True
-    ma = context.space_data.id
-    return isinstance(ma, bpy.types.Material) and bool(ma.get("ae_pbr"))
+    id_data = context.space_data.id
+    if isinstance(id_data, bpy.types.Material):
+        return bool(id_data.ae_pbr)
+    return id_data is not None and context.scene.render.engine == 'BLENDER_GAME'
 
 
 class ShaderNewNodeCategory(SortedNodeCategory):

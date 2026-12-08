@@ -79,28 +79,6 @@
     },
     {
       "texto": {
-        "pt": "Se aparecer PBR as Scene Default is off, clique em Enable.",
-        "en": "If PBR as Scene Default is off shows up, click Enable.",
-        "es": "Si aparece PBR as Scene Default is off, haz clic en Enable."
-      },
-      "narracao": "",
-      "checagem": {
-        "expr": "C.scene.game_settings.use_shading_nodes"
-      },
-      "destaque": "PROPERTIES",
-      "dica": {
-        "pt": "O SSGI precisa dos materiais PBR (nós). Se o aviso não aparece, já está ligado.",
-        "en": "SSGI needs PBR materials (nodes). If the warning does not show, it is already on.",
-        "es": "SSGI necesita materiales PBR (nodos). Si el aviso no aparece, ya está activo."
-      },
-      "alvo": {
-        "area": "PROPERTIES",
-        "regiao": "WINDOW",
-        "botao": "op:SCENE_OT_anastacio_ssgi_enable_nodes"
-      }
-    },
-    {
-      "texto": {
         "pt": "Clique em Check Scene para ver quais objetos recebem a luz.",
         "en": "Click Check Scene to see which objects get the light.",
         "es": "Haz clic en Check Scene para ver qué objetos reciben la luz."

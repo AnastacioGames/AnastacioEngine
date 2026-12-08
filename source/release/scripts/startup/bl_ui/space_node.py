@@ -105,11 +105,13 @@ class NODE_HT_header(Header):
         layout.separator()
 
         if snode.tree_type == 'ShaderNodeTree':
-            if scene.render.use_shading_nodes:
+            # The Game always has World nodes too.
+            new_nodes = scene.render.use_shading_nodes or scene.render.engine == 'BLENDER_GAME'
+            if new_nodes:
                 layout.prop(snode, "shader_type", text="", expand=True)
 
             ob = context.object
-            if (not scene.render.use_shading_nodes or snode.shader_type == 'OBJECT') and ob:
+            if (not new_nodes or snode.shader_type == 'OBJECT') and ob:
                 row = layout.row()
                 # disable material slot buttons when pinned, cannot find correct slot within id_from (#36589)
                 row.enabled = not snode.pin
@@ -127,7 +129,7 @@ class NODE_HT_header(Header):
                 if snode_id and scene.render.engine == 'BLENDER_GAME' and ob.type != 'LAMP':
                     layout.operator("material.show_generated_code", text="", icon='TEXT')
 
-            if scene.render.use_shading_nodes and snode.shader_type == 'WORLD':
+            if new_nodes and snode.shader_type == 'WORLD':
                 row = layout.row()
                 row.enabled = not snode.pin
                 row.template_ID(scene, "world", new="world.new")

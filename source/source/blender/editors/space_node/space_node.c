@@ -388,7 +388,8 @@ static void node_area_listener(bScreen *sc, ScrArea *sa, wmNotifier *wmn)
 	/* note, ED_area_tag_refresh will re-execute compositor */
 	SpaceNode *snode = sa->spacedata.first;
 	/* shaderfrom is only used for new shading nodes, otherwise all shaders are from objects */
-	short shader_type = BKE_scene_use_new_shading_nodes(sc->scene) ? snode->shaderfrom : SNODE_SHADER_OBJECT;
+	short shader_type = (BKE_scene_use_new_shading_nodes(sc->scene) || BKE_scene_uses_blender_game(sc->scene)) ?
+	                    snode->shaderfrom : SNODE_SHADER_OBJECT;
 
 	/* preview renders */
 	switch (wmn->category) {

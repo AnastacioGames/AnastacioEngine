@@ -332,7 +332,7 @@ def draw_cloud_quality(layout, weather, effect):
 
 def _world_nodes_active(context):
     world = context.world
-    return context.scene.game_settings.use_shading_nodes and world.use_nodes and world.node_tree
+    return world.use_nodes and world.node_tree
 
 
 class CUSTOM_PT_game_world(CustomWorldButtonsPanel, Panel):
