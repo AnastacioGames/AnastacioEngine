@@ -37,6 +37,8 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 
 ### Editor
 
+- **Painel de material:** escolha Classic ou PBR em cada material, converta de um para o outro com um botão e veja
+  prévias maiores na busca de materiais.
 - **Text Editor:** autocompletar, erros ao vivo, outline, snippets e abrir em editor externo (VS Code) com recarga
   automática.
 - **Controle por IA:** addon que conecta um assistente ao editor aberto, em modo só observar até você liberar. Vem desligado (Preferences > Add-ons) e, por
