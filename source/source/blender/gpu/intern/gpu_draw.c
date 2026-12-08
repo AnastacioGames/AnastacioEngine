@@ -2013,6 +2013,8 @@ static struct GPUMaterialState {
 	/* Game engine with Shading Nodes: scene lamps in gl_LightSource and their shadow maps,
 	 * slot for slot (see gpu_scene_lights()). */
 	bool scene_lights;
+	/* Classic scene: a slot drawn by the basic shader put the studio lights back. */
+	bool studio_lights, ortho;
 	GPULamp *shadowlamps[GPU_MATERIAL_NUM_SHADOW_LAMPS];
 	GPUSceneLight lights[GPU_MATERIAL_NUM_SCENE_LIGHTS]; /* only the IES fields are filled */
 } GMS = {NULL};
@@ -2178,6 +2180,7 @@ static void gpu_begin_object_materials_impl(
 	}
 	if (glsl && pbr_object && !use_matcap && STREQ(scene->r.engine, "BLENDER_GAME")) {
 		GMS.scene_lights = true;
+		GMS.ortho = !rv3d->is_persp;
 		gpu_scene_lights(scene, ob, GMS.glay, rv3d->viewmat, !rv3d->is_persp, GMS.shadowlamps, GMS.lights);
 	}
 
@@ -2442,6 +2445,10 @@ static int gpu_object_material_bind_impl(int nr, void *attribs)
 			GPU_material_bind_uniforms(gpumat, GMS.gob->obmat, GMS.gviewmat, GMS.gob->col, GMS.gob->lay, auto_bump_scale, &partile_info, object_info);
 			BIND_PART(1);
 			if (GMS.scene_lights) {
+				if (GMS.studio_lights) {
+					gpu_scene_lights(GMS.gscene, GMS.gob, GMS.glay, GMS.gviewmat, GMS.ortho, GMS.shadowlamps, GMS.lights);
+					GMS.studio_lights = false;
+				}
 				/* The viewport binds textures raw between materials: bind the lamps every time. */
 				GPU_texture_unit_cache_reset();
 				GPU_material_bind_shadow_lamps(gpumat, GMS.shadowlamps);
@@ -2486,6 +2493,11 @@ static int gpu_object_material_bind_impl(int nr, void *attribs)
 		}
 		else {
 			/* or do fixed function opengl material */
+			if (GMS.scene_lights && !BKE_scene_use_new_shading_nodes(GMS.gscene)) {
+				GPU_default_lights();
+				GMS.studio_lights = true;
+			}
+
 			GPU_basic_shader_colors(
 			        GMS.matbuf[nr].diff,
 			        GMS.matbuf[nr].spec, GMS.matbuf[nr].hard, GMS.matbuf[nr].alpha);

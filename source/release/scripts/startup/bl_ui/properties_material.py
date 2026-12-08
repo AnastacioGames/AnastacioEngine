@@ -1621,8 +1621,9 @@ class MATERIAL_PT_anastacio_atlas(MaterialButtonsPanel, Panel):
         if has_source:
             box.label("Restores the original mesh, including UVs", icon='INFO')
             box.label("Rebake lighting if baked after the atlas", icon='INFO')
-        if not context.scene.game_settings.use_shading_nodes:
-            box.label("Enable PBR Shading Nodes", icon='INFO')
+        from bl_operators.anastacio_material_recipes import material_uses_pbr
+        if any(slot.material and not material_uses_pbr(context, slot.material) for slot in ob.material_slots):
+            box.label("Bake needs every material in PBR", icon='INFO')
         if ob.mode != 'OBJECT':
             box.label("Switch to Object Mode", icon='INFO')
 

@@ -730,6 +730,7 @@ TABLE = (
     ('Empty:', 'Vazio:', '', ''),
     ("Empty: uses a .srt with the video's name, if there is one", 'Vazio: usa um .srt com o nome do vídeo, se houver', 'Vacío: usa un .srt con el nombre del vídeo, si existe', 'Пусто: используется .srt с именем видео, если он есть'),
     ('Enable Add-on', '', '', 'Включить дополнение'),
+    ('Bake needs every material in PBR', 'O bake precisa de todos os materiais em PBR', 'El bake necesita todos los materiales en PBR', 'Для запекания все материалы должны быть PBR'),
     ('Enable PBR Shading Nodes', 'Ligar nós de shading PBR', 'Activar nodos de sombreado PBR', 'Включить PBR-узлы шейдинга'),
     ('Enable cyclic drawing, closing the stroke', '', '', 'Включить цикличное рисование, замыкая штрих'),
     ('Enable spring on X rotational axis', '', '', 'Включить пружину по оси вращения X'),

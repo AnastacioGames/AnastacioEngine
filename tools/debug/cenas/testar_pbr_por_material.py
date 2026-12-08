@@ -83,4 +83,24 @@ assert ma.use_transparency and abs(nodes("ShaderNodeExtendedMaterial")[0].materi
 ma.ae_shading = 'PBR'
 assert nodes("ShaderNodeMixShader")
 print("OK transparencia")
-bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])
+# Rebuild mantem o no que o usuario pos dentro do Frame.
+frame = next(n for n in ma.node_tree.nodes if n.bl_idname == "NodeFrame" and n.label == "PBR")
+mine = ma.node_tree.nodes.new("ShaderNodeValue")
+mine.name, mine.parent = "MeuNo", frame
+assert bpy.ops.material.to_pbr_nodes('EXEC_DEFAULT') == {'FINISHED'}
+assert "MeuNo" in ma.node_tree.nodes and len(nodes("ShaderNodeMixShader")) == 1
+print("OK no do usuario")
+
+# Salvar e reabrir mantem o lado escolhido; a caixa antiga "ae_pbr" continua valendo.
+marked = [m.name for m in bpy.data.materials if m.users and m.get("ae_pbr") and m.name != "Glass"]
+before = {m.name: (m.ae_shading, len(m.node_tree.nodes) if m.node_tree else 0)
+          for m in bpy.data.materials if m.users}
+out = sys.argv[sys.argv.index("--") + 1]
+bpy.ops.wm.save_as_mainfile(filepath=out)
+bpy.ops.wm.open_mainfile(filepath=out)
+for name, state in before.items():
+    m = bpy.data.materials[name]
+    assert (m.ae_shading, len(m.node_tree.nodes) if m.node_tree else 0) == state, name
+assert all(bpy.data.materials[n].ae_shading == 'PBR' for n in marked), marked
+print("OK reabrir", before, marked)
+

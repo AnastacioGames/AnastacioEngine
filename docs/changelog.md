@@ -17,6 +17,9 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - **Transparência na conversão:** o Alpha do material (com Transparency ligado) vira Mix com Transparent no PBR, mesmo sem mapa de alpha. O brilho sobre a parte transparente fica mais fraco que no Classic.
 - **SSGI e Probe Volume GI em cena Classic:** funcionam nos materiais PBR sem ligar o PBR da cena. No SSGI, parede Classic não emite nem recebe rebote; nas Probes, ela entra na captura. Testado no jogo e na 3D View.
 - **Lâmpadas na 3D View** (`gpu_draw.c`): em cena Classic, objeto com material PBR passa a usar as lâmpadas da cena, como no jogo, em vez das luzes do editor.
+- **Material Atlas em cena Classic:** o bake não exige mais o PBR da cena; exige os materiais do objeto em PBR.
+- **Rebuild** mantém os nós que o usuário colocou dentro do Frame gerado (árvores geradas antes desta mudança seguem como antes).
+- **3D View:** slot Classic desenhado no modo básico, em objeto que também tem PBR, volta às luzes do editor.
 - **Lightmap em cena mista** (`anastacio_lightmap.py`): material Classic com nós agora devolve a própria cor no rebote (aproximada, sem texturas).
 
 ## 2026-12-07: Pinned Game Layers com vários layers

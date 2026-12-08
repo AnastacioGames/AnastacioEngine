@@ -227,10 +227,14 @@ class TreeBuilder:
 
     def _remove_side(self, side):
         def generated(node):
-            while node:
-                if node.get("ae_side") == side:
+            if node.get("ae_side") == side:
+                return True
+            # Árvore antiga marcava só o Frame: ali tudo que está dentro é do lado.
+            parent = node.parent
+            while parent:
+                if parent.get("ae_side") == side and not parent.get("ae_tagged"):
                     return True
-                node = node.parent
+                parent = parent.parent
             return False
 
         # Nó gerado que o usuário também ligou no outro lado fica na árvore.
@@ -260,6 +264,11 @@ class TreeBuilder:
         active = self.tree.nodes.active
         frame = self.frame("PBR" if self.side == 'PBR' else "Classic", new)
         frame["ae_side"] = self.side
+        # Cada nó gerado leva a marca: o que o usuário puser no Frame sobrevive ao Rebuild.
+        frame["ae_tagged"] = True
+        for n in self.tree.nodes:
+            if n.name not in self.old:
+                n["ae_side"] = self.side
         self.tree.nodes.active = active
         self._share_vertex_offset()
 

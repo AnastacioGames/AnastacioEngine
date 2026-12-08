@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -43,6 +44,7 @@ extern "C" {
 #include "BKE_object.h"
 #include "BKE_report.h"
 #include "BKE_scene.h"
+#include "GPU_material.h"
 #include "IMB_imbuf_types.h"
 #include "IMB_colormanagement.h"
 #include "RNA_access.h"
@@ -169,7 +171,22 @@ void validate_material(Material *mat, bNode *reference, Mesh *mesh)
   const bool has_source_uv = CustomData_get_render_layer_index(&mesh->ldata, CD_MLOOPUV) >= 0;
   /* Conservative first version: only static input graphs whose evaluation is
    * meaningful in both Cycles and the game. Never silently bake game-only nodes. */
+  /* A tree may also hold the Classic graph (Material tab selector): then only what feeds the
+   * PBR output matters. */
+  bool has_classic = false;
+  std::set<const bNode *> used;
   for (bNode *n = static_cast<bNode *>(mat->nodetree->nodes.first); n; n = n->next) {
+    has_classic |= n->type == SH_NODE_OUTPUT;
+    if (n->type == SH_NODE_OUTPUT_MATERIAL) used.insert(n);
+  }
+  for (bool changed = has_classic; changed;) {
+    changed = false;
+    for (bNodeLink *link = static_cast<bNodeLink *>(mat->nodetree->links.first); link; link = link->next) {
+      if (used.count(link->tonode)) changed |= used.insert(link->fromnode).second;
+    }
+  }
+  for (bNode *n = static_cast<bNode *>(mat->nodetree->nodes.first); n; n = n->next) {
+    if (n->type == NODE_FRAME || (has_classic && !used.count(n))) continue;
     require(!n->id || !BKE_animdata_from_id(n->id), "Animated node data cannot be baked to a static atlas");
     switch (n->type) {
       case SH_NODE_OUTPUT_MATERIAL:
@@ -901,7 +918,6 @@ std::unique_ptr<AtlasTransaction> prepare_atlas(bContext *C, wmOperator *op)
     evaluate_scene(CTX_data_main(C), scene);
     Object *ob = CTX_data_active_object(C);
     Mesh *mesh = static_cast<Mesh *>(ob->data);
-    require(scene->gm.flag & GAME_USE_SHADING_NODES, "Enable PBR Shading Nodes before baking materials");
     RenderEngineType *engine = RE_engines_find("CYCLES");
     require(engine && STREQ(engine->idname, "CYCLES"), "Enable the Cycles addon before baking an atlas");
     require(mesh->totpoly > 0 && ob->totcol > 0, "Select a mesh with materials and faces");
@@ -936,6 +952,8 @@ std::unique_ptr<AtlasTransaction> prepare_atlas(bContext *C, wmOperator *op)
       Material *mat = give_current_material(ob, i + 1);
       try {
         validate_material(mat, reference, mesh);
+        require(GPU_material_blender_uses_pbr(scene, mat),
+                "Classic material (switch it to PBR in the Material tab)");
         require(mat->game.flag == first->game.flag &&
                     mat->game.face_orientation == first->game.face_orientation &&
                     mat->mode == first->mode && mat->mode2 == first->mode2 &&
