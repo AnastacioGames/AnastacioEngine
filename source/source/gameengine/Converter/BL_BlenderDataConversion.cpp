@@ -4627,8 +4627,7 @@ void BL_PostConvertBlenderObjects(KX_Scene *kxscene, const BL_SceneConverter& sc
 	/* A node World (Game PBR) isn't readable by the materials' reflection code, which falls back to
 	 * the Horizon/Zenith colors: capture its background to a cube map once at game start instead. */
 	Scene *bscene = kxscene->GetBlenderScene();
-	if (BKE_scene_use_new_shading_nodes(bscene) && bscene->world &&
-	    bscene->world->use_nodes && bscene->world->nodetree)
+	if (BKE_scene_world_uses_nodes(bscene))
 	{
 		kxscene->GetTextureRendererManager()->AddWorldProbe(256);
 	}

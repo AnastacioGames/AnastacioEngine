@@ -174,6 +174,10 @@ int get_render_shadow_samples(const struct RenderData *r, int samples);
 float get_render_aosss_error(const struct RenderData *r, float error);
 
 bool BKE_scene_use_new_shading_nodes(const struct Scene *scene);
+/* The World's node tree is what draws the sky (any engine with new shading nodes, or the Game). */
+bool BKE_scene_world_uses_nodes(const struct Scene *scene);
+/* "PBR as Scene Default" is gone: turns what it meant into material, world and lamp data. */
+void BKE_scene_game_pbr_convert(struct Main *bmain, struct Scene *scene);
 bool BKE_scene_use_shading_nodes_custom(struct Scene *scene);
 bool BKE_scene_use_world_space_shading(struct Scene *scene);
 bool BKE_scene_use_spherical_stereo(struct Scene *scene);

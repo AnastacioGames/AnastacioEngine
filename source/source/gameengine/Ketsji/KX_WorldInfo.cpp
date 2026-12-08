@@ -824,8 +824,7 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 bool KX_WorldInfo::UsesWorldShader() const
 {
 	/* A node World (Sky Texture, Environment...) only shows through the world material. */
-	const bool node_world = BKE_scene_use_new_shading_nodes(m_scene) && m_scene->world->nodetree &&
-	                        m_scene->world->use_nodes;
+	const bool node_world = BKE_scene_world_uses_nodes(m_scene);
 	return node_world || (m_scene->world->skytype & (WO_SKYBLEND | WO_SKYPAPER | WO_SKYREAL));
 }
 

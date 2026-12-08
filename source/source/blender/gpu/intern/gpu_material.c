@@ -2154,13 +2154,13 @@ static void gpu_world_sh9_link(GPUMaterial *mat, Tex *tex, int mapping, GPUNodeL
 /* Code generation */
 
 /* Atmospheric sky: World parameters as two vec4 for do_sky_atmospheric. The sky keeps its
- * own 1 - exp tonemap only when Filmic does not follow (Shading Nodes + Filmic). */
+ * own 1 - exp tonemap only when Filmic does not follow. */
 static void gpu_world_atmosphere_links(GPUMaterial *mat, World *wo, GPUNodeLink **rlh, GPUNodeLink **atmo)
 {
 	Scene *scene = mat->scene;
 	/* static: GPU_uniform keeps the pointer */
 	static float tonemap_values[2] = {0.0f, 1.0f};
-	const bool filmic = BKE_scene_use_new_shading_nodes(scene) && STREQ(scene->view_settings.view_transform, "Filmic");
+	const bool filmic = STREQ(scene->view_settings.view_transform, "Filmic");
 	/* Live uniforms read from the World on every bind: dragging Air Color, Intensity, Haze...
 	 * only redraws, it no longer recompiles every material (world_changed). */
 	GPU_link(mat, "world_atmosphere_pack",
@@ -2174,11 +2174,8 @@ static void gpu_world_atmosphere_links(GPUMaterial *mat, World *wo, GPUNodeLink 
 	         rlh, atmo);
 }
 
-/* Fase 5 (nos de material Game x Cycles): no caminho Shading Nodes, aplica
- * Scene > Color Management (exposure, gamma, view transform Filmic + look de
- * contraste) aproximado antes da conversao linear -> sRGB da saida. Fora desse
- * caminho mantem a conversao sRGB pura de sempre. Valores lidos na compilacao
- * do shader; exposure/gamma usam ponteiros da cena. */
+/* Scene > Color Management (exposure, gamma, view transform Filmic + contrast look), approximated
+ * before the linear -> sRGB conversion of the output. With the defaults it is plain sRGB. */
 /* Contraste do view transform da cena: 0 = Standard; >0 = inclinacao da curva Filmic no cinza medio. */
 static float contrast_table[8] = {0.0f, 1.10f, 1.30f, 1.45f, 1.60f, 1.80f, 2.00f, 2.25f};
 
@@ -2220,19 +2217,6 @@ static float *gpu_view_transform_contrast(const ColorManagedViewSettings *vs)
 static void gpu_material_link_display_transform(GPUMaterial *mat, Scene *scene)
 {
 	ColorManagedViewSettings *vs = &scene->view_settings;
-
-	if (!BKE_scene_use_new_shading_nodes(scene)) {
-		if (gpu_has_probe_volume()) {
-			/* Same as linearrgb_to_srgb, but the probe capture can switch it to linear light. */
-			static float exposure = 0.0f, gamma = 1.0f;
-			GPU_link(mat, "game_view_transform", mat->outlinks[0], GPU_uniform(&exposure), GPU_uniform(&gamma),
-			         GPU_uniform(&contrast_table[0]), &mat->outlinks[0]);
-		}
-		else {
-			GPU_link(mat, "linearrgb_to_srgb", mat->outlinks[0], &mat->outlinks[0]);
-		}
-		return;
-	}
 
 	GPU_link(mat, "game_view_transform", mat->outlinks[0],
 	         GPU_uniform(&vs->exposure), GPU_uniform(&vs->gamma),
@@ -5187,7 +5171,7 @@ GPUMaterial *GPU_material_world(struct Scene *scene, struct World *wo)
 	mat->type = GPU_MATERIAL_TYPE_WORLD;
 
 	/* create nodes */
-	if (BKE_scene_use_new_shading_nodes(scene) && wo->nodetree && wo->use_nodes) {
+	if (BKE_scene_world_uses_nodes(scene)) {
 		ntreeGPUMaterialNodes(wo->nodetree, mat, NODE_NEW_SHADING);
 	}
 	else {
@@ -6057,8 +6041,7 @@ static bool gpu_lamp_create_point_shadow_buffer(GPULamp *lamp)
 /* Whether a Sun/Spot/Point gets a shadow buffer. Both the traditional and the Shading Nodes
  * (PBR) path follow the game lamp panel's "Use Shadow" (lamp.use_shadow): LA_SHAD_BUF is the
  * legacy spot buffer bit, LA_SHAD_RAY is what that checkbox writes for every lamp type.
- * With Shading Nodes a lamp authored in Cycles additionally keeps its "Cast Shadow"
- * (lamp.cycles.cast_shadow, an ID property, default on). */
+ */
 static bool gpu_lamp_wants_shadow(Scene *scene, Lamp *la)
 {
 	if (!ELEM(la->type, LA_SUN, LA_SPOT, LA_LOCAL)) {
@@ -6068,17 +6051,7 @@ static bool gpu_lamp_wants_shadow(Scene *scene, Lamp *la)
 	const bool use_shadow = (la->type == LA_SPOT) ?
 	                        ((la->mode & (LA_SHAD_BUF | LA_SHAD_RAY)) != 0) :
 	                        ((la->mode & LA_SHAD_RAY) != 0);
-	if (!use_shadow) {
-		return false;
-	}
-
-	if (scene && BKE_scene_use_new_shading_nodes(scene)) {
-		IDProperty *cycles = la->id.properties ? IDP_GetPropertyFromGroup(la->id.properties, "cycles") : NULL;
-		IDProperty *cast = (cycles && cycles->type == IDP_GROUP) ? IDP_GetPropertyFromGroup(cycles, "cast_shadow") : NULL;
-		return cast ? (IDP_Int(cast) != 0) : true;
-	}
-
-	return true;
+	return use_shadow;
 }
 
 GPULamp *GPU_lamp_from_blender(Scene *scene, Object *ob, Object *par)

@@ -31,6 +31,7 @@
 #include "DNA_anim_types.h"
 #include "DNA_camera_types.h"
 #include "DNA_lamp_types.h"
+#include "DNA_material_types.h"
 #include "DNA_world_types.h"
 #include "DNA_group_types.h"
 #include "DNA_linestyle_types.h"
@@ -72,6 +73,7 @@
 #include "BKE_group.h"
 #include "BKE_icons.h"
 #include "BKE_idprop.h"
+#include "BKE_material.h"
 #include "BKE_image.h"
 #include "BKE_library.h"
 #include "BKE_library_remap.h"
@@ -2945,6 +2947,62 @@ bool BKE_scene_use_new_shading_nodes(const Scene *scene)
 		return true;
 	/* Game engine opt-in: BSDF/Principled nodes without a Cycles-like engine. */
 	return (STREQ(scene->r.engine, RE_engine_id_BLENDER_GAME) && (scene->gm.flag & GAME_USE_SHADING_NODES));
+}
+
+bool BKE_scene_world_uses_nodes(const Scene *scene)
+{
+	const World *wo = scene->world;
+	return wo && wo->use_nodes && wo->nodetree &&
+	       (BKE_scene_use_new_shading_nodes(scene) || STREQ(scene->r.engine, RE_engine_id_BLENDER_GAME));
+}
+
+static void scene_mark_material_pbr(Material *ma)
+{
+	IDProperty *group = IDP_GetProperties(&ma->id, true);
+	/* Replaces an existing 0 too: the scene option forced PBR over it. */
+	IDPropertyTemplate val = {0};
+	val.i = 1;
+	IDP_ReplaceInGroup(group, IDP_New(IDP_INT, &val, "ae_pbr"));
+}
+
+void BKE_scene_game_pbr_convert(Main *bmain, Scene *scene)
+{
+	if (!(scene->gm.flag & GAME_USE_SHADING_NODES)) {
+		return;
+	}
+	bool only_pbr_scenes = true;
+	for (Scene *other = bmain->scene.first; other; other = other->id.next) {
+		only_pbr_scenes &= (other == scene) || (other->gm.flag & GAME_USE_SHADING_NODES) != 0;
+	}
+	if (only_pbr_scenes) {
+		/* Also the materials no object uses yet (assigned by scripts or logic). */
+		for (Material *ma = bmain->mat.first; ma; ma = ma->id.next) {
+			scene_mark_material_pbr(ma);
+		}
+	}
+	for (Base *base = scene->base.first; base; base = base->next) {
+		Object *ob = base->object;
+		if (!ob) {
+			continue;
+		}
+		for (int a = 1; a <= ob->totcol; a++) {
+			Material *ma = give_current_material(ob, a);
+			if (ma) {
+				scene_mark_material_pbr(ma);
+			}
+		}
+		/* A lamp authored in Cycles with "Cast Shadow" off stays without shadow. */
+		if (ob->type == OB_LAMP && ob->data) {
+			Lamp *la = ob->data;
+			IDProperty *cycles = la->id.properties ? IDP_GetPropertyFromGroup(la->id.properties, "cycles") : NULL;
+			IDProperty *cast = (cycles && cycles->type == IDP_GROUP) ? IDP_GetPropertyFromGroup(cycles, "cast_shadow") : NULL;
+			if (cast && IDP_Int(cast) == 0) {
+				la->mode &= ~(LA_SHAD_BUF | LA_SHAD_RAY);
+			}
+		}
+	}
+	scene->r.mode |= R_USE_WS_SHADING;
+	scene->gm.flag &= ~GAME_USE_SHADING_NODES;
 }
 
 bool BKE_scene_use_shading_nodes_custom(Scene *scene)

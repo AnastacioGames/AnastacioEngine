@@ -501,12 +501,7 @@ KX_Scene::KX_Scene(SCA_IInputDevice *inputDevice,
         filters.ssgi_display[1] = scene->view_settings.gamma;
         filters.ssgi_display[2] = 0.0f;
         filters.ssgi_display[3] = BKE_scene_check_color_management_enabled(scene) ? 1.0f : 0.0f;
-        if (!BKE_scene_use_new_shading_nodes(scene)) {
-            /* Classic scene: the materials only encode sRGB. */
-            filters.ssgi_display[0] = 0.0f;
-            filters.ssgi_display[1] = 1.0f;
-        }
-        else if (std::string(scene->view_settings.view_transform) == "Filmic") {
+        if (std::string(scene->view_settings.view_transform) == "Filmic") {
             const std::string look(scene->view_settings.look);
             filters.ssgi_display[2] = look.find("Very Low Contrast") != std::string::npos ? 1.10f :
                 look.find("Medium Low Contrast") != std::string::npos ? 1.45f :

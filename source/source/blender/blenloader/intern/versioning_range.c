@@ -919,4 +919,29 @@ void do_versions_after_linking_range(Main *main)
       }
     }
   }
+
+  /* "PBR as Scene Default" was removed. Files from the original Range Engine (1.7+) count too. */
+  if (!MAIN_VERSION_RANGE_ATLEAST(main, 1, 6, 121) || MAIN_VERSION_RANGE_ATLEAST(main, 1, 7, 0)) {
+    /* Scenes with it off ignored Color Management and the World nodes: keep them that way. */
+    LISTBASE_FOREACH (Scene *, scene, &main->scene) {
+      if ((scene->gm.flag & GAME_USE_SHADING_NODES) || !STREQ(scene->r.engine, "BLENDER_GAME")) {
+        continue;
+      }
+      BLI_strncpy(scene->view_settings.view_transform, "Default", sizeof(scene->view_settings.view_transform));
+      BLI_strncpy(scene->view_settings.look, "None", sizeof(scene->view_settings.look));
+      scene->view_settings.exposure = 0.0f;
+      scene->view_settings.gamma = 1.0f;
+      bool shared = false;
+      LISTBASE_FOREACH (Scene *, other, &main->scene) {
+        shared |= other->world == scene->world && (other->gm.flag & GAME_USE_SHADING_NODES) != 0;
+      }
+      if (scene->world && !shared) {
+        scene->world->use_nodes = 0;
+      }
+    }
+  }
+  /* Not version gated: converted files have the flag off, and linked ones may still carry it. */
+  LISTBASE_FOREACH (Scene *, scene, &main->scene) {
+    BKE_scene_game_pbr_convert(main, scene);
+  }
 }

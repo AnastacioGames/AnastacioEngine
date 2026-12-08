@@ -1627,6 +1627,15 @@ static void rna_RenderSettings_engine_update(Main *bmain, Scene *UNUSED(unused),
 	ED_render_engine_changed(bmain);
 }
 
+static void rna_GameSettings_use_shading_nodes_set(PointerRNA *ptr, bool value)
+{
+	Scene *scene = ptr->id.data;
+	if (value) {
+		scene->gm.flag |= GAME_USE_SHADING_NODES;
+		BKE_scene_game_pbr_convert(G.main, scene);
+	}
+}
+
 static void rna_Scene_glsl_update(Main *UNUSED(bmain), Scene *UNUSED(scene), PointerRNA *ptr)
 {
 	Scene *scene = (Scene *)ptr->id.data;
@@ -5538,10 +5547,12 @@ static void rna_def_scene_game_data(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "GLSL Environment Lighting", "Use environment lighting for GLSL rendering");
 	RNA_def_property_update(prop, NC_SCENE | NA_EDITED, "rna_Scene_glsl_update");
 
+	/* Legacy, for old scripts: enabling it converts the scene (it never stays on). */
 	prop = RNA_def_property(srna, "use_shading_nodes", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "flag", GAME_USE_SHADING_NODES);
-	RNA_def_property_ui_text(prop, "PBR as Scene Default",
-	                         "Scene default: shade materials as PBR. A material with only the Classic or only the PBR output connected keeps its own choice");
+	RNA_def_property_boolean_funcs(prop, NULL, "rna_GameSettings_use_shading_nodes_set");
+	RNA_def_property_ui_text(prop, "PBR Shading Nodes (Legacy)",
+	                         "Removed option: enabling it marks the materials of the scene as PBR");
 	RNA_def_property_update(prop, NC_SCENE | NA_EDITED, "rna_Scene_glsl_update");
 
 	prop = RNA_def_property(srna, "use_fast_shader_loading", PROP_BOOLEAN, PROP_NONE);
