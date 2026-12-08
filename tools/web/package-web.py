@@ -124,9 +124,14 @@ INDEX_TEMPLATE = """<!DOCTYPE html>
   #fs[hidden] { display: none; }
   #touch-toggle { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px));
                   top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 30;
-                  font-size: 14px; min-height: 44px; padding: 8px 12px; background: rgba(0,0,0,.5); color: #fff;
+                  min-width: 48px; min-height: 44px; padding: 6px 8px; background: rgba(0,0,0,.5); color: #fff;
                   border: 1px solid rgba(255,255,255,.35); touch-action: manipulation; }
   #touch-toggle[hidden] { display: none; }
+  #touch-toggle svg { display: block; width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8;
+                      stroke-linecap: round; stroke-linejoin: round; }
+  #touch-toggle .off { display: none; }
+  #touch-toggle[aria-pressed="false"] .on { opacity: .45; }
+  #touch-toggle[aria-pressed="false"] .off { display: inline; }
   #touch { position: fixed; inset: 0; z-index: 20; pointer-events: none; --u: clamp(46px, 12vmin, 80px);
            --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
            --sb: env(safe-area-inset-bottom, 0px);
@@ -176,7 +181,7 @@ __SPLASH_CSS__</style>
   </div>
 </div>
 <button id="fs" hidden>Tela cheia</button>
-<button id="touch-toggle" hidden aria-controls="touch" aria-pressed="true">Controles: ligados</button>
+<button id="touch-toggle" hidden aria-controls="touch" aria-pressed="true" aria-label="Controles: ligados" title="Controles: ligados"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="on"><path d="M7 7h10a5 5 0 0 1 5 5.5l-.4 3.4a2.4 2.4 0 0 1-4.3 1.2L15.5 15h-7l-1.8 2.1a2.4 2.4 0 0 1-4.3-1.2L2 12.500A5 5 0 0 1 7 7z"/><path d="M8 9.5v3M6.500 11h3M15.5 10h.01M17.5 12h.01"/></g><path class="off" d="M4 3l16 18"/></svg></button>
 <div id="touch" hidden></div>
 <div id="mic-note" hidden></div>
 <pre id="log"></pre>
@@ -807,7 +812,8 @@ __PERF_SCRIPT__
   function syncTouchToggle() {
     var b = el("touch-toggle");
     b.hidden = activeTouchLayout === null || failed;
-    b.textContent = pad.active ? "Controles: ligados" : "Controles: desligados";
+    b.title = pad.active ? "Controles: ligados" : "Controles: desligados";
+    b.setAttribute("aria-label", b.title);
     b.setAttribute("aria-pressed", String(pad.active));
   }
   el("touch-toggle").addEventListener("click", function () {
