@@ -27,6 +27,12 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
   zip Windows publicado da RangeArmor.
 - Abra janelas do jogo/editor só quando o usuário pedir; o resto valide em background.
 
+## 0.7.3
+
+Estado: **em preparo** (só documentação). Falta fechar PBR + Classic na Web, subir o número da versão, montar os
+pacotes e publicar. Texto da página do GitHub: [release-notes-0.7.3.md](release-notes-0.7.3.md). Sem asset
+RangeArmor a partir desta versão.
+
 ## 0.7.2
 
 Estado: **publicada completa em 2026-11-14** (tag `v0.7.2`), Windows e Linux. Tutoriais e botão Help, Mind Map,

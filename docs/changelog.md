@@ -6914,3 +6914,7 @@ larguras e pontos escalados por `U.pixelsize`, pontos redondos (`GL_POINT_SMOOTH
 
 ## 2026-12-02 — Grass: painel no Object Properties
 - Painel "Grass" (Object Properties, fechado por padrão) com botão "Build Grass..." que abre o diálogo de propriedades do operador `object.grass_build` (Density, Cell Size, Fade/LOD Distance etc.). Aparece em malhas que não começam com "Grass".
+
+## 2026-12-08 — Versão 0.7.3 em preparo
+
+- Notas em [release-notes-0.7.3.md](release-notes-0.7.3.md); seção 0.7.3 em [releases.md](releases.md).
