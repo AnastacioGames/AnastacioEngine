@@ -52,6 +52,11 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 - 3D View: na cena de teste (demo da Range 1.8), o quadro caiu de 80 ms para cerca de 22 ms.
 - Menos CPU por objeto em cenas grandes; menu de materiais abre mais rápido; shaders preparados sem reiniciar.
 
+### Compatibilidade com a Range 1.8
+
+- Foram criados alguns métodos e funções equivalentes aos da Range 1.8, pensando numa compatibilidade futura. Sem o
+  código-fonte da Range, porém, a compatibilidade completa ainda não é possível.
+
 ## Correções
 
 - AA 16x não dá mais tela preta em placas AMD.
