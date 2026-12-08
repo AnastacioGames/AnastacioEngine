@@ -70,9 +70,9 @@ class SCENE_OT_anastacio_ssgi_quality(bpy.types.Operator):
 
 
 class SCENE_OT_anastacio_ssgi_enable_nodes(bpy.types.Operator):
-    """Enable PBR Shading Nodes, required by Native SSGI (changes how every material is shaded)"""
+    """Enable PBR as Scene Default, required by Native SSGI (changes how every material is shaded)"""
     bl_idname = "scene.anastacio_ssgi_enable_nodes"
-    bl_label = "Enable PBR Shading Nodes"
+    bl_label = "Enable PBR as Scene Default"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):

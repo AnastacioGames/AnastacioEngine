@@ -242,7 +242,7 @@ class MATERIAL_PT_game_pbr_shading(MaterialButtonsPanel, Panel):
         row.enabled = not scene_pbr
         row.prop(mat, "ae_shading", expand=True)
         if scene_pbr:
-            box.label("The whole scene is PBR (Render > PBR Shading Nodes)" if mat.ae_shading == 'PBR'
+            box.label("The whole scene is PBR (Render > PBR as Scene Default)" if mat.ae_shading == 'PBR'
                       else "This material only has Classic nodes", icon='INFO')
             return
         tree = mat.node_tree

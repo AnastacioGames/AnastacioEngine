@@ -5540,8 +5540,8 @@ static void rna_def_scene_game_data(BlenderRNA *brna)
 
 	prop = RNA_def_property(srna, "use_shading_nodes", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "flag", GAME_USE_SHADING_NODES);
-	RNA_def_property_ui_text(prop, "PBR Shading Nodes",
-	                         "Render BSDF/Principled shader nodes in the game engine (new shading nodes path)");
+	RNA_def_property_ui_text(prop, "PBR as Scene Default",
+	                         "Scene default: shade materials as PBR. A material with only the Classic or only the PBR output connected keeps its own choice");
 	RNA_def_property_update(prop, NC_SCENE | NA_EDITED, "rna_Scene_glsl_update");
 
 	prop = RNA_def_property(srna, "use_fast_shader_loading", PROP_BOOLEAN, PROP_NONE);

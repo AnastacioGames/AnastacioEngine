@@ -894,11 +894,11 @@ static bool node_engine_badge(const bContext *C, bNodeTree *ntree, bNode *node,
 			return !is_game;
 		case SH_NODE_OUTPUT_ATTACHMENT:
 			*r_badge = "Game";
-			*r_tip = "Game Engine only node (without PBR Shading Nodes)";
+			*r_tip = "Game Engine only node (without PBR as Scene Default)";
 			return !(is_game && !use_new);
 	}
 
-	/* Game com PBR Shading Nodes: nos cujo GLSL e aproximado ou vazio.
+	/* Game com PBR as Scene Default: nos cujo GLSL e aproximado ou vazio.
 	 * Tabela completa em docs/node-material-support.md. */
 	if (is_game && use_new) {
 		switch (node->type) {
@@ -996,11 +996,11 @@ static bool node_engine_badge(const bContext *C, bNodeTree *ntree, bNode *node,
 	compat = node->typeinfo->compatibility;
 	if (compat == NODE_OLD_SHADING) {
 		*r_badge = "BI";
-		*r_tip = "Blender Render and Game (without PBR Shading Nodes) only; warning icon = not supported by the active engine";
+		*r_tip = "Blender Render and Game (without PBR as Scene Default) only; warning icon = not supported by the active engine";
 	}
 	else if (compat == NODE_NEW_SHADING) {
 		*r_badge = "Cycles";
-		*r_tip = "Cycles and Game (with PBR Shading Nodes) only; warning icon = not supported by the active engine";
+		*r_tip = "Cycles and Game (with PBR as Scene Default) only; warning icon = not supported by the active engine";
 	}
 	else {
 		return false;

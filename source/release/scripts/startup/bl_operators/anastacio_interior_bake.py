@@ -380,7 +380,7 @@ class OBJECT_OT_bake_interior_room(Operator):
             _setup_nodes(material, text, baked, room_depth, self.back_wall)
             if not scene.game_settings.use_shading_nodes:
                 scene.game_settings.use_shading_nodes = True
-                self.report({'WARNING'}, "PBR Shading Nodes was turned on for the scene")
+                self.report({'WARNING'}, "PBR as Scene Default was turned on for the scene")
         else:
             textures = [(part, _texture(image.name, image, old.get(part)), layer)
                         for part, image, layer in baked]
@@ -403,9 +403,9 @@ def register_props():
         default='ROOM')
     bpy.types.Scene.interior_bake_material = EnumProperty(
         name="Material", description="Kind of material of the window",
-        items=(('SCENE', "Same as Scene", "PBR if the scene uses PBR Shading Nodes, else classic"),
+        items=(('SCENE', "Same as Scene", "PBR if the scene uses PBR as Scene Default, else classic"),
                ('CLASSIC', "Classic", "Texture slots with the Interior coordinate"),
-               ('PBR', "PBR", "Node material (turns PBR Shading Nodes on)")),
+               ('PBR', "PBR", "Node material (turns PBR as Scene Default on)")),
         default='SCENE')
 
 

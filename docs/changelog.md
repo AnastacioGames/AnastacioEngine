@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: botão "PBR Shading Nodes" virou "PBR as Scene Default"
+
+- Só nome, dica, avisos e traduções: cada material já escolhe Classic ou PBR, e o botão vale como padrão da cena.
+
 ## 2026-12-08: Probe Volume GI por pixel na Web e no Android
 
 - **Grid por pixel com 16 unidades** (unidade 8). Material com muitas texturas segue com um SH9 por objeto.

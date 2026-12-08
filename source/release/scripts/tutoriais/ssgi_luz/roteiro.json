@@ -79,9 +79,9 @@
     },
     {
       "texto": {
-        "pt": "Se aparecer PBR Shading Nodes is off, clique em Enable.",
-        "en": "If PBR Shading Nodes is off shows up, click Enable.",
-        "es": "Si aparece PBR Shading Nodes is off, haz clic en Enable."
+        "pt": "Se aparecer PBR as Scene Default is off, clique em Enable.",
+        "en": "If PBR as Scene Default is off shows up, click Enable.",
+        "es": "Si aparece PBR as Scene Default is off, haz clic en Enable."
       },
       "narracao": "",
       "checagem": {
