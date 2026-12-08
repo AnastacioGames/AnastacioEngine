@@ -3019,7 +3019,9 @@ void world_atmosphere_pack(vec3 rcol, float rdensity, float tonemap, float inten
 
 /* rlh: Rayleigh coefficients (rgb) and w = 1 for the sky's own tonemap (0 when Filmic follows);
  * atmo: intensity, Mie coefficient, Mie direction g, viewer altitude in meters. */
-void do_sky_atmospheric(vec3 view, vec4 rlh, vec4 atmo, vec3 sundir, vec3 suncolor, float energy,
+/* The material environment (env_sky 1 or 2, never stars) calls this one: with the value in a uniform the
+ * compiler would keep the star catalog in every material (8.5 s instead of 1.5 s to compile on AMD). */
+void sky_atmospheric_nostars(vec3 view, vec4 rlh, vec4 atmo, vec3 sundir, vec3 suncolor, float energy,
 								float sunsize, float moonEnabled, float moonSize, float moonBrightness, float env_sky, float rough, out vec4 outcol)
 {
 	view.z /= pow(rough + 1.0, 3.0);
@@ -3043,10 +3045,17 @@ void do_sky_atmospheric(vec3 view, vec4 rlh, vec4 atmo, vec3 sundir, vec3 suncol
 	vec3 moon;
 	sky_moon(view, sundir, moonEnabled, moonSize, moonBrightness, moon);
 	outcol.rgb += moon;
+}
 
-	// Stars, only if (env_sky == 0.0)
+void do_sky_atmospheric(vec3 view, vec4 rlh, vec4 atmo, vec3 sundir, vec3 suncolor, float energy,
+								float sunsize, float moonEnabled, float moonSize, float moonBrightness, float env_sky, float rough, out vec4 outcol)
+{
+	sky_atmospheric_nostars(view, rlh, atmo, sundir, suncolor, energy, sunsize, moonEnabled, moonSize,
+	                        moonBrightness, env_sky, rough, outcol);
 	/* Stars only when env_sky <= 0.001 (skipped, not just multiplied by 0). */
 	if (env_sky > 0.001) return;
+	view.z /= pow(rough + 1.0, 3.0);
+	float Ssize = clamp((sunsize * 100.0), 0.0, 1.0);
 	if (env_sky < -0.5)
 		outcol.rgb += world_stars_real(view, sundir, 1.0 - Ssize, env_sky < -1.5) * (1.0 - rough);
 	else
@@ -3635,13 +3644,13 @@ void env_atmo_sample(vec3 dir, float rough, float soft, vec3 sundir, vec4 rlh, v
 		soft = 0.0; /* above the horizon both samples are the same: one raymarch */
 	}
 	if (soft < 1.0) {
-		do_sky_atmospheric(d, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, sharp);
+		sky_atmospheric_nostars(d, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, sharp);
 	}
 	if (soft > 0.0) {
 		/* fixed azimuth when looking straight down (a zero vector would give NaN); no sun disc,
 		 * it would draw a bright band under the horizon at sunset */
 		vec3 up = (length(d.xy) > 1e-4) ? vec3(d.xy, 0.0) : vec3(1.0, 0.0, 0.0);
-		do_sky_atmospheric(up, rlh, atmo, sundir, suncol, energy, 0.0, 0.0, 0.01, 0.25, env_sky, rough, filled);
+		sky_atmospheric_nostars(up, rlh, atmo, sundir, suncol, energy, 0.0, 0.0, 0.01, 0.25, env_sky, rough, filled);
 		filled.rgb *= mix(1.0, SKY_ENV_GROUND, smoothstep(0.0, 1.0, -d.z));
 	}
 	col = mix(sharp, filled, soft);
@@ -3659,7 +3668,7 @@ void env_sky_atmospheric(vec3 wv, vec3 wn, vec3 wr, vec3 sundir, float rough,
 		diffibl = vec4(0.0);
 		transmit = vec4(0.0);
 		if (need_transmit > 0.5) {
-			do_sky_atmospheric(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
+			sky_atmospheric_nostars(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
 		}
 		sky_env_samples = 0.0;
 		return;
@@ -3688,7 +3697,7 @@ void env_sky_atmospheric(vec3 wv, vec3 wn, vec3 wr, vec3 sundir, float rough,
 	/* refraction looks through the surface: only for materials that can be see-through (env_apply
 	 * mixes it by the opacity, a constant 1 leaves it out) */
 	if (need_transmit > 0.5) {
-		do_sky_atmospheric(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
+		sky_atmospheric_nostars(wv, rlh, atmo, sundir, suncol, energy, sunsize, 0.0, 0.01, 0.25, env_sky, rough, transmit);
 	}
 	else {
 		transmit = mirror;

@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: materiais compilavam o catálogo de estrelas
+
+- Com céu atmosférico, todo material levava `world_stars_real` junto (o `env_sky` chega por uniform e o compilador não
+  descarta). O ambiente dos materiais agora usa `sky_atmospheric_nostars`. Na RX 6800M, um shader caiu de 9,1 s para
+  1,3 s e a primeira abertura a frio da demo Range 1.8 de cerca de 6 min para cerca de 40 s; fotos iguais. Sem teste
+  na Web nem no Play do editor.
+
 ## 2026-12-08: Color Grading e Vignette da Range 1.8
 
 - **Color Grading** salvo pela Range é convertido ao abrir e desenhado com curvas medidas nela (`grade_version` 2). Na
