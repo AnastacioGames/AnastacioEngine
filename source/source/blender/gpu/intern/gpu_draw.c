@@ -2170,7 +2170,13 @@ static void gpu_begin_object_materials_impl(
 
 	/* Node materials then light like the Game (RAS_Rasterizer::ProcessLighting), with shadows,
 	 * instead of the studio lights. Other engines keep their viewport look. */
-	if (glsl && new_shading_nodes && !use_matcap && STREQ(scene->r.engine, "BLENDER_GAME")) {
+	/* Also in a Classic scene when the object has a PBR material. */
+	bool pbr_object = new_shading_nodes;
+	for (a = 1; glsl && ob && !pbr_object && a <= ob->totcol; a++) {
+		Material *slot_ma = give_current_material(ob, a);
+		pbr_object = slot_ma && GPU_material_blender_uses_pbr(scene, slot_ma);
+	}
+	if (glsl && pbr_object && !use_matcap && STREQ(scene->r.engine, "BLENDER_GAME")) {
 		GMS.scene_lights = true;
 		gpu_scene_lights(scene, ob, GMS.glay, rv3d->viewmat, !rv3d->is_persp, GMS.shadowlamps, GMS.lights);
 	}

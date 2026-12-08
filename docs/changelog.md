@@ -15,7 +15,8 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - **Duas saídas na árvore** (`node_shader_tree.c`, `KX_BlenderMaterial.cpp`): só compila o que alimenta o lado em uso.
 - Em cena PBR, material **sem nós** continua desenhado como difuso PBR. Web e Android não testados.
 - **Transparência na conversão:** o Alpha do material (com Transparency ligado) vira Mix com Transparent no PBR, mesmo sem mapa de alpha. O brilho sobre a parte transparente fica mais fraco que no Classic.
-- **SSGI e Probe Volume GI em cena Classic:** funcionam nos materiais PBR sem ligar o PBR da cena. No SSGI, parede Classic não emite nem recebe rebote; nas Probes, ela entra na captura. A 3D View não foi testada.
+- **SSGI e Probe Volume GI em cena Classic:** funcionam nos materiais PBR sem ligar o PBR da cena. No SSGI, parede Classic não emite nem recebe rebote; nas Probes, ela entra na captura. Testado no jogo e na 3D View.
+- **Lâmpadas na 3D View** (`gpu_draw.c`): em cena Classic, objeto com material PBR passa a usar as lâmpadas da cena, como no jogo, em vez das luzes do editor.
 - **Lightmap em cena mista** (`anastacio_lightmap.py`): material Classic com nós agora devolve a própria cor no rebote (aproximada, sem texturas).
 
 ## 2026-12-07: Pinned Game Layers com vários layers
