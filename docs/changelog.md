@@ -12,7 +12,8 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 - **Grid por pixel com 16 unidades** (unidade 8). Material com muitas texturas segue com um SH9 por objeto.
 - **Textura 3D ligada na Web**; o glew-es deixa `glTexImage3D` nulo, então `gpu_texture.c` chama o do Emscripten.
-- Testado no Chrome e em Adreno 660 numa cena simples; desempenho em cena pesada não medido.
+- Testado no Chrome e em Adreno 660 numa cena simples; numa cena pesada no Adreno 660 o FPS não mudou (14,1).
+- **Limite de textura 3D:** atlas maior que `GL_MAX_3D_TEXTURE_SIZE` (a WebGL2 só garante 256) não é criado, e a luz volta a ser por objeto.
 
 ## 2026-12-07: Classic e PBR juntos na 3D View e seletor por material
 

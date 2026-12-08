@@ -1125,6 +1125,15 @@ void GPU_invalid_tex_init(void)
 
 GPUTexture *GPU_texture_create_3D_half(int w, int h, int depth)
 {
+	/* Over the limit (WebGL2 only guarantees 256) glTexImage3D fails and leaves a useless texture:
+	 * return NULL, so the caller falls back. */
+	static GLint max_size = 0;
+	if (!max_size) {
+		glGetIntegerv(GL_MAX_3D_TEXTURE_SIZE, &max_size);
+	}
+	if (w > max_size || h > max_size || depth > max_size) {
+		return NULL;
+	}
 	GPUTexture *tex = MEM_callocN(sizeof(GPUTexture), "GPUTexture3DHalf");
 	tex->w = w;
 	tex->h = h;
