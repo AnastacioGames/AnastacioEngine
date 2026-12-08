@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: aviso na primeira abertura do jogo enquanto os shaders compilam
+
+- A tela "Preparando os shaders..." passou a aparecer também no aquecimento sem reinício (standalone e Play do editor);
+  antes a janela ficava parada sem aviso. Conferido no Play do editor com a demo Range 1.8 (cerca de 30 s).
+
 ## 2026-12-08: imagens decodificadas em paralelo ao abrir um arquivo no editor
 
 - A 3D View passa a usar `BKE_image_prefetch`, como o jogo (`RANGE_NO_IMAGE_PREFETCH=1` desliga). Demo Range 1.8 a frio:

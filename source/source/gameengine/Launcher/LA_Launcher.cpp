@@ -614,8 +614,13 @@ void LA_Launcher::InitEngine()
 		BL_SetShaderWarmUp(false);
 		CM_Message("[Cooked] shader warm-up while the start scene loads: no restart");
 	}
-	if (BL_ShaderWarmUp()) {
+	/* In place too: the window stands still for the whole first compile, and without a notice it looks hung. */
+	if (!m_serverMode && (BL_ShaderWarmUp() || warmUpInPlace)) {
+		/* The embedded game draws on the editor window: make it current and show the notice in both buffers. */
+		m_canvas->BeginDraw();
 		DrawWarmUpScreen(m_canvas);
+		DrawWarmUpScreen(m_canvas);
+		glFinish();
 	}
 
 	const double sceneLoadStart = PIL_check_seconds_timer();
