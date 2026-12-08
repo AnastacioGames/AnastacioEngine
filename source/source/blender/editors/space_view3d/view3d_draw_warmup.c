@@ -457,13 +457,14 @@ void view3d_loading_begin_frame(Main *bmain, Scene *scene, View3D *v3d)
 {
 	static int disabled = -1;
 	if (disabled == -1) {
-		/* Temporarily off by default (2026-12-07): objects showed in Solid before their textures.
-		 * RANGE_PROGRESSIVE_LOAD=1 turns it back on. */
-		disabled = getenv("RANGE_PROGRESSIVE_LOAD") == NULL;
+		disabled = getenv("RANGE_NO_PROGRESSIVE_LOAD") != NULL;
 	}
-	if (disabled || (G.f & G_PICKSEL)) {
+	if (disabled) {
 		loading.active = false;
 		return;
+	}
+	if (G.f & G_PICKSEL) {
+		return;  /* a selection click must not end the loading */
 	}
 	if (bmain != loading.bmain || scene != loading.scene) {
 		loading.bmain = bmain;
@@ -526,14 +527,14 @@ bool view3d_loading_waiting(Object *ob)
 	return loading.active && !BLI_gset_haskey(loading.ready, ob);
 }
 
-/* A waiting object is drawn in Solid (material color, no texture) instead of missing: the solid shader is
- * already compiled and the mesh is already evaluated, so only its plain buffers are built. Meshes only, without
+/* Off unless RANGE_LOADING_FALLBACK=1 (objects in Solid before their textures looked broken): a waiting object
+ * is drawn in Solid (material color, no texture) instead of missing; the solid shader is already compiled and the mesh is already evaluated, so only its plain buffers are built. Meshes only, without
  * particles or duplis (grass in Solid costs as much as the real draw); a budget of its own per frame. */
 bool view3d_loading_fallback_allowed(Object *ob)
 {
 	static int disabled = -1;
 	if (disabled == -1) {
-		disabled = getenv("RANGE_NO_LOADING_FALLBACK") != NULL;
+		disabled = getenv("RANGE_LOADING_FALLBACK") == NULL;
 	}
 	if (disabled || !view3d_loading_waiting(ob)) {
 		return false;

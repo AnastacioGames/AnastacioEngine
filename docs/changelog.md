@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: carregamento progressivo da 3D View religado, sem o preenchimento em Solid
+
+- Voltou a ser o padrão (`RANGE_NO_PROGRESSIVE_LOAD=1` desliga); o desenho em Solid dos objetos em espera ficou
+  opcional (`RANGE_LOADING_FALLBACK=1`). Demo Range 1.8 a frio no editor (RX 6800M): cena pronta de cerca de 54 s para
+  34 s, com a janela respondendo e barra de progresso (Range: cerca de 43 s). Uma rodada.
+
 ## 2026-12-08: materiais compilavam o catálogo de estrelas
 
 - Com céu atmosférico, todo material levava `world_stars_real` junto (o `env_sky` chega por uniform e o compilador não
