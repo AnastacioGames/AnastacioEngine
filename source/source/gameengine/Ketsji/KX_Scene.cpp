@@ -2498,11 +2498,13 @@ std::vector<KX_GameObject *> KX_Scene::CalculateVisibleMeshes(KX_Camera *cam, co
 		// Same sphere-then-box test as KX_CullingHandler, on the snapshot. The objects'
 		// culled flags are left alone: the main camera pass rewrites them after the shadows.
 		objects.reserve(m_shadowCullCache.size());
+		// Shadow Culling off draws every caster of the layer, without the frustum test.
+		const bool drawAll = m_shadowDrawAllPending || !KX_GetActiveEngine()->GetShadowCulling();
 		for (const ShadowCullEntry& entry : m_shadowCullCache) {
 			if (layer != 0 && !(entry.m_layer & layer)) {
 				continue;
 			}
-			if (m_shadowDrawAllPending) {
+			if (drawAll) {
 				objects.push_back(entry.m_object);
 				continue;
 			}

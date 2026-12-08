@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: sombras sumiam com "Shadow Culling" desligado
+
+- Com a opção em 0 (como vem a demo Range 1.8), o passo de sombra limpava o mapa e não desenhava nada: nenhuma luz
+  fazia sombra. Agora, desligado desenha todos os objetos da camada, sem o teste de frustum.
+- Demo conferida nas 12 fotos fixas: bambuzal e construções com sombra; mesma imagem com a opção em 0 ou 1.
+  Custo do passo de sombra: cerca de 0,9 ms com 0 e 0,65 ms com 1.
+
 ## 2026-12-08: aviso na primeira abertura do jogo enquanto os shaders compilam
 
 - A tela "Preparando os shaders..." passou a aparecer também no aquecimento sem reinício (standalone e Play do editor);

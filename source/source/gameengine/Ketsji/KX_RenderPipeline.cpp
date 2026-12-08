@@ -490,7 +490,7 @@ void KX_RenderPipeline::Render()
 
 		// Advance once before visiting any scene/light so the entire frame sees the same
 		// startup state.
-		if (!m_engine->IsStaticShadowSettled() && m_engine->GetShadowCulling() &&
+		if (!m_engine->IsStaticShadowSettled() &&
 		    m_engine->GetRasterizer()->GetDrawingMode() == RAS_Rasterizer::RAS_TEXTURED) {
 			m_engine->IncrementStaticSplitSettleFrames();
 		}

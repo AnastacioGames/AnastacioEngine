@@ -758,7 +758,7 @@ void KX_ShadowRenderer::Render(KX_Scene *scene)
 					// while the cascade is still moving skips the split for this pass.
 					const bool staticStale = useStaticSplit && raslight->NeedStaticShadowUpdate(pass, cascadeView, cascadeWin);
 					const bool passSplit = useStaticSplit && (!staticStale || staticBakeAllowed);
-					if (passSplit && staticStale && m_engine->GetShadowCulling()) {
+					if (passSplit && staticStale) {
 						mt::mat3x4 staticCamtrans;
 						raslight->BindStaticShadowBuffer(canvas, pass, staticCam, staticCamtrans, cascadeView, cascadeWin);
 						KX_StaticShadowBufferGuard staticShadowBufferGuard(raslight, pass, cascadeView, cascadeWin);
@@ -801,53 +801,43 @@ void KX_ShadowRenderer::Render(KX_Scene *scene)
 						raslight->CompositeStaticShadow(pass);
 					}
 
-					if (m_engine->GetShadowCulling()) {
-						m_engine->GetLogger().StartLog(KX_KetsjiEngine::tc_shadowculling);
+					m_engine->GetLogger().StartLog(KX_KetsjiEngine::tc_shadowculling);
 
-						const std::vector<KX_GameObject *> objects = scene->CalculateVisibleMeshes(cam, cam->GetFrustum(RAS_Rasterizer::RAS_STEREO_LEFTEYE), raslight->GetShadowLayer(), true);
-						m_engine->GetLogger().StartLog(KX_KetsjiEngine::tc_shadows);
+					const std::vector<KX_GameObject *> objects = scene->CalculateVisibleMeshes(cam, cam->GetFrustum(RAS_Rasterizer::RAS_STEREO_LEFTEYE), raslight->GetShadowLayer(), true);
+					m_engine->GetLogger().StartLog(KX_KetsjiEngine::tc_shadows);
 
-						/* render */
-						if (!passSplit) {
-							rasty->Clear(RAS_Rasterizer::RAS_DEPTH_BUFFER_BIT | RAS_Rasterizer::RAS_COLOR_BUFFER_BIT);
-						}
-						// Send a nullptr off screen because the viewport is binding it's using its own private one.
-						if (passSplit) {
-							std::vector<KX_GameObject *> dynamicVisible;
-							dynamicVisible.reserve(objects.size());
-							for (KX_GameObject *obj : objects) {
-								if (dynamicCasterSet.find(obj) != dynamicCasterSet.end()) {
-									dynamicVisible.push_back(obj);
-								}
-							}
-							scene->RenderBuckets(dynamicVisible, RAS_Rasterizer::RAS_SHADOW, camtrans, rasty, nullptr);
-						}
-						else {
-							scene->RenderBuckets(objects, RAS_Rasterizer::RAS_SHADOW, camtrans, rasty, nullptr);
-						}
-
-						// Colored shadows: the Colored Shadows casters, tested against the depth just drawn.
-						// Only those objects are drawn, and with none in view of this pass the pass is
-						// skipped once its target has been left white.
-						if (!usePoint && scene->GetBucketManager()->HasColorShadowBuckets()) {
-							static std::vector<KX_GameObject *> colorCasters;
-							const short colorPass = useCascade ? pass : 0;
-							KX_CollectColorShadowCasters(objects, colorCasters);
-							const bool drew = !colorCasters.empty();
-							if ((drew || raslight->ShadowColorDirty(colorPass)) && raslight->BeginShadowColor(colorPass)) {
-								if (drew) {
-									scene->RenderBuckets(colorCasters, RAS_Rasterizer::RAS_SHADOW, camtrans, rasty, nullptr);
-								}
-								raslight->EndShadowColor(colorPass, drew);
+					/* render */
+					if (!passSplit) {
+						rasty->Clear(RAS_Rasterizer::RAS_DEPTH_BUFFER_BIT | RAS_Rasterizer::RAS_COLOR_BUFFER_BIT);
+					}
+					// Send a nullptr off screen because the viewport is binding it's using its own private one.
+					if (passSplit) {
+						std::vector<KX_GameObject *> dynamicVisible;
+						dynamicVisible.reserve(objects.size());
+						for (KX_GameObject *obj : objects) {
+							if (dynamicCasterSet.find(obj) != dynamicCasterSet.end()) {
+								dynamicVisible.push_back(obj);
 							}
 						}
+						scene->RenderBuckets(dynamicVisible, RAS_Rasterizer::RAS_SHADOW, camtrans, rasty, nullptr);
 					}
 					else {
-						m_engine->GetLogger().StartLog(KX_KetsjiEngine::tc_shadows);
+						scene->RenderBuckets(objects, RAS_Rasterizer::RAS_SHADOW, camtrans, rasty, nullptr);
+					}
 
-						/* render */
-						if (!passSplit) {
-							rasty->Clear(RAS_Rasterizer::RAS_DEPTH_BUFFER_BIT | RAS_Rasterizer::RAS_COLOR_BUFFER_BIT);
+					// Colored shadows: the Colored Shadows casters, tested against the depth just drawn.
+					// Only those objects are drawn, and with none in view of this pass the pass is
+					// skipped once its target has been left white.
+					if (!usePoint && scene->GetBucketManager()->HasColorShadowBuckets()) {
+						static std::vector<KX_GameObject *> colorCasters;
+						const short colorPass = useCascade ? pass : 0;
+						KX_CollectColorShadowCasters(objects, colorCasters);
+						const bool drew = !colorCasters.empty();
+						if ((drew || raslight->ShadowColorDirty(colorPass)) && raslight->BeginShadowColor(colorPass)) {
+							if (drew) {
+								scene->RenderBuckets(colorCasters, RAS_Rasterizer::RAS_SHADOW, camtrans, rasty, nullptr);
+							}
+							raslight->EndShadowColor(colorPass, drew);
 						}
 					}
 				}
