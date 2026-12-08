@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: flores na grama (Hair com Grass)
+
+A grama da Range 1.8 tem flores vermelhas; a da AGE era só verde. Agora cerca de 5% das touceiras ganham pequenas flores na ponta das folhas, sem mudar a posição das folhas. A regra é própria (a da Range não é conhecida), então os lugares das flores não coincidem.
+
 ## 2026-12-08: sombras sumiam com "Shadow Culling" desligado
 
 - Com a opção em 0 (como vem a demo Range 1.8), o passo de sombra limpava o mapa e não desenhava nada: nenhuma luz

@@ -4262,6 +4262,9 @@ static void BL_BuildHairGrass(KX_Scene *kxscene, BL_SceneConverter& converter, E
 						return (float)(seed & 0xFFFFFF) / 16777216.0f;
 					};
 
+					// A few tufts bloom (Range 1.8 grass). Own hash, so the blades stay where they are.
+					const bool blooms = ((((a + 1 + 7919u * which) * 2246822519u) >> 8) % 100u) < 5u;
+
 					const int tuft = 5;
 					for (int b = 0; b < tuft; ++b) {
 						const float angle = rnd() * 6.2831853f;
@@ -4328,6 +4331,41 @@ static void BL_BuildHairGrass(KX_Scene *kxscene, BL_SceneConverter& converter, E
 								for (unsigned int v : back) {
 									array->AddPrimitiveIndex(v);
 									array->AddTriangleIndex(v);
+								}
+							}
+						}
+						// Small red flowers on the tips of the first blades: three crossed diamonds, seen from any side.
+						if (blooms && b < 3) {
+							const mt::vec3 root(keys[0].co);
+							const mt::vec3 tip = root + offset + (mt::vec3(keys[count - 1].co) - root) * height + lean * leanAmount;
+							const mt::vec3 side(-across.y, across.x, 0.0f);
+							const float radius = 0.022f * length;
+							const mt::vec3 up = mt::axisZ3;
+							const mt::vec3 planes[3][2] = {{across, side}, {across, up}, {side, up}};
+							const unsigned char rgba[4] = {(unsigned char)(255.0f * min_ff(1.0f, 0.75f * shade)), 12, 8, 255};
+							unsigned int colors[RAS_Texture::MaxUnits];
+							unsigned int color;
+							memcpy(&color, rgba, sizeof(color));
+							std::fill(colors, colors + RAS_Texture::MaxUnits, color);
+							mt::vec2_packed uvs[RAS_Texture::MaxUnits];
+							std::fill(uvs, uvs + RAS_Texture::MaxUnits, mt::vec2_packed(mt::vec2(0.5f, 1.0f)));
+							for (const auto& plane : planes) {
+								const unsigned int base = vertices;
+								const mt::vec3 corners[4] = {tip - plane[0] * radius, tip - plane[1] * radius,
+								                             tip + plane[0] * radius, tip + plane[1] * radius};
+								for (const mt::vec3& pos : corners) {
+									array->AddVertex(mt::vec3_packed(pos), mt::vec3_packed(mt::axisZ3),
+									                 mt::vec4_packed(mt::vec4(across.x, across.y, across.z, 1.0f)), uvs, colors,
+									                 vertices, 0, mt::vec4_packed(mt::zero4), mt::vec4_packed(mt::zero4));
+									if (format.hasTessData) {
+										array->SetTessDir(vertices, mt::vec3_packed(mt::axisZ3));
+									}
+									++vertices;
+								}
+								const unsigned int faces[12] = {0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2};
+								for (int f = 0; f < (twoSided ? 6 : 12); ++f) {
+									array->AddPrimitiveIndex(base + faces[f]);
+									array->AddTriangleIndex(base + faces[f]);
 								}
 							}
 						}
