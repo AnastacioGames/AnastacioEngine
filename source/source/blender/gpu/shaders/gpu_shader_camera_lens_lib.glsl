@@ -32,6 +32,16 @@ vec3 camera_lens_vignette(vec3 color, vec2 v, float strength, float radius)
 	return color * mix(1.0, shade, strength);
 }
 
+// Scene Vignette: darkens the screen borders, following the screen rectangle. uv in 0..1.
+vec3 camera_lens_screen_vignette(vec3 color, vec2 uv, float size, float radius)
+{
+	if (radius <= 0.0) {
+		return color;
+	}
+	float edge = uv.x * (1.0 - uv.x) * uv.y * (1.0 - uv.y);
+	return color * min(pow(max(10.0 * size * edge, 0.000001), radius), 1.0);
+}
+
 // Film grain, stronger on the mid tones.
 vec3 camera_lens_grain(vec3 color, vec2 uv, float strength, float seed)
 {

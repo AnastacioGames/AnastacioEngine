@@ -47,6 +47,8 @@ typedef struct BuildInFilters {
 	/* Film Grain (camera lens pass) */
 	bool useGrain;
 	float grain_strength;
+	bool useVignette;
+	float vignette_size, vignette_radius;
 
 	/* Bloom */
 	bool useBloom;
@@ -209,8 +211,8 @@ typedef struct BuildInFilters {
 	float flare_sun_x;
 	float flare_sun_y;
 
-	/* Camera FX (active camera game_fx): 10 vec4 of ge_CameraFX, see RAS_CameraLens2DFilter.glsl */
-	float camera_fx[40];
+	/* Camera FX (active camera game_fx): 11 vec4 of ge_CameraFX, see RAS_CameraLens2DFilter.glsl */
+	float camera_fx[44];
 
 } BuildInFilters;
 

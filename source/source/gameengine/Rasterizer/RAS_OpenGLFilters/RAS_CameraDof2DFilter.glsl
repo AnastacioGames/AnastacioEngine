@@ -17,7 +17,7 @@ uniform float bgl_RenderedTextureHeight;
 // [3] turn x, turn y, directional blur on, unused
 // [4] chromatic, vignette, vignette radius, fisheye
 // [5] blades, unused, unused, half resolution buffer bound (dof_half)
-uniform vec4 ge_CameraFX[10];
+uniform vec4 ge_CameraFX[11]; // same size as the upload in RAS_2DFilter.cpp
 
 /* Desktop: the bokeh gather runs at half resolution (this text with DOF_HALF_RES, own off screen,
  * rgb blurred, a = blur radius in pixels) and this full resolution pass only blends it over the

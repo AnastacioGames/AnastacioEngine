@@ -476,6 +476,9 @@ KX_Scene::KX_Scene(SCA_IInputDevice *inputDevice,
 	filters.taa_velocity_slot = GPU_material_velocity_slot(scene);
 	filters.useGrain = settings.use_grain != 0;
 	filters.grain_strength = settings.grain_strength;
+	filters.useVignette = (settings.vignette_flag & SCENE_VIGNETTE_USE) != 0;
+	filters.vignette_size = settings.vignette_size;
+	filters.vignette_radius = settings.vignette_radius;
     filters.ssgi_slot = GPU_material_ssgi_slot(scene);
     filters.useSSGI = filters.ssgi_slot != 0;
     if (filters.useSSGI) {

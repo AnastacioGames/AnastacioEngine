@@ -654,6 +654,17 @@ class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
             subcol.prop(bloom_settings, "quality")
             
         row = layout.row(align=True)
+        row.prop(scenefx_settings, "show_expanded_vignette", text="Vignette", emboss=True)
+        row.prop(scenefx_settings, "render_editor_vignette", text="", icon="RESTRICT_RENDER_OFF", emboss=True)
+        row.prop(scenefx_settings, "use_vignette", text="")
+
+        if scenefx_settings.show_expanded_vignette:
+            subcol = layout.column(align=True)
+            subcol.active = scenefx_settings.use_vignette
+            subcol.prop(scenefx_settings, "vignette_size")
+            subcol.prop(scenefx_settings, "vignette_radius")
+
+        row = layout.row(align=True)
         row.prop(scenefx_settings, "show_expanded_tonemap", text="Color Grading", emboss=True)
         row.prop(scenefx_settings, "render_editor_tonemap", text="", icon="RESTRICT_RENDER_OFF", emboss=True)
         row.prop(scenefx_settings, "use_tonemap", text="")

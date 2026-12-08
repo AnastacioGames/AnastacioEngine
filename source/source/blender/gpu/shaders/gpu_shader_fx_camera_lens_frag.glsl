@@ -9,6 +9,8 @@ uniform vec4 grain_params;
 // Camera frame inside the buffer, in uv: x min, y min, width, height. The lens works in the
 // frame's own coordinates, as in the game where the frame is the whole screen.
 uniform vec4 lens_frame;
+// x: scene vignette size, y: radius (0 = off)
+uniform vec2 screen_vignette;
 
 in vec4 uvcoord; // coordinates [0.0, 1.0]
 
@@ -33,6 +35,9 @@ void main()
 	}
 
 	color = camera_lens_vignette(color, v, params.y, params.z);
+	if (in_frame) {
+		color = camera_lens_screen_vignette(color, fuv, screen_vignette.x, screen_vignette.y);
+	}
 	color = camera_lens_grain(color, in_frame ? uv : uvcoord.xy, grain_params.x, grain_params.y);
 
 	if (params.w != 0.0 && camera_lens_outside(uv)) {

@@ -6323,6 +6323,54 @@ static void direct_link_scene_collections(FileData *fd, ListBase *lb)
 	}
 }
 
+/* Range 1.8 saves the Color Grading in its own struct: move it to the tonemap settings. */
+static void direct_link_range_color_grading(FileData *fd, SCENEFXSettings *fx)
+{
+	GPUCOLORGRADINGSettings *src = newdataadr(fd, fx->color_grading);
+	fx->color_grading = NULL;
+	if (src == NULL) {
+		return;
+	}
+	if (fx->tonemap == NULL) {
+		GPUTONEMAPSettings *dst = fx->tonemap = MEM_callocN(sizeof(GPUTONEMAPSettings), __func__);
+		BKE_scene_color_grade_init(dst);
+		dst->grade_version = 2; /* keep the Range look */
+		dst->shadertype = (src->tonemap_type == 0) ? 4 : src->tonemap_type - 1;
+		dst->exposure = src->exposure;
+		dst->gamma = src->gamma;
+		dst->saturation = src->saturation;
+		dst->temperature = src->temperature;
+		dst->contrast = src->contrast;
+		dst->vibrance = src->vibrance;
+		dst->gain = src->gain;
+		dst->grade_gamma = src->grading_gamma;
+		dst->tint_intensity = src->gradient_intensity;
+		copy_v3_v3(dst->lift, src->lift);
+		copy_v3_v3(dst->shadow_tint, src->shadow_color);
+		copy_v3_v3(dst->midtone_tint, src->midtone_color);
+		copy_v3_v3(dst->highlight_tint, src->highlight_color);
+	}
+	MEM_freeN(src);
+}
+
+/* Range 1.8 saves the Vignette in its own struct, enabled by bit 6 of its scenefx_flag. */
+static void direct_link_range_vignette(FileData *fd, SCENEFXSettings *fx)
+{
+	GPUVIGNETTESettings *src = newdataadr(fd, fx->vignette);
+	fx->vignette = NULL;
+	if (src) {
+		fx->vignette_size = src->size;
+		fx->vignette_radius = src->radius;
+		fx->vignette_flag = SCENE_VIGNETTE_EDITOR | ((fx->scenefx_flag & (1 << 6)) ? SCENE_VIGNETTE_USE : 0);
+		MEM_freeN(src);
+	}
+	else if (!DNA_struct_elem_find(fd->filesdna, "SCENEFXSettings", "float", "vignette_size")) {
+		fx->vignette_flag = SCENE_VIGNETTE_EDITOR;
+		fx->vignette_size = SCENE_VIGNETTE_SIZE;
+		fx->vignette_radius = SCENE_VIGNETTE_RADIUS;
+	}
+}
+
 static void direct_link_scene(FileData *fd, Scene *sce)
 {
 	Editing *ed;
@@ -6619,6 +6667,10 @@ static void direct_link_scene(FileData *fd, Scene *sce)
 		sce->scenefx_settings.tonemap = newdataadr(fd, sce->scenefx_settings.tonemap);
 	if (sce->scenefx_settings.tonemap && sce->scenefx_settings.tonemap->grade_version == 0)
 		BKE_scene_color_grade_init(sce->scenefx_settings.tonemap);
+	if (sce->scenefx_settings.color_grading) {
+		direct_link_range_color_grading(fd, &sce->scenefx_settings);
+	}
+	direct_link_range_vignette(fd, &sce->scenefx_settings);
 	if (sce->scenefx_settings.scatter)
 		sce->scenefx_settings.scatter = newdataadr(fd, sce->scenefx_settings.scatter);
 	if (sce->scenefx_settings.ssr)

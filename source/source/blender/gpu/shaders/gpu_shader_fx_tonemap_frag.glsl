@@ -115,4 +115,7 @@ void main() {
 		FINAL_COLOR = color;
 	}
 	FINAL_COLOR = vec4(colorGrade(FINAL_COLOR.rgb), color.a);
+	if (ge_ColorGrade[2].w > 0.5) {
+		FINAL_COLOR = vec4(rangeColorGrade(color.rgb, tonemapParams), color.a);
+	}
 }

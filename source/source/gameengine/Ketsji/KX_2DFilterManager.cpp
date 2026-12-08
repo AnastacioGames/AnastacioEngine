@@ -925,7 +925,13 @@ void KX_2DFilterManager::UpdateCameraFX(KX_Camera *camera, double time)
 {
 	bool useDof = false;
 	bool useLens = false;
-	float fx[40] = {0.0f};
+	float fx[44] = {0.0f};
+
+	if (m_sceneFilters.useVignette && m_sceneFilters.vignette_radius > 0.0f) {
+		fx[40] = m_sceneFilters.vignette_size;
+		fx[41] = m_sceneFilters.vignette_radius;
+		useLens = true;
+	}
 
 	const bool grain = m_useGrain && m_grainStrength > 0.0f;
 	if (grain) {
@@ -1039,8 +1045,8 @@ void KX_2DFilterManager::UpdateCameraFX(KX_Camera *camera, double time)
 	}
 	fx[23] = (useDof && halfOk) ? 1.0f : 0.0f;
 	if (useDof && halfOk) {
-		std::copy(fx, fx + 40, dofHalf->GetBuildInFilters()->camera_fx);
-		std::copy(fx, fx + 40, dofReduce->GetBuildInFilters()->camera_fx);
+		std::copy(fx, fx + 44, dofHalf->GetBuildInFilters()->camera_fx);
+		std::copy(fx, fx + 44, dofReduce->GetBuildInFilters()->camera_fx);
 	}
 
 	RAS_2DFilter *lens = GetFilterPass(FILTERPASS_CAMERA_LENS, true);
@@ -1056,7 +1062,7 @@ void KX_2DFilterManager::UpdateCameraFX(KX_Camera *camera, double time)
 
 	for (RAS_2DFilter *filter : {dof, lens}) {
 		if (filter && filter->GetEnabled()) {
-			std::copy(fx, fx + 40, filter->GetBuildInFilters()->camera_fx);
+			std::copy(fx, fx + 44, filter->GetBuildInFilters()->camera_fx);
 		}
 	}
 }

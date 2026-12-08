@@ -19,7 +19,7 @@ uniform float bgl_RenderedTextureHeight;
 // [4] chromatic, vignette, vignette radius, fisheye
 // [5] blades, grain strength, grain seed, unused
 // [6..9] reprojection matrix columns: this frame's clip space -> last frame's clip space
-uniform vec4 ge_CameraFX[10];
+uniform vec4 ge_CameraFX[11]; // [10]: scene vignette size, radius
 
 float linearDepth(vec2 uv)
 {
@@ -49,6 +49,7 @@ void main()
 #else
 	vec2 uv = gl_TexCoord[0].st;
 #endif
+	vec2 screenUv = uv;
 	float aspect = bgl_RenderedTextureWidth / bgl_RenderedTextureHeight;
 
 	// Fisheye (barrel) / pincushion distortion; lens math in gpu_shader_camera_lens_lib.glsl.
@@ -120,6 +121,7 @@ void main()
 	}
 
 	color = camera_lens_vignette(color, v, ge_CameraFX[4].y, ge_CameraFX[4].z);
+	color = camera_lens_screen_vignette(color, screenUv, ge_CameraFX[10].x, ge_CameraFX[10].y);
 	color = camera_lens_grain(color, uv, ge_CameraFX[5].y, ge_CameraFX[5].z);
 
 	// Outside the distorted frame.

@@ -122,6 +122,9 @@ void main() {
 	}
 
 	gl_FragColor = vec4(colorGrade(gl_FragColor.rgb), color.a);
+	if (ge_ColorGrade[2].w > 0.5) {
+		gl_FragColor = vec4(rangeColorGrade(color.rgb, ge_TonemapParams), color.a);
+	}
 
 	/* Triangular dither (+-1/255) against banding after the 8-bit quantization. */
 	vec2 px = gl_FragCoord.xy;

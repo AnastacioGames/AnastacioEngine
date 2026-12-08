@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: Color Grading e Vignette da Range 1.8
+
+- **Color Grading** salvo pela Range é convertido ao abrir e desenhado com curvas medidas nela (`grade_version` 2). Na
+  configuração da demo, a diferença média numa cartela fica perto de 1/255. Cores saturadas em AGX e cores por zona
+  com intensidade alta ainda diferem.
+- **Vignette de cena** nova em Render > Post Processing (Size e Radius), que segue as bordas da tela; a da câmera não
+  mudou. No jogo, igual à Range pixel a pixel numa cartela. Sem teste na 3D View nem na Web.
+
 ## 2026-12-08: GI da Range 1.8 (bake de probes) nos materiais clássicos
 
 - O bake `_range_probe_bake` dos Empties é lido, com `probe_exposure` e `probe_sky_occlusion`, e ilumina os materiais

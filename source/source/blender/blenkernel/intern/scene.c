@@ -163,6 +163,9 @@ void BKE_scene_color_grade_pack(const GPUTONEMAPSettings *settings, float r_grad
 		r_grade[11 + i * 4] = 0.0f;
 	}
 
+	/* Values from a Range 1.8 file: the shaders use the formulas measured there. */
+	r_grade[11] = (settings->grade_version == 2) ? 1.0f : 0.0f;
+
 	/* All neutral: keep the grading off, so its clamp does not touch values outside 0..1. */
 	GPUTONEMAPSettings neutral;
 	BKE_scene_color_grade_init(&neutral);
@@ -1133,6 +1136,9 @@ void BKE_scene_init(Scene *sce)
 	sce->scenefx_settings.fxaa_search_steps = SCENE_FX_FXAA_SEARCH_STEPS;
 	sce->scenefx_settings.taa_sharpen = SCENE_FX_TAA_SHARPEN;
 	sce->scenefx_settings.grain_strength = SCENE_FX_GRAIN_STRENGTH;
+	sce->scenefx_settings.vignette_flag = SCENE_VIGNETTE_EDITOR;
+	sce->scenefx_settings.vignette_size = SCENE_VIGNETTE_SIZE;
+	sce->scenefx_settings.vignette_radius = SCENE_VIGNETTE_RADIUS;
 
 	/* game data */
 	sce->gm.aasamples = 2;

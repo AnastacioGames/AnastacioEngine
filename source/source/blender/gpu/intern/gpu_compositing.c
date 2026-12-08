@@ -177,6 +177,7 @@ typedef struct {
   int lens_params_uniform;
   int lens_frame_uniform;
   int grain_params_uniform;
+  int screen_vignette_uniform;
 } GPUCAMERALENSShaderInterface;
 
 /* Runtime-only bit in the scene effect flags: the active camera's lens (chromatic aberration,
@@ -1140,7 +1141,13 @@ bool GPU_fx_compositor_initialize_passes(
 		scenefx_flag |= SCENE_FX_FLAG_GRAIN;
 	}
 
-	if (fx->camera_lens) {
+	/* the scene Vignette is drawn by the camera lens pass too */
+	const bool screen_vignette = (scene->scenefx_settings.vignette_flag & (SCENE_VIGNETTE_USE | SCENE_VIGNETTE_EDITOR)) ==
+	                             (SCENE_VIGNETTE_USE | SCENE_VIGNETTE_EDITOR);
+	if (screen_vignette && !fx->camera_lens) {
+		zero_v4(fx->camera_lens_params);
+	}
+	if (fx->camera_lens || screen_vignette) {
 		scenefx_flag |= GPU_SCENEFX_CAMERA_LENS;
 	}
 	if (gpu_fx_node_prepare(fx)) {
@@ -3021,6 +3028,14 @@ bool GPU_fx_do_composite_pass(
 			GPU_shader_uniform_vector(grain_shader, interface->grain_params_uniform, 4, 1, grain_params);
 			GPU_shader_uniform_vector(grain_shader, interface->lens_params_uniform, 4, 1, lens_params);
 			GPU_shader_uniform_vector(grain_shader, interface->lens_frame_uniform, 4, 1, lens_frame);
+			float screen_vignette[2] = {0.0f, 0.0f};
+			if ((scenefx.vignette_flag & (SCENE_VIGNETTE_USE | SCENE_VIGNETTE_EDITOR)) ==
+			    (SCENE_VIGNETTE_USE | SCENE_VIGNETTE_EDITOR))
+			{
+				screen_vignette[0] = scenefx.vignette_size;
+				screen_vignette[1] = scenefx.vignette_radius;
+			}
+			GPU_shader_uniform_vector(grain_shader, interface->screen_vignette_uniform, 2, 1, screen_vignette);
 
 			/* draw */
 			gpu_fx_bind_render_target(&passes_left, fx, ofs, target);
@@ -3828,6 +3843,7 @@ void GPU_fx_shader_init_interface(struct GPUShader *shader, GPUFXShaderEffect ef
 			interface->lens_params_uniform = GPU_shader_get_uniform(shader, "lens_params");
 			interface->lens_frame_uniform = GPU_shader_get_uniform(shader, "lens_frame");
 			interface->grain_params_uniform = GPU_shader_get_uniform(shader, "grain_params");
+			interface->screen_vignette_uniform = GPU_shader_get_uniform(shader, "screen_vignette");
 
 			GPU_shader_set_interface(shader, interface);
 			break;

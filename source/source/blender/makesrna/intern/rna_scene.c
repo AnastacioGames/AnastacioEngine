@@ -6213,6 +6213,33 @@ static void rna_def_scene_shaders_fx(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Sharpen", "Sharpens the image to make up for the softness of TAA");
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
 
+	static const struct {const char *name, *label; int bit;} vignette_bools[] = {
+		{"use_vignette", "Vignette", SCENE_VIGNETTE_USE},
+		{"show_expanded_vignette", "Expanded", SCENE_VIGNETTE_EXPAND},
+		{"render_editor_vignette", "Render Vignette", SCENE_VIGNETTE_EDITOR},
+	};
+	for (int i = 0; i < 3; i++) {
+		prop = RNA_def_property(srna, vignette_bools[i].name, PROP_BOOLEAN, PROP_NONE);
+		RNA_def_property_boolean_sdna(prop, NULL, "vignette_flag", vignette_bools[i].bit);
+		RNA_def_property_ui_text(prop, vignette_bools[i].label, "Darkened screen borders");
+		if (vignette_bools[i].bit == SCENE_VIGNETTE_EXPAND) {
+			RNA_def_property_ui_icon(prop, ICON_RIGHTARROW, 1);
+		}
+		RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+	}
+
+	prop = RNA_def_property(srna, "vignette_size", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_sdna(prop, NULL, "vignette_size");
+	RNA_def_property_range(prop, 0.0f, 20.0f);
+	RNA_def_property_ui_text(prop, "Size", "Size of the clear area, higher values leave thinner borders");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "vignette_radius", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_sdna(prop, NULL, "vignette_radius");
+	RNA_def_property_range(prop, 0.0f, 10.0f);
+	RNA_def_property_ui_text(prop, "Radius", "How fast the borders darken, 0 has no effect");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
 	prop = RNA_def_property(srna, "show_expanded_grain", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "expand_flag", SCENE_FX_UI_GRAIN);
 	RNA_def_property_ui_text(prop, "Expanded", "Set sensor expanded in the user interface");

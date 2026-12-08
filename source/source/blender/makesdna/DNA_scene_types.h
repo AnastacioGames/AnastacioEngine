@@ -859,7 +859,7 @@ typedef struct GPUBLOOMSettings {
 /* properties for TONEMAP effect */
 typedef struct GPUTONEMAPSettings {
   short shadertype;
-  short grade_version; /* 0 = no color grading values yet (old file), set to neutral on load. */
+  short grade_version; /* 0 = no color grading values yet (old file), set to neutral on load, 2 = from Range 1.8. */
   float exposure;
   float gamma;
   /* Color grading, applied after the tonemap curve. */
@@ -895,12 +895,31 @@ typedef struct GPUSSAOSettings {
   int pad;
 } GPUSSAOSettings;
 
+/* Color grading as saved by Range Engine 1.8. Only read: converted to GPUTONEMAPSettings on load. */
+typedef struct GPUCOLORGRADINGSettings {
+	short tonemap_type; /* 0 None, then the tonemap types in the order of GPUTONEMAPSettings */
+	short pad;
+	float exposure;
+	float gamma;
+	float saturation, temperature, contrast;
+	float gain, grading_gamma, vibrance, gradient_intensity;
+	float lift[3];
+	float shadow_color[3], midtone_color[3], highlight_color[3];
+} GPUCOLORGRADINGSettings;
+
+/* Vignette as saved by Range Engine 1.8. Only read: moved to SCENEFXSettings on load. */
+typedef struct GPUVIGNETTESettings {
+	float size, radius;
+} GPUVIGNETTESettings;
+
 typedef struct SCENEFXSettings {
 	GPUBLOOMSettings *bloom;
 	GPUTONEMAPSettings *tonemap;
+	GPUCOLORGRADINGSettings *color_grading; /* Range 1.8 files, always NULL after load */
 	GPULIGHTSCATTERSettings *scatter;
 	GPUSSRSettings *ssr;
 	GPUSSAOSettings *ssao;
+	GPUVIGNETTESettings *vignette; /* Range 1.8 files, always NULL after load */
 
 	char scenefx_flag;  /* eSCENEFXFlags */
 	char expand_flag; /* use eSCENEFXFlags but it's for show_expanded FX in editor tab */
@@ -918,7 +937,9 @@ typedef struct SCENEFXSettings {
 	/* Temporal upscaling mode (SCENE_FX_TAAU_*): the game renders at a lower resolution and the
 	 * TAA pass rebuilds the window size image. 0 = Off, so old files keep the full resolution. */
 	char taa_upscale;
-	char pad_taau[7];
+	/* SCENE_VIGNETTE_*: screen border Vignette, drawn in the camera lens pass. */
+	char vignette_flag;
+	char pad_taau[6];
 
 	/* FXAA has no settings struct of its own, its values live here. */
 	float fxaa_edge_threshold;
@@ -929,7 +950,15 @@ typedef struct SCENEFXSettings {
 	float grain_strength;
 	/* TAA sharpen of the current frame (0..1). Was pad_grain. */
 	float taa_sharpen;
+	float vignette_size, vignette_radius;
 } SCENEFXSettings;
+
+/* SCENEFXSettings.vignette_flag */
+#define SCENE_VIGNETTE_USE                (1 << 0)
+#define SCENE_VIGNETTE_EXPAND             (1 << 1)
+#define SCENE_VIGNETTE_EDITOR             (1 << 2)
+#define SCENE_VIGNETTE_SIZE               6.0f
+#define SCENE_VIGNETTE_RADIUS             0.2f
 
 /* FXAA defaults, the values the shaders used before they became settings. */
 #define SCENE_FX_FXAA_EDGE_THRESHOLD      0.125f
