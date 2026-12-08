@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: imagens decodificadas em paralelo ao abrir um arquivo no editor
+
+- A 3D View passa a usar `BKE_image_prefetch`, como o jogo (`RANGE_NO_IMAGE_PREFETCH=1` desliga). Demo Range 1.8 a frio:
+  cena pronta de cerca de 34 s para 32 s (duas rodadas de cada), tela final idêntica.
+
 ## 2026-12-08: carregamento progressivo da 3D View religado, sem o preenchimento em Solid
 
 - Voltou a ser o padrão (`RANGE_NO_PROGRESSIVE_LOAD=1` desliga); o desenho em Solid dos objetos em espera ficou

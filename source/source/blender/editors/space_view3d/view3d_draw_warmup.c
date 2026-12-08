@@ -36,6 +36,9 @@
 #include "DNA_key_types.h"
 #include "DNA_lamp_types.h"
 #include "DNA_material_types.h"
+#include "DNA_node_types.h"
+#include "DNA_texture_types.h"
+#include "DNA_image_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_world_types.h"
 #include "DNA_brush_types.h"
@@ -60,6 +63,7 @@
 #include "BKE_key.h"
 #include "BKE_library.h"
 #include "BKE_main.h"
+#include "BKE_node.h"
 #include "BKE_material.h"
 #include "BKE_object.h"
 #include "BKE_global.h"
@@ -453,6 +457,86 @@ static void loading_realtime_update(void)
 	}
 }
 
+static void loading_collect_node_images(bNodeTree *ntree, GSet *images, GSet *visited)
+{
+	if (!ntree || !BLI_gset_add(visited, ntree)) {
+		return;
+	}
+	for (bNode *node = ntree->nodes.first; node; node = node->next) {
+		if (node->type == NODE_GROUP) {
+			loading_collect_node_images((bNodeTree *)node->id, images, visited);
+		}
+		else if (node->id && GS(node->id->name) == ID_IM) {
+			BLI_gset_add(images, node->id);
+		}
+		else if (node->id && GS(node->id->name) == ID_TE && ((Tex *)node->id)->ima) {
+			BLI_gset_add(images, ((Tex *)node->id)->ima);
+		}
+	}
+}
+
+/* The images of the materials about to be drawn, decoded in all cores (BKE_image_prefetch, as the game does)
+ * and put in their caches; otherwise each one is decoded alone while its material is built.
+ * RANGE_NO_IMAGE_PREFETCH=1 turns it off. */
+static void loading_prefetch_images(Scene *scene, View3D *v3d)
+{
+	if (getenv("RANGE_NO_IMAGE_PREFETCH")) {
+		return;
+	}
+	GSet *images = BLI_gset_ptr_new("loading images");
+	GSet *visited = BLI_gset_ptr_new("loading node trees");
+	for (Base *base = scene->base.first; base; base = base->next) {
+		Object *ob = base->object;
+		if (!(base->lay & v3d->lay) || (ob->restrictflag & OB_RESTRICT_VIEW) ||
+		    !ELEM(ob->type, OB_MESH, OB_CURVE, OB_SURF, OB_FONT, OB_MBALL) ||
+		    !draw_glsl_material(scene, ob, v3d, MIN2(ob->dt, v3d->drawtype)))
+		{
+			continue;
+		}
+		for (int i = 1; i <= ob->totcol; i++) {
+			Material *ma = give_current_material(ob, i);
+			if (!ma) {
+				continue;
+			}
+			for (int t = 0; t < MAX_MTEX; t++) {
+				if (ma->mtex[t] && ma->mtex[t]->tex && ma->mtex[t]->tex->type == TEX_IMAGE && ma->mtex[t]->tex->ima) {
+					BLI_gset_add(images, ma->mtex[t]->tex->ima);
+				}
+			}
+			if (ma->use_nodes) {
+				loading_collect_node_images(ma->nodetree, images, visited);
+			}
+		}
+	}
+
+	const int count = (int)BLI_gset_len(images);
+	if (count > 1) {
+		const double t_begin = PIL_check_seconds_timer();
+		Image **list = MEM_mallocN(sizeof(*list) * count, __func__);
+		GSetIterator iter;
+		int i = 0;
+		GSET_ITER (iter, images) {
+			list[i++] = BLI_gsetIterator_getKey(&iter);
+		}
+		BKE_image_prefetch(list, count);
+		for (i = 0; i < count; i++) {
+			if (list[i]->source == IMA_SRC_FILE && list[i]->type == IMA_TYPE_IMAGE) {
+				BKE_image_release_ibuf(list[i], BKE_image_acquire_ibuf_compressed(list[i], NULL, NULL), NULL);
+			}
+		}
+		BKE_image_prefetch_clear();
+		MEM_freeN(list);
+		if (GPU_profile_log_enabled()) {
+			char text[96];
+			BLI_snprintf(text, sizeof(text), "prefetch images=%d ms=%.1f", count,
+			             (PIL_check_seconds_timer() - t_begin) * 1000.0);
+			GPU_profile_log_line(text);
+		}
+	}
+	BLI_gset_free(images, NULL);
+	BLI_gset_free(visited, NULL);
+}
+
 void view3d_loading_begin_frame(Main *bmain, Scene *scene, View3D *v3d)
 {
 	static int disabled = -1;
@@ -486,6 +570,9 @@ void view3d_loading_begin_frame(Main *bmain, Scene *scene, View3D *v3d)
 		}
 		loading.sent = BLI_gset_ptr_new("loading sent");
 		loading.prefetching = loading.active;
+		if (loading.active) {
+			loading_prefetch_images(scene, v3d);
+		}
 		/* Leftovers of the last loading: compiled long ago, deleting them doesn't wait for the driver. */
 		if (loading.active && GPU_shader_prefetch_pending_count() > 0) {
 			if (GPU_profile_log_enabled()) {
