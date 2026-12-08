@@ -50,7 +50,7 @@ TABLE = (
     ('Baked light volume (ambient cube per probe) for moving objects', 'Volume de luz gerado (cubo ambiente por probe) para objetos móveis', 'Volumen de luz generado (cubo ambiental por sonda) para objetos móviles', 'Запечённый световой объём (ambient cube на зонд) для движущихся объектов'),
     ('Use Light Volume', 'Usar volume de luz', 'Usar volumen de luz', 'Использовать световой объём'),
     ('Lights moving objects with the baked light volume (6 texture reads per pixel)', 'Ilumina os objetos móveis com o volume de luz gerado (6 leituras de textura por pixel)', 'Ilumina los objetos móviles con el volumen de luz generado (6 lecturas de textura por píxel)', 'Освещает движущиеся объекты запечённым световым объёмом (6 чтений текстуры на пиксель)'),
-    ('Requires PBR shading nodes (Shading panel)', 'Requer nós de sombreamento PBR (painel Shading)', 'Requiere nodos de sombreado PBR (panel Shading)', 'Нужны ноды PBR-шейдинга (панель Shading)'),
+    ('Only PBR materials receive baked light', 'Só materiais PBR recebem a luz bakeada', 'Solo los materiales PBR reciben la luz horneada', 'Запечённый свет получают только PBR-материалы'),
     ('Use in Game', 'Usar no jogo', 'Usar en el juego', 'Использовать в игре'),
     ('Sun and static shadows are baked', 'Sol e sombras estáticas são gerados', 'El sol y las sombras estáticas se generan', 'Солнце и статические тени запекаются'),
     ('Moving a light or object requires a new bake', 'Mover uma luz ou objeto exige um novo bake', 'Mover una luz u objeto exige un nuevo bake', 'Перемещение света или объекта требует нового запекания'),

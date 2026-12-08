@@ -483,6 +483,45 @@ static void ntree_shader_relink_displacement(bNodeTree *ntree,
 	ntreeUpdateTree(G.main, ntree);
 }
 
+/* One tree may hold a Classic and a PBR graph, each with its own output. Keep only what feeds the
+ * outputs of the graph being compiled: the other one must not take the displacement nor leave side
+ * effects (alpha, lamps, SSGI...) on the material. Trees with a single kind are not touched.
+ */
+static void ntree_shader_remove_other_shading(bNodeTree *ntree, short compatibility)
+{
+	const int own_type = (compatibility == NODE_NEW_SHADING) ? SH_NODE_OUTPUT_MATERIAL : SH_NODE_OUTPUT;
+	const int other_type = (compatibility == NODE_NEW_SHADING) ? SH_NODE_OUTPUT : SH_NODE_OUTPUT_MATERIAL;
+	bool has_own = false, has_other = false;
+
+	for (bNode *node = ntree->nodes.first; node != NULL; node = node->next) {
+		has_own |= (node->type == own_type);
+		has_other |= (node->type == other_type);
+		node->done = (node->typeinfo->nclass == NODE_CLASS_OUTPUT && node->type != other_type);
+	}
+	if (!has_own || !has_other) {
+		return;
+	}
+
+	bool changed = true;
+	while (changed) {
+		changed = false;
+		for (bNodeLink *link = ntree->links.first; link != NULL; link = link->next) {
+			if (link->tonode && link->fromnode && link->tonode->done && !link->fromnode->done) {
+				link->fromnode->done = 1;
+				changed = true;
+			}
+		}
+	}
+
+	for (bNode *node = ntree->nodes.first, *node_next; node != NULL; node = node_next) {
+		node_next = node->next;
+		if (!node->done) {
+			nodeFreeNode(ntree, node);
+		}
+	}
+	ntreeUpdateTree(G.main, ntree);
+}
+
 void ntreeGPUMaterialNodes(bNodeTree *ntree, GPUMaterial *mat, short compatibility)
 {
 	/* localize tree to create links for reroute and mute */
@@ -492,6 +531,7 @@ void ntreeGPUMaterialNodes(bNodeTree *ntree, GPUMaterial *mat, short compatibili
 	/* Perform all needed modifications on the tree in order to support
 	 * displacement/bump mapping.
 	 */
+	ntree_shader_remove_other_shading(localtree, compatibility);
 	ntree_shader_relink_displacement(localtree, compatibility);
 
 	exec = ntreeShaderBeginExecTree(localtree);

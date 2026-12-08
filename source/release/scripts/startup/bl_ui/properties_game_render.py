@@ -437,9 +437,7 @@ class RENDER_PT_game_ssgi(RenderButtonsPanel, Panel):
         if scene.ae_ssgi_use:
             platform_limits.draw_note(settings_box, "ssgi")
             if not scene.game_settings.use_shading_nodes:
-                row = settings_box.row()
-                row.label(text="PBR Shading Nodes is off", icon='ERROR')
-                row.operator("scene.anastacio_ssgi_enable_nodes", text="Enable")
+                settings_box.label(text="Only PBR materials get bounce light", icon='INFO')
             slots = list(scene.game_settings.attachment_slots)
             busy = [str(i + 1) for i, slot in enumerate(slots) if slot is not None and i >= 3]
             if busy:
@@ -517,7 +515,7 @@ class RENDER_PT_game_baked_lighting(RenderButtonsPanel, Panel):
         is_static = settings.mode == 'STATIC'
 
         if not scene.game_settings.use_shading_nodes:
-            layout.label(text="Requires PBR shading nodes (Shading panel)", icon='INFO')
+            layout.label(text="Only PBR materials receive baked light", icon='INFO')
 
         if scene.ae_lightmap:
             current_names = {

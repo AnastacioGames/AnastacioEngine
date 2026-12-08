@@ -227,7 +227,7 @@ class MATERIAL_PT_context_material(MaterialButtonsPanel, Panel):
 
 
 class MATERIAL_PT_game_pbr_shading(MaterialButtonsPanel, Panel):
-    bl_label = "PBR Shading Nodes"
+    bl_label = "Shading"
     COMPAT_ENGINES = {'BLENDER_GAME'}
 
     @classmethod
@@ -235,22 +235,21 @@ class MATERIAL_PT_game_pbr_shading(MaterialButtonsPanel, Panel):
         return super().poll(context) and material_category_visible(context, 'SETUP')
 
     def draw(self, context):
-        gs = context.scene.game_settings
         mat = context.material
+        scene_pbr = context.scene.game_settings.use_shading_nodes
         box = self.layout.box()
-        if mat and not gs.use_shading_nodes:
-            tree = mat.node_tree if mat.use_nodes else None
-            pbr_nodes = bool(tree) and any(n.bl_idname == "ShaderNodeOutputMaterial" for n in tree.nodes)
-            classic_nodes = bool(tree) and not pbr_nodes
-            row = box.row()
-            row.enabled = mat.ae_pbr or not classic_nodes
-            row.prop(mat, "ae_pbr", toggle=True)
-            if classic_nodes and not mat.ae_pbr:
-                box.label("Classic nodes: use Convert Material > PBR", icon='INFO')
-            elif pbr_nodes and not mat.ae_pbr:
-                box.label("PBR nodes: check the box or Convert > Classic", icon='ERROR')
-        box.prop(gs, "use_shading_nodes", text="PBR for the Whole Scene",
-                 icon='MATERIAL_NODES' if gs.use_shading_nodes else 'MATERIAL_DATA')
+        row = box.row()
+        row.enabled = not scene_pbr
+        row.prop(mat, "ae_shading", expand=True)
+        if scene_pbr:
+            box.label("The whole scene is PBR (Render > PBR Shading Nodes)" if mat.ae_shading == 'PBR'
+                      else "This material only has Classic nodes", icon='INFO')
+            return
+        tree = mat.node_tree
+        if mat.ae_shading == 'PBR':
+            box.operator("material.to_pbr_nodes", text="Rebuild from Classic", icon='FILE_REFRESH')
+        elif tree and any(n.bl_idname == "ShaderNodeOutputMaterial" for n in tree.nodes):
+            box.operator("material.to_classic_nodes", text="Rebuild from PBR", icon='FILE_REFRESH')
 
 
 class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
@@ -283,12 +282,7 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
         col = box.column(align=True)
         col.operator("material.recipe_mask_blend", icon='GROUP_VCOL')
 
-        # A receita existe nos dois caminhos de shading; cada botão monta um e deixa a cena
-        # no modo correspondente, senão o material fica montado para um caminho que não desenha.
-        col.label(text="Wet/Reflective Patches:", icon='MOD_OCEAN')
-        row = col.row(align=True)
-        row.operator("material.recipe_wet_patches", text="PBR").shading = 'PBR'
-        row.operator("material.recipe_wet_patches", text="Classic").shading = 'LEGACY'
+        col.operator("material.recipe_wet_patches")
 
         if not mat or RECIPE_KEY not in mat:
             return
@@ -341,22 +335,6 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
             img = node_image(mask)
             if img and img.is_dirty:
                 box.label(text="The mask was painted: save it (Image > Save As) or pack it", icon='ERROR')
-
-
-class MATERIAL_PT_convert_pbr(MaterialButtonsPanel, Panel):
-    bl_label = "Convert Material"
-    bl_options = {'DEFAULT_CLOSED'}
-    COMPAT_ENGINES = {'BLENDER_GAME'}
-
-    @classmethod
-    def poll(cls, context):
-        return super().poll(context) and material_category_visible(context, 'SETUP')
-
-    def draw(self, context):
-        box = self.layout.box()
-        row = box.row(align=True)
-        row.operator("material.to_pbr_nodes", text="PBR", icon='NODETREE')
-        row.operator("material.to_classic_nodes", text="Classic", icon='MATERIAL')
 
 
 class MATERIAL_PT_preview(MaterialButtonsPanel, Panel):
@@ -1656,7 +1634,6 @@ classes = (
     MATERIAL_PT_context_material,
     MATERIAL_PT_game_pbr_shading,
     MATERIAL_PT_recipes,
-    MATERIAL_PT_convert_pbr,
     MATERIAL_PT_anastacio_atlas,
     MATERIAL_PT_preview,
     MATERIAL_PT_pipeline,

@@ -90,10 +90,9 @@ mat.script_frag = frag
 
 result = bpy.ops.material.to_classic_nodes()
 assert result == {'FINISHED'}, result
-assert not bpy.ops.material.to_classic_nodes.poll()
-assert not scene.game_settings.use_shading_nodes
 assert mat.script_vert == vert and mat.script_geom == geom and mat.script_frag == frag
-assert not any(node.bl_idname == "ShaderNodeBsdfPrincipled" for node in mat.node_tree.nodes)
+# O lado PBR continua na árvore.
+assert any(node.bl_idname == "ShaderNodeBsdfPrincipled" for node in mat.node_tree.nodes)
 
 material_nodes = [node for node in mat.node_tree.nodes
                   if node.bl_idname == "ShaderNodeExtendedMaterial"]
@@ -125,7 +124,6 @@ wm.ae_material_preview_visible = False
 wm.ae_material_panel_category = 'SETUP'
 assert material_ui.MATERIAL_PT_game_pbr_shading.poll(ui_context)
 assert material_ui.MATERIAL_PT_recipes.poll(ui_context)
-assert material_ui.MATERIAL_PT_convert_pbr.poll(ui_context)
 assert not material_ui.MATERIAL_PT_diffuse.poll(ui_context)
 assert not material_ui.MATERIAL_PT_game_settings.poll(ui_context)
 wm.ae_material_panel_category = 'SURFACE'
@@ -139,9 +137,6 @@ assert not material_ui.MATERIAL_PT_recipes.poll(ui_context)
 assert not material_ui.MATERIAL_PT_diffuse.poll(ui_context)
 assert material_ui.MATERIAL_PT_game_settings.poll(ui_context)
 
-convert_draw = inspect.getsource(material_ui.MATERIAL_PT_convert_pbr.draw)
-assert "material.to_pbr_nodes" in convert_draw
-assert "material.to_classic_nodes" in convert_draw
 material_slot_draw = inspect.getsource(material_ui.MATERIAL_PT_context_material.draw)
 assert "ae_material_panel_category" in material_slot_draw
 assert "split(factor=0.58)" in material_slot_draw

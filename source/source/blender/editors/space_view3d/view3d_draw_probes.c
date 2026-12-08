@@ -291,7 +291,8 @@ static bool probes_volume_shape(Scene *scene, Object *ob, float r_min[3], float 
 void view3d_probe_volumes_update(Main *bmain, Scene *scene)
 {
 	int bound = 0;
-	if (BKE_scene_use_new_shading_nodes(scene) && bmain->name[0]) {
+	/* Only PBR materials compile the probe volume variant, also in a Classic scene. */
+	if (bmain->name[0]) {
 		bool any = false;
 		Scene *sce_iter;
 		Base *base;

@@ -125,8 +125,21 @@ def _closure_state(node, approximate):
     return ('partial' if approximate else None), node
 
 
-def ssgi_material_issue(ma, approximate=True):
+def _uses_pbr(ma, scene):
+    """Mirrors GPU_material_blender_uses_pbr() in gpu_material.c."""
+    if ma.use_nodes and ma.node_tree and scene.game_settings.use_glsl_nodes:
+        kinds = {link.to_node.type for link in ma.node_tree.links
+                 if link.to_node.type in {'OUTPUT', 'OUTPUT_MATERIAL'} and link.to_socket.name != "Vertex Offset"
+                 and getattr(link.to_node, "is_active_output", True)}
+        if len(kinds) == 1:
+            return 'OUTPUT_MATERIAL' in kinds
+    return scene.game_settings.use_shading_nodes or bool(ma.get("ae_pbr"))
+
+
+def ssgi_material_issue(ma, approximate=True, scene=None):
     """None when the material fully writes SSGI data, else (excluded, short reason)."""
+    if scene is not None and not _uses_pbr(ma, scene):
+        return True, "Classic material"
     blend = ma.game_settings.alpha_blend
     if blend not in _SSGI_BLEND:
         return True, "transparency (%s)" % blend.replace('_', ' ').title()
@@ -157,7 +170,7 @@ class SCENE_OT_anastacio_ssgi_check(bpy.types.Operator):
         materials = {slot.material for ob in scene.objects if ob.type == 'MESH'
                      for slot in ob.material_slots if slot.material}
         issues = sorted((excluded, ma.name, reason) for ma in materials
-                        for issue in (ssgi_material_issue(ma, scene.ae_ssgi_approximate),) if issue
+                        for issue in (ssgi_material_issue(ma, scene.ae_ssgi_approximate, scene),) if issue
                         for excluded, reason in (issue,))
         partial = sum(1 for issue in issues if not issue[0])
         excluded = len(issues) - partial

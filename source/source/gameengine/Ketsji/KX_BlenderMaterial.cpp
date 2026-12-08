@@ -48,9 +48,9 @@ extern "C" {
 
 /* Game PBR volume (Material Output with Volume and no Surface): the box is drawn as a medium
  * (volume_shade), so a solid shadow would be wrong. */
-static bool material_is_volume_only(Material *mat)
+static bool material_is_volume_only(Scene *scene, Material *mat)
 {
-	if (!mat->use_nodes || !mat->nodetree) {
+	if (!mat->use_nodes || !mat->nodetree || !GPU_material_blender_uses_pbr(scene, mat)) {
 		return false;
 	}
 	for (bNode *node = (bNode *)mat->nodetree->nodes.first; node; node = node->next) {
@@ -153,7 +153,7 @@ KX_BlenderMaterial::KX_BlenderMaterial(Material *mat, const std::string& name, K
 	}
 
 	m_flag |= ((mat->mode & MA_SHLESS) != 0) ? 0 : RAS_MULTILIGHT;
-	m_flag |= ((mat->mode2 & MA_CASTSHADOW) != 0 && !material_is_volume_only(mat)) ? RAS_CASTSHADOW : 0;
+	m_flag |= ((mat->mode2 & MA_CASTSHADOW) != 0 && !material_is_volume_only(scene->GetBlenderScene(), mat)) ? RAS_CASTSHADOW : 0;
 	m_flag |= ((mat->mode & MA_ONLYCAST) != 0) ? RAS_ONLYSHADOW : 0;
 
 	m_passIndex = mat->index;

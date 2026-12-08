@@ -4242,7 +4242,12 @@ static void view3d_fx_ssgi(GPUFX *fx, Scene *scene, View3D *v3d, RegionView3D *r
 	s.display[1] = scene->view_settings.gamma;
 	s.display[2] = 0.0f;
 	s.display[3] = BKE_scene_check_color_management_enabled(scene) ? 1.0f : 0.0f;
-	if (STREQ(scene->view_settings.view_transform, "Filmic")) {
+	if (!BKE_scene_use_new_shading_nodes(scene)) {
+		/* Classic scene: the materials only encode sRGB. */
+		s.display[0] = 0.0f;
+		s.display[1] = 1.0f;
+	}
+	else if (STREQ(scene->view_settings.view_transform, "Filmic")) {
 		const char *look = scene->view_settings.look;
 		s.display[2] = strstr(look, "Very Low Contrast") ? 1.10f : strstr(look, "Medium Low Contrast") ? 1.45f :
 		               strstr(look, "Low Contrast") ? 1.30f : strstr(look, "Very High Contrast") ? 2.25f :

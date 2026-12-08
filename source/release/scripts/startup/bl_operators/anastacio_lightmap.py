@@ -65,6 +65,51 @@ def tag_lightmap_materials(scene=None, context=None):
             mat.update_tag()
 
 
+def classic_bake_color(mat):
+    """Cor que o lado Classic devolve nos rebotes (aproximada: sem texturas)."""
+    tree = mat.node_tree
+    for node in tree.nodes:
+        if node.bl_idname != "ShaderNodeOutput":
+            continue
+        socket = node.inputs["Color"]
+        if not socket.is_linked:
+            return tuple(socket.default_value)[:3]
+        source = socket.links[0].from_node
+        if source.bl_idname in {"ShaderNodeMaterial", "ShaderNodeExtendedMaterial"} and source.material:
+            mat = source.material
+        break
+    return tuple(c * mat.diffuse_intensity for c in mat.diffuse_color)
+
+
+def add_classic_bake_outputs(context, materials, added):
+    """O Cycles só lê a saída PBR: material que o jogo desenha como Classic ganha uma temporária
+    com a sua cor. Anota em added o que remove_classic_bake_outputs precisa desfazer."""
+    from .anastacio_material_recipes import material_uses_pbr
+    for mat in materials:
+        if material_uses_pbr(context, mat):
+            continue
+        tree = mat.node_tree
+        active = [n for n in tree.nodes
+                  if n.bl_idname == "ShaderNodeOutputMaterial" and n.is_active_output]
+        diffuse = tree.nodes.new("ShaderNodeBsdfDiffuse")
+        added.append((tree, (diffuse,), active))
+        diffuse.inputs["Color"].default_value = classic_bake_color(mat) + (1.0,)
+        output = tree.nodes.new("ShaderNodeOutputMaterial")
+        added[-1] = (tree, (diffuse, output), active)
+        tree.links.new(diffuse.outputs[0], output.inputs["Surface"])
+        for node in active:
+            node.is_active_output = False
+        output.is_active_output = True
+
+
+def remove_classic_bake_outputs(added):
+    for tree, nodes, active in added:
+        for node in nodes:
+            tree.nodes.remove(node)
+        for node in active:
+            node.is_active_output = True
+
+
 def clear_light_volume(scene):
     """Deactivate the volume when the committed bake mode does not produce one."""
     image = bpy.data.images.get(scene.ae_lightvol)
@@ -658,6 +703,7 @@ class SCENE_OT_lightmap_bake(Operator):
         materials = {slot.material for ob in objects for slot in ob.material_slots
                      if slot.material and slot.material.use_nodes}
         added = []
+        classic_outputs = []
         for mat in materials:
             node = mat.node_tree.nodes.new("ShaderNodeTexImage")
             node.name = NODE_NAME
@@ -681,6 +727,7 @@ class SCENE_OT_lightmap_bake(Operator):
         temporary_world = None
         ao_state = None
         try:
+            add_classic_bake_outputs(context, materials, classic_outputs)
             for ob in hidden:
                 ob.hide_render = True
             if mode == MODE_AO:
@@ -835,6 +882,7 @@ class SCENE_OT_lightmap_bake(Operator):
                 bpy.data.lamps.remove(temp)
             for ob in lamps:
                 ob.hide_render = False
+            remove_classic_bake_outputs(classic_outputs)
             for mat, node, active in added:
                 mat.node_tree.nodes.remove(node)
                 if active:

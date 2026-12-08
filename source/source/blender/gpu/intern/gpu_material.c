@@ -383,13 +383,23 @@ static void gpu_material_tessellation(GPUMaterial *mat, GPUPassStages *stages)
 	}
 }
 
+static bool gpu_has_probe_volume(void)
+{
+	for (Object *ob = G.main ? G.main->object.first : NULL; ob; ob = ob->id.next) {
+		if (ob->type == OB_EMPTY && BKE_bproperty_object_get(ob, "probe_volume")) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static int gpu_material_construct_end(GPUMaterial *material, const char *passname)
 {
 	gpu_material_node_gbuffer0(material);
     /* Unsupported materials must overwrite the auxiliary buffers too, rather than leave data
      * from an opaque surface behind them. Never enable these outputs for viewport/world passes. */
     const int ssgi_slot = GPU_material_ssgi_slot(material->scene);
-    if (ssgi_slot && GPU_material_use_new_shading_nodes(material) && material->ma) {
+    if (ssgi_slot && material->ma) {
         for (int i = 0; i < 4; ++i) {
             if (!material->outlinks[ssgi_slot + i]) {
                 GPU_link(material, "set_rgba_zero", &material->outlinks[ssgi_slot + i]);
@@ -470,13 +480,10 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 	IDProperty *pv_preset = (material->scene && material->scene->id.properties) ?
 	        IDP_GetPropertyFromGroup(material->scene->id.properties, "ae_probe_volume_quality") : NULL;
 	const bool pv_off = pv_preset && pv_preset->type == IDP_INT && IDP_Int(pv_preset) < 0;
-	if (!pv_off && !material->use_simple_profile && GPU_max_textures() >= 32 && material->scene && BKE_scene_use_new_shading_nodes(material->scene)) {
-		for (Object *ob = G.main ? G.main->object.first : NULL; ob; ob = ob->id.next) {
-			if (ob->type == OB_EMPTY && BKE_bproperty_object_get(ob, "probe_volume")) {
-				stages.probe_volume = true;
-				break;
-			}
-		}
+	if (!pv_off && !material->use_simple_profile && GPU_max_textures() >= 32 && material->scene &&
+	    GPU_material_use_new_shading_nodes(material))
+	{
+		stages.probe_volume = gpu_has_probe_volume();
 	}
 
 	/* With only 16 texture units (Web) the engine samplers leave few for the material, so the light loop
@@ -1445,7 +1452,8 @@ int GPU_material_ssgi_slot(Scene *scene)
 #if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
     return 0;
 #else
-    if (!scene || !scene->id.properties || !BKE_scene_use_new_shading_nodes(scene)) return 0;
+    /* The setting alone decides the frame buffer layout: it must not change with the materials. */
+    if (!scene || !scene->id.properties) return 0;
     IDProperty *enabled = IDP_GetPropertyFromGroup(scene->id.properties, "ae_ssgi_use");
     if (!enabled || enabled->type != IDP_INT || !IDP_Int(enabled)) return 0;
     int slot = 1;
@@ -1499,7 +1507,6 @@ const char *GPU_material_ssgi_disabled_reason(Scene *scene)
 #if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
     return "desktop only";
 #else
-    if (!BKE_scene_use_new_shading_nodes(scene)) return "enable PBR Shading Nodes in Render > Shading";
     return "free the attachment slots after the third one";
 #endif
 }
@@ -2198,7 +2205,15 @@ static void gpu_material_link_display_transform(GPUMaterial *mat, Scene *scene)
 	ColorManagedViewSettings *vs = &scene->view_settings;
 
 	if (!BKE_scene_use_new_shading_nodes(scene)) {
-		GPU_link(mat, "linearrgb_to_srgb", mat->outlinks[0], &mat->outlinks[0]);
+		if (gpu_has_probe_volume()) {
+			/* Same as linearrgb_to_srgb, but the probe capture can switch it to linear light. */
+			static float exposure = 0.0f, gamma = 1.0f;
+			GPU_link(mat, "game_view_transform", mat->outlinks[0], GPU_uniform(&exposure), GPU_uniform(&gamma),
+			         GPU_uniform(&contrast_table[0]), &mat->outlinks[0]);
+		}
+		else {
+			GPU_link(mat, "linearrgb_to_srgb", mat->outlinks[0], &mat->outlinks[0]);
+		}
 		return;
 	}
 
@@ -2215,9 +2230,31 @@ bool GPU_material_do_color_management(GPUMaterial *mat)
 	return true;
 }
 
-/* A material with the ID property "ae_pbr" uses PBR shading even in a Classic scene. */
+/* The material's own nodes decide: only one kind of output linked means that kind of shading, so
+ * Classic and PBR materials can be mixed. With both (or without nodes), the scene decides, and the
+ * ID property "ae_pbr" turns on PBR shading in a Classic scene. */
 bool GPU_material_blender_uses_pbr(Scene *scene, Material *ma)
 {
+	if (ma && ma->nodetree && ma->use_nodes && !(scene->gm.flag & GAME_GLSL_NO_NODES)) {
+		bool classic = false, pbr = false;
+		for (bNodeLink *link = ma->nodetree->links.first; link; link = link->next) {
+			/* Vertex Offset alone moves the mesh but shades nothing. */
+			if (STREQ(link->tosock->identifier, "Vertex Offset")) {
+				continue;
+			}
+			/* Only the active output of each kind is compiled. */
+			if (ELEM(link->tonode->type, SH_NODE_OUTPUT, SH_NODE_OUTPUT_MATERIAL) &&
+			    !(link->tonode->flag & NODE_DO_OUTPUT))
+			{
+				continue;
+			}
+			classic |= (link->tonode->type == SH_NODE_OUTPUT);
+			pbr |= (link->tonode->type == SH_NODE_OUTPUT_MATERIAL);
+		}
+		if (classic != pbr) {
+			return pbr;
+		}
+	}
 	if (BKE_scene_use_new_shading_nodes(scene)) {
 		return true;
 	}
@@ -4427,7 +4464,7 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 
 	/* environment lighting */
 	if (world && !(mat->scene->gm.flag & GAME_GLSL_NO_ENV_LIGHTING) && (world->mode & WO_ENV_LIGHT) &&
-		(mat->scene->r.mode & R_SHADOW) && !(ma->mode & MA_SHLESS) && !BKE_scene_use_new_shading_nodes(mat->scene))
+		(mat->scene->r.mode & R_SHADOW) && !(ma->mode & MA_SHLESS) && !GPU_material_use_new_shading_nodes(mat))
 	{
 		if (((world->ao_env_energy != 0.0f) && (
 			(GPU_link_changed(shi->amb) || ma->amb != 0.0f) ||

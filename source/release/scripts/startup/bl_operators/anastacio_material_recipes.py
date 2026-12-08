@@ -31,34 +31,69 @@ MAP_WORDS = (
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".bmp", ".dds", ".exr", ".hdr", ".webp"}
 
 
-def use_pbr(context):
-    return context.scene.render.use_shading_nodes
+# Os dois lados (Classic e PBR) moram na mesma árvore, cada um com a sua saída; o motor usa só a
+# saída do caminho que está desenhando. Trocar de lado não apaga o outro.
+SIDE_OUTPUT = {'CLASSIC': "ShaderNodeOutput", 'PBR': "ShaderNodeOutputMaterial"}
+PBR_SURFACES = {"ShaderNodeBsdfPrincipled", "ShaderNodeEmission", "ShaderNodeBsdfGlass"}
+SIDE_KEYS = ("ae_side_now", "ae_nodes_off", "ae_pbr_auto", "ae_state_CLASSIC", "ae_state_PBR")
 
 
-SHADING_MODES = (
-    ('AUTO', "Scene Setting", "Build for whatever PBR Shading Nodes is set to right now"),
-    ('PBR', "PBR", "Cycles-style nodes (Principled); turns PBR Shading Nodes on"),
-    ('LEGACY', "Classic", "Blender Internal nodes; turns PBR Shading Nodes off"),
-)
+def linked_side(mat):
+    """O lado que os nós do material pedem sozinhos; None se não há nós ou há os dois.
+    Mesma regra de GPU_material_blender_uses_pbr (gpu_material.c)."""
+    scene = bpy.context.scene
+    if not (mat and mat.use_nodes) or (scene and not scene.game_settings.use_glsl_nodes):
+        return None
+    targets = shading_targets(mat)
+    sides = [side for side, idname in SIDE_OUTPUT.items() if idname in targets]
+    return sides[0] if len(sides) == 1 else None
 
 
-def resolve_pbr(context, mode):
-    """Diz para que caminho montar o grafo e, se preciso, alinha a cena.
+def material_uses_pbr(context, mat):
+    side = linked_side(mat)
+    if side:
+        return side == 'PBR'
+    return bool(context.scene.game_settings.use_shading_nodes or (mat and mat.ae_pbr))
 
-    O toggle da cena é quem escolhe o caminho de desenho (GPU_material_from_blender chama
-    ntreeGPUMaterialNodes com NODE_NEW_SHADING ou NODE_OLD_SHADING conforme ele), então montar
-    nós de um modo com a cena no outro dá um material que simplesmente não aparece. Por isso
-    pedir um modo explícito também ajusta a cena. Devolve (pbr, mudou_a_cena).
-    """
-    if mode == 'AUTO':
-        return use_pbr(context), False
-    want = (mode == 'PBR')
-    # render.use_shading_nodes é derivado e somente leitura; o gravável é o do game_settings.
-    gs = context.scene.game_settings
-    switched = gs.use_shading_nodes != want
-    if switched:
-        gs.use_shading_nodes = want
-    return want, switched
+
+def shading_targets(mat):
+    """Tipos de saída que recebem alguma ligação de shading (Vertex Offset sozinho não conta)."""
+    tree = mat.node_tree
+    if not tree:
+        return set()
+    return {link.to_node.bl_idname for link in tree.links if link.to_socket.identifier != "Vertex Offset"
+            and getattr(link.to_node, "is_active_output", True)}
+
+
+def has_side(mat, side):
+    # Saída solta não conta como lado pronto: o seletor monta o lado de novo.
+    return SIDE_OUTPUT[side] in shading_targets(mat)
+
+
+def drop_key(mat, key):
+    if key in mat:
+        del mat[key]
+
+
+def save_side_state(mat, side):
+    """Alpha e blend são do material e os dois lados mexem neles: guarda os do lado que sai."""
+    mat["ae_state_" + side] = {"alpha": mat.alpha, "transparent": int(mat.use_transparency),
+                               "blend": mat.game_settings.alpha_blend}
+
+
+def restore_side_state(mat, side):
+    state = mat.get("ae_state_" + side)
+    if state:
+        mat.alpha = state["alpha"]
+        mat.use_transparency = bool(state["transparent"])
+        mat.game_settings.alpha_blend = state["blend"]
+
+
+def leave_side(mat, side):
+    save_side_state(mat, side)
+    if side == 'CLASSIC':
+        # Material Classic sem nós volta a ficar sem nós.
+        mat["ae_nodes_off"] = not mat.use_nodes
 
 
 # Pedaços do nome que não dizem o mapa: resolução ("4k", "2048") e variante do normal.
@@ -171,16 +206,76 @@ def target_material(context, name):
 class TreeBuilder:
     """Ajuda a criar nós em colunas e ligá-los com pouca repetição."""
 
-    def __init__(self, mat):
+    def __init__(self, mat, side=None):
+        """Sem side a árvore é refeita do zero (receitas). Com side só aquele lado é substituído."""
         mat.use_nodes = True
         self.tree = mat.node_tree
         # Material base já ligado a um nó (ex.: o criado pelo botão de nós) é reaproveitado.
         self.base = next((n.material for n in self.tree.nodes
                           if n.bl_idname in {"ShaderNodeMaterial", "ShaderNodeExtendedMaterial"}
                           and n.material and n.material != mat), None)
-        self.tree.nodes.clear()
+        self.side = side
+        if side is None:
+            self.tree.nodes.clear()
+            for key in SIDE_KEYS:
+                drop_key(mat, key)
+        else:
+            self._remove_side(side)
+        self.old = {n.name for n in self.tree.nodes}
         self.nodes = self.tree.nodes
         self.links = self.tree.links
+
+    def _remove_side(self, side):
+        def generated(node):
+            while node:
+                if node.get("ae_side") == side:
+                    return True
+                node = node.parent
+            return False
+
+        # Nó gerado que o usuário também ligou no outro lado fica na árvore.
+        other = SIDE_OUTPUT['CLASSIC' if side == 'PBR' else 'PBR']
+        shared = set()
+        pending = [n for n in self.tree.nodes if n.bl_idname == other]
+        while pending:
+            for socket in pending.pop().inputs:
+                for link in socket.links:
+                    if link.from_node.name not in shared:
+                        shared.add(link.from_node.name)
+                        pending.append(link.from_node)
+
+        doomed = [n.name for n in self.tree.nodes
+                  if n.bl_idname == SIDE_OUTPUT[side] or (generated(n) and n.name not in shared)]
+        for name in doomed:
+            self.tree.nodes.remove(self.tree.nodes[name])
+
+    def finish_side(self):
+        """Põe os nós novos num Frame com o nome do lado, abaixo do que já existia."""
+        old = [n for n in self.tree.nodes if n.name in self.old and n.parent is None]
+        new = [n for n in self.tree.nodes if n.name not in self.old and n.parent is None]
+        if old and new:
+            shift = min(n.location.y for n in old) - 600 - max(n.location.y for n in new)
+            for n in new:
+                n.location.y += shift
+        active = self.tree.nodes.active
+        frame = self.frame("PBR" if self.side == 'PBR' else "Classic", new)
+        frame["ae_side"] = self.side
+        self.tree.nodes.active = active
+        self._share_vertex_offset()
+
+    def _share_vertex_offset(self):
+        """Vertex Offset é de cada saída: o lado novo usa a mesma ligação do outro."""
+        other = 'CLASSIC' if self.side == 'PBR' else 'PBR'
+        source = next((n.inputs["Vertex Offset"].links[0].from_socket for n in self.tree.nodes
+                       if n.bl_idname == SIDE_OUTPUT[other] and n.inputs.get("Vertex Offset")
+                       and n.inputs["Vertex Offset"].is_linked), None)
+        if source is None:
+            return
+        for n in self.tree.nodes:
+            if n.bl_idname == SIDE_OUTPUT[self.side]:
+                socket = n.inputs.get("Vertex Offset")
+                if socket and not socket.is_linked:
+                    self.links.new(source, socket)
 
     def add(self, idname, x, y, name=None, label=None):
         n = self.nodes.new(idname)
@@ -257,7 +352,17 @@ class TreeBuilder:
 
     def legacy_output(self, mat, x, y):
         """Nó Material (BI) apontando para um material base sem nós + Output."""
-        base = self.base or bpy.data.materials.new(mat.name + " Base")
+        base = self.base
+        # A conversão (side) nunca escreve num material base montado pelo usuário.
+        if self.side and base and not base.get("ae_generated"):
+            base = None
+        if base is None:
+            base = bpy.data.materials.new(mat.name + " Base")
+            base["ae_generated"] = True
+        elif self.side:
+            for i, slot in enumerate(base.texture_slots):
+                if slot is not None:
+                    base.texture_slots.clear(i)
         base.specular_intensity = 0.3
         base.specular_metallic_bsdf = 0.0
         mnode = self.add("ShaderNodeExtendedMaterial", x, y)
@@ -581,7 +686,7 @@ class MATERIAL_OT_recipe_texture_set(Operator):
         maps = find_texture_set(self.filepath)
         name = set_stem(os.path.basename(self.filepath))
         mat = target_material(context, name)
-        pbr = use_pbr(context)
+        pbr = material_uses_pbr(context, mat)
         build_texture_set(mat, maps, pbr, self.tiling)
         mat[RECIPE_KEY] = "texture_set"
         if ensure_uv(context.object):
@@ -614,7 +719,7 @@ class MATERIAL_OT_recipe_mask_blend(Operator):
         mask = bpy.data.images.new(mat.name + " Mask", self.mask_size, self.mask_size)
         mask.generated_color = (0.0, 0.0, 0.0, 1.0)
         mask.colorspace_settings.name = 'Non-Color'
-        build_mask_blend(mat, use_pbr(context), self.tiling, mask)
+        build_mask_blend(mat, material_uses_pbr(context, mat), self.tiling, mask)
         mat[RECIPE_KEY] = "mask_blend"
         if ensure_uv(ob):
             self.report({'WARNING'}, "The mesh had no UV map: one was created with Smart UV Project")
@@ -631,8 +736,6 @@ class MATERIAL_OT_recipe_wet_patches(Operator):
                            default=12.0, min=0.01, soft_max=256.0)
     mask_size: IntProperty(name="Mask Size", description="Resolution of the wet/reflection mask image to paint",
                             default=1024, min=64, max=8192)
-    shading: EnumProperty(name="Shading", description="Which of the two shading paths to build the nodes for",
-                           items=SHADING_MODES, default='AUTO')
 
     @classmethod
     def poll(cls, context):
@@ -643,15 +746,13 @@ class MATERIAL_OT_recipe_wet_patches(Operator):
 
     def execute(self, context):
         ob = context.object
-        pbr, switched = resolve_pbr(context, self.shading)
         mat = target_material(context, ob.name + " Wet Surface")
+        pbr = material_uses_pbr(context, mat)
         mask = bpy.data.images.new(mat.name + " Wet Mask", self.mask_size, self.mask_size)
         mask.generated_color = (0.0, 0.0, 0.0, 1.0)
         mask.colorspace_settings.name = 'Non-Color'
         build_wet_patches(mat, pbr, self.tiling, mask)
         mat[RECIPE_KEY] = "wet_patches"
-        if switched:
-            self.report({'INFO'}, "PBR Shading Nodes was turned %s to match" % ("on" if pbr else "off"))
         if ensure_uv(ob):
             self.report({'WARNING'}, "The mesh had no UV map: one was created with Smart UV Project")
         return {'FINISHED'}
@@ -692,7 +793,7 @@ class MATERIAL_OT_recipe_layer_set(Operator):
             if kind in maps:
                 layer[kind] = load_image(maps[kind], data=True)
         layers[self.layer] = layer
-        build_mask_blend(mat, use_pbr(context), scale, mask, layers)
+        build_mask_blend(mat, material_uses_pbr(context, mat), scale, mask, layers)
         found = sorted(k for k in layer)
         self.report({'INFO'}, "%s: %s" % (LAYER_LABELS[self.layer], ", ".join(found)))
         return {'FINISHED'}
@@ -827,7 +928,7 @@ class MATERIAL_OT_recipe_preset(Operator):
         mat[RECIPE_KEY] = "preset"
         # Reaplicar num material que já era vidro não pode deixar o Alpha ligado.
         mat.game_settings.alpha_blend = 'ALPHA' if alpha < 1.0 else 'OPAQUE'
-        if use_pbr(context):
+        if material_uses_pbr(context, mat):
             b = TreeBuilder(mat)
             bsdf = b.pbr_output(0, 0)
             if self.preset == 'GLASS':
@@ -980,27 +1081,31 @@ def build_pbr_from_legacy(mat, ob=None):
     Devolve (trazidos, ignorados): nomes de textura que entraram no grafo e os que não
     deram (texturas procedurais do BI não têm equivalente direto em nó do Cycles).
     """
-    slots = legacy_slots(mat)
-    b = TreeBuilder(mat)
+    # Antes do TreeBuilder, que liga os nós.
+    classic_nodes = mat.use_nodes and has_side(mat, 'CLASSIC')
+    b = TreeBuilder(mat, 'PBR')
+    # Lado Classic montado com nós: a origem é o material base dele.
+    source = b.base if classic_nodes and b.base else mat
+    slots = legacy_slots(source)
 
     bsdf = b.add("ShaderNodeBsdfPrincipled", 300, 0)
     out = b.add("ShaderNodeOutputMaterial", 900, 0)
 
     # Valores do material entram como ponto de partida; textura, quando houver, sobrescreve.
     # O BI multiplica a cor pelo Intensity; sem isso o cubo padrão (0.8 x 0.8) clareia.
-    k = mat.diffuse_intensity
-    bsdf.inputs["Base Color"].default_value = tuple(c * k for c in mat.diffuse_color) + (1.0,)
+    k = source.diffuse_intensity
+    bsdf.inputs["Base Color"].default_value = tuple(c * k for c in source.diffuse_color) + (1.0,)
     # Metallic/Roughness BSDF só valem com os shaders GGX/Lambert Custom. Todo material
     # nasce com metallic_bsdf = 0.5 (BKE_material_init), então copiar sem checar deixava
     # o cubo padrão meio metálico: escuro e espelhado.
     # No GLSL clássico (gpu_material.c) metallic_bsdf/roughness_bsdf valem para QUALQUER
     # shader: o difuso é multiplicado por (1 - metallic), o specular e o ambiente usam os
     # dois. O cubo inicial (CookTorr, metallic 0.95, roughness 0.01) depende disso.
-    metallic = mat.specular_metallic_bsdf
-    roughness = mat.specular_roughness_bsdf
+    metallic = source.specular_metallic_bsdf
+    roughness = source.specular_roughness_bsdf
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = max(roughness, 0.02)
-    bsdf.inputs["Specular"].default_value = min(mat.specular_intensity, 1.0)
+    bsdf.inputs["Specular"].default_value = min(source.specular_intensity, 1.0)
 
     coords = {}
     default_uv_layer = first_uv_layer_name(ob)
@@ -1185,17 +1290,24 @@ def build_pbr_from_legacy(mat, ob=None):
 
     if emit_out is not None:
         em = b.add("ShaderNodeEmission", 550, -250, label="Emit")
-        em.inputs["Strength"].default_value = max(mat.emit, 0.1)
+        em.inputs["Strength"].default_value = max(source.emit, 0.1)
         b.link(emit_out, em.inputs["Color"])
         add = b.add("ShaderNodeAddShader", 720, -100)
         b.link(surface, add.inputs[0])
         b.link(em.outputs["Emission"], add.inputs[1])
         surface = add.outputs["Shader"]
 
-    if alpha_out is not None:
+    # Sem mapa de alpha, o Alpha do próprio material (só vale com Transparency ligado).
+    see_through = source.use_transparency and source.alpha < 1.0
+    if alpha_out is not None or see_through:
         tr = b.add("ShaderNodeBsdfTransparent", 550, 250)
         mix = b.add("ShaderNodeMixShader", 720, 150, label="Alpha")
-        b.link(alpha_out, mix.inputs["Fac"])
+        if alpha_out is not None:
+            b.link(alpha_out, mix.inputs["Fac"])
+        else:
+            mix.inputs["Fac"].default_value = source.alpha
+        if mat.game_settings.alpha_blend == 'OPAQUE':
+            mat.game_settings.alpha_blend = 'ALPHA'
         b.link(tr.outputs["BSDF"], mix.inputs[1])
         b.link(surface, mix.inputs[2])
         surface = mix.outputs["Shader"]
@@ -1206,6 +1318,7 @@ def build_pbr_from_legacy(mat, ob=None):
             mat.alpha = 0.999
 
     b.link(surface, out.inputs["Surface"])
+    b.finish_side()
     return brought, skipped
 
 
@@ -1301,7 +1414,8 @@ def build_classic_from_pbr(mat, ob=None):
     preservados. Retorna (itens convertidos, avisos de aproximação).
     """
     tree = mat.node_tree
-    if not mat.use_nodes or tree is None:
+    # Vale também com os nós desligados: o material Classic sem nós guarda o lado PBR.
+    if tree is None or not has_side(mat, 'PBR'):
         return [], ["the material has no PBR node tree"]
 
     outputs = [n for n in tree.nodes if n.bl_idname == "ShaderNodeOutputMaterial"]
@@ -1318,8 +1432,6 @@ def build_classic_from_pbr(mat, ob=None):
         return [], ["no Principled, Emission or Glass surface was found"]
     if len(principled) > 1:
         warnings.append("multiple Principled shaders: the first one was used")
-    if output and output.inputs.get("Vertex Offset") and output.inputs["Vertex Offset"].is_linked:
-        warnings.append("the node-based Vertex Offset was not converted")
 
     shader = principled[0] if principled else None
     if shader:
@@ -1355,6 +1467,9 @@ def build_classic_from_pbr(mat, ob=None):
         normal_socket, normal_strength = None, 1.0
 
     alpha_socket, alpha, invert_alpha = _transparent_alpha(surface_socket)
+    # Transparent na segunda entrada: o valor do Fac é a transparência, não a opacidade.
+    if invert_alpha and not alpha_socket.is_linked:
+        alpha = 1.0 - alpha
     if glasses and not principled:
         alpha = 0.15
 
@@ -1391,8 +1506,8 @@ def build_classic_from_pbr(mat, ob=None):
             extracted.append((role, image_node.image, _image_uv_layer(image_node, ob),
                               invert, factor, use_normal_map))
 
-    # Só depois de extrair toda a informação apagamos a árvore PBR.
-    b = TreeBuilder(mat)
+    # O grafo PBR fica; só o lado Classic é (re)feito.
+    b = TreeBuilder(mat, 'CLASSIC')
     material_node = b.legacy_output(mat, 250, 0)
     base = material_node.material
     b.tree.nodes.active = material_node
@@ -1424,42 +1539,35 @@ def build_classic_from_pbr(mat, ob=None):
             break
         brought.append("%s -> %s" % (image.name, role))
 
+    b.finish_side()
     if not brought:
         brought.append("Principled values")
     return brought, warnings
 
 
 class MATERIAL_OT_material_to_pbr(Operator):
-    """Rebuild this material as PBR nodes, bringing its texture slots along as Image Texture nodes"""
+    """(Re)build the PBR side of this material from the Classic one. The Classic side is kept"""
     bl_idname = "material.to_pbr_nodes"
     bl_label = "Convert Material to PBR Nodes"
     bl_options = {'REGISTER', 'UNDO'}
 
     keep_slots: BoolProperty(
         name="Keep Texture Slots", default=True,
-        description="Leave the old texture slots in place, so switching PBR Shading Nodes off "
-                    "brings the classic material back")
+        description="Leave the old texture slots in place, so the Classic side keeps its textures")
 
     @classmethod
     def poll(cls, context):
         return active_material(context) is not None
 
     def invoke(self, context, event):
-        mat = active_material(context)
-        # Converter apaga a árvore atual: se já houver um grafo novo, confirma antes.
-        if mat.use_nodes and mat.node_tree and any(
-                n.bl_idname == "ShaderNodeOutputMaterial" for n in mat.node_tree.nodes):
+        # Refazer descarta o que foi editado no lado PBR: confirma antes.
+        if has_side(active_material(context), 'PBR'):
             return context.window_manager.invoke_confirm(self, event)
         return self.execute(context)
 
     def execute(self, context):
         mat = active_material(context)
-        brought, skipped = build_pbr_from_legacy(mat, context.object)
-        if not context.scene.game_settings.use_shading_nodes:
-            # Only this material turns PBR; the scene stays Classic.
-            mat.ae_pbr = True
-        if "ae_pbr_auto" in mat:
-            del mat["ae_pbr_auto"]
+        brought, skipped = convert_to(mat, context.object, 'PBR')
         if not self.keep_slots:
             for i, slot in enumerate(mat.texture_slots):
                 if slot is not None and slot.texture is not None:
@@ -1476,7 +1584,7 @@ class MATERIAL_OT_material_to_pbr(Operator):
 
 
 class MATERIAL_OT_material_to_classic(Operator):
-    """Rebuild this PBR material as Classic nodes, preserving attached shader-source Texts"""
+    """(Re)build the Classic side of this material from the PBR nodes. The PBR side is kept"""
     bl_idname = "material.to_classic_nodes"
     bl_label = "Convert Material to Classic Nodes"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1484,25 +1592,24 @@ class MATERIAL_OT_material_to_classic(Operator):
     @classmethod
     def poll(cls, context):
         mat = active_material(context)
-        return (mat is not None and mat.use_nodes and mat.node_tree is not None and
+        return (mat is not None and mat.node_tree is not None and
                 any(node.bl_idname in {"ShaderNodeBsdfPrincipled", "ShaderNodeEmission",
                                        "ShaderNodeBsdfGlass"}
                     for node in mat.node_tree.nodes))
 
     def invoke(self, context, event):
-        return context.window_manager.invoke_confirm(self, event)
+        if has_side(active_material(context), 'CLASSIC'):
+            return context.window_manager.invoke_confirm(self, event)
+        return self.execute(context)
 
     def execute(self, context):
         mat = active_material(context)
-        brought, warnings = build_classic_from_pbr(mat, context.object)
+        brought, warnings = convert_to(mat, context.object, 'CLASSIC')
         if not brought:
             self.report({'ERROR'}, warnings[0] if warnings else "The material could not be converted")
             return {'CANCELLED'}
-        if "ae_pbr_auto" in mat:
-            del mat["ae_pbr_auto"]
-        mat.ae_pbr = False
         if context.scene.game_settings.use_shading_nodes:
-            context.scene.game_settings.use_shading_nodes = False
+            warnings.append("the whole scene is PBR: turn it off to see the Classic side")
         if warnings:
             self.report({'WARNING'}, "Converted with approximations: " + "; ".join(warnings))
         else:
@@ -1510,17 +1617,52 @@ class MATERIAL_OT_material_to_classic(Operator):
         return {'FINISHED'}
 
 
+def convert_to(mat, ob, side):
+    """(Re)monta um lado a partir do outro e passa o material para ele."""
+    other = 'CLASSIC' if side == 'PBR' else 'PBR'
+    now = mat.get("ae_side_now", 'PBR' if mat.ae_pbr else 'CLASSIC')
+    if now == other:
+        leave_side(mat, other)
+    if side == 'PBR':
+        if now == side:
+            # Refazendo o PBR: o alpha a copiar é o do Classic, não o que o PBR deixou.
+            restore_side_state(mat, 'CLASSIC')
+        result = build_pbr_from_legacy(mat, ob)
+    else:
+        result = build_classic_from_pbr(mat, ob)
+        if not result[0]:
+            return result
+        drop_key(mat, "ae_nodes_off")
+        drop_key(mat, "ae_pbr_auto")
+    drop_key(mat, "ae_state_" + side)
+    mat["ae_side_now"] = side
+    mat.ae_pbr = side == 'PBR'
+    return result
+
+
 def update_material_pbr(mat, context):
-    """Material.ae_pbr changed: give a plain material its PBR nodes and rebuild its shader."""
-    if mat.ae_pbr:
-        if mat.node_tree is None:
-            build_pbr_from_legacy(mat, context.object)
-            mat["ae_pbr_auto"] = True
-        elif "ae_pbr_auto" in mat:
-            mat.use_nodes = True
-    elif "ae_pbr_auto" in mat:
-        # The nodes were created by this checkbox: back to the untouched Classic material.
-        mat.use_nodes = False
+    """Material.ae_pbr changed: show that side, building it only the first time."""
+    side = 'PBR' if mat.ae_pbr else 'CLASSIC'
+    other = 'CLASSIC' if mat.ae_pbr else 'PBR'
+    # Sem mudança de lado (convert_to já deixou tudo pronto): só recompila.
+    if mat.get("ae_side_now") != side or linked_side(mat) not in {None, side}:
+        leave_side(mat, other)
+        mat["ae_side_now"] = side
+        if side == 'PBR':
+            if has_side(mat, 'PBR'):
+                mat.use_nodes = True
+                restore_side_state(mat, side)
+            else:
+                build_pbr_from_legacy(mat, context.object)
+        else:
+            restore_side_state(mat, side)
+            if mat.get("ae_nodes_off") or "ae_pbr_auto" in mat:
+                mat.use_nodes = False
+            elif has_side(mat, 'CLASSIC'):
+                mat.use_nodes = True
+            elif mat.use_nodes and not build_classic_from_pbr(mat, context.object)[0]:
+                # Grafo PBR sem equivalente: o material Classic sem nós ainda desenha.
+                mat.use_nodes = False
     mat.update_tag()
     # The 3D View header shows the PBR icon of the active material.
     if context.screen:
@@ -1543,12 +1685,28 @@ classes = (
 )
 
 
+def get_shading(mat):
+    return int(material_uses_pbr(bpy.context, mat))
+
+
+def set_shading(mat, value):
+    if value != get_shading(mat):
+        mat.ae_pbr = bool(value)
+
+
 def register_props():
     bpy.types.Material.ae_pbr = BoolProperty(
         name="Use PBR in this Material",
         description="Draw only this material with PBR nodes, keeping the scene Classic",
         update=update_material_pbr)
+    bpy.types.Material.ae_shading = EnumProperty(
+        name="Shading",
+        description="How this material is drawn. Switching keeps the nodes of both sides",
+        items=(('CLASSIC', "Classic", "Classic material", 0),
+               ('PBR', "PBR", "PBR nodes", 1)),
+        get=get_shading, set=set_shading)
 
 
 def unregister_props():
+    del bpy.types.Material.ae_shading
     del bpy.types.Material.ae_pbr
