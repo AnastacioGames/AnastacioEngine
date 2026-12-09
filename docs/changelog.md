@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: prévia da UI Tree desenha a imagem atrás dos botões
+
+- A prévia do Node Editor (`_draw_previews` em `range_ui_tree.py`) desenhava os nós na ordem de criação: um Image adicionado depois dos botões os cobria. Agora segue a ordem do jogo e da prévia do HUD na 3D View (Panel, depois Image/Minimap, depois o resto). No jogo nada muda. Relato do Discord.
+
 ## 2026-12-09: vibração do controle iniciada só quando um controle abre
 
 - `DEV_Joystick::Init()` iniciava o subsistema haptic da SDL a cada início de jogo (e a cada Play no editor): ~0,42 s no Windows mesmo sem controle. Agora o haptic inicia (com a mesma proteção SEH) na primeira vez que um controle é aberto; uma falha só vale até o próximo início. O primeiro controle conectado no meio do jogo pode custar essa inicialização uma vez.

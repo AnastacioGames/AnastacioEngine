@@ -1734,7 +1734,11 @@ def _draw_previews():
     tree = getattr(bpy.context.space_data, "edit_tree", None)
     if tree is None or tree.bl_idname != UITree.bl_idname:
         return
-    for node in tree.nodes:
+    # Fundo primeiro (Panel, Image, Minimap), como no jogo: a ordem de criação
+    # dos nós não decide quem fica por cima.
+    nodes = sorted(tree.nodes, key=lambda n: 0 if isinstance(n, UIPanelNode) else
+                   1 if isinstance(n, (UIImageNode, UIMinimapNode)) else 2)
+    for node in nodes:
         is_hud = isinstance(node, UIHudNode)
         if not is_hud and node.bl_idname != UIButtonNode.bl_idname:
             continue
