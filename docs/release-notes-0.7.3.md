@@ -22,6 +22,12 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 ### Gráficos
 
 - **PBR e Classic juntos:** escolha por material, com SSGI, Probe Volume e lightmap em cena Classic.
+- **O material decide:** não há mais modo PBR de cena; arquivos antigos são convertidos ao abrir. Material ou World
+  compartilhado entre cenas ou bibliotecas diferentes pode mudar de aparência.
+- Web e Android: Probe Volume GI por pixel.
+- Vignette de cena em Render > Post Processing.
+- Converter imagem para DDS direto no painel da textura.
+- World com **Cached Light** para ligar ou desligar o céu em cubo, e **Pinned Game Layers** para fixar vários layers.
 - **Impostor de Caixa:** objeto distante num card com volume, luz, sombra e normal map, usado como nível de LOD.
 - **Coordenada Interior** (interior mapping) para janelas de prédios, com Bake Room.
 - **Tessellation** de material, também na 3D View.
@@ -39,6 +45,9 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 
 - **Painel de material:** escolha Classic ou PBR em cada material, converta de um para o outro com um botão e veja
   prévias maiores na busca de materiais.
+- **Component:** dá para trocar o script sem remover o componente.
+- **Cena nova** (Add Scene > New) já vem com o motor da cena ativa: quem trabalha na engine de jogo não precisa
+  mais trocar o motor a cada cena.
 - **Text Editor:** autocompletar, erros ao vivo, outline, snippets e abrir em editor externo (VS Code) com recarga
   automática.
 - **Controle por IA:** addon que conecta um assistente ao editor aberto, em modo só observar até você liberar. Vem desligado (Preferences > Add-ons) e, por
@@ -51,9 +60,13 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 
 - 3D View: na cena de teste (demo da Range 1.8), o quadro caiu de 80 ms para cerca de 22 ms.
 - Menos CPU por objeto em cenas grandes; menu de materiais abre mais rápido; shaders preparados sem reiniciar.
+- Demo da Range 1.8 numa RX 6800M: primeira abertura do jogo a frio caiu de cerca de 6 min para 40 s, e a carga no
+  editor de cerca de 54 s para 33 s. Um aviso aparece enquanto os shaders compilam.
 
 ### Compatibilidade com a Range 1.8
 
+- Abrindo arquivos da Range 1.8: Color Grading é convertido, o GI de probes ilumina os materiais clássicos (efeito
+  mais fraco que na Range), e a grama ganha flores. O resultado não é idêntico ao original.
 - Foram criados alguns métodos e funções equivalentes aos da Range 1.8, pensando numa compatibilidade futura. Sem o
   código-fonte da Range, porém, a compatibilidade completa ainda não é possível.
 
@@ -65,6 +78,9 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 - Add Object aplica Linear Velocity como velocidade, não como força.
 - Vários travamentos em LibLoad/LibFree, cutscene, log assíncrono e fechamento de cenas grandes.
 - Player no Windows avisa quando o caminho do jogo é longo demais, em vez de travar.
+- Sombras não somem mais com Shadow Culling desligado.
+- Nuvens não aparecem mais por cima de vidro e outros materiais transparentes.
+- GPU Skinning em objeto sem armature não fica mais invisível.
 
 ## Downloads
 
