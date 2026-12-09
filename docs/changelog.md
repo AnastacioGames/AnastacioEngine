@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: LibLoad sem prefetch de shader que não será usado
+
+- No LibLoad, o prefetch (`GPU_material_prefetch`, que gera o GLSL e manda o programa ao driver para compilar em paralelo) rodava em todo material, até nos que `ReloadMaterial` depois reaproveitava prontos para a cena (`GPU_material_from_blender` acha o GPUMaterial na lista). No RolimaRacer, cada veículo tinha um material assim: ~6 ms de prefetch, 0 ms de construção.
+- `GPU_material_is_built` usa a mesma busca de `GPU_material_from_blender` (cena, opensubdiv, values_live). `BL_BlenderShader::Prefetch` pula o material já construído, exceto quando o `ReloadMaterial` vai liberar e construir de novo (o shader já tem `m_gpuMat`, como no recompile por luzes novas).
+- RolimaRacer: shaders por veículo 10,5 → 4,6 ms, LibLoad por veículo 21,7 → 15 ms, tela de carga ~5,07 → ~4,78 s. Revisão do Codex sem bugs; no merge async, se algo liberar o material entre o envio e a construção, só se perde a compilação em paralelo.
+
 ## 2026-12-09: LibLoad sem decodificar de novo os mesmos sons
 
 - Speakers com "Cache" decodificavam o som inteiro para a RAM a cada conversão (~5 ms por som). Cada veículo do RolimaRacer traz 4 Speakers com os mesmos sons empacotados, e 20 dos 24 ms da conversão de um veículo iam nisso.

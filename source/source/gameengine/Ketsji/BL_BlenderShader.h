@@ -101,8 +101,9 @@ public:
 	bool UseSkinning() const;
 
 	void ReloadMaterial();
-	/// Sends the program of ma to the driver ahead of ReloadMaterial (GPU_shader_prefetch pass).
-	static void Prefetch(KX_Scene *scene, struct Material *ma);
+	/** Sends the program of ma to the driver ahead of ReloadMaterial (GPU_shader_prefetch pass). Without rebuild
+	 * (ReloadMaterial() won't free the scene's material first), a material already built is reused: nothing sent. */
+	static void Prefetch(KX_Scene *scene, struct Material *ma, bool rebuild);
 	int GetAlphaBlend();
 };
 

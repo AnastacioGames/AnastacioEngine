@@ -351,6 +351,8 @@ void GPU_material_world_prefetch(struct Scene *scene, struct World *wo);
 
 /* Sends the material program to the driver during a GPU_shader_prefetch pass (see GPU_shader.h). */
 void GPU_material_prefetch(struct Scene *scene, struct Material *ma, bool is_instancing, bool is_skinning);
+/* True when GPU_material_from_blender(scene, ma, false, is_instancing, is_skinning) returns a material already built. */
+bool GPU_material_is_built(struct Scene *scene, struct Material *ma, bool is_instancing, bool is_skinning);
 /* Same for the viewport variant (GPU_material_from_blender(scene, ma, false, false, false)), only when it isn't
  * built yet. Returns true when something was sent. */
 bool GPU_material_prefetch_viewport(struct Scene *scene, struct Material *ma);

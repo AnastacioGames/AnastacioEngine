@@ -5340,27 +5340,18 @@ bool GPU_material_world_env(GPUMaterial *mat, GPUNodeLink *view, GPUNodeLink *vn
 	return true;
 }
 
-GPUMaterial *GPU_material_from_blender(Scene *scene, Material *ma, bool use_opensubdiv, bool is_instancing, bool is_skinning)
+static ListBase *gpu_material_variants(Material *ma, bool is_instancing, bool is_skinning)
 {
-	GPUMaterial *mat;
-	LinkData *link;
-	ListBase *gpumaterials;
-
-	/* Combined instancing + per-instance bone palettes is out of scope for now:
-	 * callers must not request both at once (see BL_BlenderShader::UseInstancing). */
-	BLI_assert(!(is_instancing && is_skinning));
-
 	if (is_skinning) {
-		gpumaterials = &ma->gpumaterialskinning;
+		return &ma->gpumaterialskinning;
 	}
-	else if (is_instancing) {
-		gpumaterials = &ma->gpumaterialinstancing;
-	}
-	else {
-		gpumaterials = &ma->gpumaterial;
-	}
+	return is_instancing ? &ma->gpumaterialinstancing : &ma->gpumaterial;
+}
 
-	for (link = gpumaterials->first; link; link = link->next) {
+/* The material GPU_material_from_blender() returns without building, if any. */
+static GPUMaterial *gpu_material_find_built(ListBase *gpumaterials, Scene *scene, bool use_opensubdiv)
+{
+	for (LinkData *link = gpumaterials->first; link; link = link->next) {
 		GPUMaterial *current_material = (GPUMaterial *)link->data;
 		if (current_material->scene == scene &&
 		    current_material->is_opensubdiv == use_opensubdiv &&
@@ -5368,6 +5359,28 @@ GPUMaterial *GPU_material_from_blender(Scene *scene, Material *ma, bool use_open
 		{
 			return current_material;
 		}
+	}
+	return NULL;
+}
+
+bool GPU_material_is_built(Scene *scene, Material *ma, bool is_instancing, bool is_skinning)
+{
+	return gpu_material_find_built(gpu_material_variants(ma, is_instancing, is_skinning), scene, false) != NULL;
+}
+
+GPUMaterial *GPU_material_from_blender(Scene *scene, Material *ma, bool use_opensubdiv, bool is_instancing, bool is_skinning)
+{
+	GPUMaterial *mat;
+	LinkData *link;
+
+	/* Combined instancing + per-instance bone palettes is out of scope for now:
+	 * callers must not request both at once (see BL_BlenderShader::UseInstancing). */
+	BLI_assert(!(is_instancing && is_skinning));
+
+	ListBase *gpumaterials = gpu_material_variants(ma, is_instancing, is_skinning);
+	mat = gpu_material_find_built(gpumaterials, scene, use_opensubdiv);
+	if (mat) {
+		return mat;
 	}
 
 	/* allocate material */
@@ -5451,8 +5464,7 @@ GPUMaterial *GPU_material_from_blender(Scene *scene, Material *ma, bool use_open
 
 void GPU_material_prefetch(Scene *scene, Material *ma, bool is_instancing, bool is_skinning)
 {
-	ListBase *gpumaterials = is_skinning ? &ma->gpumaterialskinning :
-	                         (is_instancing ? &ma->gpumaterialinstancing : &ma->gpumaterial);
+	ListBase *gpumaterials = gpu_material_variants(ma, is_instancing, is_skinning);
 	/* Built in an empty list only to generate the shader sources: a material already built stays untouched
 	 * (it may be reloaded next). The pass fails (the program stays pending) and the copy is dropped. */
 	ListBase kept = *gpumaterials;

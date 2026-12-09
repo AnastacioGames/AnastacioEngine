@@ -272,7 +272,8 @@ bool KX_BlenderMaterial::SetScriptUniform(const std::string& name, const float *
 void KX_BlenderMaterial::PrefetchMaterial()
 {
 	if (m_material) {
-		BL_BlenderShader::Prefetch(m_scene, m_material);
+		// ReloadMaterial() frees and builds again only the scene's material of a shader that has one.
+		BL_BlenderShader::Prefetch(m_scene, m_material, m_blenderShader && m_blenderShader->Ok());
 	}
 }
 

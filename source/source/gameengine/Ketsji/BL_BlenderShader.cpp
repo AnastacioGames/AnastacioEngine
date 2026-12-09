@@ -482,11 +482,14 @@ void BL_BlenderShader::UpdateObjectMatrix(RAS_MeshUser *meshUser, short matPassI
 	}
 }
 
-void BL_BlenderShader::Prefetch(KX_Scene *scene, Material *ma)
+void BL_BlenderShader::Prefetch(KX_Scene *scene, Material *ma, bool rebuild)
 {
 	// Same variant as UseSkinning() / UseInstancing().
 	const bool skinning = (ma->shade_flag & MA_SKINNING) != 0;
 	const bool instancing = GPU_instanced_drawing_support() && (ma->shade_flag & MA_INSTANCING) && !skinning;
+	if (!rebuild && GPU_material_is_built(scene->GetBlenderScene(), ma, instancing, skinning)) {
+		return;
+	}
 	GPU_material_prefetch(scene->GetBlenderScene(), ma, instancing, skinning);
 }
 
