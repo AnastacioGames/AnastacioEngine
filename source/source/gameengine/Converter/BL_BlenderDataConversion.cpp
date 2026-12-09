@@ -153,6 +153,10 @@ extern "C" {
 #include "BLI_utildefines.h"
 #include "BLI_listbase.h"
 #include "BLI_string.h"
+extern "C" {
+#include "BLI_hash_mm2a.h"
+}
+#include "DNA_packedFile_types.h"
 #include "BLI_math.h"
 #include "BLI_threads.h"
 
@@ -2362,10 +2366,45 @@ static KX_Speaker *BL_SpeakerFromBlenderSpeaker(Object *ob, KX_Scene *kxscene, i
     }
 #endif  // WITH_AUDASPACE
 
+    const bool cacheSound = (speaker->flag & SPK_SOUND_CACHE);
+#ifdef WITH_AUDASPACE
+    /* Decoding into RAM costs ~5 ms per sound; every LibLoaded copy of a vehicle carries the same
+     * packed sounds, so speakers with equal content share one decoded buffer. */
+    bool sharedCache = false;
+    if (cacheSound && snd_sound) {
+      bSound *bsound = speaker->sound;
+      std::string key;
+      if (bsound->packedfile && bsound->packedfile->data && bsound->packedfile->size > 0) {
+        const PackedFile *pf = bsound->packedfile;
+        /* Packed bytes only: a file on disk may change while the game runs. Two seeds make the
+         * content hash 64 bits wide, with the size. */
+        const unsigned char *bytes = (const unsigned char *)pf->data;
+        key = std::to_string(pf->size) + ":" + std::to_string(BLI_hash_mm2(bytes, (size_t)pf->size, 0)) + ":" +
+              std::to_string(BLI_hash_mm2(bytes, (size_t)pf->size, 0x9e3779b9u));
+      }
+      if (!key.empty()) {
+        /* Channel layout: the speaker's 3D rechannel and the sound's own Mono option. */
+        key += is3d ? "|3d" : "|2d";
+        key += (bsound->flags & SOUND_FLAGS_MONO) ? "|mono" : "|orig";
+        AUD_Sound *shared = KX_Speaker::SharedCachedSound(key, snd_sound);
+        if (snd_sound != speaker->sound->playback_handle) {
+          AUD_Sound_free(snd_sound);
+        }
+        snd_sound = shared;
+        sharedCache = true;
+      }
+    }
+#endif  // WITH_AUDASPACE
+
     KX_SpeakerSoundSettings settings;
     settings.start_at = speaker->start_at;
     settings.destroy_after = (speaker->flag & SPK_DESTROY_AFTER);
-    settings.cache_sound = (speaker->flag & SPK_SOUND_CACHE);
+    settings.cache_sound = cacheSound;
+#ifdef WITH_AUDASPACE
+    if (sharedCache) {
+      settings.cache_sound = false;  // already the shared decoded buffer
+    }
+#endif  // WITH_AUDASPACE
 
     settings.cone_inner_angle = speaker->cone_angle_inner;
     settings.cone_outer_angle = speaker->cone_angle_outer;

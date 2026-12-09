@@ -33,6 +33,7 @@
 #define __KX_SPEAKER_H__
 
 #include "KX_GameObject.h"
+#include <string>
 
 #ifdef WITH_AUDASPACE
 #  include <AUD_Sound.h>
@@ -141,6 +142,15 @@ protected:
              KX_SPEAKER_TYPE type);
 
   virtual ~KX_Speaker();
+
+#ifdef WITH_AUDASPACE
+  /** Decoded sound kept in RAM, shared by every speaker whose source has the same key (same
+   * packed bytes or file, same channel layout). Returns a new reference; the first call for a key
+   * decodes src, later calls only copy the handle. Thread safe (async LibLoad converts in a task). */
+  static AUD_Sound *SharedCachedSound(const std::string &key, AUD_Sound *src);
+  /// Drops the shared decoded sounds; the speakers still holding one keep it alive.
+  static void FreeSharedSoundCache();
+#endif  // WITH_AUDASPACE
 
   void Update();
   void UpdateEffect();

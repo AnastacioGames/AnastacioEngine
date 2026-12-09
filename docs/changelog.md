@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: LibLoad sem decodificar de novo os mesmos sons
+
+- Speakers com "Cache" decodificavam o som inteiro para a RAM a cada conversão (~5 ms por som). Cada veículo do RolimaRacer traz 4 Speakers com os mesmos sons empacotados, e 20 dos 24 ms da conversão de um veículo iam nisso.
+- `KX_Speaker::SharedCachedSound` guarda o som decodificado por chave: conteúdo empacotado (tamanho e hash de 64 bits), 3D do Speaker e Mono do som. Speakers com o mesmo som dividem o buffer (cada reprodução tem o próprio leitor). Sons em arquivo no disco seguem o caminho antigo, porque o arquivo pode mudar durante o jogo. A tabela tem trava (a conversão async roda em outra thread) e é esvaziada em `~BL_Converter`.
+- RolimaRacer: conversão por veículo 24 → 4,5 ms, LibLoad por veículo 40 → 20 ms, tela de carga 5,4 → 4,9 s. Os 80 Speakers da corrida conferidos com amostras e duração certas.
+- Revisão do Codex: 2 pontos aceitos (a chave ignorava a opção Mono do som; hash de 32 bits podia colidir).
+
 ## 2026-12-09: cena nova herda o motor da cena ativa
 
 - `Add Scene > New` (`scene_new_exec` em `screen_ops.c`) criava toda cena com Blender Render, e quem trabalha no jogo tinha de trocar para a engine em cada cena nova. Agora a cena nova copia `r.engine` da cena ativa. As configurações de jogo (`gm`) continuam com os valores padrão. `bpy.data.scenes.new`, as cópias de cena e os arquivos carregados não mudam. Testado no editor: cena de jogo → nova de jogo; Blender Render → nova Blender Render. Relato do Discord.

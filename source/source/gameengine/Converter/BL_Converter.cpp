@@ -34,6 +34,7 @@
 #endif
 
 #include "KX_Scene.h"
+#include "KX_Speaker.h"
 #include "KX_GameObject.h"
 #include "KX_BatchGroup.h"
 #include "RAS_MeshUser.h"
@@ -197,6 +198,9 @@ BL_Converter::BL_Converter(Main *maggie, KX_KetsjiEngine *engine, bool alwaysUse
 
 BL_Converter::~BL_Converter()
 {
+#ifdef WITH_AUDASPACE
+	KX_Speaker::FreeSharedSoundCache();
+#endif
 	for (const auto& item : m_flashLamps) {
 		Base *base = BKE_scene_base_find(item.first, item.second);
 		if (base) {

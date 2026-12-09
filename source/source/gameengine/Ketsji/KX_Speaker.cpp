@@ -57,6 +57,37 @@ typedef float sample_t;
 #include "KX_Globals.h"
 #include "KX_PyMath.h"  // needed for PyObjectFrom()
 #include <iostream>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+
+#ifdef WITH_AUDASPACE
+static std::mutex s_sharedSoundMutex;
+static std::unordered_map<std::string, AUD_Sound *> s_sharedSounds;
+
+AUD_Sound *KX_Speaker::SharedCachedSound(const std::string &key, AUD_Sound *src)
+{
+  std::lock_guard<std::mutex> lock(s_sharedSoundMutex);
+  auto it = s_sharedSounds.find(key);
+  if (it == s_sharedSounds.end()) {
+    AUD_Sound *cached = AUD_Sound_cache(src);
+    if (!cached) {
+      return AUD_Sound_copy(src);
+    }
+    it = s_sharedSounds.emplace(key, cached).first;
+  }
+  return AUD_Sound_copy(it->second);
+}
+
+void KX_Speaker::FreeSharedSoundCache()
+{
+  std::lock_guard<std::mutex> lock(s_sharedSoundMutex);
+  for (auto &item : s_sharedSounds) {
+    AUD_Sound_free(item.second);
+  }
+  s_sharedSounds.clear();
+}
+#endif  // WITH_AUDASPACE
 
 #ifdef WITH_AUDASPACE
 /* Cache the values actually accepted by this handle, independently for each component. */
