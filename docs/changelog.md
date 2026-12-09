@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: addObject de esqueleto com constraints sem passar por G.main
+
+- `BL_ArmatureConstraint::CopyBlenderTargets` criava o objeto falso de cada alvo externo de constraint (IK, ragdoll) com `BKE_object_add_only_object(G.main, ...)`: cada um rodava `new_id` (nome único) sobre todos os objetos do jogo, ~1 ms com ~5000 objetos, ~22 ms num rig Mixamo. Ao destruir, `BKE_object_free` só liberava o conteúdo e o struct continuava listado em `G.main`, que crescia a cada cópia.
+- Agora o alvo falso é criado com `LIB_ID_CREATE_NO_MAIN` (só a matriz e a pose dele são lidas) e liberado inteiro (`BKE_object_free` + `MEM_freeN`). A réplica sempre cria os próprios alvos, também quando o alvo foi desligado (`UnlinkObject`): antes ela herdaria os ponteiros do original e os dois os liberariam.
+- RolimaRacer: addObject de cada piloto ~31 → ~4 ms; `G.main` começa com ~470 objetos a menos; tela de load 6,4 → 5,4 s; até a pista pronta 12,8 → 11,9 s. Pose dos pilotos igual na foto do grid; pilotos adicionados e removidos na corrida sem erro.
+
 ## 2026-12-09: prévia da UI Tree desenha a imagem atrás dos botões
 
 - A prévia do Node Editor (`_draw_previews` em `range_ui_tree.py`) desenhava os nós na ordem de criação: um Image adicionado depois dos botões os cobria. Agora segue a ordem do jogo e da prévia do HUD na 3D View (Panel, depois Image/Minimap, depois o resto). No jogo nada muda. Relato do Discord.

@@ -41,6 +41,9 @@
 #include "BKE_object.h"
 #include "BKE_constraint.h"
 #include "BKE_global.h"
+#include "BKE_library.h"
+
+#include "MEM_guardedalloc.h"
 
 #include "BLI_math.h"
 #include "BLI_string.h"
@@ -70,6 +73,28 @@ PyTypeObject BL_ArmatureConstraint::Type = {
 };
 
 #endif // WITH_PYTHON
+
+/* Fake Blender target of the constraint: only its matrix (and pose) are read when the pose
+ * is evaluated. It stays out of G.main: there each addObject of an armature paid the
+ * unique-name search of new_id over every object of the game (~1 ms each with ~5000
+ * objects, ~22 ms per Mixamo rig with ragdoll/IK targets), and the freed copies stayed
+ * listed in G.main. */
+static Object *NewFakeBlenderTarget(const std::string& name)
+{
+	Object *ob = (Object *)BKE_libblock_alloc(G.main, ID_OB, name.c_str(),
+	                                          LIB_ID_CREATE_NO_MAIN | LIB_ID_CREATE_NO_USER_REFCOUNT);
+	ob->type = OB_EMPTY;
+	BKE_object_init(ob);
+	return ob;
+}
+
+static void FreeFakeBlenderTarget(Object *ob)
+{
+	// Without freeing the pose of an armature set in this object.
+	ob->pose = nullptr;
+	BKE_object_free(ob);
+	MEM_freeN(ob);
+}
 
 BL_ArmatureConstraint::BL_ArmatureConstraint(BL_ArmatureObject *armature,
                                              bPoseChannel *posechannel,
@@ -109,12 +134,10 @@ BL_ArmatureConstraint::~BL_ArmatureConstraint()
 
 	// Free the fake blender object targets without freeing the pose of an armature set in these objects.
 	if (m_blendtarget) {
-		m_blendtarget->pose = nullptr;
-		BKE_object_free(m_blendtarget);
+		FreeFakeBlenderTarget(m_blendtarget);
 	}
 	if (m_blendsubtarget) {
-		m_blendsubtarget->pose = nullptr;
-		BKE_object_free(m_blendsubtarget);
+		FreeFakeBlenderTarget(m_blendsubtarget);
 	}
 }
 
@@ -130,12 +153,14 @@ EXP_Value *BL_ArmatureConstraint::GetReplica()
 
 void BL_ArmatureConstraint::CopyBlenderTargets()
 {
-	// Create the fake blender object target.
-	if (m_target) {
-		m_blendtarget = BKE_object_add_only_object(G.main, OB_EMPTY, m_target->GetName().c_str());
+	/* Create the fake blender object targets. A replica (ReParent) comes with the pointers of
+	 * the original, which owns and frees them: it always gets its own, also when the target
+	 * was unlinked in the meantime (then the constraint keeps it without updating it). */
+	if (m_target || m_blendtarget) {
+		m_blendtarget = NewFakeBlenderTarget(m_target ? m_target->GetName() : std::string(m_blendtarget->id.name + 2));
 	}
-	if (m_subtarget) {
-		m_blendsubtarget = BKE_object_add_only_object(G.main, OB_EMPTY, m_subtarget->GetName().c_str());
+	if (m_subtarget || m_blendsubtarget) {
+		m_blendsubtarget = NewFakeBlenderTarget(m_subtarget ? m_subtarget->GetName() : std::string(m_blendsubtarget->id.name + 2));
 	}
 
 	const bConstraintTypeInfo *cti = BKE_constraint_typeinfo_get(m_constraint);
