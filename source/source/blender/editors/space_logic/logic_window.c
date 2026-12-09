@@ -929,6 +929,47 @@ static void logic_port(uiBut *but, int colorid, const char col[3], bool active)
 	UI_but_logic_port_set(but, accent);
 }
 
+/* Modern warning below a property field whose property does not exist in the object, with a button
+ * to create it. settings_ptr is the owner of the property list (nothing is shown for the World). */
+static void logic_missing_property(uiLayout *layout, PointerRNA *ptr, const char *propname, PointerRNA *settings_ptr)
+{
+	char name[MAX_NAME + 1] = "";
+	char text[256];
+	Object *ob;
+	uiLayout *row, *sub;
+	PointerRNA ob_ptr, op_ptr;
+	PropertyRNA *prop;
+
+	if (!logic_modern || settings_ptr->type != &RNA_GameObjectSettings)
+		return;
+	ob = settings_ptr->id.data;
+	prop = RNA_struct_find_property(ptr, propname);
+	if (prop == NULL || RNA_property_string_length(ptr, prop) > MAX_NAME)
+		return;
+	RNA_property_string_get(ptr, prop, name);
+	if (name[0] == '\0' || BKE_bproperty_object_get(ob, name))
+		return;
+
+	row = uiLayoutRow(layout, false);
+	BLI_snprintf(text, sizeof(text), IFACE_("\"%s\" does not exist in %s"), name, ob->id.name + 2);
+	uiItemL(row, text, ICON_ERROR);
+
+	sub = uiLayoutRow(row, false);
+	uiLayoutSetAlignment(sub, UI_LAYOUT_ALIGN_RIGHT);
+	RNA_id_pointer_create(&ob->id, &ob_ptr);
+	/* the brick may belong to an object that is not the active one */
+	uiLayoutSetContextPointer(sub, "object", &ob_ptr);
+	uiLayoutSetContextPointer(sub, "active_object", &ob_ptr);
+	uiItemFullO(sub, "OBJECT_OT_game_property_new", IFACE_("Create"), ICON_NONE, NULL,
+	            WM_OP_EXEC_DEFAULT, 0, &op_ptr);
+	RNA_string_set(&op_ptr, "name", name);
+	/* Keyboard sensor: "target" receives the typed text and "log" is the on/off of the logging */
+	if (STREQ(propname, "target"))
+		RNA_enum_set(&op_ptr, "type", GPROP_STRING);
+	else if (STREQ(propname, "log"))
+		RNA_enum_set(&op_ptr, "type", GPROP_BOOL);
+}
+
 /* Sensors code */
 
 /* "..." menu of a Modern brick header: move, pin or priority, color and remove, in place of the
@@ -1419,7 +1460,9 @@ static void draw_sensor_keyboard(uiLayout *layout, PointerRNA *ptr)
 
 	RNA_pointer_create((ID *)ob, &RNA_GameObjectSettings, ob, &settings_ptr);
 	uiItemPointerR(layout, ptr, "log", &settings_ptr, "properties", NULL, ICON_NONE);
+	logic_missing_property(layout, ptr, "log", &settings_ptr);
 	uiItemPointerR(layout, ptr, "target", &settings_ptr, "properties", NULL, ICON_NONE);
+	logic_missing_property(layout, ptr, "target", &settings_ptr);
 }
 
 static void draw_sensor_message(uiLayout *layout, PointerRNA *ptr)
@@ -1502,6 +1545,7 @@ static void draw_sensor_property(uiLayout *layout, PointerRNA *ptr)
 	if (!RNA_boolean_get(ptr, "use_runtime_property")) {
 		RNA_pointer_create((ID *)ob, &RNA_GameObjectSettings, ob, &settings_ptr);
 		uiItemPointerR(layout, ptr, "property", &settings_ptr, "properties", NULL, ICON_NONE);
+		logic_missing_property(layout, ptr, "property", &settings_ptr);
 	}
 
 	switch (RNA_enum_get(ptr, "evaluation_type")) {
@@ -1630,6 +1674,7 @@ static void draw_sensor_microphone(uiLayout *layout, PointerRNA *ptr)
 	}
 	RNA_pointer_create((ID *)ob, &RNA_GameObjectSettings, ob, &settings_ptr);
 	uiItemPointerR(layout, ptr, "property", &settings_ptr, "properties", NULL, ICON_NONE);
+	logic_missing_property(layout, ptr, "property", &settings_ptr);
 }
 
 static void draw_brick_sensor(uiLayout *layout, PointerRNA *ptr, bContext *C)
@@ -1912,8 +1957,10 @@ static void draw_actuator_action(uiLayout *layout, PointerRNA *ptr)
 	uiItemR(row, ptr, "use_continue_last_frame", 0, NULL, ICON_NONE);
 
 	row = uiLayoutRow(layout, false);
-	if ((RNA_enum_get(ptr, "play_mode") == ACT_ACTION_FROM_PROP))
+	if ((RNA_enum_get(ptr, "play_mode") == ACT_ACTION_FROM_PROP)) {
 		uiItemPointerR(row, ptr, "property", &settings_ptr, "properties", NULL, ICON_NONE);
+		logic_missing_property(layout, ptr, "property", &settings_ptr);
+	}
 
 	else {
 		uiItemR(row, ptr, "frame_start", 0, NULL, ICON_NONE);
@@ -1930,6 +1977,7 @@ static void draw_actuator_action(uiLayout *layout, PointerRNA *ptr)
 	uiItemR(row, ptr, "blend_mode", 0, "", ICON_NONE);
 
 	uiItemPointerR(layout, ptr, "frame_property", &settings_ptr, "properties", NULL, ICON_NONE);
+	logic_missing_property(layout, ptr, "frame_property", &settings_ptr);
 
 #ifdef __NLA_ACTION_BY_MOTION_ACTUATOR
 	uiItemR(layout, "stride_length", 0, NULL, ICON_NONE);
@@ -2443,8 +2491,10 @@ static void draw_actuator_message(uiLayout *layout, PointerRNA *ptr, bContext *C
 
 	if (RNA_enum_get(ptr, "body_type") == ACT_MESG_MESG)
 		uiItemR(row, ptr, "body_message", 0, "", ICON_NONE);
-	else // mode == ACT_MESG_PROP
+	else { // mode == ACT_MESG_PROP
 		uiItemPointerR(row, ptr, "body_property", &settings_ptr, "properties", "", ICON_NONE);
+		logic_missing_property(layout, ptr, "body_property", &settings_ptr);
+	}
 }
 
 static void draw_actuator_motion(uiLayout *layout, PointerRNA *ptr)
@@ -2696,8 +2746,10 @@ static void draw_actuator_property(uiLayout *layout, PointerRNA *ptr, bContext *
 
 	if ((RNA_boolean_get(ptr, "use_world_property") || actuator_mode == 3) && !world)
 		uiItemL(layout, IFACE_("No World in this scene"), ICON_ERROR);
-	else
+	else {
 		uiItemPointerR(layout, ptr, "property", &settings_ptr, "properties", NULL, ICON_NONE);
+		logic_missing_property(layout, ptr, "property", &settings_ptr);
+	}
 
 	switch (RNA_enum_get(ptr, "mode")) {
 		case ACT_PROP_TOGGLE:
@@ -2715,6 +2767,7 @@ static void draw_actuator_property(uiLayout *layout, PointerRNA *ptr, bContext *
 			if (ob_from) {
 				RNA_pointer_create((ID *)ob_from, &RNA_GameObjectSettings, ob_from, &obj_settings_ptr);
 				uiItemPointerR(row, ptr, "object_property", &obj_settings_ptr, "properties", NULL, ICON_NONE);
+				logic_missing_property(layout, ptr, "object_property", &obj_settings_ptr);
 			}
 			else {
 				sub = uiLayoutRow(row, false);

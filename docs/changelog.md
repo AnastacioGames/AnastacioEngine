@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: Logic Bricks Modern avisa propriedade que não existe (branch ui/logic-bricks-moderno)
+
+- No Modern, quando um campo de propriedade aponta para um nome que o objeto não tem, aparece uma linha de aviso com o botão **Create**, que cria a propriedade no objeto dono do brick (Float; texto no Target e booleano no Log Toggle do Keyboard). Não vale para propriedades do World. `logic_missing_property` em `logic_window.c`.
+
 ## 2026-12-09: Logic Bricks Modern com menu "⋯" e resumo no modo recolhido (branch ui/logic-bricks-moderno)
 
 - No Modern, o cabeçalho de cada brick fica com tipo, nome, Active e um botão de menu: Move Up/Down, Pinned (sensor e atuador), Priority (controlador), cor (sensor) e Remove. O Classic não mudou. "Then" continua no cabeçalho do atuador.
