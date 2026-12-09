@@ -202,6 +202,34 @@ static void game_blend_poses(bPose *dst, bPose *src, float srcweight, short mode
 	dst->ctime = src->ctime;
 }
 
+/* Game copy of an armature object and its armature data. It stays out of G.main: there each copy
+ * paid the unique-name search of new_id over every object of the game (~1 ms with ~5000 objects)
+ * and, in an async LibLoad, the conversion thread changed G.main lists at the same time as the
+ * main thread. Like the old copy made in G.main, it is local and keeps no user of the source data. */
+static ID *CopyGameArmatureID(const ID *id)
+{
+	ID *copy = nullptr;
+	BKE_id_copy_ex(G.main, id, &copy, LIB_ID_CREATE_NO_MAIN | LIB_ID_CREATE_NO_USER_REFCOUNT, false);
+	copy->lib = nullptr;
+	copy->tag &= ~(LIB_TAG_INDIRECT | LIB_TAG_EXTERN);
+	return copy;
+}
+
+/* The AnimData copy (actions, NLA strips) adds users even with LIB_ID_CREATE_NO_USER_REFCOUNT:
+ * release them with the AnimData, as the old free in G.main did, before freeing the copy. */
+static void FreeGameArmatureID(ID *id)
+{
+	BKE_animdata_free(id, true);
+	BKE_id_free(nullptr, id);
+}
+
+static Object *CopyGameArmature(const Object *ob)
+{
+	Object *copy = (Object *)CopyGameArmatureID(&ob->id);
+	copy->data = CopyGameArmatureID((const ID *)ob->data);
+	return copy;
+}
+
 BL_ArmatureObject::BL_ArmatureObject(void *sgReplicationInfo,
                                      SG_Callbacks callbacks,
                                      Object *armature,
@@ -224,10 +252,7 @@ BL_ArmatureObject::BL_ArmatureObject(void *sgReplicationInfo,
 	if (!armature->pose) {
 		BKE_pose_rebuild(armature, (bArmature *)armature->data);
 	}
-	m_objArma = BKE_object_copy(G.main, armature);
-	m_objArma->data = BKE_armature_copy(G.main, (bArmature *)armature->data);
-	// During object replication ob->data is increase, we decrease it now because we get a copy.
-	id_us_min(&((bArmature *)m_origObjArma->data)->id);
+	m_objArma = CopyGameArmature(armature);
 	// need this to get iTaSC working ok in the BGE
 	m_objArma->pose->flag |= POSE_GAME_ENGINE;
 	memcpy(m_obmat, m_objArma->obmat, sizeof(m_obmat));
@@ -241,11 +266,10 @@ BL_ArmatureObject::~BL_ArmatureObject()
 	m_controlledConstraints->Release();
 
 	if (m_objArma) {
-		BKE_libblock_free(G.main, m_objArma->data);
-		/* avoid BKE_libblock_free(G.main, m_objArma)
-		   try to access m_objArma->data */
+		FreeGameArmatureID((ID *)m_objArma->data);
+		// Avoid freeing m_objArma accessing the freed data.
 		m_objArma->data = nullptr;
-		BKE_libblock_free(G.main, m_objArma);
+		FreeGameArmatureID(&m_objArma->id);
 	}
 }
 
@@ -384,9 +408,7 @@ void BL_ArmatureObject::ProcessReplica()
 	// Replicate each constraints.
 	m_controlledConstraints = static_cast<EXP_ListValue<BL_ArmatureConstraint> *>(m_controlledConstraints->GetReplica());
 
-	bArmature *tmp = (bArmature *)m_objArma->data;
-	m_objArma = BKE_object_copy(G.main, m_objArma);
-	m_objArma->data = BKE_armature_copy(G.main, tmp);
+	m_objArma = CopyGameArmature(m_objArma);
 
 	LoadChannels();
 	// A new copy (addObject) has new child meshes, still culled until the first render.

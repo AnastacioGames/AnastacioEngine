@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: cópia de trabalho do esqueleto fora de G.main
+
+- `BL_ArmatureObject` guardava sua cópia do objeto e da armature com `BKE_object_copy`/`BKE_armature_copy` em `G.main`: ~1 ms de `new_id` por cópia (~5000 objetos no RolimaRacer) e, no LibLoad assíncrono, a thread de conversão mexia nas listas de `G.main` junto com a thread principal.
+- Agora a cópia usa `LIB_ID_CREATE_NO_MAIN | LIB_ID_CREATE_NO_USER_REFCOUNT`, fica local (sem `lib`) e é liberada com `BKE_id_free`. A cópia do `AnimData` ainda soma usuários nas actions e strips NLA; a liberação os devolve com `BKE_animdata_free(id, true)` (apontado pelo Codex).
+- RolimaRacer: addObject do grupo de um piloto ~3,0 → ~2,1 ms. Largada com 20 carros, pose no grid e `playAction` conferidos.
+
 ## 2026-12-09: addObject de esqueleto com constraints sem passar por G.main
 
 - `BL_ArmatureConstraint::CopyBlenderTargets` criava o objeto falso de cada alvo externo de constraint (IK, ragdoll) com `BKE_object_add_only_object(G.main, ...)`: cada um rodava `new_id` (nome único) sobre todos os objetos do jogo, ~1 ms com ~5000 objetos, ~22 ms num rig Mixamo. Ao destruir, `BKE_object_free` só liberava o conteúdo e o struct continuava listado em `G.main`, que crescia a cada cópia.
