@@ -117,9 +117,17 @@ int DEV_Joystick::s_padAxis[JOYAXIS_MAX] = {0};
 unsigned int DEV_Joystick::s_padButtons = 0;
 
 
+#if defined(WITH_SDL) && !defined(__EMSCRIPTEN__)
+/// The haptic subsystem failed to start: no new try until the next Init() (the next game run).
+static bool s_hapticFailed = false;
+#endif
+
 void DEV_Joystick::Init()
 {
 #ifdef WITH_SDL
+#ifndef __EMSCRIPTEN__
+	s_hapticFailed = false;
+#endif
 
 	if (!(SDL_CHECK(SDL_InitSubSystem)) ||
 	    !(SDL_CHECK(SDL_GameControllerAddMapping)) ||
@@ -127,16 +135,11 @@ void DEV_Joystick::Init()
 		return;
 	}
 
-	/* Initializing Game Controller related subsystems.
-	 * Emscripten's SDL2 port has no haptic/force-feedback backend, so requesting
-	 * SDL_INIT_HAPTIC there fails the whole SDL_InitSubSystem call and silently
-	 * disables joystick support in the Web build (confirmed via
-	 * "SDL not built with haptic (force feedback) support" in the browser console). */
-#ifdef __EMSCRIPTEN__
+	/* Initializing Game Controller related subsystems. The haptic one (vibration) starts when the first controller
+	 * opens (InitHaptic()): on Windows it costs about 0.4 s even with no controller connected.
+	 * Emscripten's SDL2 port has no haptic/force-feedback backend at all (requesting SDL_INIT_HAPTIC there fails
+	 * the whole SDL_InitSubSystem call, "SDL not built with haptic (force feedback) support"). */
 	Uint32 controller_init_flags = SDL_INIT_GAMECONTROLLER;
-#else
-	Uint32 controller_init_flags = SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC;
-#endif
 #ifdef _MSC_VER
 	bool success = DEV_Joystick_SEH_InitSubSystem(controller_init_flags);
 #else
@@ -161,6 +164,33 @@ void DEV_Joystick::Init()
 #endif
 }
 
+#if defined(WITH_SDL) && !defined(__EMSCRIPTEN__)
+/// Starts the haptic subsystem once, when the first controller opens (see Init()).
+static bool InitHaptic()
+{
+	if (!SDL_CHECK(SDL_WasInit)) {
+		return false;
+	}
+	if (SDL_WasInit(SDL_INIT_HAPTIC)) {
+		return true;
+	}
+	if (s_hapticFailed) {
+		return false;
+	}
+	bool failed;
+#ifdef _MSC_VER
+	failed = !DEV_Joystick_SEH_InitSubSystem(SDL_INIT_HAPTIC);
+#else
+	failed = (SDL_InitSubSystem(SDL_INIT_HAPTIC) == -1);
+#endif
+	if (failed) {
+		s_hapticFailed = true;
+		CM_Warning("initializing SDL haptic (vibration): " << SDL_GetError());
+	}
+	return !failed;
+}
+#endif
+
 void DEV_Joystick::Close()
 {
 	PhoneRumbleStop();
@@ -175,11 +205,10 @@ void DEV_Joystick::Close()
 
 	/* Closing SDL Game controller system */
 	if (SDL_CHECK(SDL_QuitSubSystem)) {
-#ifdef __EMSCRIPTEN__
 		SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
-#else
-		SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC);
-#endif
+		if (SDL_CHECK(SDL_WasInit) && SDL_WasInit(SDL_INIT_HAPTIC)) {
+			SDL_QuitSubSystem(SDL_INIT_HAPTIC);
+		}
 	}
 #endif
 }
@@ -414,7 +443,7 @@ bool DEV_Joystick::CreateJoystickDevice(void)
 		 * than attempted - confirmed as a crash source when a real controller is
 		 * connected in the browser. */
 #ifndef __EMSCRIPTEN__
-		if (!joy_error && SDL_CHECK(SDL_HapticOpen)) {
+		if (!joy_error && SDL_CHECK(SDL_HapticOpen) && InitHaptic()) {
 			m_private->m_haptic = SDL_HapticOpen(m_joyindex);
 			if (!m_private->m_haptic) {
 				CM_Warning("Game Controller (" << GetName() << ") with index " << m_joyindex

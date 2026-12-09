@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: vibração do controle iniciada só quando um controle abre
+
+- `DEV_Joystick::Init()` iniciava o subsistema haptic da SDL a cada início de jogo (e a cada Play no editor): ~0,42 s no Windows mesmo sem controle. Agora o haptic inicia (com a mesma proteção SEH) na primeira vez que um controle é aberto; uma falha só vale até o próximo início. O primeiro controle conectado no meio do jogo pode custar essa inicialização uma vez.
+- RolimaRacer: inicialização dos controles 0,84 → 0,43 s; abertura 6,1 → 5,7 s.
+- Medido de passagem, sem mudança: o tempo antes do `main` (~1 s) é o antivírus (McAfee) verificando o executável a cada abertura; uma cópia idêntica dele abre em 0,09 s depois da primeira verificação. Projeto salvo comprimido custa ~1,4 s a mais para ler (só no projeto: o export salva sem compressão).
+
 ## 2026-12-09: arquivo cozido cobre personagens e abre sem ler tudo
 
 - Malhas com ossos entram no `.cooked`: os dados de osso de cada vértice são recalculados dos grupos de vértices ao carregar (não são gravados).
