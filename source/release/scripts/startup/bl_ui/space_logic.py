@@ -249,6 +249,8 @@ class LOGIC_HT_header(Header):
         space = context.space_data
         if space is not None and space.type == 'LOGIC_EDITOR':
             layout.row().prop(space, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
+            layout.separator()
+            layout.row().prop(space, "brick_style", expand=True)
 
 
 class LOGIC_MT_editor_menus(Menu):

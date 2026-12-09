@@ -585,6 +585,25 @@ const uchar *UI_ThemeGetColorPtr(bTheme *btheme, int spacetype, int colorid)
 					cp = ts->metadatatext;
 					break;
 
+				case TH_LOGIC_SENSOR:
+					cp = ts->logic_sensor;
+					break;
+				case TH_LOGIC_CONTROLLER:
+					cp = ts->logic_controller;
+					break;
+				case TH_LOGIC_ACTUATOR:
+					cp = ts->logic_actuator;
+					break;
+				case TH_LOGIC_WIRE:
+					cp = ts->logic_wire;
+					break;
+				case TH_LOGIC_WIRE_ACTIVE:
+					cp = ts->logic_wire_active;
+					break;
+				case TH_LOGIC_WARNING:
+					cp = ts->logic_warning;
+					break;
+
 				case TH_UV_OTHERS:
 					cp = ts->uv_others;
 					break;
@@ -1219,7 +1238,8 @@ void ui_theme_init_default(void)
 
 	/* space logic */
 	btheme->tlogic = btheme->tv3d;
-	rgba_char_args_set(btheme->tlogic.back, 100, 100, 100, 255);
+	rgba_char_args_set(btheme->tlogic.back, 46, 50, 59, 255);
+	BLO_theme_space_logic_defaults(&btheme->tlogic);
 
 	/* space clip */
 	btheme->tclip = btheme->tv3d;

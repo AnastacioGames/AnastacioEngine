@@ -2162,6 +2162,16 @@ static void ui_widget_color_disabled(uiWidgetType *wt)
 }
 
 /* copy colors from theme, and set changes in it based on state */
+static void logic_mix_ub(unsigned char r[3], const unsigned char a[3], const unsigned char b[3], float f)
+{
+	r[0] = (unsigned char)(a[0] + (b[0] - a[0]) * f);
+	r[1] = (unsigned char)(a[1] + (b[1] - a[1]) * f);
+	r[2] = (unsigned char)(a[2] + (b[2] - a[2]) * f);
+}
+
+/* set by ui_draw_but while it draws a button of a Modern Logic Editor block */
+static bool widget_logic_modern = false;
+
 static void widget_state(uiWidgetType *wt, int state, int drawflag)
 {
 	uiWidgetStateColors *wcol_state = wt->wcol_state;
@@ -2213,8 +2223,16 @@ static void widget_state(uiWidgetType *wt, int state, int drawflag)
 	}
 
 	if (state & UI_BUT_REDALERT) {
-		char red[4] = {255, 0, 0};
-		widget_state_blend(wt->wcol.inner, red, 0.4f);
+		if (widget_logic_modern) {
+			/* Modern Logic Editor: the theme's Warning color */
+			char warn[4];
+			UI_GetThemeColor3ubv(TH_LOGIC_WARNING, (unsigned char *)warn);
+			widget_state_blend(wt->wcol.inner, warn, 0.55f);
+		}
+		else {
+			char red[4] = {255, 0, 0};
+			widget_state_blend(wt->wcol.inner, red, 0.4f);
+		}
 	}
 
 	if (state & UI_BUT_DRAG_MULTI) {
@@ -2940,6 +2958,42 @@ bool ui_link_bezier_points(const rcti *rect, float coord_array[][2], int resol)
 }
 
 #define LINK_RESOL  64
+/* Modern Logic Editor: wire that fades from the color of one port to the other. */
+void ui_draw_link_bezier_gradient(const rcti *rect, const float col_from[4], const float col_to[4])
+{
+	float coord_array[LINK_RESOL + 1][2];
+	float color_array[LINK_RESOL + 1][4];
+	int i;
+
+	if (!ui_link_bezier_points(rect, coord_array, LINK_RESOL))
+		return;
+
+	for (i = 0; i <= LINK_RESOL; i++)
+		interp_v4_v4v4(color_array[i], col_from, col_to, (float)i / LINK_RESOL);
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glEnable(GL_LINE_SMOOTH);
+
+	glEnableClientState(GL_VERTEX_ARRAY);
+	glVertexPointer(2, GL_FLOAT, 0, coord_array);
+
+	glLineWidth(5.0f * U.pixelsize);
+	glColor4f(0.0f, 0.0f, 0.0f, 0.30f * min_ff(col_from[3], col_to[3]));
+	glDrawArrays(GL_LINE_STRIP, 0, LINK_RESOL + 1);
+
+	glEnableClientState(GL_COLOR_ARRAY);
+	glColorPointer(4, GL_FLOAT, 0, color_array);
+	glLineWidth(2.25f * U.pixelsize);
+	glDrawArrays(GL_LINE_STRIP, 0, LINK_RESOL + 1);
+	glDisableClientState(GL_COLOR_ARRAY);
+
+	glDisableClientState(GL_VERTEX_ARRAY);
+	glDisable(GL_BLEND);
+	glDisable(GL_LINE_SMOOTH);
+	glLineWidth(1.0f);
+}
+
 void ui_draw_link_bezier(const rcti *rect)
 {
 	float coord_array[LINK_RESOL + 1][2];
@@ -3149,8 +3203,34 @@ static void widget_progressbar(uiBut *but, uiWidgetColors *wcol, rcti *rect, int
 	rect->xmax += (BLI_rcti_size_x(&rect_prog) / 2);
 }
 
-static void widget_link(uiBut *but, uiWidgetColors *UNUSED(wcol), rcti *rect, int UNUSED(state), int UNUSED(roundboxalign))
+static void widget_link(uiBut *but, uiWidgetColors *UNUSED(wcol), rcti *rect, int state, int UNUSED(roundboxalign))
 {
+	if (but->logic_role == UI_LOGIC_ROLE_PORT && (but->block->flag & UI_BLOCK_LOGIC_MODERN)) {
+		/* round port in the color of the brick, a dark ring around it */
+		static const unsigned char grey[3] = {128, 128, 128};
+		unsigned char col[3];
+		const float cx = BLI_rcti_cent_x_fl(rect), cy = BLI_rcti_cent_y_fl(rect);
+		float r = 0.24f * U.widget_unit;
+
+		if (but->flag & UI_BUT_SCA_LINK_GREY)
+			logic_mix_ub(col, but->logic_accent, grey, 0.65f);
+		else
+			copy_v3_v3_uchar(col, but->logic_accent);
+		if (state & (UI_ACTIVE | UI_SELECT))
+			r *= 1.25f;
+
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		UI_draw_roundbox_corner_set(UI_CNR_ALL);
+		glColor4f(0.0f, 0.0f, 0.0f, 0.45f);
+		UI_draw_roundbox_gl_mode(GL_POLYGON, cx - r - U.pixelsize * 1.5f, cy - r - U.pixelsize * 1.5f,
+		                         cx + r + U.pixelsize * 1.5f, cy + r + U.pixelsize * 1.5f, r + U.pixelsize * 1.5f);
+		glColor3ubv(col);
+		UI_draw_roundbox_gl_mode(GL_POLYGON, cx - r, cy - r, cx + r, cy + r, r);
+		UI_draw_roundbox_gl_mode(GL_LINE_LOOP, cx - r, cy - r, cx + r, cy + r, r);
+		glDisable(GL_BLEND);
+	}
+
 
 	if (but->flag & UI_SELECT) {
 		rcti rectlink;
@@ -3564,11 +3644,96 @@ static void widget_radiobut(uiWidgetColors *wcol, rcti *rect, int UNUSED(state),
 	widgetbase_draw(&wtb, wcol);
 }
 
+/* ---- Modern Logic Editor: brick cards, ports and wires ---- */
+
+/* Card and outline colors come from the background of the Logic Editor in the theme: a bit lighter
+ * than a dark background, much lighter than a light one. */
+static bool logic_card_colors(unsigned char card[3], unsigned char outline[3])
+{
+	static const unsigned char white[3] = {255, 255, 255}, black[3] = {0, 0, 0};
+	unsigned char back[3];
+	bool dark;
+
+	UI_GetThemeColor3ubv(TH_BACK, back);
+	dark = rgb_to_grayscale_byte(back) < 128;
+	if (dark) {
+		logic_mix_ub(card, back, white, 0.09f);
+		logic_mix_ub(outline, card, white, 0.10f);
+	}
+	else {
+		logic_mix_ub(card, back, white, 0.60f);
+		logic_mix_ub(outline, card, black, 0.18f);
+	}
+	return dark;
+}
+
+/* Soft shadow under a card. A box joined to the one above (no top corners) does not throw shadow
+ * upwards, so the header and the body of a brick read as one card. */
+static void widget_logic_card_shadow(const rcti *rect, int roundboxalign, float rad, float alpha)
+{
+	const bool top = (roundboxalign & (UI_CNR_TOP_LEFT | UI_CNR_TOP_RIGHT)) != 0;
+	const bool bottom = (roundboxalign & (UI_CNR_BOTTOM_LEFT | UI_CNR_BOTTOM_RIGHT)) != 0;
+	const float drop = 2.0f * U.pixelsize;
+	int i;
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	UI_draw_roundbox_corner_set(roundboxalign);
+	for (i = 1; i <= 4; i++) {
+		const float s = i * U.pixelsize;
+		glColor4f(0.0f, 0.0f, 0.0f, alpha);
+		UI_draw_roundbox_gl_mode(GL_POLYGON,
+		                         rect->xmin - s, rect->ymin - (bottom ? s + drop : 0.0f),
+		                         rect->xmax + s, rect->ymax + (top ? s - drop : 0.0f), rad + s);
+	}
+	UI_draw_roundbox_corner_set(UI_CNR_ALL);
+	glDisable(GL_BLEND);
+}
+
+static void widget_logic_card(uiBut *but, uiWidgetColors *wcol, rcti *rect, int roundboxalign)
+{
+	uiWidgetBase wtb;
+	unsigned char card[3], outline[3], fill[3];
+	char old_inner[4], old_outline[4];
+	short old_shaded;
+	const float rad = 0.35f * U.widget_unit;
+	const bool dark = logic_card_colors(card, outline);
+
+	if (but->logic_role == UI_LOGIC_ROLE_HEADER)
+		logic_mix_ub(fill, card, but->logic_accent, dark ? 0.30f : 0.35f);
+	else
+		copy_v3_v3_uchar(fill, card);
+
+	widget_logic_card_shadow(rect, roundboxalign, rad, dark ? 0.07f : 0.035f);
+
+	copy_v4_v4_char(old_inner, wcol->inner);
+	copy_v4_v4_char(old_outline, wcol->outline);
+	old_shaded = wcol->shaded;
+
+	copy_v3_v3_char(wcol->inner, (char *)fill);
+	wcol->inner[3] = 255;
+	copy_v3_v3_char(wcol->outline, (char *)outline);
+	wcol->shaded = 0;
+
+	widget_init(&wtb);
+	round_box_edges(&wtb, roundboxalign, rect, rad);
+	widgetbase_draw(&wtb, wcol);
+
+	copy_v4_v4_char(wcol->inner, old_inner);
+	copy_v4_v4_char(wcol->outline, old_outline);
+	wcol->shaded = old_shaded;
+}
+
 static void widget_box(uiBut *but, uiWidgetColors *wcol, rcti *rect, int UNUSED(state), int roundboxalign)
 {
 	uiWidgetBase wtb;
 	float rad;
 	char old_col[3];
+
+	if (but->logic_role && (but->block->flag & UI_BLOCK_LOGIC_MODERN)) {
+		widget_logic_card(but, wcol, rect, roundboxalign);
+		return;
+	}
 
 	widget_init(&wtb);
 
@@ -4371,7 +4536,9 @@ void ui_draw_but(const bContext *C, ARegion *ar, uiStyle *style, uiBut *but, rct
 		if (disabled)
 			ui_widget_color_disabled(wt);
 
+		widget_logic_modern = (but->block->flag & UI_BLOCK_LOGIC_MODERN) != 0;
 		wt->state(wt, state, drawflag);
+		widget_logic_modern = false;
 		ui_widget_tree_type_tint(C, but, wt);
 		if (wt->custom)
 			wt->custom(but, &wt->wcol, rect, state, roundboxalign);

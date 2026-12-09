@@ -301,7 +301,14 @@ enum {
 	TH_METADATA_TEXT,
 
 	TH_EDGE_BEVEL,
-	TH_VERTEX_BEVEL
+	TH_VERTEX_BEVEL,
+
+	TH_LOGIC_SENSOR,
+	TH_LOGIC_CONTROLLER,
+	TH_LOGIC_ACTUATOR,
+	TH_LOGIC_WIRE,
+	TH_LOGIC_WIRE_ACTIVE,
+	TH_LOGIC_WARNING
 };
 
 /* specific defines per space should have higher define values */

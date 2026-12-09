@@ -377,6 +377,10 @@ typedef struct ThemeSpace {
 
 	char metadatabg[4];
 	char metadatatext[4];
+
+	/* Logic Editor, Modern style (alpha 0 = not set yet, see versioning_userdef.c) */
+	char logic_sensor[4], logic_controller[4], logic_actuator[4];
+	char logic_wire[4], logic_wire_active[4], logic_warning[4];
 } ThemeSpace;
 
 

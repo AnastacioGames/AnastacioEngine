@@ -214,6 +214,9 @@ typedef struct {
 struct uiBut {
 	struct uiBut *next, *prev;
 	int flag, drawflag;
+	/* Modern Logic Editor: UI_LOGIC_ROLE_* and the color of the brick (block flag UI_BLOCK_LOGIC_MODERN) */
+	char logic_role;
+	unsigned char logic_accent[3];
 	eButType         type;
 	eButPointerType  pointype;
 	short bit, bitnr, retval, strwidth, alignnr;
@@ -770,6 +773,7 @@ void ui_draw_tooltip_background(struct uiStyle *UNUSED(style), uiBlock *block, r
 void ui_draw_search_back(struct uiStyle *style, uiBlock *block, rcti *rect);
 bool ui_link_bezier_points(const rcti *rect, float coord_array[][2], int resol);
 void ui_draw_link_bezier(const rcti *rect);
+void ui_draw_link_bezier_gradient(const rcti *rect, const float col_from[4], const float col_to[4]);
 
 extern void ui_draw_but(const struct bContext *C, ARegion *ar, struct uiStyle *style, uiBut *but, rcti *rect);
 /* theme color init */

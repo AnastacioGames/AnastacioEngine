@@ -3993,6 +3993,17 @@ void uiLayoutBoxSetCustomColor(uiLayout *layout, const unsigned char col[3])
 	item->roundbox->col[3] = 255; // alpha value
 }
 
+void uiLayoutBoxSetLogicCard(uiLayout *layout, int role, const unsigned char accent[3])
+{
+	uiLayoutItemBx *item = (uiLayoutItemBx*)layout;
+
+	if (layout->item.type != ITEM_LAYOUT_BOX || item->roundbox == NULL)
+		return;
+
+	item->roundbox->logic_role = (char)role;
+	copy_v3_v3_uchar(item->roundbox->logic_accent, accent);
+}
+
 bool uiLayoutGetActive(uiLayout *layout)
 {
 	return layout->active;

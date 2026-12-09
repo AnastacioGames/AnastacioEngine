@@ -43,6 +43,16 @@
 
 #define U (_error_)
 
+void BLO_theme_space_logic_defaults(ThemeSpace *ts)
+{
+  rgba_char_args_set(ts->logic_sensor, 91, 155, 255, 255);
+  rgba_char_args_set(ts->logic_controller, 242, 169, 59, 255);
+  rgba_char_args_set(ts->logic_actuator, 61, 214, 140, 255);
+  rgba_char_args_set(ts->logic_wire, 190, 190, 190, 255);
+  rgba_char_args_set(ts->logic_wire_active, 255, 184, 46, 255);
+  rgba_char_args_set(ts->logic_warning, 224, 90, 90, 255);
+}
+
 /* patching UserDef struct and Themes */
 void BLO_version_defaults_userpref_blend(UserDef *userdef)
 {
@@ -1302,6 +1312,21 @@ void BLO_version_defaults_userpref_blend(UserDef *userdef)
         uis[i]->bg_tile_scale = 1.0f;
         uis[i]->bg_tile_strength = 0.25f;
         rgba_char_args_set(uis[i]->bg_tile_tint, 255, 255, 255, 255);
+      }
+    }
+  }
+
+  /* Alpha 0 marks a Logic Editor color of the Modern style missing in prefs saved before it. */
+  for (bTheme *btheme = userdef->themes.first; btheme; btheme = btheme->next) {
+    ThemeSpace *ts = &btheme->tlogic, def;
+    char *cur[6] = {ts->logic_sensor, ts->logic_controller, ts->logic_actuator,
+                    ts->logic_wire, ts->logic_wire_active, ts->logic_warning};
+    char *src[6] = {def.logic_sensor, def.logic_controller, def.logic_actuator,
+                    def.logic_wire, def.logic_wire_active, def.logic_warning};
+    BLO_theme_space_logic_defaults(&def);
+    for (int i = 0; i < 6; i++) {
+      if (cur[i][3] == 0) {
+        copy_v4_v4_char(cur[i], src[i]);
       }
     }
   }

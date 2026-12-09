@@ -37,6 +37,7 @@ struct Main;
 struct MemFile;
 struct ReportList;
 struct Scene;
+struct ThemeSpace;
 struct UserDef;
 struct View3D;
 struct bContext;
@@ -151,6 +152,8 @@ void BLO_update_defaults_startup_blend(struct Main *mainvar);
 
 /* Version patch user preferences. */
 void BLO_version_defaults_userpref_blend(struct UserDef *userdef);
+/* Default colors of the Modern style of the Logic Editor. */
+void BLO_theme_space_logic_defaults(struct ThemeSpace *ts);
 
 struct BlendThumbnail *BLO_thumbnail_from_file(const char *filepath);
 

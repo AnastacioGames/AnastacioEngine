@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: Logic Bricks no estilo Modern (branch ui/logic-bricks-moderno)
+
+- Chave **Modern / Classic** no header do Logic Editor (`SpaceLogic.brick_style`, bit `SLOGIC_STYLE_CLASSIC`; Modern é o padrão).
+- Modern: cada brick vira um cartão arredondado com sombra suave; o cabeçalho é tingido pela cor do tipo (ou pela cor que o usuário deu ao brick); portas de ligação redondas no lugar dos ícones de corrente; fios com gradiente entre as cores das pontas; campo com problema usa a cor Warning. Desenho em `widget_logic_card`, `widget_link` e `ui_draw_link_bezier_gradient` (`interface_widgets.c`), ligado por `UI_BLOCK_LOGIC_MODERN` e `uiBut.logic_role`.
+- Tema: 6 cores novas em Themes › Logic Editor (Sensor, Controller, Actuator, Wire, Wire Active, Warning), campos novos no fim de `ThemeSpace`; prefs antigas recebem o padrão por cor (alpha 0) em `versioning_userdef.c`. O cartão deriva do fundo do tema, então temas claros e escuros funcionam. Highlight Active passa a usar Wire Active. Fundo padrão de temas novos: `#2e323b`.
+- Classic conferido pixel a pixel igual ao anterior. Revisão do Codex: 2 pontos aceitos (versioning por cor; não trocar o fundo de prefs existentes).
+- Mudou DNA (`ThemeSpace`, `SpaceLogic` flag): recompilar o núcleo wasm do editor web.
+
 ## 2026-12-09: cena nova herda o motor da cena ativa
 
 - `Add Scene > New` (`scene_new_exec` em `screen_ops.c`) criava toda cena com Blender Render, e quem trabalha no jogo tinha de trocar para a engine em cada cena nova. Agora a cena nova copia `r.engine` da cena ativa. As configurações de jogo (`gm`) continuam com os valores padrão. `bpy.data.scenes.new`, as cópias de cena e os arquivos carregados não mudam. Testado no editor: cena de jogo → nova de jogo; Blender Render → nova Blender Render. Relato do Discord.
