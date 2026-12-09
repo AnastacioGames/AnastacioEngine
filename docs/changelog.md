@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: cena nova herda o motor da cena ativa
+
+- `Add Scene > New` (`scene_new_exec` em `screen_ops.c`) criava toda cena com Blender Render, e quem trabalha no jogo tinha de trocar para a engine em cada cena nova. Agora a cena nova copia `r.engine` da cena ativa. As configurações de jogo (`gm`) continuam com os valores padrão. `bpy.data.scenes.new`, as cópias de cena e os arquivos carregados não mudam. Testado no editor: cena de jogo → nova de jogo; Blender Render → nova Blender Render. Relato do Discord.
+
 ## 2026-12-09: cópia de trabalho do esqueleto fora de G.main
 
 - `BL_ArmatureObject` guardava sua cópia do objeto e da armature com `BKE_object_copy`/`BKE_armature_copy` em `G.main`: ~1 ms de `new_id` por cópia (~5000 objetos no RolimaRacer) e, no LibLoad assíncrono, a thread de conversão mexia nas listas de `G.main` junto com a thread principal.

@@ -4640,6 +4640,11 @@ static int scene_new_exec(bContext *C, wmOperator *op)
 
 	if (type == SCE_COPY_NEW) {
 		newscene = BKE_scene_add(bmain, DATA_("Scene"));
+		/* A cena nova herda o motor da cena ativa: quem trabalha no jogo
+		 * nao precisa trocar Blender Render pela engine a cada cena nova. */
+		if (scene) {
+			BLI_strncpy(newscene->r.engine, scene->r.engine, sizeof(newscene->r.engine));
+		}
 	}
 	else { /* different kinds of copying */
 		newscene = BKE_scene_copy(bmain, scene, type);
