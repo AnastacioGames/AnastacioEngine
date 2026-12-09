@@ -312,6 +312,17 @@ static KX_Scene *s_replicaTargetScene = nullptr;
 
 static void MergeScene_LogicBrick(SCA_ILogicBrick *brick, KX_Scene *from, KX_Scene *to);
 
+/* Final world placement of the next root replica (addObject, group instance). The physics and
+ * graphic controllers of a replica read the world transform of its node when they are created:
+ * without it every copy entered the physics broadphase at the same spot (world origin) and was
+ * tested against all the copies made before it, before being moved (O(n) per copy). */
+struct KX_ReplicaRootPlacement {
+	bool set = false;
+	mt::vec3 position;
+	mt::mat3 orientation;
+};
+static KX_ReplicaRootPlacement s_replicaRootPlacement;
+
 /* Logic bricks of a replica still point to the managers of the scene of the original. */
 static void RetargetReplicaLogic(KX_GameObject *gameobj, KX_Scene *to)
 {
@@ -1300,6 +1311,8 @@ KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *game
 	}
 
 	const bool foreign = (gameobj->GetScene() != this);
+	// Only the root node of this copy takes the placement (children keep their own nodes).
+	bool placeRoot = false;
 	KX_GameObject *newobj = static_cast<KX_GameObject *>(gameobj->GetReplica());
 	m_map_gameobject_to_replica[gameobj] = newobj;
 
@@ -1322,8 +1335,15 @@ KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *game
 		// This fixes part of the scaling-added object bug.
 		SG_Node *orgnode = gameobj->GetNode();
 		rootnode->SetLocalScale(orgnode->GetLocalScale());
-		rootnode->SetLocalPosition(orgnode->GetLocalPosition());
-		rootnode->SetLocalOrientation(orgnode->GetLocalOrientation());
+		if (s_replicaRootPlacement.set) {
+			rootnode->SetLocalPosition(s_replicaRootPlacement.position);
+			rootnode->SetLocalOrientation(s_replicaRootPlacement.orientation);
+			placeRoot = true;
+		}
+		else {
+			rootnode->SetLocalPosition(orgnode->GetLocalPosition());
+			rootnode->SetLocalOrientation(orgnode->GetLocalOrientation());
+		}
 
 		// Define the relationship between this node and it's parent.
 		KX_NormalParentRelation *parent_relation = new KX_NormalParentRelation();
@@ -1418,6 +1438,12 @@ KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *game
 
 	// Logic cannot be replicated, until the whole hierarchy is replicated.
 	m_logicHierarchicalGameObjects.push_back(newobj);
+
+	if (placeRoot) {
+		s_replicaRootPlacement.set = false;
+		// Controllers created below read the node world transform.
+		replicanode->UpdateWorldData();
+	}
 
 	// Replicate graphic controller.
 	if (gameobj->GetGraphicController()) {
@@ -1651,7 +1677,16 @@ void KX_Scene::DupliGroupRecurse(KX_GameObject *groupobj, int level)
 			 */
 			continue;
 		}
+		// Same placement as set below, already when the controllers are created.
+		{
+			const mt::vec3& scale = groupobj->NodeGetWorldScaling();
+			s_replicaRootPlacement.set = true;
+			s_replicaRootPlacement.position = groupobj->NodeGetWorldPosition() +
+			        scale * (groupobj->NodeGetWorldOrientation() * (gameobj->NodeGetWorldPosition() - mt::vec3(group->dupli_ofs)));
+			s_replicaRootPlacement.orientation = groupobj->NodeGetWorldOrientation() * gameobj->NodeGetWorldOrientation();
+		}
 		KX_GameObject *replica = AddNodeReplicaObject(nullptr, gameobj);
+		s_replicaRootPlacement.set = false;
 		// Add to 'rootparent' list (this is the list of top hierarchy objects, updated each frame).
 		m_parentlist->Add(CM_AddRef(replica));
 
@@ -1828,8 +1863,14 @@ KX_GameObject *KX_Scene::AddReplicaObject(KX_GameObject *originalobj, KX_GameObj
 
 	m_ueberExecutionPriority++;
 
-	// Lets create a replica.
+	// Lets create a replica, already at its final place (see KX_ReplicaRootPlacement).
+	if (referenceobj) {
+		s_replicaRootPlacement.set = true;
+		s_replicaRootPlacement.position = referenceobj->NodeGetWorldPosition();
+		s_replicaRootPlacement.orientation = referenceobj->NodeGetWorldOrientation();
+	}
 	KX_GameObject *replica = AddNodeReplicaObject(nullptr, originalobj);
+	s_replicaRootPlacement.set = false;
 
 	/* Add a timebomb to this object
 	 * lifespan of zero means 'this object lives forever'. */
@@ -1987,10 +2028,13 @@ bool KX_Scene::NewRemoveObject(KX_GameObject *gameobj)
 	// Remove property from debug list.
 	RemoveObjectDebugProperties(gameobj);
 
-	// Particle emitters may use this object as their ground plane.
-	for (EXP_ListValue<KX_GameObject> *list : {m_objectlist, m_inactivelist}) {
-		for (KX_GameObject *other : list) {
-			other->ForgetCollisionGroundObject(gameobj);
+	// Particle emitters may use this object as their ground plane (looked for only then: this loop
+	// over every object of the scene made removing many objects O(objects x removed)).
+	if (gameobj->IsCollisionGround()) {
+		for (EXP_ListValue<KX_GameObject> *list : {m_objectlist, m_inactivelist}) {
+			for (KX_GameObject *other : list) {
+				other->ForgetCollisionGroundObject(gameobj);
+			}
 		}
 	}
 

@@ -175,7 +175,8 @@ KX_GameObject::KX_GameObject(void *sgReplicationInfo,
 	m_dupliGroupObject(nullptr),
 	m_actionManager(nullptr),
 	m_particleBuffer(nullptr),
-	m_collisionGroundObject(nullptr)
+	m_collisionGroundObject(nullptr),
+	m_isCollisionGround(false)
 #ifdef WITH_PYTHON
 	, m_attr_dict(nullptr),
 	m_collisionCallbacks(nullptr),
@@ -236,7 +237,8 @@ KX_GameObject::KX_GameObject(const KX_GameObject& other)
 	m_dupliGroupObject(nullptr),
 	m_actionManager(nullptr),
 	m_particleBuffer(nullptr),
-	m_collisionGroundObject(nullptr)
+	m_collisionGroundObject(nullptr),
+	m_isCollisionGround(false)
 #ifdef WITH_PYTHON
 	, m_attr_dict(other.m_attr_dict),
 	m_collisionCallbacks(nullptr),

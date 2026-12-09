@@ -230,6 +230,9 @@ protected:
 	/// in a second pass after scene conversion (may reference an object converted later in the
 	/// main loop). Null if unset -- falls back to the fixed height from DNA.
 	KX_GameObject *m_collisionGroundObject;
+	/// Some particle emitter of the scene uses this object as its Ground Plane: only then removing it
+	/// has to look for the emitters (KX_Scene::NewRemoveObject). Copies are not grounds.
+	bool m_isCollisionGround;
 
 public:
 	/**
@@ -469,7 +472,14 @@ public:
 	bool HasStaticParticles() const;
 
 	/// Sets the Ground Plane collision height reference object, resolved at scene conversion time.
-	void SetCollisionGroundObject(KX_GameObject *ob) { m_collisionGroundObject = ob; }
+	void SetCollisionGroundObject(KX_GameObject *ob)
+	{
+		m_collisionGroundObject = ob;
+		if (ob) {
+			ob->m_isCollisionGround = true;
+		}
+	}
+	bool IsCollisionGround() const { return m_isCollisionGround; }
 	/// Forget a ground object being removed; the particles keep the last height.
 	void ForgetCollisionGroundObject(const KX_GameObject *ob)
 	{

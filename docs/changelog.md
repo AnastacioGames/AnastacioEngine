@@ -12,6 +12,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 - `Add Scene > New` (`scene_new_exec` em `screen_ops.c`) criava toda cena com Blender Render, e quem trabalha no jogo tinha de trocar para a engine em cada cena nova. Agora a cena nova copia `r.engine` da cena ativa. As configurações de jogo (`gm`) continuam com os valores padrão. `bpy.data.scenes.new`, as cópias de cena e os arquivos carregados não mudam. Testado no editor: cena de jogo → nova de jogo; Blender Render → nova Blender Render. Relato do Discord.
 
+## 2026-12-09: addObject em massa sem custo crescente com física
+
+- A cópia criava os controladores gráfico e de física antes de receber a posição final: o corpo Bullet lia o nó ainda na origem, e todas as cópias entravam no broadphase (`btDbvt`) no mesmo ponto, testadas contra todas as anteriores (O(n) por cópia). Agora `AddReplicaObject` e `DupliGroupRecurse` passam a posição/orientação final ao nó raiz antes dos controladores (`KX_ReplicaRootPlacement`). Filhos, escala e o resto da sequência não mudam.
+- Cena controlada, 1000 cópias espalhadas num quadro: corpo rígido 224 → 17 ms, estático 48 → 18 ms, sem física igual (~11 ms); custo por lote de 200 agora constante. Posição, rotação e queda iguais à versão anterior; cópia com escala 2 e filho compound conferida.
+- `NewRemoveObject` percorria todos os objetos da cena a cada remoção procurando emissores de partículas que usassem o objeto como chão; agora só quando ele é um chão (`KX_GameObject::IsCollisionGround`, marcado em `SetCollisionGroundObject`). Remover 1000 cópias numa cena de 6000 objetos: quadro 54 → 38 ms. Ainda sobram as remoções lineares das listas da cena (objetos, render, pais), que pediriam remoção em lote.
+- RolimaRacer: largada com 20 carros, corrida pelo menu e grid iguais.
+
 ## 2026-12-09: cópia de trabalho do esqueleto fora de G.main
 
 - `BL_ArmatureObject` guardava sua cópia do objeto e da armature com `BKE_object_copy`/`BKE_armature_copy` em `G.main`: ~1 ms de `new_id` por cópia (~5000 objetos no RolimaRacer) e, no LibLoad assíncrono, a thread de conversão mexia nas listas de `G.main` junto com a thread principal.
