@@ -283,6 +283,7 @@ static void gpu_material_set_attrib_id(GPUMaterial *material)
 	attribs->barycentric = 0;
 	material->baryuniformloc = GPU_shader_get_uniform(shader, "unfbaryattrib");
 	material->envcheaploc = GPU_shader_get_uniform(shader, "unfenvcheap");
+	material->skyenvloc = GPU_shader_get_uniform(shader, "unfskyenv");
 	if (material->builtins & GPU_BARYCENTRIC) {
 		attribs->barycentric = GPU_shader_get_attribute(shader, "attbary") + 1;
 	}
@@ -1033,6 +1034,12 @@ static bool foliage_optimization_active(const GPUMaterial *material)
 
 static float gpu_tess_camera[3];
 static bool gpu_env_cheap;
+static bool gpu_sky_env;
+
+void GPU_set_sky_env(bool env)
+{
+	gpu_sky_env = env;
+}
 /* env_sky / env_sky_atmospheric: 1 when env_probe_mirror follows in the graph (a bound probe cube then
  * replaces the sky, so the shader skips the sky samples); 0 for the older graph that has no probe. */
 static float sky_probe_yes = 1.0f, sky_probe_no = 0.0f;
@@ -1119,6 +1126,10 @@ void GPU_material_bind(
 		if (material->envcheaploc != -1) {
 			const float cheap = gpu_env_cheap ? 1.0f : 0.0f;
 			GPU_shader_uniform_vector(shader, material->envcheaploc, 1, 1, &cheap);
+		}
+		if (material->skyenvloc != -1) {
+			const float env = gpu_sky_env ? 1.0f : 0.0f;
+			GPU_shader_uniform_vector(shader, material->skyenvloc, 1, 1, &env);
 		}
 
 		if (material->baryuniformloc != -1) {

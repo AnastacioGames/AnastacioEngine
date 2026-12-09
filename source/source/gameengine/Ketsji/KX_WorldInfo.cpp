@@ -678,15 +678,12 @@ void KX_WorldInfo::UpdateWorldSettings(RAS_Rasterizer *rasty)
 	}
 }
 
-#define SKY_CUBE_SIZE 64
-#define SKY_CUBE_REFRESH_SECONDS 0.25
-
 GPUTexture *KX_WorldInfo::GetSkyCube(float *maxLod) const
 {
 	if (!m_skyCubeValid) {
 		return nullptr;
 	}
-	*maxLod = 6.0f; /* log2(SKY_CUBE_SIZE) */
+	*maxLod = log2f((float)m_skyCubeSize);
 	return m_skyCube;
 }
 
@@ -698,14 +695,21 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 	}
 	World *world = m_hasworld ? m_scene->world : nullptr;
 	/* Only the atmospheric sky ray marches per pixel; the other skies are already cheap. */
-	if (disabled || !world || m_skyDirty || !UsesWorldShader() || !(world->skytype & WO_SKYREAL) || (world->skytype & WO_SKY_NO_CUBE) ||
+	if (disabled || !world || m_skyDirty || !UsesWorldShader() || !(world->skytype & WO_SKYREAL) || !(world->skytype & WO_SKYATMOSPHERIC) || (world->skytype & WO_SKY_NO_CUBE) ||
 	    !(world->mode & WO_ENV_LIGHT) || (m_scene->gm.flag & GAME_GLSL_NO_ENV_LIGHTING))
 	{
 		m_skyCubeValid = false;
 		return;
 	}
 	const double now = PIL_check_seconds_timer();
-	if (m_skyCubeValid && now - m_skyCubeTime < SKY_CUBE_REFRESH_SECONDS) {
+	const int size = (world->sky_cube_quality == WO_SKY_CUBE_LOW) ? 32 : (world->sky_cube_quality == WO_SKY_CUBE_HIGH) ? 128 : 64;
+	const double refresh = (world->sky_cube_quality == WO_SKY_CUBE_LOW) ? 0.5 : (world->sky_cube_quality == WO_SKY_CUBE_HIGH) ? 0.1 : 0.25;
+	if (m_skyCube && size != m_skyCubeSize) {
+		GPU_texture_free(m_skyCube);
+		m_skyCube = nullptr;
+		m_skyCubeValid = false;
+	}
+	if (m_skyCubeValid && now - m_skyCubeTime < refresh) {
 		return;
 	}
 	m_skyCubeTime = now;
@@ -717,7 +721,8 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 	}
 	if (!m_skyCube) {
 		char err[256];
-		m_skyCube = GPU_texture_create_cube(SKY_CUBE_SIZE, GPU_HDR_HALF_FLOAT, err);
+		m_skyCube = GPU_texture_create_cube(size, GPU_HDR_HALF_FLOAT, err);
+		m_skyCubeSize = size;
 		if (!m_skyCube) {
 			return;
 		}
@@ -748,7 +753,7 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 	GLboolean blend = glIsEnabled(GL_BLEND);
 	GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
 	glBindFramebuffer(GL_FRAMEBUFFER, m_skyCubeFbo);
-	glViewport(0, 0, SKY_CUBE_SIZE, SKY_CUBE_SIZE);
+	glViewport(0, 0, size, size);
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_BLEND);
 	glDisable(GL_SCISSOR_TEST);
@@ -790,7 +795,9 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 		glPushMatrix();
 		glLoadMatrixf(&viewmat[0][0]);
 #endif
+		GPU_set_sky_env(true);
 		GPU_material_bind(gpumat, m_scene->lay, time, true, viewmat, viewinv, texcofac, false, winmat);
+		GPU_set_sky_env(false);
 		if (!GPU_material_bound(gpumat)) {
 			ok = false;
 		}

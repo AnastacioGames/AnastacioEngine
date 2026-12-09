@@ -641,6 +641,8 @@ void GPU_material_probe_cube_linear(bool linear);
 int GPU_material_probe_info_loc(struct GPUMaterial *material);
 void GPU_set_env_cheap(bool cheap);
 bool GPU_env_cheap(void);
+/* World materials bound while on draw the sky as light (cached sky cube of the game). */
+void GPU_set_sky_env(bool env);
 
 void GPU_material_bind_probe_grid(GPUMaterial *material, const float (*sh)[3], float weight);
 /* PROBE_VOLUME_GRID variant: the volume's SH9 atlas (GPU_texture_create_3D_half, 9 slabs of dims[2]

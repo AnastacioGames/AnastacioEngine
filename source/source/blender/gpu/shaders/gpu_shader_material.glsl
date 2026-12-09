@@ -2740,6 +2740,7 @@ void sky_vlow_point(vec3 r0, vec3 r, float t, vec3 pSun, float rPlanet, vec3 kRl
 #endif
 
 uniform float unfenvcheap; /* 1 = cheap environment lighting (viewport navigation) */
+uniform float unfskyenv; /* 1 = the world is drawing the cached sky light cube, see GPU_set_sky_env() */
 /* 1 while env_sky_atmospheric samples the sky to light an object: its 3 or 4 raymarches per pixel were
  * most of the cost of leaves and other overdrawn surfaces, and the light from 6 steps is the same. */
 float sky_env_samples = 0.0;
@@ -2870,6 +2871,7 @@ vec3 aurora_palette(float mode, float layer, float shift)
 void sky_aurora(vec3 view, vec3 sundir, float time, float mode, vec4 col, out vec4 outcol)
 {
 	outcol = col;
+	if (unfskyenv > 0.5) return; /* cached sky light: the per pixel light has no aurora */
 	vec3 v = normalize(view);
 	float night = smoothstep(0.1, -0.2, sundir.z);
 	if (v.z < 0.01 || night <= 0.0) return;
@@ -2930,6 +2932,7 @@ void sky_moon(vec3 view, vec3 sundir, float enabled, float size, float brightnes
 void sky_moon_precomputed(vec4 sky, vec3 view, vec3 sundir, float enabled, float size,
                           float brightness, float rough, float ground, sampler2D surface, out vec4 outcol)
 {
+	if (unfskyenv > 0.5) { outcol = sky; return; }
 	outcol = sky;
 	/* Match the view transform of the selected procedural sky.
 	 * Negative ground marks the atmospheric path. */
@@ -3050,6 +3053,12 @@ void sky_atmospheric_nostars(vec3 view, vec4 rlh, vec4 atmo, vec3 sundir, vec3 s
 void do_sky_atmospheric(vec3 view, vec4 rlh, vec4 atmo, vec3 sundir, vec3 suncolor, float energy,
 								float sunsize, float moonEnabled, float moonSize, float moonBrightness, float env_sky, float rough, out vec4 outcol)
 {
+	if (unfskyenv > 0.5) {
+		/* light, not the visible sky: same as env_atmo_sample() (no sun disc or sun glow, no moon or stars) */
+		env_sky = 2.0;
+		moonEnabled = 0.0;
+		sky_env_samples = 1.0; /* same ray march steps as the per pixel light */
+	}
 	sky_atmospheric_nostars(view, rlh, atmo, sundir, suncolor, energy, sunsize, moonEnabled, moonSize,
 	                        moonBrightness, env_sky, rough, outcol);
 	/* Stars only when env_sky <= 0.001 (skipped, not just multiplied by 0). */

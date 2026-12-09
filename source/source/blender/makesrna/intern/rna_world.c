@@ -2025,6 +2025,18 @@ void RNA_def_world(BlenderRNA *brna)
 	                         "second. Much faster; turn off to compute it per pixel, exactly as in the 3D View");
 	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
 
+	static const EnumPropertyItem sky_cube_quality_items[] = {
+		{WO_SKY_CUBE_LOW, "LOW", 0, "Low", "32 pixel cube, updated twice per second"},
+		{WO_SKY_CUBE_MEDIUM, "MEDIUM", 0, "Medium", "64 pixel cube, updated 4 times per second"},
+		{WO_SKY_CUBE_HIGH, "HIGH", 0, "High", "128 pixel cube, updated 10 times per second (sharper reflections)"},
+		{0, NULL, 0, NULL, NULL}
+	};
+	prop = RNA_def_property(srna, "sky_cube_quality", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_sdna(prop, NULL, "sky_cube_quality");
+	RNA_def_property_enum_items(prop, sky_cube_quality_items);
+	RNA_def_property_ui_text(prop, "Cached Light Quality", "Resolution and update rate of the cached sky light in the game");
+	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
+
 	prop = RNA_def_property(srna, "use_sky_atmospheric", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "skytype", WO_SKYATMOSPHERIC);
 	RNA_def_property_ui_text(prop, "Atmospheric Sky", "Render background with a realistic sky");

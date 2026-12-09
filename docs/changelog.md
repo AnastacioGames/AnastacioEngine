@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-08: Cached Light clareava o jogo; qualidade própria
+
+O cubo de luz do céu era desenhado como o céu visível (disco e halo do sol). Agora é desenhado como o cálculo por pixel (`GPU_set_sky_env` / `unfskyenv`, sem sol, lua e estrelas, 6 passos) e só existe no céu Atmospheric. Nova opção `World.sky_cube_quality` (Low 32 px a 2 Hz, Medium 64 px a 4 Hz, High 128 px a 10 Hz), em uma caixa separada do Sky Quality. Em cena de teste o chão ficou idêntico com o cache ligado e desligado.
+
 ## 2026-12-08: flores na grama (Hair com Grass)
 
 A grama da Range 1.8 tem flores vermelhas; a da AGE era só verde. Agora cerca de 5% das touceiras ganham pequenas flores na ponta das folhas, sem mudar a posição das folhas. A regra é própria (a da Range não é conhecida), então os lugares das flores não coincidem.

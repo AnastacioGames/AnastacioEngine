@@ -146,7 +146,9 @@ typedef struct World {
 
 	struct Ipo *ipo  DNA_DEPRECATED;  /* old animation system, deprecated for 2.5 */
 	struct MTex *mtex[18];		/* MAX_MTEX */
-	short pr_texture, use_nodes, pad[2];
+	short pr_texture, use_nodes;
+	short sky_cube_quality; /* WO_SKY_CUBE_MEDIUM/LOW/HIGH (0 = Medium) */
+	short pad;
 
 	/* previews */
 	struct PreviewImage *preview;
@@ -318,6 +320,11 @@ typedef struct World {
 #define WO_FX_QUALITY_HIGH   0
 #define WO_FX_QUALITY_MEDIUM 1
 #define WO_FX_QUALITY_LOW    2
+
+/* sky_cube_quality */
+#define WO_SKY_CUBE_MEDIUM      0
+#define WO_SKY_CUBE_LOW         1
+#define WO_SKY_CUBE_HIGH        2
 
 /* sky_quality: passos do raymarch do ceu Atmospheric (Auto = Low na Web/Android) */
 #define WO_SKY_QUALITY_AUTO     0

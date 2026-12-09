@@ -80,6 +80,7 @@ class KX_WorldInfo : public EXP_Value, public mt::SimdClassAllocator
 	unsigned int m_skyCubeFbo = 0;
 	double m_skyCubeTime = -1.0;
 	bool m_skyCubeValid = false;
+	int m_skyCubeSize = 0;
 	/// Some sky setting changed during the game: the original World is restored at the end.
 	bool m_skyChanged;
 	struct SkySettings {
