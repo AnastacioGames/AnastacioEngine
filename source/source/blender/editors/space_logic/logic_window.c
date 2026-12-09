@@ -37,6 +37,8 @@
 #include "DNA_sensor_types.h"
 #include "DNA_constraint_types.h"
 #include "DNA_object_types.h"
+#include "DNA_sound_types.h"
+#include "DNA_text_types.h"
 
 #include "MEM_guardedalloc.h"
 
@@ -929,6 +931,140 @@ static void logic_port(uiBut *but, int colorid, const char col[3], bool active)
 
 /* Sensors code */
 
+/* "..." menu of a Modern brick header: move, pin or priority, color and remove, in place of the
+ * small buttons of the Classic header. kind: 0 sensor, 1 controller, 2 actuator. */
+static uiBlock *logic_brick_more_menu(bContext *C, ARegion *ar, void *brick, int kind)
+{
+	static const char *ctx_names[3] = {"sensor", "controller", "actuator"};
+	static const char *move_ops[3] = {"LOGIC_OT_sensor_move", "LOGIC_OT_controller_move", "LOGIC_OT_actuator_move"};
+	static const char *remove_ops[3] = {"LOGIC_OT_sensor_remove", "LOGIC_OT_controller_remove", "LOGIC_OT_actuator_remove"};
+	StructRNA *srna = (kind == 0) ? &RNA_Sensor : (kind == 1) ? &RNA_Controller : &RNA_Actuator;
+	uiStyle *style = UI_style_get_dpi();
+	uiBlock *block;
+	uiLayout *layout;
+	PointerRNA ptr;
+	Object *ob;
+
+	/* owner of the brick */
+	for (ob = CTX_data_main(C)->object.first; ob; ob = ob->id.next) {
+		ListBase *lb = (kind == 0) ? &ob->sensors : (kind == 1) ? &ob->controllers : &ob->actuators;
+		if (BLI_findindex(lb, brick) != -1)
+			break;
+	}
+
+	block = UI_block_begin(C, ar, __func__, UI_EMBOSS);
+	UI_block_flag_enable(block, UI_BLOCK_MOVEMOUSE_QUIT);
+	layout = UI_block_layout(block, UI_LAYOUT_VERTICAL, UI_LAYOUT_PANEL, 0, 0, U.widget_unit * 9, 0, 0, style);
+
+	if (ob) {
+		RNA_pointer_create(&ob->id, srna, brick, &ptr);
+		uiLayoutSetContextPointer(layout, ctx_names[kind], &ptr);
+
+		uiItemEnumO(layout, move_ops[kind], IFACE_("Move Up"), ICON_TRIA_UP, "direction", 1);
+		uiItemEnumO(layout, move_ops[kind], IFACE_("Move Down"), ICON_TRIA_DOWN, "direction", 2);
+		uiItemS(layout);
+		if (kind != 1)
+			uiItemR(layout, &ptr, "pin", 0, NULL, ICON_NONE);
+		else
+			uiItemR(layout, &ptr, "use_priority", 0, IFACE_("Priority"), ICON_NONE);
+		if (kind == 0)
+			uiItemR(layout, &ptr, "color", 0, "", ICON_NONE);
+		uiItemS(layout);
+		uiItemO(layout, IFACE_("Remove"), ICON_X, remove_ops[kind]);
+	}
+
+	UI_block_layout_resolve(block, NULL, NULL);
+	UI_block_bounds_set_normal(block, 6);
+	UI_block_direction_set(block, UI_DIR_DOWN);
+	return block;
+}
+
+static uiBlock *logic_sensor_more_menu(bContext *C, ARegion *ar, void *arg)
+{
+	return logic_brick_more_menu(C, ar, arg, 0);
+}
+
+static uiBlock *logic_controller_more_menu(bContext *C, ARegion *ar, void *arg)
+{
+	return logic_brick_more_menu(C, ar, arg, 1);
+}
+
+static uiBlock *logic_actuator_more_menu(bContext *C, ARegion *ar, void *arg)
+{
+	return logic_brick_more_menu(C, ar, arg, 2);
+}
+
+static void logic_brick_more_button(uiLayout *layout, PointerRNA *ptr, int kind)
+{
+	static uiBlockCreateFunc funcs[3] = {logic_sensor_more_menu, logic_controller_more_menu, logic_actuator_more_menu};
+	uiBlock *block = uiLayoutGetBlock(layout);
+
+	UI_block_layout_set_current(block, layout);
+	uiDefIconBlockBut(block, funcs[kind], ptr->data, 0, ICON_COLLAPSEMENU, 0, 0, UI_UNIT_X, UI_UNIT_Y,
+	                  TIP_("Move, pin, color and remove"));
+}
+
+/* One-line summary of a collapsed Modern brick: the main field of its type. */
+static void logic_brick_summary(char *r_str, size_t maxlen, int kind, short type, void *data)
+{
+	r_str[0] = '\0';
+	if (data == NULL)
+		return;
+	if (kind == 0) {
+		switch (type) {
+			case SENS_KEYBOARD: {
+				bKeyboardSensor *ks = data;
+				if (ks->type)
+					BLI_strncpy(r_str, IFACE_("All Keys"), maxlen);
+				else if (ks->key)
+					BLI_strncpy(r_str, WM_key_event_string(ks->key, false), maxlen);
+				break;
+			}
+			case SENS_PROPERTY: BLI_strncpy(r_str, ((bPropertySensor *)data)->name, maxlen); break;
+			case SENS_MESSAGE: BLI_strncpy(r_str, ((bMessageSensor *)data)->subject, maxlen); break;
+		}
+	}
+	else if (kind == 1) {
+		switch (type) {
+			case CONT_EXPRESSION: BLI_strncpy(r_str, ((bExpressionCont *)data)->str, maxlen); break;
+			case CONT_PYTHON: {
+				bPythonCont *pc = data;
+				if (pc->mode == CONT_PY_SCRIPT && pc->text)
+					BLI_strncpy(r_str, pc->text->id.name + 2, maxlen);
+				else if (pc->mode != CONT_PY_SCRIPT)
+					BLI_strncpy(r_str, pc->module, maxlen);
+				break;
+			}
+		}
+	}
+	else {
+		switch (type) {
+			case ACT_PROPERTY: BLI_strncpy(r_str, ((bPropertyActuator *)data)->name, maxlen); break;
+			case ACT_MESSAGE: BLI_strncpy(r_str, ((bMessageActuator *)data)->subject, maxlen); break;
+			case ACT_SOUND: {
+				bSoundActuator *sa = data;
+				if (sa->sound)
+					BLI_strncpy(r_str, sa->sound->id.name + 2, maxlen);
+				break;
+			}
+		}
+	}
+}
+
+static void logic_brick_summary_label(uiLayout *layout, int kind, short type, void *data)
+{
+	char str[128];
+
+	if (!logic_modern)
+		return;
+	logic_brick_summary(str, sizeof(str), kind, type, data);
+	if (str[0]) {
+		uiLayout *sub = uiLayoutRow(layout, false);
+		uiLayoutSetActive(sub, false);
+		uiItemL(sub, str, ICON_NONE);
+	}
+}
+
 /* arrow next to the brick icon that shows or hides the group field */
 static void draw_brick_group_toggle(uiLayout *layout, PointerRNA *ptr)
 {
@@ -976,8 +1112,15 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 	else {
 		uiItemL(sub, IFACE_(sensor_name(sens->type)), ICON_NONE);
 		uiItemL(sub, sens->name, ICON_NONE);
+		logic_brick_summary_label(sub, 0, sens->type, sens->data);
 	}
 
+	if (logic_modern) {
+		sub = uiLayoutRow(row, false);
+		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
+		logic_brick_more_button(sub, ptr, 0);
+	}
+	else {
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, (((RNA_boolean_get(logic_ptr, "show_sensors_active_states") &&
 	                         RNA_boolean_get(ptr, "show_expanded")) || RNA_boolean_get(ptr, "pin")) &&
@@ -997,6 +1140,7 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemO(sub, "", ICON_X, "LOGIC_OT_sensor_remove");
+	}
 
 	// Sensor Description
 	if (RNA_boolean_get(ptr, "show_description")) {
@@ -1586,8 +1730,15 @@ static void draw_controller_header(uiLayout *layout, PointerRNA *ptr, int xco, i
 		uiItemL(sub, IFACE_(controller_name(cont->type)), ICON_NONE);
 		uiItemL(sub, cont->name, ICON_NONE);
 		uiItemL(sub, state, ICON_NONE);
+		logic_brick_summary_label(sub, 1, cont->type, cont->data);
 	}
 
+	if (logic_modern) {
+		sub = uiLayoutRow(row, false);
+		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
+		logic_brick_more_button(sub, ptr, 1);
+	}
+	else {
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemR(sub, ptr, "use_priority", 0, "", ICON_NONE);
@@ -1603,6 +1754,7 @@ static void draw_controller_header(uiLayout *layout, PointerRNA *ptr, int xco, i
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemO(sub, "", ICON_X, "LOGIC_OT_controller_remove");
+	}
 
 	if (logic_modern)
 		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(ptr, "active"));
@@ -1693,13 +1845,16 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 	else {
 		uiItemL(sub, IFACE_(actuator_name(act->type)), ICON_NONE);
 		uiItemL(sub, act->name, ICON_NONE);
+		logic_brick_summary_label(sub, 2, act->type, act->data);
 	}
 
+	if (!logic_modern) {
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, (((RNA_boolean_get(logic_ptr, "show_actuators_active_states") &&
 	                          RNA_boolean_get(ptr, "show_expanded")) || RNA_boolean_get(ptr, "pin")) &&
 	                          RNA_boolean_get(ptr, "active")));
 	uiItemR(sub, ptr, "pin", UI_ITEM_R_NO_BG, "", ICON_NONE);
+	}
 
 	if (ED_logic_actuator_reports_finish(act)) {
 		/* "Then": sensor Finished + And controller, to chain the next actuators */
@@ -1708,6 +1863,12 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 		uiItemO(sub, IFACE_("Then"), ICON_FORWARD, "LOGIC_OT_actuator_then");
 	}
 
+	if (logic_modern) {
+		sub = uiLayoutRow(row, false);
+		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
+		logic_brick_more_button(sub, ptr, 2);
+	}
+	else {
 	sub = uiLayoutRow(row, true);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemEnumO(sub, "LOGIC_OT_actuator_move", "", ICON_TRIA_UP, "direction", 1); // up
@@ -1719,6 +1880,7 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemO(sub, "", ICON_X, "LOGIC_OT_actuator_remove");
+	}
 
 	if (logic_modern)
 		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_ACTUATOR, act->color, RNA_boolean_get(ptr, "active"));

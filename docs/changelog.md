@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: Logic Bricks Modern com menu "⋯" e resumo no modo recolhido (branch ui/logic-bricks-moderno)
+
+- No Modern, o cabeçalho de cada brick fica com tipo, nome, Active e um botão de menu: Move Up/Down, Pinned (sensor e atuador), Priority (controlador), cor (sensor) e Remove. O Classic não mudou. "Then" continua no cabeçalho do atuador.
+- Brick recolhido mostra o campo principal ao lado do nome: tecla (Keyboard), propriedade ou assunto (Property, Message), expressão ou script (Expression, Python), som (Sound). Os demais tipos ficam só com tipo e nome.
+
 ## 2026-12-09: Logic Bricks no estilo Modern (branch ui/logic-bricks-moderno)
 
 - Chave **Modern / Classic** no header do Logic Editor (`SpaceLogic.brick_style`, bit `SLOGIC_STYLE_CLASSIC`; Modern é o padrão).
