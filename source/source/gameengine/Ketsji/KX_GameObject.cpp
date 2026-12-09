@@ -99,6 +99,8 @@
 
 #include "BL_BlenderDataConversion.h" // For BL_ConvertDeformer.
 #include "BL_ConvertObjectInfo.h"
+#include "BL_Converter.h"
+#include "KX_KetsjiEngine.h"
 #include "BL_ActionManager.h"
 #include "BL_Action.h"
 
@@ -1032,6 +1034,13 @@ static bool meshUsesLibrary(KX_Mesh *mesh, const BL_Resource::Library& libraryId
 	return false;
 }
 
+void KX_GameObject::RemoveActions(const std::set<const BL_ActionData *>& actions)
+{
+	if (m_actionManager) {
+		m_actionManager->RemoveActions(actions);
+	}
+}
+
 void KX_GameObject::RemoveRessources(const BL_Resource::Library& libraryId)
 {
 	// If the object is using actions, try remove actions from this library.
@@ -1366,7 +1375,18 @@ void KX_GameObject::UpdateBlenderObjectMatrix(Object *blendobj)
 
 void KX_GameObject::AddMeshUser()
 {
+	Object *blendobj = GetBlenderObject();
 	for (size_t i = 0; i < m_meshes.size(); ++i) {
+		// Render-hidden object (ragdoll boxes, collision proxies) copied from another scene: it is never
+		// drawn, so skip converting its mesh here. Without a mesh user it stays out of the buckets;
+		// IsVisible() already requires one.
+		if (blendobj && (blendobj->restrictflag & OB_RESTRICT_RENDER) && m_meshes[i]->GetScene() != GetScene() &&
+		    !m_meshes[i]->HasBitmapText())
+		{
+			continue;
+		}
+		// Copy of a model of another scene: draw with this scene's materials.
+		m_meshes[i] = KX_GetActiveEngine()->GetConverter()->LocalMesh(GetScene(), m_meshes[i], GetBlenderObject());
 		RAS_Deformer *deformer = BL_ConvertDeformer(this, m_meshes[i]);
 		if (!deformer && m_wantsImpostorAtlasDeformer) {
 			// Give this instance's billboard quad a private display array so its UVs
@@ -1441,6 +1461,10 @@ void KX_GameObject::UpdateBuckets()
 
 void KX_GameObject::ReplaceMesh(KX_Mesh *mesh, bool use_gfx, bool use_phys)
 {
+	if (mesh) {
+		mesh = KX_GetActiveEngine()->GetConverter()->LocalMesh(GetScene(), mesh, GetBlenderObject());
+	}
+
 	// Same single mesh already assigned and no physics rebuild requested: nothing changes.
 	if (use_gfx && !use_phys && mesh && m_meshes.size() == 1 && m_meshes[0] == mesh && m_meshUser) {
 		return;

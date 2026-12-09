@@ -42,6 +42,8 @@ public:
 	 * Meaning the resource was converted with date from this library.
 	 */
 	bool Belong(const Library& libraryId) const;
+
+	const Library& GetOwner() const { return m_libraryId; }
 };
 
 #endif  // __BL_RESOURCE_H__

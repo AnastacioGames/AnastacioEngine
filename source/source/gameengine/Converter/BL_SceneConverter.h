@@ -106,6 +106,9 @@ public:
 	void RegisterMaterial(KX_BlenderMaterial *blmat, Material *mat);
 	KX_BlenderMaterial *FindMaterial(Material *mat) const;
 
+	/// Lookup only: the material is already owned by the destination scene.
+	void ShareMaterial(KX_BlenderMaterial *blmat, Material *mat);
+
 	void RegisterActionData(BL_ActionData *data);
 
 	void RegisterGameActuator(SCA_IActuator *act, bActuator *for_actuator);

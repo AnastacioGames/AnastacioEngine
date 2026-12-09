@@ -127,6 +127,13 @@ KX_BlenderMaterial *BL_SceneConverter::FindMaterial(Material *mat) const
 	return CM_MapGetItemNoInsert(m_map_mesh_to_polyaterial, mat);
 }
 
+void BL_SceneConverter::ShareMaterial(KX_BlenderMaterial *blmat, Material *mat)
+{
+	if (mat) {
+		m_map_mesh_to_polyaterial[mat] = blmat;
+	}
+}
+
 void BL_SceneConverter::RegisterActionData(BL_ActionData *data)
 {
 	data->SetOwner(m_libraryId);

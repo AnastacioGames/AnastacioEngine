@@ -306,8 +306,33 @@ static int KX_VFogLodDivisor(const World *world)
 	}
 }
 
+/* A node replica inherits the scene of the original node. When the hierarchy being added comes
+ * from another running scene, the whole copy belongs to the scene that is adding it. */
+static KX_Scene *s_replicaTargetScene = nullptr;
+
+static void MergeScene_LogicBrick(SCA_ILogicBrick *brick, KX_Scene *from, KX_Scene *to);
+
+/* Logic bricks of a replica still point to the managers of the scene of the original. */
+static void RetargetReplicaLogic(KX_GameObject *gameobj, KX_Scene *to)
+{
+	for (SCA_IActuator *actuator : gameobj->GetActuators()) {
+		MergeScene_LogicBrick(actuator, nullptr, to);
+	}
+	for (SCA_ISensor *sensor : gameobj->GetSensors()) {
+		MergeScene_LogicBrick(sensor, nullptr, to);
+	}
+	for (SCA_IController *controller : gameobj->GetControllers()) {
+		MergeScene_LogicBrick(controller, nullptr, to);
+	}
+}
+
 static void *KX_SceneReplicationFunc(SG_Node *node, void *gameobj, void *scene)
 {
+	if (s_replicaTargetScene) {
+		scene = s_replicaTargetScene;
+		node->SetClientInfo(scene);
+	}
+
 	KX_GameObject *replica = ((KX_Scene *)scene)->AddNodeReplicaObject(node, (KX_GameObject *)gameobj);
 
 	if (replica) {
@@ -1258,6 +1283,14 @@ void KX_Scene::RemoveNodeDestructObject(KX_GameObject *gameobj)
 	}
 }
 
+SG_Node *KX_Scene::ReplicateChildNode(SG_Node *orgnode)
+{
+	s_replicaTargetScene = this;
+	SG_Node *replica = orgnode->GetReplica();
+	s_replicaTargetScene = nullptr;
+	return replica;
+}
+
 KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *gameobj)
 {
 	/* For group duplication, limit the duplication of the hierarchy to the
@@ -1266,6 +1299,7 @@ KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *game
 		return nullptr;
 	}
 
+	const bool foreign = (gameobj->GetScene() != this);
 	KX_GameObject *newobj = static_cast<KX_GameObject *>(gameobj->GetReplica());
 	m_map_gameobject_to_replica[gameobj] = newobj;
 
@@ -1391,6 +1425,9 @@ KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *game
 		PHY_IGraphicController *newctrl = gameobj->GetGraphicController()->GetReplica(motionstate);
 		newctrl->SetNewClientInfo(&newobj->GetClientInfo());
 		newobj->SetGraphicController(newctrl);
+		if (foreign) {
+			newctrl->SetPhysicsEnvironment(m_physicsEnvironment);
+		}
 	}
 
 	// Replicate physics controller.
@@ -1404,6 +1441,10 @@ KX_GameObject *KX_Scene::AddNodeReplicaObject(SG_Node *node, KX_GameObject *game
 		newctrl->SetNewClientInfo(&newobj->GetClientInfo());
 		newobj->SetPhysicsController(newctrl);
 		newctrl->PostProcessReplica(motionstate, parentctrl);
+		// The replica was added to the physics world of the original's scene.
+		if (foreign) {
+			newctrl->SetPhysicsEnvironment(m_physicsEnvironment);
+		}
 
 		// Child objects must be static.
 		if (parent) {
@@ -1579,6 +1620,15 @@ void KX_Scene::DupliGroupRecurse(KX_GameObject *groupobj, int level)
 
 		KX_GameObject *gameobj = (KX_GameObject *)m_logicmgr->FindGameObjByBlendObj(blenderobj);
 		if (gameobj == nullptr) {
+			// The group instance may come from a model kept in another running scene.
+			for (KX_Scene *scene : KX_GetActiveEngine()->CurrentScenes()) {
+				gameobj = (KX_GameObject *)scene->GetLogicManager()->FindGameObjByBlendObj(blenderobj);
+				if (gameobj) {
+					break;
+				}
+			}
+		}
+		if (gameobj == nullptr) {
 			/* This object has not been converted.
 			 * Should not happen as dupli group are created automatically */
 			continue;
@@ -1610,7 +1660,7 @@ void KX_Scene::DupliGroupRecurse(KX_GameObject *groupobj, int level)
 
 		replica->GetNode()->ClearSGChildren();
 		for (SG_Node *orgnode : children) {
-			SG_Node *childreplicanode = orgnode->GetReplica();
+			SG_Node *childreplicanode = ReplicateChildNode(orgnode);
 			if (childreplicanode) {
 				replica->GetNode()->AddChild(childreplicanode);
 			}
@@ -1656,6 +1706,7 @@ void KX_Scene::DupliGroupRecurse(KX_GameObject *groupobj, int level)
 	 * the new logic bricks before relinking. */
 	for (KX_GameObject *gameobj : m_logicHierarchicalGameObjects) {
 		gameobj->ReParentLogic();
+		RetargetReplicaLogic(gameobj, this);
 	}
 
 	// Relink any pointers as necessary, sort of a temporary solution.
@@ -1797,7 +1848,7 @@ KX_GameObject *KX_Scene::AddReplicaObject(KX_GameObject *originalobj, KX_GameObj
 
 	replica->GetNode()->ClearSGChildren();
 	for (SG_Node *orgnode : children) {
-		SG_Node *childreplicanode = orgnode->GetReplica();
+		SG_Node *childreplicanode = ReplicateChildNode(orgnode);
 		if (childreplicanode) {
 			replica->GetNode()->AddChild(childreplicanode);
 		}
@@ -1825,6 +1876,7 @@ KX_GameObject *KX_Scene::AddReplicaObject(KX_GameObject *originalobj, KX_GameObj
 	// Now replicate logic.
 	for (KX_GameObject *gameobj : m_logicHierarchicalGameObjects) {
 		gameobj->ReParentLogic();
+		RetargetReplicaLogic(gameobj, this);
 	}
 
 	// Relink any pointers as necessary, sort of a temporary solution.

@@ -8,6 +8,26 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: arquivo cozido cobre personagens e abre sem ler tudo
+
+- Malhas com ossos entram no `.cooked`: os dados de osso de cada vértice são recalculados dos grupos de vértices ao carregar (não são gravados).
+- Malhas com normais personalizadas (personagens do Mixamo/autorig) ficavam fora de todo cache (`BL_LoopDataHash` devolvia 0). Agora as normais personalizadas e as de vértice entram no hash; malhas sem elas mantêm o hash antigo, então os registros já cozidos continuam valendo.
+- `.cooked` e cache de shaders do usuário: a abertura lê só onde está cada registro, e cada shader, malha ou BVH é lido do arquivo quando pedido. Antes os dois eram lidos inteiros a cada início (420 MB + 100 MB no RolimaRacer).
+- RolimaRacer, cozido com a lista `.warmup` de pilotos e veículos: conversão de cada piloto ~75 → ~38 ms, Pista_1 263 → 150 ms; tela de load 9,9 → 9,2 s; total até a corrida 18,2–18,5 → 17,7–17,9 s. Pilotos certos na foto da corrida.
+
+## 2026-12-09: addObject de molde de outra cena
+
+- Objeto adicionado a partir de um molde guardado em outra cena ativa (biblioteca de pilotos/veículos) passa a ser desenhado com os materiais da cena de destino (`BL_Converter::LocalMesh`): as malhas convertidas são copiadas (`BL_CopyConvertedMesh`) e os materiais compartilhados recarregados. Antes os pilotos ficavam azul-piscina e, nos LODs, em pose T.
+- Ações do molde são achadas nas outras cenas ativas (`BL_Action::Play`); objetos ocultos no render (caixas de ragdoll) de outra cena não convertem malha.
+- addObject entre cenas ~111 → ~33 ms. No RolimaRacer a biblioteca continua desligada por padrão (`ROLIMA_BIBLIOTECA=1`).
+
+## 2026-12-09: DDS sem alfa continua comprimido com "Use Alpha" desligado
+
+- Imagem DDS com Use Alpha desligado era sempre decodificada na CPU (`IB_ignore_alpha` tirava o caminho que mantém os blocos). Agora fica comprimida quando nenhum texel de nenhum nível de mipmap tem alfa (BC5 sempre); com alfa, segue a decodificação completa como antes.
+- RolimaRacer: texturas de cada piloto 37 → 4 ms no LibLoad; 20 pilotos 2,9 → 2,2 s. Imagem dos pilotos igual na corrida.
+- O log de carga (`getLoadLog`) separa o tempo das texturas em "image prefetch" e "init".
+- Limitação antiga, não mudada: DXT com alfa e Use Alpha desligado ainda envia o alfa original à GPU (os blocos são preservados no fallback).
+
 ## 2026-12-08: Cached Light clareava o jogo; qualidade própria
 
 O cubo de luz do céu era desenhado como o céu visível (disco e halo do sol). Agora é desenhado como o cálculo por pixel (`GPU_set_sky_env` / `unfskyenv`, sem sol, lua e estrelas, 6 passos) e só existe no céu Atmospheric. Nova opção `World.sky_cube_quality` (Low 32 px a 2 Hz, Medium 64 px a 4 Hz, High 128 px a 10 Hz), em uma caixa separada do Sky Quality. Em cena de teste o chão ficou idêntico com o cache ligado e desligado.

@@ -549,6 +549,8 @@ public:
 	void AddObjectDebugProperties(KX_GameObject *gameobj);
 	KX_GameObject *AddReplicaObject(KX_GameObject *gameobj, KX_GameObject *locationobj, float lifespan = 0.0f);
 	KX_GameObject *AddNodeReplicaObject(SG_Node *node, KX_GameObject *gameobj);
+	/// Replicate a child node into this scene, even if the original is in another one.
+	SG_Node *ReplicateChildNode(SG_Node *orgnode);
 
 	/// Initialize KX_Speakers with start init enabled
 	void StartInitSpeakers();

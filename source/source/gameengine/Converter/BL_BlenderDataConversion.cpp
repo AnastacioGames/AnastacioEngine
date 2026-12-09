@@ -836,6 +836,33 @@ KX_Mesh *BL_ConvertMesh(Mesh *me, Object *blenderobj, KX_Scene *scene, BL_SceneC
 	return meshobj;
 }
 
+/** Mesh of a template of another scene: copies the already converted display arrays instead of converting
+ * the Blender mesh again, only the buckets come from this scene. */
+KX_Mesh *BL_CopyConvertedMesh(KX_Mesh *source, KX_Scene *scene, BL_SceneConverter& converter)
+{
+	if (!source->GetMesh() || source->HasBitmapText()) {
+		return nullptr;
+	}
+	for (RAS_MeshMaterial *meshmat : source->GetMeshMaterialList()) {
+		KX_BlenderMaterial *bm = static_cast<KX_BlenderMaterial *>(meshmat->GetBucket()->GetMaterial());
+		if (!bm || !bm->GetBlenderMaterial()) {
+			return nullptr;
+		}
+	}
+
+	KX_Mesh *meshobj = new KX_Mesh(scene, source->GetMesh(), source->GetLayersInfo());
+	for (RAS_MeshMaterial *meshmat : source->GetMeshMaterialList()) {
+		KX_BlenderMaterial *bm = static_cast<KX_BlenderMaterial *>(meshmat->GetBucket()->GetMaterial());
+		RAS_MaterialBucket *bucket = BL_ConvertMaterial(bm->GetBlenderMaterial(), scene, converter);
+		meshobj->AddMaterial(bucket, meshmat->GetIndex(), new RAS_DisplayArray(*meshmat->GetDisplayArray()));
+	}
+	meshobj->EndConversion(scene->GetBoundingBoxManager());
+
+	scene->GetLogicManager()->RegisterMeshName(meshobj->GetName(), meshobj);
+	converter.RegisterGameMesh(meshobj, source->GetMesh());
+	return meshobj;
+}
+
 /** Which vertex groups of  ob drive a deform bone of its armature, by def_nr. BL_SkinDeformer skips the
  * other groups (no bone, or a bone with Deform off) and renormalizes over the rest, so the GPU weights
  * must skip them too, otherwise a vertex painted in such a group stays partly in rest pose on the GPU.
@@ -981,7 +1008,8 @@ static void hash_strided(uint64_t& h, const void *base, size_t stride, size_t si
 /// Hash of everything the loop normals and tangents depend on; 0 when the mesh can't be cached.
 static uint64_t BL_LoopDataHash(DerivedMesh *dm, Mesh *me, int tangentUv)
 {
-	if (CustomData_has_layer(&dm->loopData, CD_CUSTOMLOOPNORMAL) || CustomData_has_layer(&dm->loopData, CD_NORMAL)) {
+	// Loop normals already given: nothing to compute or cache.
+	if (CustomData_has_layer(&dm->loopData, CD_NORMAL)) {
 		return 0;
 	}
 
@@ -1028,6 +1056,16 @@ static uint64_t BL_LoopDataHash(DerivedMesh *dm, Mesh *me, int tangentUv)
 		if (uvs) {
 			hash_strided(h, uvs->uv, sizeof(MLoopUV), sizeof(uvs->uv), totloop);
 		}
+	}
+	/* Custom split normals (imported characters) are an input of the loop normals. Meshes without them keep
+	 * the hash they had, so the records already cooked stay valid. */
+	const short(*clnors)[2] = (const short(*)[2])CustomData_get_layer(&dm->loopData, CD_CUSTOMLOOPNORMAL);
+	if (clnors) {
+		const char marker[] = "clnors";
+		hash_bytes(h, marker, sizeof(marker));
+		hash_bytes(h, clnors, sizeof(short[2]) * totloop);
+		// The vertex normals too: the loop normals read them where no custom normal applies.
+		hash_strided(h, mverts->no, sizeof(MVert), sizeof(mverts->no), totvert);
 	}
 	return (h == 0) ? 1 : h;
 }
@@ -1301,7 +1339,8 @@ void BL_ConvertDerivedMeshToArray(DerivedMesh *dm, Mesh *me, Object *blenderobj,
 	std::unique_ptr<BL_CookedArrays> cookedArrays;
 	std::vector<BL_CookedArrays::View> cookedViews;
 	// optimizeDrawOrder false (BL_ModifierDeformer rebuild): never reads or writes the cooked draw order.
-	if (loopHash && !bitmapTextFaces && !bMayHaveBoneData && optimizeDrawOrder) {
+	// Bone data is not stored: it comes from the vertex groups of the vertex, filled again when loading.
+	if (loopHash && !bitmapTextFaces && optimizeDrawOrder) {
 		BL_LoadTimer cookTimer(loadStats.meshCooked);
 		cookKey = BL_CookedMeshKey(loopHash, dm, mats, layersInfo, withTangents);
 		cookedArrays.reset(new BL_CookedArrays(mats));
@@ -1399,11 +1438,19 @@ void BL_ConvertDerivedMeshToArray(DerivedMesh *dm, Mesh *me, Object *blenderobj,
 			const unsigned int n = view.numVerts;
 			array->Reserve(n, view.numPrimitives, view.numTriangles);
 			const RAS_DisplayArray::VertexSpan span = array->AppendVertices(n);
+			const bool boneData = bMayHaveBoneData && array->GetFormat().hasBoneData;
 			for (unsigned int i = 0; i < n; ++i) {
 				const unsigned int vertid = mloops[view.loops[i] & ~BL_CookedArrays::flatBit].v;
 				span.positions[i] = mt::vec3_packed(mverts[vertid].co);
 				if (array->GetFormat().hasTessData) {
 					BL_SetTessDir(array, array->GetVertexCount() - n + i, mverts[vertid]);
+				}
+				if (boneData) {
+					mt::vec4_packed boneIndices(mt::zero4);
+					mt::vec4_packed boneWeights(mt::zero4);
+					BL_ComputeVertexBoneData(me->dvert[vertid], deformGroups, boneIndices, boneWeights);
+					array->SetBoneIndices(array->GetVertexCount() - n + i, boneIndices);
+					array->SetBoneWeights(array->GetVertexCount() - n + i, boneWeights);
 				}
 				array->AddVertexInfo(vertid, (view.loops[i] & BL_CookedArrays::flatBit) != 0);
 			}
@@ -1750,7 +1797,7 @@ static void BL_PrepareMeshes(const std::vector<Object *>& objects, BL_PreparedMe
 
 #ifdef WITH_BULLET
 		// Cooked key as BL_ConvertDerivedMeshToArray will build it, from the Blender materials.
-		if (cookLookup && entry.loopHash && !entry.boneData) {
+		if (cookLookup && entry.loopHash) {
 			RAS_Mesh::LayersInfo layersInfo;
 			layersInfo.activeUv = (activeUv == -1) ? 0 : activeUv;
 			layersInfo.activeColor = (activeColor == -1) ? 0 : activeColor;
@@ -1764,9 +1811,11 @@ static void BL_PrepareMeshes(const std::vector<Object *>& objects, BL_PreparedMe
 			std::vector<BL_CookedSlotFlags> slots(entry.materials.size());
 			for (unsigned int m = 0; m < slots.size(); ++m) {
 				const Material *ma = entry.materials[m];
+				// GPU Skinning materials have bone attributes (see BL_ConvertMesh()).
+				const int boneFormat = (entry.boneData && (ma->shade_flag & MA_SKINNING)) ? (1 << 16) : 0;
 				const BL_CookedSlotFlags slot = {{1, (ma->game.flag & GEMAT_INVISIBLE) == 0, (ma->game.flag & GEMAT_BACKCULL) == 0,
 				                                  (ma->game.flag & GEMAT_NOPHYSICS) == 0, ma->material_type == MA_TYPE_WIRE,
-				                                  BL_MaterialUsesWireframe(ma), format, BL_DrawOrderMatters(ma)}};
+				                                  BL_MaterialUsesWireframe(ma), format | boneFormat, BL_DrawOrderMatters(ma)}};
 				slots[m] = slot;
 			}
 			entry.cookKey = BL_CookedMeshKeyFlags(entry.loopHash, dm, slots, layersInfo, entry.withTangents);
@@ -3878,6 +3927,9 @@ static void BL_CollectNodeImages(bNodeTree *ntree, std::vector<Image *>& images,
 	}
 }
 
+double BL_TextureDecodeTime = 0.0;
+double BL_TextureUploadTime = 0.0;
+
 /// Decodes the images of the materials in parallel (BKE_image_prefetch); see the texture loop below.
 static void BL_PrefetchMaterialImages(const std::vector<KX_BlenderMaterial *>& materials,
                                       const std::vector<Image *>& extraImages)
@@ -4458,10 +4510,14 @@ void BL_PostConvertBlenderObjects(KX_Scene *kxscene, const BL_SceneConverter& sc
 	}
 
 	// Init textures for all materials. Their images are decoded in parallel first, the GPU upload stays serial.
+	const double decodeStart = PIL_check_seconds_timer();
 	BL_PrefetchMaterialImages(sceneconverter.GetMaterials(), atlasImages);
+	const double uploadStart = PIL_check_seconds_timer();
 	for (KX_BlenderMaterial *mat : sceneconverter.GetMaterials()) {
 		mat->InitTextures();
 	}
+	BL_TextureDecodeTime = uploadStart - decodeStart;
+	BL_TextureUploadTime = PIL_check_seconds_timer() - uploadStart;
 	for (Curve *cu : atlasCurves) {
 		BKE_text_atlas_ink(cu);
 	}

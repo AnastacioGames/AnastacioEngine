@@ -167,6 +167,26 @@ static bool dds_blocks_have_alpha(const unsigned char *data, unsigned int width,
 	return false;
 }
 
+/* Whether any of the first levels mipmap levels has a texel that is not opaque: the GPU may sample
+ * any of them, so ignoring the alpha is only safe when none has it. */
+static bool dds_levels_have_alpha(const unsigned char *data, unsigned int width, unsigned int height,
+                                  unsigned int levels, unsigned int fourcc)
+{
+	const unsigned int blocksize = dds_block_size(fourcc);
+	size_t offset = 0;
+	for (unsigned int i = 0; i < levels; i++) {
+		width = MAX2(width, 1u);
+		height = MAX2(height, 1u);
+		if (dds_blocks_have_alpha(data + offset, width, height, fourcc)) {
+			return true;
+		}
+		offset += (size_t)((width + 3) / 4) * ((height + 3) / 4) * blocksize;
+		width >>= 1;
+		height >>= 1;
+	}
+	return false;
+}
+
 /* The blocks are already flipped (FlipDXTCImage), so decoding them in order gives the bottom-up
  * rows ImBuf expects. */
 bool imb_dds_decode_rect(struct ImBuf *ibuf)
@@ -240,8 +260,10 @@ bool imb_dds_decode_rect(struct ImBuf *ibuf)
 }
 
 /* IB_dds_blocks: a DXT1/3/5 2D texture, power of two, keeps only its blocks. Pixels are decoded
- * later by IMB_dds_ensure_rect() if anything asks for them (fallback upload, paint, Python). */
-static struct ImBuf *dds_load_blocks_only(DirectDrawSurface &dds)
+ * later by IMB_dds_ensure_rect() if anything asks for them (fallback upload, paint, Python).
+ * ignore_alpha (image without Use Alpha): only when no texel of any level has alpha, so ignoring it changes nothing;
+ * otherwise NULL and the full decode fills the alpha. */
+static struct ImBuf *dds_load_blocks_only(DirectDrawSurface &dds, bool ignore_alpha)
 {
 	const unsigned int fourcc = dds.fourCC();
 	const unsigned int width = dds.width(), height = dds.height();
@@ -260,7 +282,12 @@ static struct ImBuf *dds_load_blocks_only(DirectDrawSurface &dds)
 		printf("DDS: truncated, %u of %u mipmap levels present\n", levels, dds.mipmapCount());
 	}
 
-	const unsigned char planes = dds_blocks_have_alpha(data, width, height, fourcc) ? 32 : 24;
+	const bool has_alpha = dds_blocks_have_alpha(data, width, height, fourcc);
+	if (ignore_alpha && (has_alpha || dds_levels_have_alpha(data, width, height, levels, fourcc))) {
+		free(data);
+		return NULL;
+	}
+	const unsigned char planes = has_alpha ? 32 : 24;
 	ImBuf *ibuf = IMB_allocImBuf(width, height, planes, 0);
 	if (ibuf == NULL) {
 		free(data);
@@ -317,14 +344,14 @@ struct ImBuf *imb_load_dds(const unsigned char *mem, size_t size, int flags, cha
 		return(0);
 	}
 
-	if ((flags & IB_dds_blocks) && !(flags & (IB_test | IB_ignore_alpha | IB_alphamode_premul)) &&
+	if ((flags & IB_dds_blocks) && !(flags & (IB_test | IB_alphamode_premul)) &&
 	    dds_is_dxt(dds.fourCC()) && dds.isTexture2D() && dds_is_pot(dds.width()) && dds_is_pot(dds.height()))
 	{
-		ibuf = dds_load_blocks_only(dds);
+		ibuf = dds_load_blocks_only(dds, (flags & IB_ignore_alpha) != 0);
 		if (ibuf) {
 			return ibuf;
 		}
-		/* truncated or out of memory: the full decode below reports it */
+		/* truncated, alpha to ignore or out of memory: the full decode below */
 	}
 
 	/* convert DDS into ImBuf */

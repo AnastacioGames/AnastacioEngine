@@ -143,6 +143,9 @@ public:
 	// freeing scenes only
 	void RemoveMaterial(RAS_IMaterial *mat);
 
+	/// True when the bucket is drawn by this manager.
+	bool Owns(const RAS_MaterialBucket *bucket) const;
+
 	// for merging
 	void Merge(RAS_BucketManager *other, SCA_IScene *scene);
 

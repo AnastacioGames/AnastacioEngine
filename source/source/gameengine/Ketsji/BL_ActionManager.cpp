@@ -166,7 +166,21 @@ void BL_ActionManager::StopAction(short layer)
 void BL_ActionManager::RemoveActions(const BL_Resource::Library& libraryId)
 {
 	for (BL_ActionMap::iterator it = m_layers.begin(); it != m_layers.end(); ) {
-		if (it->second->GetActionData()->Belong(libraryId)) {
+		BL_ActionData *data = it->second->GetStoredActionData();
+		if (data && data->Belong(libraryId)) {
+			delete it->second;
+			it = m_layers.erase(it);
+		}
+		else {
+			++it;
+		}
+	}
+}
+
+void BL_ActionManager::RemoveActions(const std::set<const BL_ActionData *>& actions)
+{
+	for (BL_ActionMap::iterator it = m_layers.begin(); it != m_layers.end(); ) {
+		if (actions.count(it->second->GetStoredActionData())) {
 			delete it->second;
 			it = m_layers.erase(it);
 		}

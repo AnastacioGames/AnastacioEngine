@@ -255,6 +255,8 @@ public:
 	 * and we can delete them here.
 	 * \param scene The scene to clean.
 	 */
+	/// Remove from the other scenes what depends on resources owned by this one.
+	void RemoveBorrowers(KX_Scene *owner);
 	void RemoveScene(KX_Scene *scene);
 
 	/** Cook / shader warm-up: the files the game LibLoads later into this scene, listed in "<game>.warmup"
@@ -318,6 +320,11 @@ public:
 
 	/// Register library to free by name.
 	bool FreeBlendFile(const std::string& path);
+
+	/** Mesh of another scene made drawable in scene: materials, shaders (its lights) and draw buckets belong
+	 * to a scene, so a copy gets its own conversion, done once per scene. Returns mesh when it is already local.
+	 */
+	KX_Mesh *LocalMesh(KX_Scene *scene, KX_Mesh *mesh, Object *blenderobj);
 
 	KX_Mesh *ConvertMeshSpecial(KX_Scene *kx_scene, Main *maggie, const std::string& name);
 

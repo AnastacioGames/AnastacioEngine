@@ -751,6 +751,8 @@ public:
 	void SetNetId(unsigned int netId);
 
 	BL_ConvertObjectInfo *GetConvertObjectInfo() const;
+	/// Stop actions owned by a scene being removed.
+	void RemoveActions(const std::set<const BL_ActionData *>& actions);
 	void SetConvertObjectInfo(BL_ConvertObjectInfo *info);
 
 	bool IsDupliGroup()

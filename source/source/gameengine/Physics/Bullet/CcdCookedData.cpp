@@ -77,6 +77,11 @@ typedef std::pair<uint64_t, uint32_t> Key;
 
 static std::mutex mutex;
 static std::map<Key, std::vector<btScalar> > hulls;
+/* Shaders, meshes and BVHs are read from the file when first asked for: opening reads only where each record
+ * is (the shader binaries alone were hundreds of MB, read whole at every start). The files stay open until
+ * Close() or until they are rewritten. */
+static FILE *mainHandle = nullptr;
+static FILE *userHandle = nullptr;
 struct Shader
 {
 	uint32_t format;
@@ -86,10 +91,21 @@ struct Shader
 	// User cache: open it was last used in; used: found or added in this open.
 	uint32_t lastOpen;
 	bool used;
+	// Not read yet: where its data is in the file (user cache or main file, see user).
+	int64_t offset = -1;
+	uint32_t size = 0;
+};
+/// Mesh or BVH record, from the main cooked file.
+struct Blob
+{
+	std::vector<char> data;
+	// Not read yet: where its data is in the main file.
+	int64_t offset = -1;
+	uint32_t size = 0;
 };
 static std::map<uint64_t, Shader> shaders;
-static std::map<uint64_t, std::vector<char> > meshes;
-static std::map<uint64_t, std::vector<char> > bvhs;
+static std::map<uint64_t, Blob> meshes;
+static std::map<uint64_t, Blob> bvhs;
 static std::string filePath;
 static bool record = false;
 // Cook button: the file is rewritten even with nothing in it (removed then).
@@ -135,10 +151,109 @@ static Key MakeKey(const btScalar *vertices, unsigned int numVertices)
 	return Key(sum ^ Mix(sumMixed), numVertices);
 }
 
-/** Every record: kind, hash, two counts, then its data (hull: count2 points; shader: format, count2 bytes;
- *  mesh: count2 bytes). */
-static void ReadRecords(FILE *file, bool user)
+static int Seek64(FILE *file, int64_t offset, int origin)
 {
+#ifdef _WIN32
+	return _fseeki64(file, offset, origin);
+#else
+	return fseeko(file, (off_t)offset, origin);
+#endif
+}
+
+static int64_t Tell64(FILE *file)
+{
+#ifdef _WIN32
+	return _ftelli64(file);
+#else
+	return (int64_t)ftello(file);
+#endif
+}
+
+static bool ReadAt(FILE *file, int64_t offset, uint32_t size, std::vector<char>& data)
+{
+	if (!file) {
+		return false;
+	}
+	data.resize(size);
+	return Seek64(file, offset, SEEK_SET) == 0 && fread(data.data(), 1, size, file) == size;
+}
+
+static bool LoadShader(Shader& shader)
+{
+	if (shader.offset < 0) {
+		return true;
+	}
+	if (!ReadAt(shader.user ? userHandle : mainHandle, shader.offset, shader.size, shader.data)) {
+		return false;
+	}
+	shader.offset = -1;
+	return true;
+}
+
+static bool LoadBlob(Blob& blob)
+{
+	if (blob.offset < 0) {
+		return true;
+	}
+	if (!ReadAt(mainHandle, blob.offset, blob.size, blob.data)) {
+		return false;
+	}
+	blob.offset = -1;
+	return true;
+}
+
+static void CloseHandles(bool user)
+{
+	FILE *&handle = user ? userHandle : mainHandle;
+	if (handle) {
+		fclose(handle);
+		handle = nullptr;
+	}
+}
+
+/** Reads what is still on disk before a file is rewritten (it is replaced under its open handle) and closes
+ *  it. user: only the user cache shaders, for a user cache rewrite; otherwise everything. Records that can't be
+ *  read are dropped. */
+static void LoadAll(bool user)
+{
+	for (auto it = shaders.begin(); it != shaders.end();) {
+		if ((!user || it->second.user) && !LoadShader(it->second)) {
+			it = shaders.erase(it);
+		}
+		else {
+			++it;
+		}
+	}
+	if (!user) {
+		for (std::map<uint64_t, Blob> *blobs : {&meshes, &bvhs}) {
+			for (auto it = blobs->begin(); it != blobs->end();) {
+				if (!LoadBlob(it->second)) {
+					it = blobs->erase(it);
+				}
+				else {
+					++it;
+				}
+			}
+		}
+		CloseHandles(false);
+	}
+	CloseHandles(true);
+}
+
+/** Every record: kind, hash, two counts, then its data (hull: count2 points; shader: format, count2 bytes;
+ *  mesh: count2 bytes). Only hulls are read here; the others keep where their data is (see LoadShader()).
+ *  \return true when the file must stay open for those reads. */
+static bool ReadRecords(FILE *file, bool user)
+{
+	int64_t fileSize = -1;
+	const int64_t start = Tell64(file);
+	if (Seek64(file, 0, SEEK_END) == 0) {
+		fileSize = Tell64(file);
+	}
+	if (fileSize < 0 || Seek64(file, start, SEEK_SET) != 0) {
+		return false;
+	}
+	bool lazy = false;
 	uint32_t kind, count1, count2;
 	uint64_t hash;
 	while (fread(&kind, 4, 1, file) == 1 && fread(&hash, 8, 1, file) == 1 && fread(&count1, 4, 1, file) == 1 &&
@@ -157,32 +272,39 @@ static void ReadRecords(FILE *file, bool user)
 			if (kind == kindShaderIdle && fread(&lastOpen, 4, 1, file) != 1) {
 				break;
 			}
+			const int64_t offset = Tell64(file);
+			// A truncated record ends the file, as a short read did.
+			if (offset < 0 || offset + count2 > fileSize || Seek64(file, offset + count2, SEEK_SET) != 0) {
+				break;
+			}
 			Shader& shader = shaders[hash];
 			shader.format = count1;
 			shader.user = user;
 			shader.lastOpen = lastOpen;
 			shader.used = false;
-			shader.data.resize(count2);
-			if (fread(shader.data.data(), 1, count2, file) != count2) {
-				shaders.erase(hash);
-				break;
-			}
+			shader.data.clear();
+			shader.offset = offset;
+			shader.size = count2;
+			lazy = true;
 			++numShadersLoaded;
 		}
 		else if ((kind == kindMesh || kind == kindBvh) && !user) {
-			std::map<uint64_t, std::vector<char> >& blobs = (kind == kindMesh) ? meshes : bvhs;
-			std::vector<char>& data = blobs[hash];
-			data.resize(count2);
-			if (fread(data.data(), 1, count2, file) != count2) {
-				blobs.erase(hash);
+			const int64_t offset = Tell64(file);
+			if (offset < 0 || offset + count2 > fileSize || Seek64(file, offset + count2, SEEK_SET) != 0) {
 				break;
 			}
+			Blob& blob = ((kind == kindMesh) ? meshes : bvhs)[hash];
+			blob.data.clear();
+			blob.offset = offset;
+			blob.size = count2;
+			lazy = true;
 			++((kind == kindMesh) ? numMeshesLoaded : numBvhsLoaded);
 		}
 		else {
 			break;
 		}
 	}
+	return lazy;
 }
 
 static std::string UserCacheDir()
@@ -322,8 +444,12 @@ static void OpenUserCache(const char *gamePath)
 		}
 		userOpens = opens + 1;
 		userOldFormat = memcmp(head, userMagicOld, 8) == 0;
-		ReadRecords(file, true);
+		const bool lazy = ReadRecords(file, true);
 		warmUp = false;
+		if (lazy) {
+			userHandle = file;
+			return;
+		}
 	}
 	fclose(file);
 }
@@ -361,6 +487,8 @@ static void GuardWarmUp()
 void Open(const std::string& mainFile, unsigned long long deviceKey)
 {
 	std::lock_guard<std::mutex> lock(mutex);
+	CloseHandles(false);
+	CloseHandles(true);
 	hulls.clear();
 	shaders.clear();
 	meshes.clear();
@@ -397,15 +525,21 @@ void Open(const std::string& mainFile, unsigned long long deviceKey)
 	if (file) {
 		char head[8];
 		uint32_t version;
+		bool lazy = false;
 		if (fread(head, 1, 8, file) == 8 && memcmp(head, magic, 8) == 0 && fread(&version, 4, 1, file) == 1 &&
 		    version == sizeof(btScalar))
 		{
-			ReadRecords(file, false);
+			lazy = ReadRecords(file, false);
 		}
 		else {
 			CM_Warning("[Cooked] ignoring " << path << ": unknown format");
 		}
-		fclose(file);
+		if (lazy) {
+			mainHandle = file;
+		}
+		else {
+			fclose(file);
+		}
 	}
 
 	// Exported game: the cooked file is read-only, its own shaders go to the user cache (read after it).
@@ -418,6 +552,8 @@ void Open(const std::string& mainFile, unsigned long long deviceKey)
 /// Writes a complete file next to the old one, then replaces it. user: only the user shader cache records.
 static bool WriteFile(const std::string& path, bool user)
 {
+	// The data still on disk is read first: the file is replaced under its open handle.
+	LoadAll(user);
 	const std::string tmpPath = path + ".tmp";
 	FILE *file = BLI_fopen(tmpPath.c_str(), "wb");
 	bool ok = file != nullptr;
@@ -437,16 +573,16 @@ static bool WriteFile(const std::string& path, bool user)
 			}
 			const uint32_t zero = 0;
 			for (const auto& item : bvhs) {
-				const uint32_t size = (uint32_t)item.second.size();
+				const uint32_t size = (uint32_t)item.second.data.size();
 				ok = ok && fwrite(&kindBvh, 4, 1, file) == 1 && fwrite(&item.first, 8, 1, file) == 1 &&
 				     fwrite(&zero, 4, 1, file) == 1 && fwrite(&size, 4, 1, file) == 1 &&
-				     fwrite(item.second.data(), 1, size, file) == size;
+				     fwrite(item.second.data.data(), 1, size, file) == size;
 			}
 			for (const auto& item : meshes) {
-				const uint32_t size = (uint32_t)item.second.size();
+				const uint32_t size = (uint32_t)item.second.data.size();
 				ok = ok && fwrite(&kindMesh, 4, 1, file) == 1 && fwrite(&item.first, 8, 1, file) == 1 &&
 				     fwrite(&zero, 4, 1, file) == 1 && fwrite(&size, 4, 1, file) == 1 &&
-				     fwrite(item.second.data(), 1, size, file) == size;
+				     fwrite(item.second.data.data(), 1, size, file) == size;
 			}
 		}
 		for (const auto& item : shaders) {
@@ -537,8 +673,11 @@ void Close()
 		}
 	}
 	else if (!userPath.empty() && userOpens) {
+		CloseHandles(true);
 		WriteUserOpens();
 	}
+	CloseHandles(false);
+	CloseHandles(true);
 	hulls.clear();
 	shaders.clear();
 	meshes.clear();
@@ -607,6 +746,10 @@ const void *FindShader(unsigned long long key, unsigned int *format, int *size)
 	if (it == shaders.end()) {
 		return nullptr;
 	}
+	if (!LoadShader(it->second)) {
+		shaders.erase(it);
+		return nullptr;
+	}
 	++numShaderHits;
 	it->second.used = true;
 	*format = it->second.format;
@@ -627,6 +770,7 @@ void AddShader(unsigned long long key, unsigned int format, const void *data, in
 	// A binary the driver rejected is replaced by the new one.
 	shader.format = format;
 	shader.data.assign((const char *)data, (const char *)data + size);
+	shader.offset = -1;
 	++numShadersAdded;
 }
 
@@ -637,8 +781,12 @@ const std::vector<char> *FindMesh(unsigned long long key)
 	if (it == meshes.end()) {
 		return nullptr;
 	}
+	if (!LoadBlob(it->second)) {
+		meshes.erase(it);
+		return nullptr;
+	}
 	++numMeshHits;
-	return &it->second;
+	return &it->second.data;
 }
 
 bool IsRecording()
@@ -650,7 +798,7 @@ bool IsRecording()
 void AddMesh(unsigned long long key, const std::vector<char>& data)
 {
 	std::lock_guard<std::mutex> lock(mutex);
-	if (record && !data.empty() && meshes.emplace(key, data).second) {
+	if (record && !data.empty() && meshes.emplace(key, Blob{data}).second) {
 		++numMeshesAdded;
 	}
 }
@@ -662,8 +810,12 @@ const std::vector<char> *FindBvh(unsigned long long key)
 	if (it == bvhs.end()) {
 		return nullptr;
 	}
+	if (!LoadBlob(it->second)) {
+		bvhs.erase(it);
+		return nullptr;
+	}
 	++numBvhHits;
-	return &it->second;
+	return &it->second.data;
 }
 
 void AddBvh(unsigned long long key, const std::vector<char>& data)
@@ -672,13 +824,14 @@ void AddBvh(unsigned long long key, const std::vector<char>& data)
 	if (!record || data.empty()) {
 		return;
 	}
-	const auto it = bvhs.emplace(key, data);
+	const auto it = bvhs.emplace(key, Blob{data});
 	if (it.second) {
 		++numBvhsAdded;
 	}
-	else if (it.first->second != data) {
+	else if (!LoadBlob(it.first->second) || it.first->second.data != data) {
 		/* A loaded BVH was rejected (other compiler/version) and rebuilt: replace it. */
-		it.first->second = data;
+		it.first->second.data = data;
+		it.first->second.offset = -1;
 		++numBvhsAdded;
 	}
 }

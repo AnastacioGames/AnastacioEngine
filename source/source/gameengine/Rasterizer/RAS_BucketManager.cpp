@@ -527,6 +527,11 @@ RAS_MaterialBucket *RAS_BucketManager::FindBucket(RAS_IMaterial *material, bool 
 	return bucket;
 }
 
+bool RAS_BucketManager::Owns(const RAS_MaterialBucket *bucket) const
+{
+	return std::find(m_buckets[ALL_BUCKET].begin(), m_buckets[ALL_BUCKET].end(), bucket) != m_buckets[ALL_BUCKET].end();
+}
+
 bool RAS_BucketManager::HasColorShadowBuckets() const
 {
 	return !m_buckets[COLOR_SHADOW_BUCKET].empty() || !m_buckets[COLOR_SHADOW_INSTANCING_BUCKET].empty();

@@ -634,8 +634,8 @@ static void print_load_shaders(KX_Scene *scene, const char *stage, size_t materi
 	double compileTime;
 	GPU_shader_cache_stats(&reused, &compiled, &compileTime, true);
 	std::ostringstream detail;
-	detail << "textures " << load_ms(textures)
-	       << "ms, merge " << load_ms(merge) << "ms, shaders " << load_ms(shaders) << "ms ("
+	detail << "textures " << load_ms(textures) << "ms (image prefetch " << load_ms(BL_TextureDecodeTime) << " init "
+	       << load_ms(BL_TextureUploadTime) << "), merge " << load_ms(merge) << "ms, shaders " << load_ms(shaders) << "ms ("
 	       << materials << " materials x " << scene->GetLightList()->GetCount() << " lights; compiled "
 	       << compiled << " " << load_ms(compileTime) << "ms, reused " << reused << ")";
 	CM_Message("[Load] " << stage << " \"" << scene->GetName() << "\": " << detail.str());
@@ -1086,6 +1086,48 @@ void BL_Converter::PostConvertScene(const BL_SceneConverter& converter)
 	BL_PostConvertBlenderObjects(converter.GetScene(), converter);
 }
 
+void BL_Converter::RemoveBorrowers(KX_Scene *owner)
+{
+	const auto slot = m_sceneSlots.find(owner);
+	if (slot == m_sceneSlots.end()) {
+		return;
+	}
+
+	std::set<const BL_ConvertObjectInfo *> infos;
+	for (const auto& info : slot->second.m_objectInfos) {
+		infos.insert(info.get());
+	}
+	std::set<const BL_ActionData *> actions;
+	for (const auto& action : slot->second.m_actions) {
+		actions.insert(action.get());
+	}
+
+	for (KX_Scene *scene : m_ketsjiEngine->CurrentScenes()) {
+		if (scene == owner) {
+			continue;
+		}
+
+		bool removed = false;
+		for (EXP_ListValue<KX_GameObject> *list : {scene->GetObjectList(), scene->GetInactiveList()}) {
+			for (KX_GameObject *gameobj : list) {
+				// A copy shares the object info, meshes and materials of its model.
+				if (infos.count(gameobj->GetConvertObjectInfo())) {
+					scene->DelayedRemoveObject(gameobj);
+					removed = true;
+				}
+				else {
+					gameobj->RemoveActions(actions);
+				}
+			}
+		}
+
+		if (removed) {
+			scene->GetLogicManager()->ClearAllEvents();
+			scene->RemoveEuthanasyObjects();
+		}
+	}
+}
+
 void BL_Converter::RemoveScene(KX_Scene *scene)
 {
 #ifdef WITH_PYTHON
@@ -1094,6 +1136,9 @@ void BL_Converter::RemoveScene(KX_Scene *scene)
 
 	// The loaded data joins the scene and goes away with it, instead of merging into it after the release.
 	FinishMergesInto(scene);
+
+	// Other scenes may hold copies of this scene's models.
+	RemoveBorrowers(scene);
 
 	/* Delete the meshes as some one of them depends to the data owned by the scene
 	 * e.g the display array bucket owned by the meshes and needed to be unregistered
@@ -2103,6 +2148,74 @@ void BL_Converter::ReloadShaders(const BL_SceneConverter& converter)
 
 /** This function merges a mesh from the current scene into another main
  * it does not convert */
+KX_Mesh *BL_Converter::LocalMesh(KX_Scene *scene, KX_Mesh *mesh, Object *blenderobj)
+{
+	const std::vector<RAS_MeshMaterial *>& meshmats = mesh->GetMeshMaterialList();
+	RAS_BucketManager *buckets = scene->GetBucketManager();
+	if (mesh->GetScene() == scene || meshmats.empty() || buckets->Owns(meshmats.front()->GetBucket()) || !mesh->GetMesh()) {
+		return mesh;
+	}
+
+	SceneSlot& slot = m_sceneSlots[scene];
+	for (const std::unique_ptr<KX_Mesh>& local : slot.m_meshobjects) {
+		// Bitmap text is written per object, never shared.
+		if (!local->HasBitmapText() && local->GetMesh() == mesh->GetMesh() && local->GetName() == mesh->GetName() &&
+		    local->GetOwner() == mesh->GetOwner())
+		{
+			return local.get();
+		}
+	}
+
+	// Same library as the source, so LibFree() also frees this conversion.
+	BL_SceneConverter sceneConverter(scene, mesh->GetOwner());
+	for (const std::unique_ptr<KX_BlenderMaterial>& mat : slot.m_materials) {
+		// Only of the same library: LibFree() of another one would free it under this mesh.
+		if (mat->Belong(mesh->GetOwner())) {
+			sceneConverter.ShareMaterial(mat.get(), mat->GetBlenderMaterial());
+		}
+	}
+
+	// The object gives its materials and vertex groups, only when it is the owner of this mesh.
+	// A LOD level mesh was converted with the object (vertex groups for skinning) or the level's material object.
+	Object *ob = nullptr;
+	if (blenderobj) {
+		if (blenderobj->data == mesh->GetMesh()) {
+			ob = blenderobj;
+		}
+		else {
+			for (LodLevel *lod = (LodLevel *)blenderobj->lodlevels.first; lod; lod = lod->next) {
+				if (lod->source && lod->source->data == mesh->GetMesh()) {
+					ob = (lod->flags & OB_LOD_USE_MAT) ? lod->source : blenderobj;
+					break;
+				}
+			}
+		}
+	}
+	// Prefer the display arrays already converted in the template over reconverting the Blender mesh.
+	KX_Mesh *local = BL_CopyConvertedMesh(mesh, scene, sceneConverter);
+	if (!local) {
+		local = BL_ConvertMesh(mesh->GetMesh(), ob, scene, sceneConverter);
+	}
+	if (ob) {
+		// BL_ConvertDeformer finds the object that owns the mesh (vertex groups) by the mesh name in this scene.
+		scene->GetLogicManager()->RegisterGameMeshName(local->GetName(), ob);
+	}
+
+	for (KX_BlenderMaterial *mat : sceneConverter.GetMaterials()) {
+		mat->InitTextures();
+	}
+	MergeSceneData(scene, sceneConverter);
+	ReloadShaders(sceneConverter);
+	// ShareMaterial ones are not in sceneConverter: the shader of every material of this mesh must be rebuilt
+	// for the new mesh attributes, otherwise the model draws with the wrong (turquoise) shading.
+	for (size_t i = 0; i < local->GetMeshMaterialList().size(); ++i) {
+		KX_BlenderMaterial *bm = static_cast<KX_BlenderMaterial *>(local->GetMeshMaterial(i)->GetBucket()->GetMaterial());
+		bm->ReloadMaterial();
+	}
+
+	return local;
+}
+
 KX_Mesh *BL_Converter::ConvertMeshSpecial(KX_Scene *kx_scene, Main *maggie, const std::string& name)
 {
 	Main *from_maggie;

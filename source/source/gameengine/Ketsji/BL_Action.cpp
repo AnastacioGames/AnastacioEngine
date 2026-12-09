@@ -42,6 +42,7 @@
 #include "SG_Controller.h"
 
 // These three are for getting the action from the logic manager
+#include "EXP_ListValue.h"
 #include "KX_Scene.h"
 #include "KX_KetsjiEngine.h"
 #include "BL_Converter.h"
@@ -150,6 +151,15 @@ bool BL_Action::Play(const std::string& name,
 
 	// First try to load the action
 	m_actionData = static_cast<BL_ActionData *>(kxscene->GetLogicManager()->GetActionByName(name));
+	if (!m_actionData) {
+		// The object may be a copy of a model kept in another running scene, which owns the action.
+		for (KX_Scene *scene : KX_GetActiveEngine()->CurrentScenes()) {
+			m_actionData = static_cast<BL_ActionData *>(scene->GetLogicManager()->GetActionByName(name));
+			if (m_actionData) {
+				break;
+			}
+		}
+	}
 	if (!m_actionData) {
 		CM_Error("failed to load action: " << name);
 		m_done = true;

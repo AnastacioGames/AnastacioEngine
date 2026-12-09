@@ -29,6 +29,7 @@
 
 #include <cfloat>
 #include <map>
+#include <set>
 #include <memory>
 #include <vector>
 
@@ -124,6 +125,8 @@ public:
 	void StopAction(short layer);
 
 	void RemoveActions(const BL_Resource::Library& libraryId);
+	/// Stop the layers playing one of these actions, about to be freed.
+	void RemoveActions(const std::set<const BL_ActionData *>& actions);
 
 	/**
 	 * Check if an action has finished playing

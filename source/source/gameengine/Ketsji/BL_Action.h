@@ -136,6 +136,8 @@ public:
 	const std::string GetName();
 
 	BL_ActionData *GetActionData();
+	/// The action kept by the layer, also after it finished.
+	BL_ActionData *GetStoredActionData() const { return m_actionData; }
 
 	// Mutators
 	void SetLayerWeight(float layer_weight);

@@ -64,6 +64,7 @@ struct BL_MeshMaterial {
 };
 
 KX_Mesh *BL_ConvertMesh(Mesh *mesh, Object *lightobj, KX_Scene *scene, BL_SceneConverter& converter);
+KX_Mesh *BL_CopyConvertedMesh(KX_Mesh *source, KX_Scene *scene, BL_SceneConverter& converter);
 bool BL_MaterialUsesWireframe(const struct Material *ma);
 /// Cook mode (Cook button, env ANASTACIO_COOK = output file): every scene and object is converted once.
 /// Also true during the shader warm-up of an exported game (first start on a GPU/driver, see BL_SetShaderWarmUp()).
@@ -91,6 +92,9 @@ void BL_ConvertBlenderObjects(Main *maggie, KX_Scene *kxscene, KX_KetsjiEngine *
                               bool alwaysUseExpandFraming, float camZoom, bool libloading);
 // Non-multithreadable conversion.
 void BL_PostConvertBlenderObjects(KX_Scene *kxscene, const BL_SceneConverter& sceneconverter);
+/// Time of the last BL_PostConvertBlenderObjects() decoding the material images and creating their GPU textures.
+extern double BL_TextureDecodeTime;
+extern double BL_TextureUploadTime;
 // Convert Custom Mouse Cursor (Used only what was placed in the main scene).
 void BL_ConvertCustomMouseCursor(KX_Scene *kxscene, Main *maggie, KX_KetsjiEngine *ketsjiEngine, const char *filepath);
 
