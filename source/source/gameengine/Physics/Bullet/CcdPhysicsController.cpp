@@ -3470,7 +3470,8 @@ btCollisionShape *CcdShapeConstructionInfo::CreateBulletShape(btScalar margin, b
 				collisionShape = new CcdMultiSphereShape(centers, radii, 2);
 			}
 			else {
-				collisionShape = new btCapsuleShapeZ(m_radius, m_height);
+				// Our btCapsuleShape takes the total height, caps included (see getExtend()).
+				collisionShape = new btCapsuleShapeZ(m_radius, m_height + 2.0f * m_radius);
 			}
 			collisionShape->setMargin(margin);
 			break;

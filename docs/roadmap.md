@@ -124,6 +124,8 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
   Escopo e limites em [efeitos-precalculados.md](efeitos-precalculados.md).
 
 ## Scene Doctor: colisao simplificada (fase 1)
+- 2026-12-10, cena controlada: contatos de caixa, esfera, cilindro e cápsula a até 0,013 da malha (raio 1);
+  75 formas e 300 bolas, física 1,79 → 1,21 ms. Falta medir num jogo real.
 
 - Regra Python implementada e validada em background: formas primitivas com encaixe >=85%, fix/revert
   e exclusoes conservadoras. Detalhes no relatorio de melhorias.
@@ -217,6 +219,8 @@ Aberto:
   upload BC1/BC3 e fallback RGBA8 passaram no player em cena controlada. Build final do editor/player,
   regressao completa incluindo PREMUL e conferencia visual da textura alpha pelo usuario passaram.
   Pendente: visual no jogo real, load/VRAM no RolimaRacer/iGPU e execucao Linux.
+  Cena de 24 texturas 2048² (2026-12-10): DDS contra PNG, primeiro quadro 3,68 → 3,31 s, RAM 1 697 → 757 MB,
+  VRAM 702 → 346 MB.
   Marco 4 no main (2026-10-22): DXT POT carrega so os blocos, sem RGBA na CPU; pixels decodificados
   sob demanda (Python, pintura, VideoTexture, fallback sem S3TC). Falta medir load/RAM/VRAM contra PNG.
 - Preparar Audio (2026-10-22, no main): OGG Vorbis q5/q4 por encoder externo (FFmpeg com libvorbis),

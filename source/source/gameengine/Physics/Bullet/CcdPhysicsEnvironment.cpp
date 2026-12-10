@@ -3949,14 +3949,9 @@ void CcdPhysicsEnvironment::ConvertObject(BL_SceneConverter& converter, KX_GameO
 		case OB_BOUND_CAPSULE:
 		{
 			shapeInfo->m_radius = std::max(bounds_extends[0], bounds_extends[1]);
-			// Bullet's capsule height excludes the two hemispherical caps.
-			// Legacy (old Range files): full mesh height between the cap centers.
-			if (blenderobject->gameflag2 & OB_CAPSULE_LEGACY_HEIGHT) {
-				shapeInfo->m_height = 2.0f * bounds_extends[2];
-			}
-			else {
-				shapeInfo->m_height = 2.0f * (bounds_extends[2] - shapeInfo->m_radius);
-			}
+			// m_height is the distance between the cap centers, so the capsule fits the mesh like
+			// in the original Range Engine. OB_CAPSULE_LEGACY_HEIGHT must not add the radius here.
+			shapeInfo->m_height = 2.0f * (bounds_extends[2] - shapeInfo->m_radius);
 			if (shapeInfo->m_height < 0.0f) {
 				shapeInfo->m_height = 0.0f;
 			}

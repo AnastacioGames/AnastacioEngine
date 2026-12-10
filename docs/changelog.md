@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Colisão em cápsula do tamanho da malha
+
+- Cápsula centrada colidia um raio mais curta em cada ponta: o `btCapsuleShape` do repositório recebe a altura
+  total, e o conversor passava a distância entre os centros (desde 6a46711eb).
+- Character com **Legacy Capsule Height** (ligada nos arquivos antigos) ficava um raio acima do chão. O Range 1.8
+  original colide na malha; a flag deixou de alterar a altura.
+- Conferido no player: dez formas (escala, origem nos pés, dinâmica, mais baixa que o diâmetro), Character com e
+  sem a flag em três raios (iguais ao Range 1.8) e postura CRAWL.
+- A caixa saiu do painel de física; a propriedade continua na API Python.
+
 ## 2026-12-10 — Logic Bricks: um estilo só, com opções no menu View
 
 Os botões Modern/Classic saíram: os bricks são sempre os cartões do Modern, com o aviso de propriedade e o
