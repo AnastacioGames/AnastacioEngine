@@ -566,7 +566,9 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   [auditoria-suspeitos.md](auditoria-suspeitos.md). Correções do nível 0 só compiladas, falta conferir em jogo.
 - **Itens da auditoria ainda sem medição no jogo real** (detalhes em [auditoria-suspeitos.md](auditoria-suspeitos.md)
   e [resultados GL/RA](auditoria-claude-resultados.md)):
-  - KX14: cache de `Text-Res` e envios de `KX_Speaker`; falta benchmark, visual do texto e áudio 3D (Doppler, pausa).
+  - KX14: em cena controlada (2026-12-10), mudar `Text-Res` no jogo dá a mesma imagem de um texto criado já com o valor
+    (texto centrado, 2 linhas; valor inválido mantém o anterior) e 400 textos com a propriedade rodam ao mesmo FPS que
+    sem ela (~951). Falta o áudio 3D do `KX_Speaker` (Doppler, pausa).
   - RA3 ([plano](ra3-transparencia-plan.md)): aceito visualmente; faltam casos adicionais do plano e benchmark conclusivo.
   - RA2 e Damage/GP8: falta benchmark/visual no jogo e avaliar cache das inversas por draw.
   - KX11/RA9: em cena controlada (2026-12-10), mover e escalar Point, Spot, Sun com CSM e Area durante o jogo dá a
