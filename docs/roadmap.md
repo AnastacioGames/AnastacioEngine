@@ -569,7 +569,10 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   - KX14: em cena controlada (2026-12-10), mudar `Text-Res` no jogo dá a mesma imagem de um texto criado já com o valor
     (texto centrado, 2 linhas; valor inválido mantém o anterior) e 400 textos com a propriedade rodam ao mesmo FPS que
     sem ela (~951). Falta o áudio 3D do `KX_Speaker` (Doppler, pausa).
-  - RA3 ([plano](ra3-transparencia-plan.md)): aceito visualmente; faltam casos adicionais do plano e benchmark conclusivo.
+  - RA3 ([plano](ra3-transparencia-plan.md)): aceito visualmente. Cena controlada (2026-12-10): malha com 22.500 quads
+    `ALPHA_SORT` custa 0,34 ms por quadro sem mudar de direção contra 5,9 ms girando; com um material, mover câmera e
+    objetos dá a mesma imagem de uma cena criada no destino. Com três materiais, a sobreposição de dois objetos mudou
+    (não isolado se vem da ordem entre materiais). Faltam passes adicionais (reflexo e sombra) e o jogo real.
   - RA2 e Damage/GP8: falta benchmark/visual no jogo e avaliar cache das inversas por draw.
   - KX11/RA9: em cena controlada (2026-12-10), mover e escalar Point, Spot, Sun com CSM e Area durante o jogo dá a
     mesma imagem de uma cena criada no destino; `spotsize` também, com **Constant Value > Lamp** desligado no material
