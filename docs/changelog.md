@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Video Player: Fade In e Fade Out separados
+
+- A cutscene tem **Fade In** e **Fade Out** (segundos; 0 desliga cada um). A propriedade salva `Fade` passou a ser
+  o Fade In; `Fade Out` negativo ou ausente repete o In. Em componente antigo, **Split Fade In/Out** cria o campo
+  novo preservando o valor.
+
 ## 2026-12-10 — Driver de expressão em shape key derrubava o player
 
 - Shape key com driver **Scripted Expression** fechava o jogo (access violation), inclusive exportado: o player

@@ -144,6 +144,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         ("Pause Scene", False),
         ("Fill Screen", False),
         ("Fade", 0.5),
+        ("Fade Out", -1.0),
         ("Subtitles", ""),
         ("Subtitle Size", 1.0),
     ])
@@ -188,7 +189,11 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         self.skippable = bool(args.get("Skippable", True))
         self.pause_scene = bool(args.get("Pause Scene", False))
         self.fill_screen = bool(args.get("Fill Screen", False))
-        self.fade = max(0.0, float(args.get("Fade", 0.5)))
+        # "Fade" is the fade in (the name saved by old components); a negative or
+        # missing "Fade Out" repeats it
+        self.fade_in = max(0.0, float(args.get("Fade", 0.5)))
+        fade_out = float(args.get("Fade Out", -1.0))
+        self.fade_out = fade_out if fade_out >= 0.0 else self.fade_in
         self.skip_key = getattr(Range.events, str(args.get("Skip Key", "ESCKEY")).upper(), Range.events.ESCKEY)
         self.path = resolve_path(args.get("File", ""))
         try:
@@ -335,8 +340,8 @@ class VideoPlayer(Range.types.KX_PythonComponent):
             self._set_fade(-1)
 
     def _set_fade(self, direction):
-        """Fade the fullscreen video in (1) or out (-1); without Fade it switches at once."""
-        if self.fade <= 0.0:
+        """Fade the fullscreen video in (1) or out (-1); a 0 s fade switches at once."""
+        if (self.fade_in if direction > 0 else self.fade_out) <= 0.0:
             self._alpha = 1.0 if direction > 0 else 0.0
             self._fade_dir = 0
             self._filter.setUniform("video_alpha", self._alpha)
@@ -351,7 +356,8 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         last, self._fade_clock = self._fade_clock, now
         if last is None:
             return
-        self._alpha = min(1.0, max(0.0, self._alpha + self._fade_dir * (now - last) / self.fade))
+        duration = self.fade_in if self._fade_dir > 0 else self.fade_out
+        self._alpha = min(1.0, max(0.0, self._alpha + self._fade_dir * (now - last) / duration))
         self._filter.setUniform("video_alpha", self._alpha)
         if self._alpha in (0.0, 1.0):
             self._fade_dir = 0

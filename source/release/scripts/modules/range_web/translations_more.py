@@ -2588,6 +2588,8 @@ TABLE = (
     ('Standalone player recording saved: %s', 'Gravação do player Standalone salva: %s', 'Grabación del reproductor independiente guardada: %s', 'Запись Standalone Player сохранена: %s'),
     ('Start Recording', 'Iniciar gravação', 'Iniciar grabación', 'Начать запись'),
     ('Start or stop recording the window or the 3D View to a video (MP4), ', 'Inicia ou para a gravação da janela ou da 3D View num vídeo (MP4), ', 'Inicia o detiene la grabación de la ventana o la Vista 3D a un video (MP4),', 'Начать или остановить запись окна или 3D-вида в видео (MP4), '),
+    ('Split Fade In/Out', 'Separar Fade In/Out', 'Separar Fade In/Out', 'Разделить Fade In/Out'),
+    ('Use one value for the fade in and another for the fade out', 'Usa um valor para o fade in e outro para o fade out', 'Usa un valor para el fade in y otro para el fade out', 'Одно значение для появления и другое для исчезновения'),
     ('Starting point: fields and game code ready to adjust', 'Ponto de partida: campos e código do jogo prontos para ajustar', 'Punto de partida: campos y código de juego listos para ajustar', 'Отправная точка: поля и игровой код, готовые к настройке'),
     ('Starts Open', 'Começa aberto', 'Empieza abierto', 'Открыта в начале'),
     ('Stop Recording', 'Parar gravação', 'Detener grabación', 'Остановить запись'),

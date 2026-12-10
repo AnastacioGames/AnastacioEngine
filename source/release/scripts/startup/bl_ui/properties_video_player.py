@@ -156,6 +156,7 @@ class OBJECT_OT_video_player_add(Operator):
             return {'CANCELLED'}
         # Objeto com material comeca na tela dele; sem material, como cutscene em tela cheia.
         props = video_component(ob).properties
+        props["Fade Out"].value = 0.5
         if ob.active_material:
             props["Material"].value = ob.active_material.name
         else:
@@ -177,6 +178,33 @@ class OBJECT_OT_video_player_remove(Operator):
         ob = context.object
         index = list(ob.game.components).index(video_component(ob))
         bpy.ops.logic.python_component_remove(_override(context, ob), index=index)
+        return {'FINISHED'}
+
+
+class OBJECT_OT_video_player_split_fade(Operator):
+    """Use one value for the fade in and another for the fade out"""
+    bl_idname = "object.video_player_split_fade"
+    bl_label = "Split Fade In/Out"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        ob = context.object
+        component = video_component(ob)
+        # reload needs an editable object (not linked from a library)
+        return component is not None and ob.library is None and "Fade Out" not in component.properties
+
+    def execute(self, context):
+        ob = context.object
+        component = video_component(ob)
+        fade = component.properties["Fade"].value
+        index = list(ob.game.components).index(component)
+        result = bpy.ops.logic.python_component_reload(_override(context, ob), index=index)
+        props = video_component(ob).properties
+        if 'FINISHED' not in result or "Fade Out" not in props:
+            self.report({'ERROR'}, "Could not reload the Video Player component")
+            return {'CANCELLED'}
+        props["Fade Out"].value = fade
         return {'FINISHED'}
 
 
@@ -421,7 +449,12 @@ def draw_video_player(layout, ob, component):
         col.label(text="Cutscene:", icon='CAMERA_DATA')
         field(col, "Pause Scene")
         field(col, "Fill Screen")
-        field(col, "Fade")
+        if "Fade Out" in props:
+            field(col, "Fade", text="Fade In")
+            field(col, "Fade Out", text="Fade Out" if props["Fade Out"].value >= 0.0 else "Fade Out (= In)")
+        else:
+            field(col, "Fade")
+            col.operator("object.video_player_split_fade")
         col = split.column()
         col.label(text="Skip:", icon='FF')
         field(col, "Skippable")
@@ -446,6 +479,7 @@ def draw_video_player(layout, ob, component):
 classes = (
     OBJECT_OT_video_player_add,
     OBJECT_OT_video_player_remove,
+    OBJECT_OT_video_player_split_fade,
     OBJECT_OT_video_player_mode,
     OBJECT_OT_video_player_subtitles_example,
     OBJECT_OT_video_player_texture,
