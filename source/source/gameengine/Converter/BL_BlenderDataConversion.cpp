@@ -3054,45 +3054,6 @@ bool BL_CookAll()
 	return cookAll || shaderWarmUp;
 }
 
-bool BL_ObjectConverted(const Object *ob)
-{
-	if (BL_CookAll()) {
-		return !(ob->gameflag & OB_TASK_EDITOR_ONLY);
-	}
-	return (ob->gameflag & OB_TASK_CONVERT) != 0;
-}
-
-void BL_ConvertBlenderObjects(struct Main *maggie,
-                              KX_Scene *kxscene,
-                              KX_KetsjiEngine *ketsjiEngine,
-                              e_PhysicsEngine physics_engine,
-                              RAS_Rasterizer *rendertools,
-                              RAS_ICanvas *canvas,
-                              BL_SceneConverter& converter,
-                              bool alwaysUseExpandFraming,
-							  float camZoom,
-                              bool libloading)
-{
-	// Identical meshes share their normals and tangents while this scene converts.
-	// RANGE_NO_LOOPDATA_CACHE=1 computes every mesh on its own, to compare images.
-	BL_LoopDataCache sceneLoopDataCache;
-	struct LoopDataCacheScope {
-		LoopDataCacheScope(BL_LoopDataCache *cache)
-		{
-			const char *env = getenv("RANGE_NO_LOOPDATA_CACHE");
-			loopDataCache = (env && env[0] && env[0] != '0') ? nullptr : cache;
-		}
-		~LoopDataCacheScope() { loopDataCache = nullptr; }
-	} loopDataCacheScope(&sceneLoopDataCache);
-
-	// Meshes prepared on worker threads (BL_PrepareMeshes); the leftovers are released on exit.
-	BL_PreparedMeshes scenePreparedMeshes;
-	struct PreparedMeshesScope {
-		BL_PreparedMeshes& m_prepared;
-		PreparedMeshesScope(BL_PreparedMeshes& prepared)
-			:m_prepared(prepared)
-		{
-		}
 /* True while BL_Converter::ConvertGameLibrary() converts the Game Library scene: only there do
  * Load Mode "Game Library" objects (and their children) convert. */
 static thread_local bool libraryConversion = false;
@@ -3153,8 +3114,8 @@ bool BL_InGameLibrary(const Object *ob)
 	return false;
 }
 
-		~PreparedMeshesScope()
-		{
+bool BL_ObjectConverted(const Object *ob)
+{
 	if (libraryConversion) {
 		return !(ob->gameflag & OB_TASK_EDITOR_ONLY);
 	}
@@ -3162,6 +3123,45 @@ bool BL_InGameLibrary(const Object *ob)
 	if (BL_InGameLibrary(ob)) {
 		return false;
 	}
+	if (BL_CookAll()) {
+		return !(ob->gameflag & OB_TASK_EDITOR_ONLY);
+	}
+	return (ob->gameflag & OB_TASK_CONVERT) != 0;
+}
+
+void BL_ConvertBlenderObjects(struct Main *maggie,
+                              KX_Scene *kxscene,
+                              KX_KetsjiEngine *ketsjiEngine,
+                              e_PhysicsEngine physics_engine,
+                              RAS_Rasterizer *rendertools,
+                              RAS_ICanvas *canvas,
+                              BL_SceneConverter& converter,
+                              bool alwaysUseExpandFraming,
+							  float camZoom,
+                              bool libloading)
+{
+	// Identical meshes share their normals and tangents while this scene converts.
+	// RANGE_NO_LOOPDATA_CACHE=1 computes every mesh on its own, to compare images.
+	BL_LoopDataCache sceneLoopDataCache;
+	struct LoopDataCacheScope {
+		LoopDataCacheScope(BL_LoopDataCache *cache)
+		{
+			const char *env = getenv("RANGE_NO_LOOPDATA_CACHE");
+			loopDataCache = (env && env[0] && env[0] != '0') ? nullptr : cache;
+		}
+		~LoopDataCacheScope() { loopDataCache = nullptr; }
+	} loopDataCacheScope(&sceneLoopDataCache);
+
+	// Meshes prepared on worker threads (BL_PrepareMeshes); the leftovers are released on exit.
+	BL_PreparedMeshes scenePreparedMeshes;
+	struct PreparedMeshesScope {
+		BL_PreparedMeshes& m_prepared;
+		PreparedMeshesScope(BL_PreparedMeshes& prepared)
+			:m_prepared(prepared)
+		{
+		}
+		~PreparedMeshesScope()
+		{
 			preparedMeshes = nullptr;
 			for (BL_PreparedMesh& entry : m_prepared.meshes) {
 				if (entry.dm) {

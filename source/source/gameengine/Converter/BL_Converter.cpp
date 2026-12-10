@@ -312,10 +312,6 @@ KX_GameObject *BL_Converter::FindOrConvertMainObject(const std::string& name, KX
 	return scene_merge->FindInactiveObjectByName(name);
 }
 
-bool BL_Converter::IsChildOf(Object *ob, Object *parent)
-{
-	for (Object *par = ob->parent; par; par = par->parent) {
-		if (par == parent) {
 void BL_Converter::ConvertGameLibrary()
 {
 	if (m_libraryScene) {
@@ -373,6 +369,10 @@ void BL_Converter::FreeGameLibrary()
 	}
 }
 
+bool BL_Converter::IsChildOf(Object *ob, Object *parent)
+{
+	for (Object *par = ob->parent; par; par = par->parent) {
+		if (par == parent) {
 			return true;
 		}
 	}
@@ -413,14 +413,14 @@ KX_GameObject *BL_Converter::ConvertSceneObject(KX_Scene *scene, const std::stri
 		error = "its Load Mode is Editor Only";
 		return nullptr;
 	}
-
-	int lay = blscene->lay;
-	if (BKE_scene_collections_game_exclude_any(blscene)) {
-		lay &= ~SCECOL_GAME_LAYER;
 	if (BL_InGameLibrary(target)) {
 		error = "its Load Mode is Game Library: it is already loaded, scene.addObject() finds it";
 		return nullptr;
 	}
+
+	int lay = blscene->lay;
+	if (BKE_scene_collections_game_exclude_any(blscene)) {
+		lay &= ~SCECOL_GAME_LAYER;
 	}
 
 	/* At load a child whose parent isn't converted, or sits on the other side of the active
