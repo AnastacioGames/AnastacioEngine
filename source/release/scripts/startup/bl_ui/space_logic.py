@@ -251,6 +251,8 @@ class LOGIC_HT_header(Header):
             layout.row().prop(space, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
             layout.separator()
             layout.row().prop(space, "brick_style", expand=True)
+            layout.separator()
+            layout.row().prop(space, "brick_search", text="", icon='VIEWZOOM')
 
 
 class LOGIC_MT_editor_menus(Menu):

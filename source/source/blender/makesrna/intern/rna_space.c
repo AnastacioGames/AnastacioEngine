@@ -4956,6 +4956,12 @@ static void rna_def_space_logic(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Import String", "Import string used to find the component when adding a new component");
 
 	/* sensors */
+	prop = RNA_def_property(srna, "brick_search", PROP_STRING, PROP_NONE);
+	RNA_def_property_ui_text(prop, "Search Bricks",
+	                         "Show only the bricks whose name, type, group or main value contains this text");
+	RNA_def_property_flag(prop, PROP_TEXTEDIT_UPDATE);
+	RNA_def_property_update(prop, NC_LOGIC, NULL);
+
 	prop = RNA_def_property(srna, "show_sensors_selected_objects", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "scaflag", BUTS_SENS_SEL);
 	RNA_def_property_ui_text(prop, "Show Selected Object", "Show sensors of all selected objects");

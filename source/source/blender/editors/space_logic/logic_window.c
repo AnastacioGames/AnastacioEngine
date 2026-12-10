@@ -43,6 +43,7 @@
 #include "MEM_guardedalloc.h"
 
 #include "BLI_blenlib.h"
+#include "BLI_ghash.h"
 #include "BLI_string_utils.h"
 #include "BLI_utildefines.h"
 #include "BLI_math.h"
@@ -3414,22 +3415,61 @@ static void draw_actuator_brick(bContext *C, uiBlock *block, uiLayout *layout, O
  * This only changes the drawing: the execution order is still the order of the lists.
  * Wires that go to (or come from) a brick inside a collapsed group end at the group header. */
 
+/* Header search: matches the name, the type (shown or English), the group or the main value of a brick. */
+static bool brick_matches_search(const SpaceLogic *slogic, int kind, const char *type_name,
+                                 const char *name, const char *group, short type, void *data)
+{
+	const char *search = slogic->brick_search;
+	char summary[128];
+
+	if (search[0] == '\0')
+		return true;
+	if (BLI_strcasestr(name, search) || BLI_strcasestr(group, search) ||
+	    BLI_strcasestr(type_name, search) || BLI_strcasestr(IFACE_(type_name), search))
+	{
+		return true;
+	}
+	logic_brick_summary(summary, sizeof(summary), kind, type, data);
+	return BLI_strcasestr(summary, search) != NULL;
+}
+
+/* Set while the header search is active (NULL otherwise): the controllers that the column would show
+ * without the search, filled by draw_controller_column. The search hides controllers, and with them
+ * their ports, so is_sensor_linked can not be used. */
+static GSet *logic_search_controllers = NULL;
+
+static bool is_sensor_linked_searching(bSensor *sens)
+{
+	int i;
+	for (i = 0; i < sens->totlinks; i++) {
+		if (sens->links[i] && BLI_gset_haskey(logic_search_controllers, sens->links[i]))
+			return true;
+	}
+	return false;
+}
+
 static bool sensor_is_shown(SpaceLogic *slogic, uiBlock *block, Object *ob, bSensor *sens)
 {
+	if (!brick_matches_search(slogic, 0, sensor_name(sens->type), sens->name, sens->group, sens->type, sens->data))
+		return false;
 	return ((ob->scaflag & OB_ALLSTATE) ||
 	        !(slogic->scaflag & BUTS_SENS_STATE) ||
 	        (sens->totlinks == 0) ||                                         /* always display sensor without links so that is can be edited */
 	        (sens->flag & SENS_PIN && slogic->scaflag & BUTS_SENS_STATE) ||  /* states can hide some sensors, pinned sensors ignore the visible state */
-	        (is_sensor_linked(block, sens)));
+	        (logic_search_controllers ? is_sensor_linked_searching(sens) : is_sensor_linked(block, sens)));
 }
 
-static bool controller_is_shown(Object *ob, bController *cont)
+static bool controller_is_shown(SpaceLogic *slogic, Object *ob, bController *cont)
 {
+	if (!brick_matches_search(slogic, 1, controller_name(cont->type), cont->name, cont->group, cont->type, cont->data))
+		return false;
 	return ((ob->scaflag & OB_ALLSTATE) || (ob->state & cont->state_mask));
 }
 
 static bool actuator_is_shown(SpaceLogic *slogic, Object *ob, bActuator *act)
 {
+	if (!brick_matches_search(slogic, 2, actuator_name(act->type), act->name, act->group, act->type, act->data))
+		return false;
 	return ((ob->scaflag & OB_ALLSTATE) ||
 	        !(slogic->scaflag & BUTS_ACT_STATE) ||
 	        !(act->flag & ACT_LINKED) ||   /* always display actuators without links so that is can be edited */
@@ -3591,6 +3631,9 @@ static void draw_group_header_button(uiBlock *block, char *group, bool hidden, i
 	                       hidden ? TIP_("Show the bricks of this group") : TIP_("Hide the bricks of this group"));
 	UI_but_drawflag_enable(but, UI_BUT_TEXT_LEFT);
 	UI_but_func_set(but, func, ob, group);
+	/* the search keeps every group open: the click would only change the stored state */
+	if (logic_search_controllers)
+		UI_but_flag_enable(but, UI_BUT_DISABLED);
 }
 
 static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, uiLayout *layout, Object *ob, PointerRNA *logic_ptr)
@@ -3601,7 +3644,8 @@ static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, 
 
 	for (sens = ob->sensors.first; sens; sens = sens->next) {
 		uiLayout *split, *head, *outrow;
-		bool hidden = (sens->flag & SENS_GROUP_HIDE) != 0;
+		/* the search opens collapsed groups, so that the matches are shown */
+		bool hidden = (sens->flag & SENS_GROUP_HIDE) != 0 && slogic->brick_search[0] == '\0';
 		int count = 0;
 
 		if (sens->group[0] == '\0') {
@@ -3650,19 +3694,27 @@ static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, 
 	}
 }
 
-static void draw_controller_column(uiBlock *block, uiLayout *layout, Object *ob, int xco, int width, int yco)
+static void draw_controller_column(SpaceLogic *slogic, uiBlock *block, uiLayout *layout, Object *ob, int xco, int width, int yco)
 {
 	static char no_color[3] = {0, 0, 0};
 	bController *cont, *other;
 	bool seen;
 
+	if (logic_search_controllers) {
+		for (cont = ob->controllers.first; cont; cont = cont->next) {
+			if ((ob->scaflag & OB_ALLSTATE) || (ob->state & cont->state_mask))
+				BLI_gset_add(logic_search_controllers, cont);
+		}
+	}
+
 	for (cont = ob->controllers.first; cont; cont = cont->next) {
 		uiLayout *split, *subsplit, *inrow, *head, *outrow;
-		bool hidden = (cont->flag & CONT_GROUP_HIDE) != 0;
+		/* the search opens collapsed groups, so that the matches are shown */
+		bool hidden = (cont->flag & CONT_GROUP_HIDE) != 0 && slogic->brick_search[0] == '\0';
 		int count = 0;
 
 		if (cont->group[0] == '\0') {
-			if (controller_is_shown(ob, cont))
+			if (controller_is_shown(slogic, ob, cont))
 				draw_controller_brick(block, layout, ob, cont, xco, width, yco);
 			continue;
 		}
@@ -3670,7 +3722,7 @@ static void draw_controller_column(uiBlock *block, uiLayout *layout, Object *ob,
 		if (seen) continue;
 
 		for (other = cont; other; other = other->next) {
-			if (STREQ(other->group, cont->group) && controller_is_shown(ob, other)) count++;
+			if (STREQ(other->group, cont->group) && controller_is_shown(slogic, ob, other)) count++;
 		}
 		if (count == 0) continue;
 
@@ -3688,14 +3740,14 @@ static void draw_controller_column(uiBlock *block, uiLayout *layout, Object *ob,
 			/* the wires of the hidden controllers arrive at and leave from the group header */
 			UI_block_layout_set_current(block, inrow);
 			for (other = cont; other; other = other->next) {
-				if (STREQ(other->group, cont->group) && controller_is_shown(ob, other))
+				if (STREQ(other->group, cont->group) && controller_is_shown(slogic, ob, other))
 					logic_port(uiDefIconBut(block, UI_BTYPE_INLINK, 0, ICON_INLINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, other, LINK_CONTROLLER, 0, 0, 0, ""),
 					           TH_LOGIC_CONTROLLER, NULL, true);
 			}
 			UI_block_layout_set_current(block, outrow);
 			for (other = cont; other; other = other->next) {
 				uiBut *but;
-				if (!STREQ(other->group, cont->group) || !controller_is_shown(ob, other)) continue;
+				if (!STREQ(other->group, cont->group) || !controller_is_shown(slogic, ob, other)) continue;
 				but = uiDefIconBut(block, UI_BTYPE_LINK, 0, ICON_LINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, NULL, 0, 0, 0, 0, "");
 				logic_port(but, TH_LOGIC_CONTROLLER, NULL, true);
 				UI_but_link_set(but, NULL, (void ***)&other->links, &other->totlinks, LINK_CONTROLLER, LINK_ACTUATOR, no_color);
@@ -3709,7 +3761,7 @@ static void draw_controller_column(uiBlock *block, uiLayout *layout, Object *ob,
 
 		if (!hidden) {
 			for (other = cont; other; other = other->next) {
-				if (STREQ(other->group, cont->group) && controller_is_shown(ob, other))
+				if (STREQ(other->group, cont->group) && controller_is_shown(slogic, ob, other))
 					draw_controller_brick(block, layout, ob, other, xco, width, yco);
 			}
 		}
@@ -3723,7 +3775,8 @@ static void draw_actuator_column(bContext *C, SpaceLogic *slogic, uiBlock *block
 
 	for (act = ob->actuators.first; act; act = act->next) {
 		uiLayout *split, *inrow, *head;
-		bool hidden = (act->flag & ACT_GROUP_HIDE) != 0;
+		/* the search opens collapsed groups, so that the matches are shown */
+		bool hidden = (act->flag & ACT_GROUP_HIDE) != 0 && slogic->brick_search[0] == '\0';
 		int count = 0;
 
 		if (act->group[0] == '\0') {
@@ -3973,6 +4026,8 @@ void logic_buttons(bContext *C, ARegion *ar)
 	if (logic_modern)
 		UI_block_flag_enable(block, UI_BLOCK_LOGIC_MODERN);
 	UI_block_bounds_set_normal(block, U.widget_unit/2);
+	if (slogic->brick_search[0])
+		logic_search_controllers = BLI_gset_ptr_new(__func__);
 
 	/* loop over all objects and set visible/linked flags for the logic bricks */
 	for (a=0; a<count; a++) {
@@ -4085,7 +4140,7 @@ void logic_buttons(bContext *C, ARegion *ar)
 
 		uiItemS(layout);
 
-		draw_controller_column(block, layout, ob, xco, width, yco);
+		draw_controller_column(slogic, block, layout, ob, xco, width, yco);
 	}
 	UI_block_layout_resolve(block, NULL, &yco);	/* stores final height in yco */
 	height = yco;
@@ -4188,5 +4243,9 @@ void logic_buttons(bContext *C, ARegion *ar)
 	/* restore view matrix */
 	UI_view2d_view_restore(C);
 
+	if (logic_search_controllers) {
+		BLI_gset_free(logic_search_controllers, NULL);
+		logic_search_controllers = NULL;
+	}
 	if (idar) MEM_freeN(idar);
 }

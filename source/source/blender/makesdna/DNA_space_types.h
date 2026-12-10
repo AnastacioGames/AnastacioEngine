@@ -1311,6 +1311,7 @@ typedef struct SpaceLogic {
 	int pad;
 
 	char import_string[64];
+	char brick_search[64];  /* only bricks matching this text are drawn; empty shows all */
 
 	struct bGPdata *gpd;        /* grease-pencil data */
 } SpaceLogic;

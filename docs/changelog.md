@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10: busca de bricks no Logic Editor (branch ui/logic-bricks-moderno)
+
+- Campo de busca no header (`SpaceLogic.brick_search`): desenha só os bricks cujo nome, tipo (traduzido ou em inglês), grupo ou campo principal contém o texto; filtra enquanto se digita e vale no Modern e no Classic. O filtro State continua valendo e a ordem de execução não muda. Fios para um brick filtrado deixam de ser desenhados.
+- Grupos recolhidos abrem durante a busca (a seta do grupo fica desativada) e voltam recolhidos ao limpar.
+- Mudou DNA (`SpaceLogic`): recompilar o núcleo wasm do editor web.
+- Testado no editor (`controle.py`): nome, tipo, grupo, campo principal, sem resultado, grupo recolhido, estado oculto, digitação e botão X.
+
 ## 2026-12-09: Game Library (moldes carregados uma vez e usados em qualquer cena)
 
 - Load Mode novo **Game Library** (`OB_TASK_LIBRARY`, `game_load_mode = 'LIBRARY'`): na abertura do jogo, `BL_Converter::ConvertGameLibrary` converte esses objetos (com filhos, de qualquer cena) numa cena oculta e persistente (`..GameLibrary..`, fora de `CurrentScenes`, sem shaders). Ela vive até o fim do jogo (`FreeGameLibrary` depois de `StopEngine`). A cena de origem não converte o objeto de novo (`BL_InGameLibrary` em `BL_ObjectConverted`).
