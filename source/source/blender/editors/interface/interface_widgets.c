@@ -3702,7 +3702,7 @@ static void widget_logic_card(uiBut *but, uiWidgetColors *wcol, rcti *rect, int 
 	if (but->logic_role == UI_LOGIC_ROLE_HEADER)
 		logic_mix_ub(fill, card, but->logic_accent, dark ? 0.30f : 0.35f);
 	else
-		copy_v3_v3_uchar(fill, card);
+		UI_GetThemeColor3ubv(TH_LOGIC_BODY, fill);
 
 	widget_logic_card_shadow(rect, roundboxalign, rad, dark ? 0.07f : 0.035f);
 

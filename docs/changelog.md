@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Logic Bricks: cor de dentro dos bricks e busca no painel lateral
+
+Duas cores de tema novas, `logic_body` (Modern) e `logic_body_classic` (Classic), com um botão para cada no
+cabeçalho do Logic Editor; ficam salvas nas preferências do usuário. Preferências antigas recebem o tom que o
+tema já desenhava. A busca de bricks saiu do cabeçalho e passou para o topo do painel lateral (tecla N).
+
+## 2026-12-10 — Logic Bricks Classic: bricks sem cor salva nascem coloridos
+
+No Classic, o brick sem cor própria (cinza 43 padrão) era desenhado quase preto. Agora usa a cor de tema do
+tipo (sensor, controller, actuator) em tom suave; a cor escolhida pelo usuário continua valendo e
+nada é gravado no arquivo (`logic_classic_box`).
+
 ## 2026-12-10 — Logic Bricks Modern: traduções
 
 - Textos novos do estilo Modern, da busca e do grupo Dynamics em pt_BR, es e ru (`translations_recent.py`); es/ru pedem revisão de falante nativo.

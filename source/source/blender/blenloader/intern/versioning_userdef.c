@@ -51,6 +51,8 @@ void BLO_theme_space_logic_defaults(ThemeSpace *ts)
   rgba_char_args_set(ts->logic_wire, 190, 190, 190, 255);
   rgba_char_args_set(ts->logic_wire_active, 255, 184, 46, 255);
   rgba_char_args_set(ts->logic_warning, 224, 90, 90, 255);
+  rgba_char_args_set(ts->logic_body, 110, 115, 129, 255);
+  rgba_char_args_set(ts->logic_body_classic, 30, 30, 30, 255);
 }
 
 /* patching UserDef struct and Themes */
@@ -1324,6 +1326,19 @@ void BLO_version_defaults_userpref_blend(UserDef *userdef)
     char *src[6] = {def.logic_sensor, def.logic_controller, def.logic_actuator,
                     def.logic_wire, def.logic_wire_active, def.logic_warning};
     BLO_theme_space_logic_defaults(&def);
+    /* The brick insides keep what this theme drew before they had a color of their own. */
+    if (ts->logic_body[3] == 0) {
+      const unsigned char *back = (const unsigned char *)ts->back;
+      const bool dark = (back[0] + back[1] + back[2]) < 3 * 128;
+      for (int i = 0; i < 3; i++) {
+        ts->logic_body[i] = (char)(back[i] + (255 - back[i]) * (dark ? 0.09f : 0.60f));
+      }
+      ts->logic_body[3] = (char)255;
+    }
+    if (ts->logic_body_classic[3] == 0) {
+      copy_v4_v4_char(ts->logic_body_classic, btheme->tui.wcol_box.inner);
+      ts->logic_body_classic[3] = (char)255;
+    }
     for (int i = 0; i < 6; i++) {
       if (cur[i][3] == 0) {
         copy_v4_v4_char(cur[i], src[i]);

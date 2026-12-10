@@ -3,7 +3,7 @@
 Índice do desenho do editor de Logic Bricks: sensores, controladores, atuadores, grupos e o realce ao vivo.
 Não descreve arquitetura; serve para achar a função certa sem ler 3.800 linhas.
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `f63ec27b`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-10 (`HEAD` `615c2de4`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Arquivos vizinhos:
@@ -26,19 +26,19 @@ para a engine em `Converter/BL_ConvertSensors.cpp` ou `BL_ConvertActuators.cpp`.
 
 **Realce ao vivo (Highlight Active).** `logic_debug_*`, chamado no fim de `logic_buttons`.
 
-## `source/source/blender/editors/space_logic/logic_window.c` (4.288 linhas)
+## `source/source/blender/editors/space_logic/logic_window.c` (4.309 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
 | Eventos e nomes | `do_logic_buts` 108, `sensor_name` 344, `controller_name` 387, `actuator_name` 410, `set_sca_ob` 467, `get_selected_and_linked_obs` 484, `get_armature_bone_constraint` 654 |
 | Menus de adicionar e estados | `do_sensor_menu` 669, `sensor_menu` 698, `do_controller_menu` 718, `controller_menu` 747, `do_actuator_menu` 767, `actuator_menu` 796, `controller_state_mask_menu` 826, `is_sensor_linked` 866 |
-| Sensores | `draw_sensor_header` 1137, `draw_sensor_internal_header` 1200, `draw_sensor_animation_event` 1234, `draw_sensor_collision` 1356, `draw_sensor_joystick` 1400, `draw_sensor_keyboard` 1439, `draw_sensor_mouse` 1475, `draw_sensor_property` 1522, `draw_sensor_ray` 1609, `draw_sensor_movement` 1644, `draw_sensor_vr_head` 1653, `draw_brick_sensor` 1682 (switch) |
-| Controladores | `draw_controller_header` 1755, `draw_controller_expression` 1812, `draw_controller_python` 1817, `draw_controller_state` 1833, `draw_brick_controller` 1838 (switch) |
-| Atuadores (A–F) | `draw_actuator_header` 1875, `draw_actuator_action` 1938, `draw_actuator_armature` 1989, `draw_actuator_camera` 2061, `draw_actuator_constraint` 2077, `draw_actuator_edit_object` 2177 |
-| 2D Filter | `filter2d_choice_menu` 2303, `filter2d_choice_draw` 2322, `draw_filter2d_uniforms` 2352, `draw_actuator_filter_2d` 2430 |
-| Atuadores (G–Z) | `draw_actuator_game` 2463, `draw_actuator_message` 2477, `draw_actuator_motion` 2535, `draw_actuator_parent` 2685, `draw_actuator_property` 2702, `draw_actuator_random` 2819, `draw_actuator_scene` 2884, `draw_actuator_sound` 2935, `draw_actuator_state` 2989, `draw_actuator_vibration` 3002, `draw_actuator_wait` 3028, `draw_actuator_video` 3037, `draw_actuator_visibility` 3074, `draw_actuator_steering` 3084, `draw_actuator_mouse` 3130, `draw_brick_actuator` 3192 (switch) |
-| Brick completo (caixa e links) | `draw_controller_brick` 3274, `draw_sensor_brick` 3352, `draw_actuator_brick` 3411, `sensor_is_shown` 3488 |
-| Grupos | `do_sensor_group_toggle` 3542, `logic_group_move` 3567, `draw_group_move_buttons` 3642, `draw_group_header_button` 3657 |
-| Colunas | `draw_sensor_column` 3676, `draw_controller_column` 3734, `draw_actuator_column` 3808 |
-| Realce ao vivo | `logic_debug_link_owner` 3887, `logic_debug_draw_wire` 3901, `logic_debug_draw` 3942 |
-| Entrada | **`logic_buttons`** 4040 (monta o bloco inteiro) |
+| Sensores | `draw_sensor_header` 1158, `draw_sensor_internal_header` 1221, `draw_sensor_animation_event` 1255, `draw_sensor_collision` 1377, `draw_sensor_joystick` 1421, `draw_sensor_keyboard` 1460, `draw_sensor_mouse` 1496, `draw_sensor_property` 1543, `draw_sensor_ray` 1630, `draw_sensor_movement` 1665, `draw_sensor_vr_head` 1674, `draw_brick_sensor` 1703 (switch) |
+| Controladores | `draw_controller_header` 1776, `draw_controller_expression` 1833, `draw_controller_python` 1838, `draw_controller_state` 1854, `draw_brick_controller` 1859 (switch) |
+| Atuadores (A–F) | `draw_actuator_header` 1896, `draw_actuator_action` 1959, `draw_actuator_armature` 2010, `draw_actuator_camera` 2082, `draw_actuator_constraint` 2098, `draw_actuator_edit_object` 2198 |
+| 2D Filter | `filter2d_choice_menu` 2324, `filter2d_choice_draw` 2343, `draw_filter2d_uniforms` 2373, `draw_actuator_filter_2d` 2451 |
+| Atuadores (G–Z) | `draw_actuator_game` 2484, `draw_actuator_message` 2498, `draw_actuator_motion` 2556, `draw_actuator_parent` 2706, `draw_actuator_property` 2723, `draw_actuator_random` 2840, `draw_actuator_scene` 2905, `draw_actuator_sound` 2956, `draw_actuator_state` 3010, `draw_actuator_vibration` 3023, `draw_actuator_wait` 3049, `draw_actuator_video` 3058, `draw_actuator_visibility` 3095, `draw_actuator_steering` 3105, `draw_actuator_mouse` 3151, `draw_brick_actuator` 3213 (switch) |
+| Brick completo (caixa e links) | `draw_controller_brick` 3295, `draw_sensor_brick` 3373, `draw_actuator_brick` 3432, `sensor_is_shown` 3509 |
+| Grupos | `do_sensor_group_toggle` 3563, `logic_group_move` 3588, `draw_group_move_buttons` 3663, `draw_group_header_button` 3678 |
+| Colunas | `draw_sensor_column` 3697, `draw_controller_column` 3755, `draw_actuator_column` 3829 |
+| Realce ao vivo | `logic_debug_link_owner` 3908, `logic_debug_draw_wire` 3922, `logic_debug_draw` 3963 |
+| Entrada | **`logic_buttons`** 4061 (monta o bloco inteiro) |

@@ -19,6 +19,16 @@
 # <pep8 compliant>
 from bpy.types import Header, Menu, Panel
 
+class LOGIC_PT_brick_search(Panel):
+    bl_space_type = 'LOGIC_EDITOR'
+    bl_region_type = 'UI'
+    bl_label = "Search"
+    bl_options = {'HIDE_HEADER'}
+
+    def draw(self, context):
+        self.layout.prop(context.space_data, "brick_search", text="", icon='VIEWZOOM')
+
+
 class LOGIC_PT_properties(Panel):
     bl_space_type = 'LOGIC_EDITOR'
     bl_region_type = 'UI'
@@ -251,8 +261,10 @@ class LOGIC_HT_header(Header):
             layout.row().prop(space, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
             layout.separator()
             layout.row().prop(space, "brick_style", expand=True)
-            layout.separator()
-            layout.row().prop(space, "brick_search", text="", icon='VIEWZOOM')
+            theme = context.user_preferences.themes[0].logic_editor
+            row = layout.row(align=True)
+            row.prop(theme, "logic_body", text="")
+            row.prop(theme, "logic_body_classic", text="")
 
 
 class LOGIC_MT_editor_menus(Menu):
@@ -292,6 +304,7 @@ class LOGIC_MT_view(Menu):
 
 
 classes = (
+    LOGIC_PT_brick_search,
     LOGIC_PT_properties,
     LOGIC_PT_brick_groups,
     LOGIC_PT_states,

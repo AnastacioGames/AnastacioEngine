@@ -881,10 +881,10 @@ static bool is_sensor_linked(uiBlock *block, bSensor *sens)
 /* Bricks drawn as Modern cards (SpaceLogic.flag without SLOGIC_STYLE_CLASSIC); set by logic_buttons. */
 static bool logic_modern = false;
 
-/* Color of a brick in the Modern style: the theme color of its kind (TH_LOGIC_SENSOR...), or the
+/* Color of a brick (both styles): the theme color of its kind (TH_LOGIC_SENSOR...), or the
  * brick's own color when the user picked one (the default is the gray 43 of a new sensor or the box
- * color of the theme). Inactive bricks are grayed. */
-static void logic_brick_accent(int colorid, const char col[3], bool active, unsigned char r_accent[3])
+ * color of the theme). Inactive bricks are grayed. Returns true for a color picked by the user. */
+static bool logic_brick_accent(int colorid, const char col[3], bool active, unsigned char r_accent[3])
 {
 	const unsigned char *c = (const unsigned char *)col;
 	bTheme *btheme = U.themes.first;
@@ -908,16 +908,37 @@ static void logic_brick_accent(int colorid, const char col[3], bool active, unsi
 		for (i = 0; i < 3; i++)
 			r_accent[i] = (unsigned char)(r_accent[i] + (128 - r_accent[i]) * 0.6f);
 	}
+
+	return custom;
 }
 
 static void logic_card_box(uiLayout *box, int role, int colorid, const char col[3], bool active)
 {
 	unsigned char accent[3];
 
-	if (!logic_modern)
+	if (!logic_modern) {
+		if (role == UI_LOGIC_ROLE_BODY) {
+			UI_GetThemeColor3ubv(TH_LOGIC_BODY_CLASSIC, accent);
+			uiLayoutBoxSetCustomColor(box, (const char *)accent);
+		}
 		return;
+	}
 	logic_brick_accent(colorid, col, active, accent);
 	uiLayoutBoxSetLogicCard(box, role, accent);
+}
+
+/* Classic brick box. A brick without a color of its own gets the theme color of its kind, muted:
+ * the Classic box is filled entirely with it. */
+static void logic_classic_box(uiLayout *box, int colorid, const char col[3], bool active)
+{
+	unsigned char accent[3];
+
+	if (!logic_brick_accent(colorid, col, active, accent)) {
+		int i;
+		for (i = 0; i < 3; i++)
+			accent[i] = (unsigned char)(accent[i] + (60 - accent[i]) * 0.55f);
+	}
+	uiLayoutBoxSetCustomColor(box, (const char *)accent);
 }
 
 static void logic_port(uiBut *but, int colorid, const char col[3], bool active)
@@ -1194,7 +1215,7 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 	if (logic_modern)
 		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_SENSOR, sens->color, RNA_boolean_get(ptr, "active"));
 	else
-		uiLayoutBoxSetCustomColor(box, sens->color);
+		logic_classic_box(box, TH_LOGIC_SENSOR, sens->color, RNA_boolean_get(ptr, "active"));
 }
 
 static void draw_sensor_internal_header(uiLayout *layout, PointerRNA *ptr)
@@ -1805,8 +1826,8 @@ static void draw_controller_header(uiLayout *layout, PointerRNA *ptr, int xco, i
 
 	if (logic_modern)
 		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(ptr, "active"));
-	else if (cont->color)
-		uiLayoutBoxSetCustomColor(box, cont->color);
+	else
+		logic_classic_box(box, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(ptr, "active"));
 }
 
 static void draw_controller_expression(uiLayout *layout, PointerRNA *ptr)
@@ -1931,8 +1952,8 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 
 	if (logic_modern)
 		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_ACTUATOR, act->color, RNA_boolean_get(ptr, "active"));
-	else if (act->color)
-		uiLayoutBoxSetCustomColor(box, act->color);
+	else
+		logic_classic_box(box, TH_LOGIC_ACTUATOR, act->color, RNA_boolean_get(ptr, "active"));
 }
 
 static void draw_actuator_action(uiLayout *layout, PointerRNA *ptr)
@@ -3452,7 +3473,7 @@ static void draw_actuator_brick(bContext *C, uiBlock *block, uiLayout *layout, O
  * This only changes the drawing: the execution order is still the order of the lists.
  * Wires that go to (or come from) a brick inside a collapsed group end at the group header. */
 
-/* Header search: matches the name, the type (shown or English), the group or the main value of a brick. */
+/* Sidebar search: matches the name, the type (shown or English), the group or the main value of a brick. */
 static bool brick_matches_search(const SpaceLogic *slogic, int kind, const char *type_name,
                                  const char *name, const char *group, short type, void *data)
 {

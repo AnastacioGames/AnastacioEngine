@@ -612,6 +612,10 @@ TABLE = (
     ('Test the game', 'Testar o jogo', 'Probar el juego', 'Проверить игру'),
     ('Export again', 'Exportar de novo', 'Exportar de nuevo', 'Экспортировать снова'),
     # Logic Bricks Modern
+    ('Body (Modern)', 'Fundo (Modern)', 'Fondo (Modern)', 'Фон (Modern)'),
+    ('Body (Classic)', 'Fundo (Classic)', 'Fondo (Classic)', 'Фон (Classic)'),
+    ('Color inside the logic bricks in the Modern style', 'Cor de dentro dos logic bricks no estilo Modern', 'Color interior de los logic bricks en el estilo Modern', 'Цвет внутри логических блоков в стиле Modern'),
+    ('Color inside the logic bricks in the Classic style', 'Cor de dentro dos logic bricks no estilo Classic', 'Color interior de los logic bricks en el estilo Classic', 'Цвет внутри логических блоков в стиле Classic'),
     ('Brick Style', 'Estilo dos bricks', 'Estilo de los bricks', 'Стиль блоков'),
     ('How the logic bricks are drawn (the colors come from the theme)', 'Como os logic bricks são desenhados (as cores vêm do tema)', 'Cómo se dibujan los logic bricks (los colores vienen del tema)', 'Как рисуются логические блоки (цвета берутся из темы)'),
     ('Modern', 'Moderno', 'Moderno', 'Современный'),

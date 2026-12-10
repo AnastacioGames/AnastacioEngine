@@ -603,6 +603,12 @@ const uchar *UI_ThemeGetColorPtr(bTheme *btheme, int spacetype, int colorid)
 				case TH_LOGIC_WARNING:
 					cp = ts->logic_warning;
 					break;
+				case TH_LOGIC_BODY:
+					cp = ts->logic_body;
+					break;
+				case TH_LOGIC_BODY_CLASSIC:
+					cp = ts->logic_body_classic;
+					break;
 
 				case TH_UV_OTHERS:
 					cp = ts->uv_others;
