@@ -682,11 +682,13 @@ void RAS_OpenGLLight::Update(const mt::mat3x4& trans, bool hide)
 		float obmat[4][4];
 		trans.PackFromAffineTransform(obmat);
 
+		/* Before GPU_lamp_update, which builds the shadow projection from the spot angle: after it, an
+		 * Auto Shadow lamp redraws with the previous angle and keeps that map. */
+		GPU_lamp_update_spot(lamp, m_spotsize, m_spotblend);
 		GPU_lamp_update(lamp, m_layer, hide, obmat);
 		GPU_lamp_update_colors(lamp, m_color[0], m_color[1],
 		                       m_color[2], m_energy);
 		GPU_lamp_update_distance(lamp, m_distance, m_att1, m_att2, m_coeff_const, m_coeff_lin, m_coeff_quad);
-		GPU_lamp_update_spot(lamp, m_spotsize, m_spotblend);
 	}
 }
 

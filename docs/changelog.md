@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Auto Shadow Update: sombra de Spot com ângulo antigo
+
+- Mudar `spotsize` no jogo deixava a luz com Auto Shadow Update com a sombra do ângulo anterior:
+  `RAS_OpenGLLight::Update` montava a projeção da sombra antes de aplicar o novo ângulo.
+- Conferido no player (Spot e Point): imagem igual à da sombra refeita todo quadro ao girar, escalar, mover,
+  esconder, remover e adicionar objetos, mover/apagar a luz e mudar cone e distância.
+
 ## 2026-12-10 — Video Player: Fade In e Fade Out separados
 
 - A cutscene tem **Fade In** e **Fade Out** (segundos; 0 desliga cada um). A propriedade salva `Fade` passou a ser
