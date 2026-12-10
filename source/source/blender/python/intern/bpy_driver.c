@@ -66,6 +66,12 @@ int bpy_pydriver_create_dict(void)
 {
 	PyObject *d, *mod;
 
+	/* The game player never runs BPY_python_start(), which creates these: without them a scripted
+	 * driver (shape keys) writes through a NULL key and crashes. */
+	if (bpy_intern_str_frame == NULL) {
+		bpy_intern_string_init();
+	}
+
 	/* validate namespace for driver evaluation */
 	if (bpy_pydriver_Dict) return -1;
 
@@ -92,6 +98,10 @@ int bpy_pydriver_create_dict(void)
 	if (mod) {
 		PyDict_SetItemString(bpy_pydriver_Dict, "bpy", mod);
 		Py_DECREF(mod);
+	}
+	else {
+		/* The game player has no bpy: left pending, the error would fail the expression. */
+		PyErr_Clear();
 	}
 
 	/* add noise to global namespace */

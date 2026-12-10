@@ -10,12 +10,15 @@ import os
 p = os.path.join(bpy.utils.user_resource('CONFIG'), 'recent-files.txt')
 resultado = [os.path.basename(l.strip()) for l in open(p, encoding='utf-8') if l.strip()]
 '''
+# Posições com o Windows em 100%; testar() multiplica pela escala da tela.
 ARQUIVO = (24, 14)       # File
 RECENTE = (90, 98)       # Open Recent Project
 ITEM_2 = (277, 117)      # segundo da lista
 
 
 def clicar(e, xy, **mods):
+    escala = py(e, 'import ctypes\nresultado = ctypes.windll.user32.GetDpiForSystem() / 96')
+    xy = (round(xy[0] * escala), round(xy[1] * escala))
     e.pedir('evento', tipo='MOUSEMOVE', valor='NOTHING', x=xy[0], y=xy[1])
     time.sleep(0.4)
     for valor in ('PRESS', 'RELEASE'):

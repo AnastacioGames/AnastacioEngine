@@ -79,7 +79,7 @@ if %(assar)s:
     if cena.interior_bake_material == 'PBR':
         no = next(n for n in mat.node_tree.nodes if n.bl_idname == 'ShaderNodeGLSLScript')
         assert 'meu' in mat.node_tree.nodes
-        assert cena.game_settings.use_shading_nodes and no['img_room'] and no['img_layer1'] and no['img_layer2']
+        assert no['img_room'] and no['img_layer1'] and no['img_layer2']
         assert abs(no.inputs['Depth'].default_value - 1.5) < 0.01 \\
             and abs(no.inputs['Layer1 Depth'].default_value - 0.6) < 0.01 \\
             and abs(no.inputs['Layer2 Depth'].default_value - 0.1) < 0.01

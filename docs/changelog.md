@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Driver de expressão em shape key derrubava o player
+
+- Shape key com driver **Scripted Expression** fechava o jogo (access violation), inclusive exportado: o player
+  não roda `BPY_python_start()`, que cria os textos internos usados por `BPY_driver_exec`. Também ficava um erro
+  de `import bpy` pendente, que anulava a expressão. Corrigido em `bpy_driver.c`.
+- Conferido no player: CV5 (shape key constante), CV6 (driver Average e Scripted, com `math`), KX6 (filho preso a
+  osso) e KX7 (Slow Parent com rotação e escala).
+- Limitação mantida: driver de shape key só é avaliado quando a malha tem armature.
+- Testes: `editor_abrir_ctrl_sem_historico` ajusta os cliques pela escala da tela;
+  `jogo_interior_assar` deixou de exigir `use_shading_nodes`.
+
 ## 2026-12-10 — Colisão em cápsula do tamanho da malha
 
 - Cápsula centrada colidia um raio mais curta em cada ponta: o `btCapsuleShape` do repositório recebe a altura
