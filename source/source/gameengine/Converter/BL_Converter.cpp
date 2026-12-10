@@ -312,14 +312,14 @@ KX_GameObject *BL_Converter::FindOrConvertMainObject(const std::string& name, KX
 	return scene_merge->FindInactiveObjectByName(name);
 }
 
-void BL_Converter::ConvertGameLibrary(const Scene *startScene)
+void BL_Converter::ConvertGameLibrary()
 {
 	if (m_libraryScene) {
 		return;
 	}
 	/* Library objects and their descendants (children follow their parent, as with the other load
 	 * modes); linked objects stay with External Files and the editor-only helpers stay out. */
-	BL_GatherSceneLibraryObjects(m_maggie, startScene);
+	BL_GatherSceneLibraryObjects(m_maggie);
 	std::vector<Object *> objects;
 	for (Object *ob = (Object *)m_maggie->object.first; ob; ob = (Object *)ob->id.next) {
 		if (BL_InGameLibrary(ob)) {
@@ -358,7 +358,7 @@ void BL_Converter::ConvertGameLibrary(const Scene *startScene)
 
 void BL_Converter::FreeGameLibrary()
 {
-	BL_GatherSceneLibraryObjects(nullptr, nullptr);
+	BL_GatherSceneLibraryObjects(nullptr);
 	if (m_libraryScene) {
 		RemoveScene(m_libraryScene);
 		m_libraryScene = nullptr;

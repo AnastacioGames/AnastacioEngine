@@ -1345,21 +1345,15 @@ class GameLibrarySceneToggle(Operator):
         if scene is None:
             self.report({'WARNING'}, "Scene not found")
             return {'CANCELLED'}
-        # The game starts in the scene open in the editor: its objects would only exist as models.
-        if not scene.use_game_library:
-            start = context.scene
-            while start is not None:
-                if start == scene:
-                    self.report({'ERROR'}, "Scene \"%s\" is the one the game starts in: it would start empty. "
-                                "Put the models in another scene, or use Ctrl+L > Objects to Game Library" % scene.name)
-                    return {'CANCELLED'}
-                start = start.background_set
         scene.use_game_library = not scene.use_game_library
         if not scene.use_game_library:
             self.report({'INFO'}, "Scene \"%s\" taken out of the Game Library" % scene.name)
             return {'FINISHED'}
 
         warnings = []
+        # The game starts in the scene open in the editor: marked, it would start empty.
+        if scene == context.scene:
+            warnings.append("it is the scene the game starts in: its objects become models and it starts empty")
         regular = {ob for sce in bpy.data.scenes if not sce.use_game_library for ob in sce.objects}
         lamps = sorted(ob.name for ob in scene.objects if ob.type == 'LAMP' and ob not in regular)
         if lamps:

@@ -625,7 +625,7 @@ void LA_Launcher::InitEngine()
 
 	/* Game Library first: the start scene's Add Object actuators then find their models there. */
 	if (!BL_CookAll()) {
-		m_converter->ConvertGameLibrary(m_startScene);
+		m_converter->ConvertGameLibrary();
 	}
 
 	const double sceneLoadStart = PIL_check_seconds_timer();

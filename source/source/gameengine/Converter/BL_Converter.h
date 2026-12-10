@@ -296,7 +296,7 @@ public:
 	 * children) of any scene of the file into a hidden scene kept until the game ends. Its objects
 	 * stay inactive models that addObject() of any scene finds (KX_Scene::FindInactiveObjectAcrossScenes).
 	 */
-	void ConvertGameLibrary(const struct Scene *startScene);
+	void ConvertGameLibrary();
 	/// Frees the Game Library scene; after every other scene, which may hold copies of its models.
 	void FreeGameLibrary();
 	KX_Scene *GetLibraryScene() const
