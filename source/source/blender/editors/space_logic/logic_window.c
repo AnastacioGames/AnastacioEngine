@@ -1205,27 +1205,6 @@ static void draw_sensor_internal_header(uiLayout *layout, PointerRNA *ptr)
 	uiLayoutSetActive(box, RNA_boolean_get(ptr, "active"));
 	logic_card_box(box, UI_LOGIC_ROLE_BODY, TH_LOGIC_SENSOR, NULL, true);
 
-	if (logic_modern) {
-		/* two groups: how the signal is read | repetition of the pulses */
-		split = uiLayoutSplit(box, 0.55f, false);
-
-		row = uiLayoutRow(split, true);
-		uiItemR(row, ptr, "use_level", UI_ITEM_R_TOGGLE, NULL, ICON_NONE);
-		uiItemR(row, ptr, "use_tap", UI_ITEM_R_TOGGLE, NULL, ICON_NONE);
-		uiItemR(row, ptr, "invert", UI_ITEM_R_TOGGLE, IFACE_("Invert"), ICON_NONE);
-		uiItemR(row, ptr, "use_dt", UI_ITEM_R_TOGGLE, IFACE_("Dt"), ICON_NONE);
-
-		row = uiLayoutRow(split, true);
-		uiItemR(row, ptr, "use_pulse_true_level", UI_ITEM_R_TOGGLE, "", ICON_DOTSUP);
-		uiItemR(row, ptr, "use_pulse_false_level", UI_ITEM_R_TOGGLE, "", ICON_DOTSDOWN);
-		sub = uiLayoutRow(row, true);
-		uiLayoutSetActive(sub, (RNA_boolean_get(ptr, "use_pulse_true_level") ||
-		                        RNA_boolean_get(ptr, "use_pulse_false_level")));
-		uiItemR(sub, ptr, RNA_boolean_get(ptr, "use_dt") ? "tick_skip_dt" : "tick_skip", 0,
-		        RNA_boolean_get(ptr, "use_dt") ? IFACE_("Skip dt") : IFACE_("Skip"), ICON_NONE);
-		return;
-	}
-
 	split = uiLayoutSplit(box, 0.45f, false);
 
 	row = uiLayoutRow(split, true);
