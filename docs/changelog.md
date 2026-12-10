@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Auditoria: conferências em cena controlada
+
+- RA3: transparentes com sombra e no Planar Reflection dão a mesma imagem com e sem Auto Static Batch e a de uma
+  cena criada no destino. CV3, CV4 e KX8 (Static Shadow, hora do dia, sol com pai rotacionado) passam por imagem.
+- Custo medido da exclusão de transparentes do lote: 300 objetos 0,8 → 1,4 ms; 1500 objetos 1,7 → 4,1 ms.
+- Sem mudança na engine.
+
 ## 2026-12-10 — Auto Shadow Update: sombra de Spot com ângulo antigo
 
 - Mudar `spotsize` no jogo deixava a luz com Auto Shadow Update com a sombra do ângulo anterior:

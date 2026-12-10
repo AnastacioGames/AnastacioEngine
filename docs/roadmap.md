@@ -572,15 +572,18 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   - RA3 ([plano](ra3-transparencia-plan.md)): aceito visualmente. Cena controlada (2026-12-10): malha com 22.500 quads
     `ALPHA_SORT` custa 0,34 ms por quadro sem mudar de direção contra 5,9 ms girando; com um material, mover câmera e
     objetos dá a mesma imagem de uma cena criada no destino. O **Auto Static Batch** errava a ordem entre objetos transparentes; materiais `Alpha Blend` e `Alpha Sort` saíram do
-    lote automático (mesma cena: 5411 pixels de diferença → 0 nos dois; custo em draw calls não medido).
-    Faltam passes adicionais (reflexo e sombra) e o jogo real.
+    lote automático (mesma cena: 5411 pixels de diferença → 0 nos dois; custo com 1500 objetos transparentes: 1,7 → 4,1 ms,
+    3 → 865 draw calls). Sombra e Planar Reflection conferidos (2026-12-10). Falta o jogo real.
   - RA2 e Damage/GP8: falta benchmark/visual no jogo e avaliar cache das inversas por draw.
   - KX11/RA9: em cena controlada (2026-12-10), mover e escalar Point, Spot, Sun com CSM e Area durante o jogo dá a
     mesma imagem de uma cena criada no destino; `spotsize` também, com **Constant Value > Lamp** desligado no material
-    (ligado, o padrão, fixa o valor no shader). Faltam FPS com muitas luzes e o custo do `dynamicCasterSet` no Static Split.
+    (ligado, o padrão, fixa o valor no shader). 12 Spots com sombra: ~1,6 ms parados e ~1,8 ms em movimento; Static Split
+    no Sun com cascatas: 4,1 → 2,0 ms com 400 objetos, empate com 3000, mesma imagem. Falta o jogo real e visual.
   - KX10 (Auto Shadow): em cena controlada (2026-12-10), Spot e malha com armature atualizam a sombra como esperado
-    e 16 Point com 1600 objetos parados vão de ~583 para ~813 FPS. Faltam layers/parâmetros, ganho no jogo real e visual.
-  - CV3/CV4/KX8/KX9: corrigidos; falta visual/runtime no jogo (o que falta em cada um está no relatório).
+    e 16 Point com 1600 objetos parados vão de ~583 para ~813 FPS; mudanças de objetos, luz, cone e distância dão a mesma
+    imagem da sombra refeita todo quadro. Faltam layers, ganho no jogo real e visual.
+  - KX9: corrigido; faltam estéreo/Camera FX e visual. CV3, CV4 e KX8 conferidos no player (2026-12-10).
+  - A conferir: textura Environment Map **Realtime** (reflexo clássico) saiu preta nas cenas de teste.
   - GL2/GL3 (replicação): os 10 cenários locais de multiplayer passam (2026-12-10), com relevância (grade do GL3).
     Falta rede real entre máquinas e medir o ganho.
   - Adiados com motivo: PH1, PY7, LP3 (estéreo), LP9/LP10, GP3, GP7, SP6/SP7/SP9/SP10/SP11/SP14/SP15.
