@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-10 (`HEAD` `02081146`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -150,7 +150,7 @@ Conversão do `.blend` para objetos do runtime. O header é `BL_BlenderDataConve
 | Pose, constraints, fundo | `BL_GetActivePoseChannel` 2715, `BL_GetActiveConstraint` 2730, `BL_SetBlenderSceneBackground` 2753 |
 | Componentes e cutscene | `BL_ConvertComponentsObject` 2764, `BL_ConvertCutscene` 2987 |
 | Conversão de objeto único | `bl_ConvertBlenderObject_Single` 2849 |
-| **Passagem principal** | `BL_ConvertBlenderObjects` 3065–3764 (**uma função de ~700 linhas** que converte os objetos da cena) |
+| **Passagem principal** | `BL_ConvertBlenderObjects` 3132–3831 (**uma função de ~700 linhas** que converte os objetos da cena) |
 | Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4572, `BL_ConvertCustomMouseCursor` 4854 |
 
 Observação: `BL_ConvertBlenderObjects` concentra a conversão numa só função; mudanças aqui exigem ler o
