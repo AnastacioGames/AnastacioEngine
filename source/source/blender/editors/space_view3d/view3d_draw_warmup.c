@@ -692,9 +692,11 @@ void view3d_draw_loading_notice(const rcti *rect)
 
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glColor4f(0.12f, 0.12f, 0.12f, 0.92f);
+	/* The corner set is a global left by whatever the interface drew last. */
+	UI_draw_roundbox_corner_set(UI_CNR_ALL);
+	glColor4f(0.06f, 0.06f, 0.06f, 0.96f);
 	UI_draw_roundbox(x, y, x + w, y + h, 0.4f * U.widget_unit);
-	glColor4f(0.45f, 0.45f, 0.45f, 1.0f);
+	glColor4f(0.3f, 0.3f, 0.3f, 1.0f);
 	UI_draw_roundbox_unfilled(x, y, x + w, y + h, 0.4f * U.widget_unit);
 
 	UI_ThemeColor(TH_TEXT_HI);
@@ -704,10 +706,10 @@ void view3d_draw_loading_notice(const rcti *rect)
 
 	const float bx = x + 0.8f * U.widget_unit, bw = w - 1.6f * U.widget_unit;
 	const float by = y + 0.7f * U.widget_unit, bh = 0.5f * U.widget_unit;
-	glColor4f(0.25f, 0.25f, 0.25f, 1.0f);
+	glColor4f(0.18f, 0.18f, 0.18f, 1.0f);
 	UI_draw_roundbox(bx, by, bx + bw, by + bh, 0.15f * U.widget_unit);
 	if (frac > 0.0f) {
-		glColor4f(0.35f, 0.62f, 0.95f, 1.0f);
+		glColor4f(0.91f, 0.71f, 0.29f, 1.0f);  /* engine gold */
 		UI_draw_roundbox(bx, by, bx + MAX2(bw * frac, 0.3f * U.widget_unit), by + bh, 0.15f * U.widget_unit);
 	}
 	glDisable(GL_BLEND);
