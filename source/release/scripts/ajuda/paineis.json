@@ -295,7 +295,7 @@
   },
   "tutorial": "basico_primeiro_jogo"
  },
- "RENDER_PT_game_motion_record": {
+ "RENDER_PT_game_motion_recording": {
   "titulo": {
    "pt": "Gravar movimento",
    "en": "Motion Recording",
