@@ -359,7 +359,7 @@ def _desenhar_tudo():
     _ret(x0, m1, x1, m1 + 1, BORDA)
     _ret(x0, aba_y, x1, y1, escuro(0.80), raio=10 * e)
     _ret(x0, aba_y, x1, aba_y + 12 * e, escuro(0.80))
-    x = x0 + 16 * e
+    x = x0  # encostada na borda esquerda da janela
     for aba, chave in (("tutoriais", "titulo"), ("ajuda", "ajuda")):
         largura = max(150 * e, _largura(_t(chave), 16) + 48 * e)
         r = (x, aba_y, x + largura, y1 - 7 * e)
