@@ -3,11 +3,13 @@
 Abre pelo "i" do Outliner (External Files e Game Library) quando o Help está ligado, ou pela aba no
 topo da janela.  Os textos ficam em scripts/ajuda/topicos.json:
 {"id": {"grupo": {...}, "titulo": {...}, "blocos": [...]}}, e cada bloco é {"h": texto} (subtítulo),
-{"p": texto} (parágrafo), {"li": texto} (item), {"code": "..."} ou {"ver": "id"} (botão para outro
-tópico).  Tópico novo é só entrar no arquivo.
+{"p": texto} (parágrafo), {"li": texto, "icone": "x.png"} (item; sem "icone" é um ponto),
+{"img": "x.png", "legenda": texto} (imagem), {"code": "..."} ou {"ver": "id"} (botão para outro tópico).
+As imagens ficam em scripts/ajuda/img (recortes do próprio editor).  Tópico novo é só entrar no arquivo.
 """
 import json
 import os
+import struct
 
 import bgl
 
@@ -20,6 +22,32 @@ T = {
     "indice": {"pt": "ÍNDICE", "en": "INDEX", "es": "ÍNDICE"},
     "ver": {"pt": "Ver também: %s", "en": "See also: %s", "es": "Ver también: %s"},
 }
+
+
+_tamanhos = {}
+
+
+def _tamanho(caminho):
+    """(largura, altura) lidas do cabeçalho do PNG; None sem o arquivo."""
+    if caminho not in _tamanhos:
+        try:
+            with open(caminho, "rb") as f:
+                _tamanhos[caminho] = struct.unpack(">II", f.read(24)[16:])
+        except (OSError, struct.error):
+            _tamanhos[caminho] = None
+    return _tamanhos[caminho]
+
+
+def _desenhar_imagem(nome, x, y, largura_max):
+    """Imagem com o canto de cima em (x, y), em tamanho real ou reduzida até caber; devolve (largura, altura)."""
+    caminho = os.path.join(os.path.dirname(ARQUIVO), "img", nome)
+    tamanho = _tamanho(caminho)
+    if tamanho is None:
+        return 0, 0
+    f = min(1.0, largura_max / tamanho[0])
+    w, h = int(tamanho[0] * f), int(tamanho[1] * f)
+    rj._imagem(int(x), int(y) - h, int(x) + w, int(y), caminho)
+    return w, h
 
 
 def _t(chave):
@@ -85,13 +113,22 @@ def desenhar(janela, x0, m0, x1, m1, nav, alvos, sobre):
                 y -= 28 * e
             elif "p" in bloco or "li" in bloco:
                 item = "li" in bloco
-                recuo = 18 * e if item else 0
-                if item:
+                icone = bloco.get("icone")
+                recuo = (36 if icone else 18) * e if item else 0
+                if icone:
+                    _desenhar_imagem(icone, c0, y + 3 * e, 26 * e)
+                elif item:
                     rj._ret(c0 + 3 * e, y - 12 * e, c0 + 9 * e, y - 6 * e, rj.TEXTO_3, raio=3 * e)
                 for linha in rj._quebrar(rt._txt(bloco["li" if item else "p"]), c1 - c0 - recuo, 14):
                     rj._txt(c0 + recuo, y - 14 * e, linha, rj.TEXTO, 14)
                     y -= 21 * e
                 y -= 8 * e
+            elif "img" in bloco:
+                w, h = _desenhar_imagem(bloco["img"], c0 + 1, y - 1, c1 - c0 - 2)
+                if h:
+                    y -= h + 2
+                    rj._txt(c0, y - 18 * e, rj._cortar(rt._txt(bloco.get("legenda")), c1 - c0, 12), rj.TEXTO_3, 12)
+                    y -= 34 * e
             elif "code" in bloco:
                 linhas = bloco["code"].split("\n")
                 h = len(linhas) * 20 * e + 16 * e
