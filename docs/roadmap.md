@@ -571,7 +571,8 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   - RA2 e Damage/GP8: falta benchmark/visual no jogo e avaliar cache das inversas por draw.
   - KX11/RA9: medir ganho em cena com muitas luzes, validar Point/Spot/CSM/Area e a reconstrução de
     `dynamicCasterSet` com Static Split.
-  - KX10 (Auto Shadow): faltam Spot, deformadores, layers/parâmetros, ganho no jogo real e visual.
+  - KX10 (Auto Shadow): em cena controlada (2026-12-10), Spot e malha com armature atualizam a sombra como esperado
+    e 16 Point com 1600 objetos parados vão de ~583 para ~813 FPS. Faltam layers/parâmetros, ganho no jogo real e visual.
   - CV3/CV4/CV5/CV6, KX6/KX7/KX8/KX9: corrigidos; falta visual/runtime no jogo (o que falta em cada um está no relatório).
   - GL2/GL3 (replicação): compilados, não testados em rede.
   - Adiados com motivo: PH1, PY7, LP3 (estéreo), LP9/LP10, GP3, GP7, SP6/SP7/SP9/SP10/SP11/SP14/SP15.
