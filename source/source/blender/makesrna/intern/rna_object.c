@@ -3499,7 +3499,7 @@ static void rna_def_object(BlenderRNA *brna)
 
 	prop = RNA_def_property(srna, "use_legacy_capsule_height", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "gameflag2", OB_CAPSULE_LEGACY_HEIGHT);
-	RNA_def_property_ui_text(prop, "Legacy Capsule Height", "Use the old Range Engine capsule, one radius taller than the mesh at the top and at the bottom (on by default in files made in the Range Engine, so their physics behave as before)");
+	RNA_def_property_ui_text(prop, "Legacy Capsule Height", "No effect: the collision capsule always fits the mesh height, as in the Range Engine. Kept so that existing scripts keep working");
 	RNA_def_property_update(prop, NC_OBJECT, NULL);
 
 	prop = RNA_def_property(srna, "use_static_batch", PROP_BOOLEAN, PROP_NONE);
