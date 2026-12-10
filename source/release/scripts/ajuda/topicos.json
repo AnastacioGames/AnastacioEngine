@@ -413,6 +413,9 @@
      "en": "An Editor class inside the component runs only in the editor: it warns about bad values, adds buttons and draws viewport guides.",
      "es": "Una clase Editor dentro del componente se ejecuta solo en el editor: avisa de valores erróneos, crea botones y dibuja guías en la vista."
     }
+   },
+   {
+    "tutorial": "smart_wizard_girador"
    }
   ]
  },
@@ -462,6 +465,15 @@
      "en": "Brick Inspector points out likely mistakes without running the game, such as an unconnected sensor.",
      "es": "Brick Inspector señala posibles errores sin ejecutar el juego, como un sensor sin conexión."
     }
+   },
+   {
+    "tutorial": "logica_andar"
+   },
+   {
+    "tutorial": "criar_objetos"
+   },
+   {
+    "tutorial": "logica_arvore_andar"
    },
    {
     "ver": "componentes"
@@ -551,6 +563,9 @@
      "en": "Explosive panel.",
      "es": "Panel Explosive."
     }
+   },
+   {
+    "tutorial": "destruicao_bomba"
    }
   ]
  },
@@ -778,6 +793,9 @@
      "en": "Per-bone poses are not recorded yet.",
      "es": "La pose de cada hueso todavía no se graba."
     }
+   },
+   {
+    "tutorial": "rec_play_gravar"
    }
   ]
  },
@@ -860,6 +878,12 @@
      "en": "Note: clouds must be enabled in the editor. If none is on when the game starts, they cannot be turned on later.",
      "es": "Atención: las nubes deben estar activadas en el editor. Si ninguna lo está al abrir el juego, no se pueden activar después."
     }
+   },
+   {
+    "tutorial": "ceu_entardecer"
+   },
+   {
+    "tutorial": "chuva_nevoa"
    }
   ]
  },
@@ -925,6 +949,18 @@
      "en": "Light shadow and cascades.",
      "es": "Sombra de la luz y cascadas."
     }
+   },
+   {
+    "tutorial": "luz_basica"
+   },
+   {
+    "tutorial": "sombra_realista"
+   },
+   {
+    "tutorial": "probe_volume_luz"
+   },
+   {
+    "tutorial": "ssgi_luz"
    }
   ]
  },
@@ -978,6 +1014,12 @@
    },
    {
     "code": "import Range\n\ncamera = Range.logic.getCurrentScene().active_camera\ncamera.shake(0.8, 0.6)"
+   },
+   {
+    "tutorial": "camera_foco"
+   },
+   {
+    "tutorial": "jogo_camera"
    }
   ]
  },
@@ -1058,6 +1100,21 @@
     }
    },
    {
+    "tutorial": "performance_medir"
+   },
+   {
+    "tutorial": "lod_automatico"
+   },
+   {
+    "tutorial": "occlusion_culling"
+   },
+   {
+    "tutorial": "decimate_hq"
+   },
+   {
+    "tutorial": "material_atlas_paleta"
+   },
+   {
     "ver": "load_mode"
    }
   ]
@@ -1130,6 +1187,12 @@
      "en": "Turns the Web package into an APK: fill in name, ID and icon, create the signing key, use Build and, with the phone connected, Install. Keep the key: app updates need it.",
      "es": "Convierte el paquete Web en un APK: rellena nombre, ID e icono, crea la clave de firma, usa Build y, con el móvil conectado, Install. Guarda la clave: las actualizaciones la necesitan."
     }
+   },
+   {
+    "tutorial": "exportar_desktop"
+   },
+   {
+    "tutorial": "exportar_web"
    }
   ]
  }

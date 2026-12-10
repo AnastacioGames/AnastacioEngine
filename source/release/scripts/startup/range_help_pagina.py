@@ -21,6 +21,7 @@ ARQUIVO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 T = {
     "indice": {"pt": "ÍNDICE", "en": "INDEX", "es": "ÍNDICE"},
     "ver": {"pt": "Ver também: %s", "en": "See also: %s", "es": "Ver también: %s"},
+    "tutorial": {"pt": "Fazer o tutorial: %s", "en": "Do the tutorial: %s", "es": "Hacer el tutorial: %s"},
 }
 
 
@@ -106,6 +107,7 @@ def desenhar(janela, x0, m0, x1, m1, nav, alvos, sobre):
     if topico:
         rj._txt(c0, y - 20 * e, rt._txt(topico.get("titulo")), rj.TEXTO, 22)
         y -= 48 * e
+        titulos = {pasta: titulo for pasta, titulo, _, _ in rt.tutoriais()}
         for bloco in topico.get("blocos", []):
             if "h" in bloco:
                 y -= 12 * e
@@ -137,6 +139,16 @@ def desenhar(janela, x0, m0, x1, m1, nav, alvos, sobre):
                     rj._txt(c0 + 12 * e, y - 22 * e - i * 20 * e, rj._cortar(linha, c1 - c0 - 24 * e, 13),
                             rj.TEXTO, 13)
                 y -= h + 12 * e
+            elif "tutorial" in bloco and bloco["tutorial"] in titulos:
+                rotulo = _t("tutorial") % titulos[bloco["tutorial"]]
+                y -= 4 * e
+                rotulo = rj._cortar(rotulo, c1 - c0 - 32 * e, 13)
+                r = (c0, y - 34 * e, c0 + rj._largura(rotulo, 13) + 32 * e, y)
+                rj._ret(*r, cor=rj.DOURADO, alfa=1.0 if sobre(r) else 0.85, raio=8 * e)
+                rj._txt(r[0] + 16 * e, r[1] + 12 * e, rotulo, rj.ESCURO, 13)
+                if sobre(area):
+                    alvos.append((r, "comecar", (bloco["tutorial"], -1)))
+                y -= 42 * e
             elif "ver" in bloco and bloco["ver"] in topicos:
                 rotulo = _t("ver") % rt._txt(topicos[bloco["ver"]].get("titulo"))
                 y -= 12 * e

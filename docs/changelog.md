@@ -42,6 +42,7 @@ nada é gravado no arquivo (`logic_classic_box`).
 - Testado no editor (`controle.py`): tópicos desenhados e clique no botão.
 - Prints dos painéis do próprio editor nos tópicos (`scripts/ajuda/img/painel_*.png`).
 - Outliner: os botões de RAM/X das linhas de cena e de arquivo externo (Game Library) ficam na borda direita, na coluna do "+".
+- Os tópicos da Ajuda ganharam botões **Fazer o tutorial** (bloco `{"tutorial": "pasta"}` em `topicos.json`) para os assuntos que têm tutorial; clicar começa o tutorial.
 
 ## 2026-12-10: aba Ajuda na janela de Tutoriais e "i" no Outliner
 
