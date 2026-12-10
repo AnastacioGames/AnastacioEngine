@@ -40,7 +40,9 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 - **Transições de cena** com efeitos de tela (`logic.transitionScene` ou atuador Scene), inclusive GLSL próprio.
 - Veículo arcade com drift, boost e estabilização opcionais; CCD por objeto; vibração no celular.
 - Cutscene: transição de câmera e ação Object Animation.
-- Video Player: **Fade In** e **Fade Out** separados na cutscene.
+- Video Player: **Fade In** e **Fade Out** separados na cutscene, em segundos (0 desliga cada um). Ficam em
+  Object > Game > Video Player, no modo Fullscreen Cutscene. O fade vale só para a imagem, não para o som. Em
+  projetos já salvos nada muda; o botão **Split Fade In/Out** cria o segundo campo com o mesmo valor.
 
 ### Editor
 
