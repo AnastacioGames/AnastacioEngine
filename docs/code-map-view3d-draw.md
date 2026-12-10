@@ -3,12 +3,12 @@
 Índice de `view3d_draw.c` e dos arquivos separados dele (`view3d_draw_shadows.c`, `view3d_draw_warmup.c`): grade, cursor, bordas de câmera, profundidade e seleção, sombras na viewport,
 offscreen, overlays e o aquecimento de shaders. Não descreve arquitetura.
 
-**Linhas conferidas em 2026-12-03 (`HEAD` `f8927ed6`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Regra da casa: não mudar o shading dos meshes na viewport; ajustes visuais vão nos overlays.
 
-## `source/source/blender/editors/space_view3d/view3d_draw.c` (5.856 linhas)
+## `source/source/blender/editors/space_view3d/view3d_draw.c` (5.965 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -18,15 +18,15 @@ Regra da casa: não mudar o shading dos meshes na viewport; ajustes visuais vão
 | Borda da câmera | `ED_view3d_calc_camera_border` 1385, `drawviewborder` 1463 |
 | Backbuffer (seleção por cor) | `backdrawview3d` 1687, `ED_view3d_backbuf_sample` 1847, `ED_view3d_backbuf_read` 1868 |
 | Imagens de fundo | `view3d_draw_bgpic` 2014 |
-| Transparência e X-ray | `view3d_draw_transp` 2337, `view3d_draw_xray` 2355 |
-| Dupli | `draw_dupli_objects_color` 2468, `draw_dupli_objects` 2629 |
-| Profundidade e seleção | `ED_view3d_depth_update` 2700, `view3d_draw_depth_loop` 2773, `ED_view3d_draw_depth` 2855, `ED_view3d_draw_select_loop` 2905 |
-| Matrizes e objetos | `ED_view3d_update_viewmat` 3004, **`view3d_draw_objects`** 3087, `view3d_main_region_setup_view` 3300, `view3d_main_region_clear` 3364 |
-| Offscreen (render OpenGL, thumbnails) | `ED_view3d_draw_offscreen` 4246, `ED_view3d_draw_offscreen_imbuf` 4400 |
-| FPS e engine de render | `ED_scene_draw_fps` 4643, `view3d_main_region_draw_engine` 4745 |
-| Estéreo e LOD | `view3d_stereo3d_setup` 4882, `update_lods` 4950 |
-| Região principal | `view3d_main_region_draw_objects` 4976, `draw_paint_hints` 5247 (dicas de pintura), `view3d_main_region_draw_info` 5314, `view3d_draw_floating_controls` 5405, **`view3d_main_region_draw`** 5711 (entrada) |
-| Debug draw | `bl_debug_draw_quad_add` 5779, `bl_debug_draw` 5807 |
+| Transparência e X-ray | `view3d_draw_transp` 2356, `view3d_draw_xray` 2374 |
+| Dupli | `draw_dupli_objects_color` 2487, `draw_dupli_objects` 2664 |
+| Profundidade e seleção | `ED_view3d_depth_update` 2735, `view3d_draw_depth_loop` 2808, `ED_view3d_draw_depth` 2890, `ED_view3d_draw_select_loop` 2940 |
+| Matrizes e objetos | `ED_view3d_update_viewmat` 3039, **`view3d_draw_objects`** 3140, `view3d_main_region_setup_view` 3370, `view3d_main_region_clear` 3434 |
+| Offscreen (render OpenGL, thumbnails) | `ED_view3d_draw_offscreen` 4316, `ED_view3d_draw_offscreen_imbuf` 4470 |
+| FPS e engine de render | `ED_scene_draw_fps` 4713, `view3d_main_region_draw_engine` 4815 |
+| Estéreo e LOD | `view3d_stereo3d_setup` 4952, `update_lods` 5020 |
+| Região principal | `view3d_main_region_draw_objects` 5079, `draw_paint_hints` 5354 (dicas de pintura), `view3d_main_region_draw_info` 5421, `view3d_draw_floating_controls` 5514, **`view3d_main_region_draw`** 5820 (entrada) |
+| Debug draw | `bl_debug_draw_quad_add` 5888, `bl_debug_draw` 5916 |
 
 ## `source/source/blender/editors/space_view3d/view3d_draw_shadows.c` (588 linhas)
 
@@ -34,9 +34,9 @@ Regra da casa: não mudar o shading dos meshes na viewport; ajustes visuais vão
 |---|---|
 | Lâmpadas e sombras (CSM) | `gpu_render_lamp_update` 180, `view3d_compute_cascade_shadow_matrix` 238, `gpu_update_lamps_shadows_world` 367 |
 
-## `source/source/blender/editors/space_view3d/view3d_draw_warmup.c` (369 linhas)
+## `source/source/blender/editors/space_view3d/view3d_draw_warmup.c` (714 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Perfil por camada | `view3d_layer_profile_begin` 125, `view3d_layer_prefetch_materials` 162, `view3d_layer_profile_draw_begin` 198, `view3d_layer_profile_draw_end` 204 |
-| Aquecimento de shaders | `ED_view3d_shader_warmup_reset` 236, `warmup_job_start` 258, `view3d_warmup_step` 271 |
+| Perfil por camada | `view3d_layer_profile_begin` 130, `view3d_layer_prefetch_materials` 162, `view3d_layer_profile_draw_begin` 218, `view3d_layer_profile_draw_end` 224 |
+| Aquecimento de shaders | `ED_view3d_shader_warmup_reset` 252, `warmup_job_start` 274, `view3d_warmup_step` 287 |

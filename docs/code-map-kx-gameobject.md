@@ -7,13 +7,13 @@ Python em [`KX_GameObject_Python.cpp`](../source/source/gameengine/Ketsji/KX_Gam
 (tabelas, tipo e atributos) e
 [`KX_GameObject_PyMethods.cpp`](../source/source/gameengine/Ketsji/KX_GameObject_PyMethods.cpp) (métodos).
 
-**Linhas conferidas em 2026-12-03 (`HEAD` `0ca5f22c`).** Números de linha são aproximados e envelhecem a cada
+**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Números de linha são aproximados e envelhecem a cada
 edição: use-os como ponto de partida e confirme com `grep -n "KX_GameObject::NomeDoMetodo"`.
 
 Para a declaração das classes e membros, o header é
-[`KX_GameObject.h`](../source/source/gameengine/Ketsji/KX_GameObject.h) (1.470 linhas).
+[`KX_GameObject.h`](../source/source/gameengine/Ketsji/KX_GameObject.h) (1.482 linhas).
 
-## `Ketsji/KX_GameObject.cpp` (2.844 linhas)
+## `Ketsji/KX_GameObject.cpp` (2.870 linhas)
 
 Núcleo C++.
 
@@ -22,24 +22,24 @@ Os métodos de um mesmo domínio **não são contíguos**: por exemplo, animaç�
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
-| Ciclo de vida | construtor 120, construtor de cópia 165, destrutor 233, `GetReplica` 1011, `RemoveRessources` 1035 |
-| Identidade e propriedades | `GetName`/`SetName` 366–372, `GetClientObject` 352, `GetRuntimeProperty`/`SetRuntimeProperty` 461–481, `GetBlenderObject` 2401, `GetConvertObjectInfo`/`SetConvertObjectInfo` 2428–2433 |
+| Ciclo de vida | construtor 120, construtor de cópia 165, destrutor 233, `GetReplica` 1015, `RemoveRessources` 1046 |
+| Identidade e propriedades | `GetName`/`SetName` 370–376, `GetClientObject` 356, `GetRuntimeProperty`/`SetRuntimeProperty` 465–485, `GetBlenderObject` 2427, `GetConvertObjectInfo`/`SetConvertObjectInfo` 2454–2459 |
 | Veículo (parâmetros armazenados) | `Set/GetVehicle*` 303–358 (constraint id, roda de direção, torque, RPM, marchas, tipo de câmbio) |
-| Controllers (física/gráfico) | `GetPhysicsController` 376, `SetPhysicsController` 504, `Get/SetGraphicController` 436–441, `ActivateGraphicController` 977, `GetDeformer` 371 |
-| Grupos/instâncias e constraints | `Get/SetDupliGroupObject` 446/481, `Get/Add/RemoveInstanceObject(s)` 451–473, `GetConstraints`/`ReplicateConstraints` 570–575 |
-| Hierarquia | `GetParent` 588, `SetParent` 604, `RemoveParent` 676 |
-| Animação | `GetActionManager` 722, `PlayAction` 731, `StopAction` 754, `IsActionDone` 759, `IsActionsSuspended` 804, `UpdateActionManager` 809, frames/nomes/camadas 688–698 e 803–818, `SetPlayMode` 955, `SuspendAnimations`/`ResumeAnimations` 2566–2576, `Get/SetAnimationEventManager` 1389–1402, `GetDoAnimations`/`SetHalfAnimations` 1896–1908 |
-| Partículas GPU | `SetupGPUParticlesBuffer` 862, `SetupGPUParticles` 884, `SetupGPUParticlesMix` 889, `UpdateParticles` 894, `GetParticleBuffer(Mix)` 793–798 |
-| Colisão | `Set/GetCollisionGroup` 850/865, `Set/GetCollisionMask` 857/869, `Register/UnregisterCollisionCallbacks` 2157–2178, `RunCollisionCallbacks` 2623 |
-| Física: parâmetros | `IsDynamic` 1064, damping 925–956, CCD 964–970, **soft body** (`SetSoft*`, coeficientes, solver iterations) 981–1154 |
-| Física: forças e velocidades | `ApplyForce/Torque/Movement/Rotation` 1166–1189, `Add/SetLinearVelocity`, `SetAngularVelocity` 2060–2075, `GetMass`…`GetVelocity` 2251–2318, `SuspendPhysics`/`RestorePhysics` 2549–2556 |
-| Malhas e renderização | `UpdateBlenderObjectMatrix` 1356, `AddMeshUser` 1367, `UpdateBuckets` 1419, `ReplaceMesh` 1442, `RemoveMeshes` 1472, `GetMeshList` 1489, `Renderable` 1499, cor 1686–1691, `Get/SetPassIndex` 1654–1659, `Get/SetLayer` 1644–1649 |
-| LOD | `Set/GetLodManager` 1291–1313, `UpdateLod` 1551, `GetVisibleLOD`/`UpdateVisibleLOD` 1907–1912 |
-| Visibilidade e depuração | `GetVisible`/`SetVisible` 1944/1563, `SetOccluder` 1972, `SetUseDebugProperties` 2007, helpers `static` `setVisible_recursive` 1927, `setOccluder_recursive` 1956, `setDebug_recursive` 1984 |
-| Atividade e culling | `UpdateActivity` 1790, `Get/SetActivityCullingInfo` 2092–2097, `SetActivityCulling` 2500, `UpdateBounds` 2438, `Get/SetBoundsAabb` 2070–2081, `GetCullingNode` 2485 |
-| SceneGraph e transformação | `UpdateTransform`/`SynchronizeTransform` 1862–1891, `AlignAxisToVect` 2077, `NodeSet*`/`NodeGet*` 1878–2015, `SetNode` 2433 |
-| Componentes Python | `SetComponents` 2765, `UpdateComponents` 2770 (runtime; ficam no núcleo apesar do `#ifdef WITH_PYTHON`) |
-| Helpers `static` do núcleo | `setGraphicController_recursive` 960, `walk_children`/`walk_parent` 2724–2746 (servem a `GetChildren*`) |
+| Controllers (física/gráfico) | `GetPhysicsController` 380, `SetPhysicsController` 508, `Get/SetGraphicController` 436–441, `ActivateGraphicController` 981, `GetDeformer` 375 |
+| Grupos/instâncias e constraints | `Get/SetDupliGroupObject` 446/481, `Get/Add/RemoveInstanceObject(s)` 451–473, `GetConstraints`/`ReplicateConstraints` 574–579 |
+| Hierarquia | `GetParent` 592, `SetParent` 608, `RemoveParent` 680 |
+| Animação | `GetActionManager` 726, `PlayAction` 735, `StopAction` 758, `IsActionDone` 763, `IsActionsSuspended` 808, `UpdateActionManager` 813, frames/nomes/camadas 688–698 e 803–818, `SetPlayMode` 959, `SuspendAnimations`/`ResumeAnimations` 2592–2602, `Get/SetAnimationEventManager` 1389–1402, `GetDoAnimations`/`SetHalfAnimations` 1922–1934 |
+| Partículas GPU | `SetupGPUParticlesBuffer` 866, `SetupGPUParticles` 888, `SetupGPUParticlesMix` 893, `UpdateParticles` 898, `GetParticleBuffer(Mix)` 793–798 |
+| Colisão | `Set/GetCollisionGroup` 850/865, `Set/GetCollisionMask` 857/869, `Register/UnregisterCollisionCallbacks` 2157–2178, `RunCollisionCallbacks` 2649 |
+| Física: parâmetros | `IsDynamic` 1075, damping 925–956, CCD 964–970, **soft body** (`SetSoft*`, coeficientes, solver iterations) 981–1154 |
+| Física: forças e velocidades | `ApplyForce/Torque/Movement/Rotation` 1166–1189, `Add/SetLinearVelocity`, `SetAngularVelocity` 2086–2101, `GetMass`…`GetVelocity` 2277–2344, `SuspendPhysics`/`RestorePhysics` 2575–2582 |
+| Malhas e renderização | `UpdateBlenderObjectMatrix` 1367, `AddMeshUser` 1378, `UpdateBuckets` 1441, `ReplaceMesh` 1464, `RemoveMeshes` 1498, `GetMeshList` 1515, `Renderable` 1525, cor 1686–1691, `Get/SetPassIndex` 1654–1659, `Get/SetLayer` 1644–1649 |
+| LOD | `Set/GetLodManager` 1291–1313, `UpdateLod` 1577, `GetVisibleLOD`/`UpdateVisibleLOD` 1933–1938 |
+| Visibilidade e depuração | `GetVisible`/`SetVisible` 1970/1563, `SetOccluder` 1998, `SetUseDebugProperties` 2033, helpers `static` `setVisible_recursive` 1953, `setOccluder_recursive` 1982, `setDebug_recursive` 2010 |
+| Atividade e culling | `UpdateActivity` 1816, `Get/SetActivityCullingInfo` 2092–2097, `SetActivityCulling` 2526, `UpdateBounds` 2464, `Get/SetBoundsAabb` 2070–2081, `GetCullingNode` 2511 |
+| SceneGraph e transformação | `UpdateTransform`/`SynchronizeTransform` 1888–1917, `AlignAxisToVect` 2103, `NodeSet*`/`NodeGet*` 1878–2015, `SetNode` 2459 |
+| Componentes Python | `SetComponents` 2791, `UpdateComponents` 2796 (runtime; ficam no núcleo apesar do `#ifdef WITH_PYTHON`) |
+| Helpers `static` do núcleo | `setGraphicController_recursive` 964, `walk_children`/`walk_parent` 2750–2772 (servem a `GetChildren*`) |
 
 ## `Ketsji/KX_GameObject_Python.cpp` (2.894 linhas)
 

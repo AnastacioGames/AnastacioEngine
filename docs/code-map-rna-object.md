@@ -4,7 +4,7 @@
 (física de jogo, destruição, explosivo, deformação, partículas GPU, reverb, raio, rede, LOD). Não descreve
 arquitetura.
 
-**Linhas conferidas em 2026-11-11 (`HEAD` `abc48958`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Cada arquivo tem duas metades: callbacks `rna_*` (get, set, update) dentro de `#ifdef RNA_RUNTIME` e definições
@@ -30,25 +30,25 @@ zero não servir (arquivos da Range original são lidos como 1.6.101: rodam o ve
 `rna_object.c` (`rna_GameObjectSettings_use_explosive_set` e vizinhos); os `*_set` internos de cada sistema ficam
 em `rna_object_game.c`.
 
-## `source/source/blender/makesrna/intern/rna_object.c` (4.110 linhas)
+## `source/source/blender/makesrna/intern/rna_object.c` (4.116 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
 | Toggles de jogo (veículo, destruição, explosivo, deformação) | `rna_GameObjectSettings_is_vehicle_set` 223, `rna_GameObjectSettings_use_destruction_set` 247, `rna_GameObjectSettings_use_explosive_set` 267, `rna_GameObjectSettings_use_deform_set` 289 |
 | Partículas GPU, reverb e raio (liga/desliga) | `rna_Object_use_gpu_particles_update` 327, `rna_Object_use_reverb_area_update` 341, `rna_Object_use_lightning_update` 365 |
-| Matrizes, camadas e Base | `rna_Object_matrix_local_get` 399, `rna_Object_matrix_basis_get` 425, `rna_Object_layer_update` 517, `rna_Base_collection_get` 541, `rna_Object_layer_set` 1366, `rna_Base_layer_set` 1376 |
+| Matrizes, camadas e Base | `rna_Object_matrix_local_get` 399, `rna_Object_matrix_basis_get` 425, `rna_Object_layer_update` 517, `rna_Base_collection_get` 541, `rna_Object_layer_set` 1369, `rna_Base_layer_set` 1379 |
 | Data, parent e dupli | `rna_Object_data_set` 582, `rna_Object_data_typef` 632, `rna_Object_parent_set` 653, `rna_Object_parent_type_itemf` 670, `rna_Object_collision_bounds_itemf` 711, `rna_Object_dup_group_set` 748 |
-| Vertex groups, UV e cor | `rna_VertexGroup_name_set` 767, `rna_Object_active_vertex_group_index_set` 794, `rna_object_uvlayer_name_set` 847, `rna_Object_vgroup_new` 1775, `rna_VertexGroup_vertex_add` 1805 |
+| Vertex groups, UV e cor | `rna_VertexGroup_name_set` 767, `rna_Object_active_vertex_group_index_set` 794, `rna_object_uvlayer_name_set` 847, `rna_Object_vgroup_new` 1778, `rna_VertexGroup_vertex_add` 1808 |
 | Materiais e slots | `rna_Object_active_material_index_set` 899, `rna_Object_active_material_set` 930, `rna_MaterialSlot_material_set` 1104, `rna_MaterialSlot_link_set` 1122, `rna_MaterialSlot_path` 1174 |
 | Transformação | `rna_Object_rotation_axis_angle_get` 984, `rna_Object_rotation_mode_set` 1005, `rna_Object_dimensions_set` 1022, `rna_Object_location_editable` 1028 |
-| Jogo: Load Mode, física, estados | `rna_Object_game_load_mode_get` 1184, `rna_Object_convert_object_set` 1200, `rna_GameObjectSettings_physics_type_get` 1216, `rna_GameObjectSettings_physics_type_set` 1257, `rna_GameObjectSettings_state_set` 1400, `rna_GameStateName_name_set` 1441, `rna_GameObjectSettings_col_group_set` 1532, `rna_GameObjectSettings_col_mask_set` 1561 |
-| Grupos de bricks e componentes | `rna_object_brick_group_rename` 1447, `rna_LogicBrickGroups_new` 1479, `rna_GameObjectSettings_components_new` 1726, `rna_GameObjectSettings_components_remove` 1746 |
-| Constraints, modifiers, shape keys | `rna_Object_active_shape_key_index_range` 1581, `rna_Object_constraints_new` 1664, `rna_Object_modifier_new` 1700, `rna_Object_boundbox_get` 1762 |
-| Polls e LOD | `rna_Mesh_object_poll` 1862, `rna_Camera_object_poll` 1867, `rna_Object_lod_distance_update` 1889 |
-| Definições: auxiliares | `rna_def_vertex_group` 1901, `rna_def_material_slot` 1965, `rna_def_game_object_activity_culling` 2006 |
-| Definições: jogo | `rna_def_game_state_name` 2046, `rna_def_logic_brick_group` 2069, `rna_def_object_game_components` 2106, **`rna_def_object_game_settings`** 2134 (≈470 linhas: física, colisão, estados) |
-| Definições: coleções e veículo | `rna_def_object_constraints` 2674, `rna_def_object_modifiers` 2722, `rna_def_object_vertex_groups` 2807, `rna_def_object_lodlevel` 2856, `rna_def_object_wheel_settings` 2932, `rna_def_object_gear_ratio` 3046, `rna_def_object_animation_event` 3064 |
-| Definição principal | **`rna_def_object`** 3114 (≈870 linhas), `rna_def_dupli_object` 3987, `rna_def_object_base` 4045, `RNA_def_object` 4090 |
+| Jogo: Load Mode, física, estados | `rna_Object_game_load_mode_get` 1184, `rna_Object_convert_object_set` 1203, `rna_GameObjectSettings_physics_type_get` 1219, `rna_GameObjectSettings_physics_type_set` 1260, `rna_GameObjectSettings_state_set` 1403, `rna_GameStateName_name_set` 1444, `rna_GameObjectSettings_col_group_set` 1535, `rna_GameObjectSettings_col_mask_set` 1564 |
+| Grupos de bricks e componentes | `rna_object_brick_group_rename` 1450, `rna_LogicBrickGroups_new` 1482, `rna_GameObjectSettings_components_new` 1729, `rna_GameObjectSettings_components_remove` 1749 |
+| Constraints, modifiers, shape keys | `rna_Object_active_shape_key_index_range` 1584, `rna_Object_constraints_new` 1667, `rna_Object_modifier_new` 1703, `rna_Object_boundbox_get` 1765 |
+| Polls e LOD | `rna_Mesh_object_poll` 1865, `rna_Camera_object_poll` 1870, `rna_Object_lod_distance_update` 1892 |
+| Definições: auxiliares | `rna_def_vertex_group` 1904, `rna_def_material_slot` 1968, `rna_def_game_object_activity_culling` 2009 |
+| Definições: jogo | `rna_def_game_state_name` 2049, `rna_def_logic_brick_group` 2072, `rna_def_object_game_components` 2109, **`rna_def_object_game_settings`** 2137 (≈470 linhas: física, colisão, estados) |
+| Definições: coleções e veículo | `rna_def_object_constraints` 2677, `rna_def_object_modifiers` 2725, `rna_def_object_vertex_groups` 2810, `rna_def_object_lodlevel` 2859, `rna_def_object_wheel_settings` 2935, `rna_def_object_gear_ratio` 3049, `rna_def_object_animation_event` 3067 |
+| Definição principal | **`rna_def_object`** 3117 (≈870 linhas), `rna_def_dupli_object` 3993, `rna_def_object_base` 4051, `RNA_def_object` 4096 |
 
 ## `source/source/blender/makesrna/intern/rna_object_game.c` (1.619 linhas)
 

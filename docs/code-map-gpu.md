@@ -4,15 +4,15 @@ Guia de navegação para os arquivos de material e shader da GPU, que mais mudam
 engine (sombra, céu, Filmic, SSGI, nós de shader, sondas, lightmap). Não descreve arquitetura; é só um
 índice para achar a função certa sem ler 7 mil linhas.
 
-**Linhas conferidas em 2026-12-05 (`HEAD` `1a66e6b5`).** Os números envelhecem a cada edição: use-os como
+**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Os números envelhecem a cada edição: use-os como
 ponto de partida e confirme com `grep -n "nome_da_funcao" arquivo`. `python tools/check_docs.py --fix`
 corrige os números deste mapa.
 
 Arquivos vizinhos:
 
-- [`GPU_material.h`](../source/source/blender/gpu/GPU_material.h) (687 linhas): API pública. Enums
+- [`GPU_material.h`](../source/source/blender/gpu/GPU_material.h) (712 linhas): API pública. Enums
   `GPUBuiltin` e `GPUDynamicType` (uniforms dinâmicos), `GPUShadeInput`/`GPUShadeResult`.
-- [`gpu_codegen.c`](../source/source/blender/gpu/intern/gpu_codegen.c) (4.292 linhas): monta o GLSL final
+- [`gpu_codegen.c`](../source/source/blender/gpu/intern/gpu_codegen.c) (4.372 linhas): monta o GLSL final
   a partir do grafo de nós; cola `gpu_shader_material.glsl` inteiro como biblioteca de funções.
 - Nós de shader do editor: `source/source/blender/nodes/shader/nodes/node_shader_*.c`. Cada um chama
   `GPU_stack_link(mat, "nome_glsl", in, out)`, que é o nome da função em `gpu_shader_material.glsl`.
@@ -30,26 +30,26 @@ névoa"), `GPUDynamicType` novo em `GPU_material.h`, ligação em `GPU_material_
 **Sombra.** Buffers e cascatas em `gpu_material.c` ("Lâmpadas e sombras"); amostragem no GLSL ("Sombras").
 Sombra colorida = `GPU_lamp_shadow_color_*` + `shadow_color_*`/`csm_shadow_color_tint`.
 
-## `source/source/blender/gpu/intern/gpu_material.c` (7.210 linhas)
+## `source/source/blender/gpu/intern/gpu_material.c` (7.443 linhas)
 
 Structs `GPUMaterial`/`GPULamp` ficam em `gpu_material_intern.h`, compartilhado com os arquivos abaixo.
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Construção do material | `GPU_material_builtin` 177, `GPU_material_construct_begin` 238, `gpu_material_construct_end` 385 (compila e cria o pass), `GPU_material_free` 763, `gpu_material_add_node` 1638 |
-| Instancing e skinning | `GPU_material_use_instancing` 800, `GPU_material_bind_instancing_attrib` 805, `GPU_material_use_skinning` 872, `GPU_material_bind_bone_matrices` 883 |
-| Bind por desenho | `GPU_material_update_lamps` 920, `GPU_material_bind` 1011, `GPU_material_bind_uniforms` 1189 (uniforms por objeto), `GPU_material_unbind` 1329, `GPU_material_load_images` 1356, `GPU_material_set_foliage_reference_position` 1378 |
-| SSGI | `GPU_material_ssgi_slot` 1413, `GPU_material_ssgi_disabled_reason` 1464, `GPU_material_ssgi_approximate` 1477, `gpu_ssgi_closure` 1555, `GPU_material_ssgi_outputs` 1612 |
-| Passe de sombra (lado material) | `GPU_shadow_depth_pass_set` 1488, `GPU_material_shadow_color_link` 1509, `gpu_material_link_shadow_color` 1522 |
-| Alpha e efeitos de geometria | `GPU_material_alpha_blend` 1630, `GPU_material_vertex_offset` 1644, `GPU_material_shells` 1654, `GPU_material_outline` 1675, `GPU_material_strands` 1683, `GPU_material_explode` 1694, `GPU_material_planar_reflection` 1710 |
-| GLSL Script e erros de nó | `gpu_material_add_script` 1722, `GPU_material_has_error` 1789, `gpu_material_add_script_uniform` 1813, `GPU_material_script_uniform_set` 1826, `GPU_material_node_error` 1882 |
-| Color management (Filmic) | `gpu_view_transform_contrast` 2149, `gpu_material_link_display_transform` 2166, `GPU_material_do_color_management` 2180 |
-| Shading legado (Blender Internal) | `lamp_get_visibility` 2204, `ramp_diffuse_result` 2367, `shade_light_textures` 2514, `shade_one_light` 2633 (≈460 linhas), `material_lights` 3105, `do_material_tex` 3244 (≈790 linhas, texturas mtex), `GPU_shadeinput_set` 4079, `GPU_shaderesult_set` 4187 |
-| Mundo, céu e névoa | `GPU_mist_update_values` 4114, `GPU_horizon_update_color` 4126, `GPU_update_exposure_range` 4148, `GPU_sky_texture_slot` 4157, `GPU_sky_texture_follow_sun` 4171, `do_world_tex` 4675, `gpu_material_old_world` 4821, `GPU_material_world` 4969, `GPU_material_world_prefetch` 5011, `GPU_material_world_env` 5036 |
-| Entrada principal e cache | `GPU_blender_material` 4595, `GPU_material_matcap` 4632, **`GPU_material_from_blender`** 5141, `GPU_material_prefetch` 5250, `GPU_material_moves_vertices` 5323, `GPU_materials_free_text` 5347, `GPU_materials_free` 5363 |
-| Lâmpadas | `GPU_lamp_update` 5412, `GPU_lamp_update_colors` 5465, `gpu_lamp_from_blender` 5506, `GPU_lamp_from_blender` 5855, `GPU_lamp_free` 6006, `GPU_lamp_get_data` 7030 |
-| Lâmpadas e sombras | `gpu_lamp_shadow_color_create` 5653, `gpu_lamp_create_shadow_buffer` 5678, `gpu_lamp_create_cascade` 5760 (CSM), `gpu_lamp_create_point_shadow_buffer` 5808, `GPU_lamp_shadow_set_size` 6064, `gpu_lamp_csm_auto_bias` 6143, `GPU_lamp_shadow_buffer_bind` 6205, `GPU_lamp_shadow_buffer_unbind` 5949, `GPU_lamp_shadow_color_begin` 6304, `GPU_lamp_shadow_static_ensure` 6388 (sombra estática), `GPU_lamp_shadow_static_matches` 6438 |
-| Bind de lâmpadas, sondas e dano | `GPU_material_bind_shadow_lamps` 6529, `GPU_material_bind_probe` 6702, `GPU_material_bind_probe2` 6753, `GPU_material_bind_planar` 6856, `GPU_material_bind_damage` 6936, `GPU_material_bind_scene_lights` 6529 |
+| Construção do material | `GPU_material_builtin` 177, `GPU_material_construct_begin` 238, `gpu_material_construct_end` 410 (compila e cria o pass), `GPU_material_free` 789, `gpu_material_add_node` 1703 |
+| Instancing e skinning | `GPU_material_use_instancing` 826, `GPU_material_bind_instancing_attrib` 831, `GPU_material_use_skinning` 898, `GPU_material_bind_bone_matrices` 909 |
+| Bind por desenho | `GPU_material_update_lamps` 946, `GPU_material_bind` 1067, `GPU_material_bind_uniforms` 1254 (uniforms por objeto), `GPU_material_unbind` 1394, `GPU_material_load_images` 1421, `GPU_material_set_foliage_reference_position` 1443 |
+| SSGI | `GPU_material_ssgi_slot` 1478, `GPU_material_ssgi_disabled_reason` 1530, `GPU_material_ssgi_approximate` 1542, `gpu_ssgi_closure` 1620, `GPU_material_ssgi_outputs` 1677 |
+| Passe de sombra (lado material) | `GPU_shadow_depth_pass_set` 1553, `GPU_material_shadow_color_link` 1574, `gpu_material_link_shadow_color` 1587 |
+| Alpha e efeitos de geometria | `GPU_material_alpha_blend` 1695, `GPU_material_vertex_offset` 1709, `GPU_material_shells` 1719, `GPU_material_outline` 1740, `GPU_material_strands` 1748, `GPU_material_explode` 1759, `GPU_material_planar_reflection` 1775 |
+| GLSL Script e erros de nó | `gpu_material_add_script` 1787, `GPU_material_has_error` 1854, `gpu_material_add_script_uniform` 1878, `GPU_material_script_uniform_set` 1891, `GPU_material_node_error` 1947 |
+| Color management (Filmic) | `gpu_view_transform_contrast` 2211, `gpu_material_link_display_transform` 2228, `GPU_material_do_color_management` 2237 |
+| Shading legado (Blender Internal) | `lamp_get_visibility` 2298, `ramp_diffuse_result` 2461, `shade_light_textures` 2608, `shade_one_light` 2727 (≈460 linhas), `material_lights` 3199, `do_material_tex` 3395 (≈790 linhas, texturas mtex), `GPU_shadeinput_set` 4243, `GPU_shaderesult_set` 4351 |
+| Mundo, céu e névoa | `GPU_mist_update_values` 4278, `GPU_horizon_update_color` 4290, `GPU_update_exposure_range` 4312, `GPU_sky_texture_slot` 4321, `GPU_sky_texture_follow_sun` 4335, `do_world_tex` 4876, `gpu_material_old_world` 5022, `GPU_material_world` 5170, `GPU_material_world_prefetch` 5212, `GPU_material_world_env` 5237 |
+| Entrada principal e cache | `GPU_blender_material` 4796, `GPU_material_matcap` 4833, **`GPU_material_from_blender`** 5351, `GPU_material_prefetch` 5465, `GPU_material_moves_vertices` 5537, `GPU_materials_free_text` 5583, `GPU_materials_free` 5599 |
+| Lâmpadas | `GPU_lamp_update` 5648, `GPU_lamp_update_colors` 5701, `gpu_lamp_from_blender` 5742, `GPU_lamp_from_blender` 6080, `GPU_lamp_free` 6231, `GPU_lamp_get_data` 7263 |
+| Lâmpadas e sombras | `gpu_lamp_shadow_color_create` 5889, `gpu_lamp_create_shadow_buffer` 5914, `gpu_lamp_create_cascade` 5996 (CSM), `gpu_lamp_create_point_shadow_buffer` 6044, `GPU_lamp_shadow_set_size` 6289, `gpu_lamp_csm_auto_bias` 6368, `GPU_lamp_shadow_buffer_bind` 6430, `GPU_lamp_shadow_buffer_unbind` 6174, `GPU_lamp_shadow_color_begin` 6529, `GPU_lamp_shadow_static_ensure` 6613 (sombra estática), `GPU_lamp_shadow_static_matches` 6663 |
+| Bind de lâmpadas, sondas e dano | `GPU_material_bind_shadow_lamps` 6754, `GPU_material_bind_probe` 6932, `GPU_material_bind_probe2` 6984, `GPU_material_bind_planar` 7089, `GPU_material_bind_damage` 7169, `GPU_material_bind_scene_lights` 6754 |
 
 ## `source/source/blender/gpu/intern/gpu_material_export.c` (332 linhas)
 
@@ -63,32 +63,32 @@ Structs `GPUMaterial`/`GPULamp` ficam em `gpu_material_intern.h`, compartilhado 
 |---|---|
 | IES | `ies_parse` 182, `GPU_lamp_ies_slot` 320, `gpu_ies_atlas` 357 |
 
-## `source/source/blender/gpu/intern/gpu_material_intern.h` (297 linhas)
+## `source/source/blender/gpu/intern/gpu_material_intern.h` (299 linhas)
 
 Definições internas de `struct GPUMaterial` e `struct GPULamp` e o protótipo de `gpu_ies_atlas` (usado pelo bind de luzes da cena).
 
-## `source/source/blender/gpu/shaders/gpu_shader_material.glsl` (8.100 linhas)
+## `source/source/blender/gpu/shaders/gpu_shader_material.glsl` (8.256 linhas)
 
 Funções GLSL chamadas pelos nós via `GPU_stack_link`/`GPU_link`. Nomes com o mesmo prefixo ficam juntos.
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Cor e Filmic | `rgb_to_hsv` 85, `srgb_to_linearrgb` 156, `game_filmic_curve` 192, `game_view_transform` 202, `game_view_untransform` 236 |
-| Atributos, coordenadas e mapping | `vcol_attribute` 297, `uv_attribute` 302, `particle_info` 324, `mapping_point` 484, `texco_uv` 1324, `texco_object` 1348 |
-| Math, mix e conversores | `math_add` 522 … `math_sqrt` 677, `vec_math_add` 690, `curves_rgb` 779, `mix_blend` 862 … `mix_linear` 1117, `hue_sat` 1155, `separate_rgb` 1170 |
-| Texturas legadas (mtex) | `mtex_rgb_blend` 1392 … `mtex_value_blend` 1575, `mtex_cube_map` 1784, `mtex_bump_init_objspace` 2008, `mtex_nspace_tangent` 2274 |
-| Lâmpada legada | `lamp_visibility_sun` 2297, `lamp_falloff_invlinear` 2325, `shade_diffuse_oren_nayar` 3207, `shade_phong_spec` 3383, `shade_toon_spec` 3461 |
-| Mundo, estrelas e céu | `world_paper_view` 2477, `world_stars` 2491, `sky_atmosphere` 2727, `sky_aurora` 2849, `sky_moon` 2873, `do_sky_simple` 2942, `do_sky_atmospheric` 3001, `world_blend_paper_real` 3035 |
-| Ambiente e sondas | `env_sky` 3573, `env_irradiance_dir` 3636, `env_brdf_approx` 3666, `env_cube_tex` 3688, `env_probe_sample` 3739, `env_apply` 3886, `probe_cube_tex` 4739 |
-| Sombras | `test_shadow_simple` 4034, `test_shadow_pcf` 4123, `test_shadow_vsm` 4229, `shadow_pcf` 4269, `csm_reference_distance` 4374, `csm_debug_tint` 4528, `shadow_fade` 4548, `shadow_color_output` 4569, `shadow_color_tint` 4613, `csm_shadow_color_tint` 4618, `shade_shadow_tint` 4628, `shade_shadow_tint_csm` 4636, `shadow_point` 5103 |
-| Névoa, exposição e saída | `shade_exposure_correct` 4774, `shade_mist_factor` 4804, `shade_alpha_opaque` 4845, `shade_gbuffer0` 4857 |
-| Luz da cena (nós novos) | `scene_light_shadow` 5209, `scene_light_shadow_tint` 5269, `scene_light_ies` 5299, `scene_light_dir` 5312, `scene_light_visibility` 5352 |
-| BSDFs | `node_bsdf_diffuse_ambient` 5367, `node_bsdf_diffuse_ambient_ssgi` 5387, `node_bsdf_diffuse` 5424, `node_bsdf_glossy` 5434, `node_bsdf_glass` 5585, `node_bsdf_toon` 5625, `node_bsdf_principled` 5720, `node_bsdf_translucent` 5943, `node_bsdf_hair` 6037, `node_bsdf_refraction` 6173 |
-| Lightmap e light volume | `lightmap_sample` 5665, `lightmap_mark_ao` 5675, `lightvol_sample` 5704 |
-| Emissão, mix e SSGI | `node_emission` 6204, `node_background` 6235, `node_mix_shader` 6242, `ssgi_blend_closures` 6253, `ssgi_approximate_closure` 6282, `node_fresnel` 6296, `node_layer_weight` 6307 |
-| Entradas | `node_attribute` 6341, `node_uvmap` 6348, `node_geometry` 6353, `node_tex_coord` 6373, `node_light_path` 7384, `node_object_info` 7428 |
-| Texturas procedurais e imagem | `node_tex_gradient` 6463, `node_tex_checker` 6472, `node_tex_brick` 6529, `node_tex_image` 6579, `node_tex_image_box` 6585, `node_tex_noise` 6840, `node_tex_musgrave` 7053, `node_tex_sky` 7197, `node_tex_voronoi` 7258, `node_tex_wave` 7355 |
-| Vetor, volume e saída | `node_bump` 7441, `node_displacement_object` 7472, `node_vector_displacement_tangent` 7484, `node_volume_absorption` 7581, `node_output_material` 7622, `node_output_world` 7627 |
-| Parallax e preview | `mtex_parallax` 7632, `parallax_uv_in` 7707, `material_preview_matcap` 7719 |
-| Valores por objeto (user) | `user_get_A` 7752, `user_get` 7777, `user_set_material` 7823, `user_set_world` 7858 |
-| Vértice e geometria (nós da engine) | `node_damage` 7870, `node_vertex_offset` 7908, `node_vertex_wind` 7938, `node_vertex_wave` 7950, `node_shell_layer` 7971, `node_fur_shells` 7986, `node_outline` 8006, `node_billboard` 8017, `node_strands_info` 8053, `node_explode` 8061, `node_planar_reflection` 8084 |
+| Cor e Filmic | `rgb_to_hsv` 86, `srgb_to_linearrgb` 157, `game_filmic_curve` 193, `game_view_transform` 203, `game_view_untransform` 237 |
+| Atributos, coordenadas e mapping | `vcol_attribute` 298, `uv_attribute` 303, `particle_info` 325, `mapping_point` 485, `texco_uv` 1325, `texco_object` 1349 |
+| Math, mix e conversores | `math_add` 523 … `math_sqrt` 678, `vec_math_add` 691, `curves_rgb` 780, `mix_blend` 863 … `mix_linear` 1118, `hue_sat` 1156, `separate_rgb` 1171 |
+| Texturas legadas (mtex) | `mtex_rgb_blend` 1393 … `mtex_value_blend` 1576, `mtex_cube_map` 1785, `mtex_bump_init_objspace` 2023, `mtex_nspace_tangent` 2289 |
+| Lâmpada legada | `lamp_visibility_sun` 2312, `lamp_falloff_invlinear` 2340, `shade_diffuse_oren_nayar` 3246, `shade_phong_spec` 3422, `shade_toon_spec` 3500 |
+| Mundo, estrelas e céu | `world_paper_view` 2492, `world_stars` 2506, `sky_atmosphere` 2748, `sky_aurora` 2871, `sky_moon` 2896, `do_sky_simple` 2966, `do_sky_atmospheric` 3053, `world_blend_paper_real` 3074 |
+| Ambiente e sondas | `env_sky` 3617, `env_irradiance_dir` 3720, `env_brdf_approx` 3750, `env_cube_tex` 3772, `env_probe_sample` 3842, `env_apply` 4036, `probe_cube_tex` 4895 |
+| Sombras | `test_shadow_simple` 4190, `test_shadow_pcf` 4279, `test_shadow_vsm` 4385, `shadow_pcf` 4425, `csm_reference_distance` 4530, `csm_debug_tint` 4684, `shadow_fade` 4704, `shadow_color_output` 4725, `shadow_color_tint` 4769, `csm_shadow_color_tint` 4774, `shade_shadow_tint` 4784, `shade_shadow_tint_csm` 4792, `shadow_point` 5259 |
+| Névoa, exposição e saída | `shade_exposure_correct` 4930, `shade_mist_factor` 4960, `shade_alpha_opaque` 5001, `shade_gbuffer0` 5013 |
+| Luz da cena (nós novos) | `scene_light_shadow` 5365, `scene_light_shadow_tint` 5425, `scene_light_ies` 5455, `scene_light_dir` 5468, `scene_light_visibility` 5508 |
+| BSDFs | `node_bsdf_diffuse_ambient` 5523, `node_bsdf_diffuse_ambient_ssgi` 5543, `node_bsdf_diffuse` 5580, `node_bsdf_glossy` 5590, `node_bsdf_glass` 5741, `node_bsdf_toon` 5781, `node_bsdf_principled` 5876, `node_bsdf_translucent` 6099, `node_bsdf_hair` 6193, `node_bsdf_refraction` 6329 |
+| Lightmap e light volume | `lightmap_sample` 5821, `lightmap_mark_ao` 5831, `lightvol_sample` 5860 |
+| Emissão, mix e SSGI | `node_emission` 6360, `node_background` 6391, `node_mix_shader` 6398, `ssgi_blend_closures` 6409, `ssgi_approximate_closure` 6438, `node_fresnel` 6452, `node_layer_weight` 6463 |
+| Entradas | `node_attribute` 6497, `node_uvmap` 6504, `node_geometry` 6509, `node_tex_coord` 6529, `node_light_path` 7540, `node_object_info` 7584 |
+| Texturas procedurais e imagem | `node_tex_gradient` 6619, `node_tex_checker` 6628, `node_tex_brick` 6685, `node_tex_image` 6735, `node_tex_image_box` 6741, `node_tex_noise` 6996, `node_tex_musgrave` 7209, `node_tex_sky` 7353, `node_tex_voronoi` 7414, `node_tex_wave` 7511 |
+| Vetor, volume e saída | `node_bump` 7597, `node_displacement_object` 7628, `node_vector_displacement_tangent` 7640, `node_volume_absorption` 7737, `node_output_material` 7778, `node_output_world` 7783 |
+| Parallax e preview | `mtex_parallax` 7788, `parallax_uv_in` 7863, `material_preview_matcap` 7875 |
+| Valores por objeto (user) | `user_get_A` 7908, `user_get` 7933, `user_set_material` 7979, `user_set_world` 8014 |
+| Vértice e geometria (nós da engine) | `node_damage` 8026, `node_vertex_offset` 8064, `node_vertex_wind` 8094, `node_vertex_wave` 8106, `node_shell_layer` 8127, `node_fur_shells` 8142, `node_outline` 8162, `node_billboard` 8173, `node_strands_info` 8209, `node_explode` 8217, `node_planar_reflection` 8240 |
