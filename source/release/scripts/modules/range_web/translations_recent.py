@@ -611,6 +611,25 @@ TABLE = (
     ('It plays in the browser and on phones. The package is in:', 'Roda no navegador e em celulares. O pacote está em:', 'Funciona en el navegador y en teléfonos. El paquete está en:', 'Работает в браузере и на телефонах. Пакет находится в:'),
     ('Test the game', 'Testar o jogo', 'Probar el juego', 'Проверить игру'),
     ('Export again', 'Exportar de novo', 'Exportar de nuevo', 'Экспортировать снова'),
+    # Logic Bricks Modern
+    ('Brick Style', 'Estilo dos bricks', 'Estilo de los bricks', 'Стиль блоков'),
+    ('How the logic bricks are drawn (the colors come from the theme)', 'Como os logic bricks são desenhados (as cores vêm do tema)', 'Cómo se dibujan los logic bricks (los colores vienen del tema)', 'Как рисуются логические блоки (цвета берутся из темы)'),
+    ('Modern', 'Moderno', 'Moderno', 'Современный'),
+    ('Bricks as rounded cards with colored headers, round ports and colored wires', 'Bricks como cartões arredondados, com cabeçalhos coloridos, portas redondas e fios coloridos', 'Bricks como tarjetas redondeadas, con cabeceras de color, puertos redondos y cables de color', 'Блоки в виде скруглённых карточек с цветными заголовками, круглыми портами и цветными связями'),
+    ('Bricks in the original Logic Editor style', 'Bricks no estilo original do Logic Editor', 'Bricks con el estilo original del Logic Editor', 'Блоки в исходном стиле Logic Editor'),
+    ('Wire Active', 'Fio ativo', 'Cable activo', 'Активная связь'),
+    ('Color of the sensors in the Modern style', 'Cor dos sensores no estilo Modern', 'Color de los sensores en el estilo Modern', 'Цвет сенсоров в стиле Modern'),
+    ('Color of the controllers in the Modern style', 'Cor dos controladores no estilo Modern', 'Color de los controladores en el estilo Modern', 'Цвет контроллеров в стиле Modern'),
+    ('Color of the actuators in the Modern style', 'Cor dos atuadores no estilo Modern', 'Color de los actuadores en el estilo Modern', 'Цвет актуаторов в стиле Modern'),
+    ('Color of the wires between bricks in the Modern style', 'Cor dos fios entre os bricks no estilo Modern', 'Color de los cables entre bricks en el estilo Modern', 'Цвет связей между блоками в стиле Modern'),
+    ('Color of the wires and bricks lit by Highlight Active', 'Cor dos fios e bricks acesos pelo Highlight Active', 'Color de los cables y bricks iluminados por Highlight Active', 'Цвет связей и блоков, подсвеченных Highlight Active'),
+    ('Color of fields with a problem in the Modern style', 'Cor dos campos com problema no estilo Modern', 'Color de los campos con problemas en el estilo Modern', 'Цвет полей с проблемой в стиле Modern'),
+    ('Move, pin, color and remove', 'Mover, fixar, colorir e remover', 'Mover, fijar, colorear y eliminar', 'Переместить, закрепить, окрасить и удалить'),
+    ('"%s" does not exist in %s', '"%s" não existe em %s', '"%s" no existe en %s', '"%s" не существует в %s'),
+    ('Search Bricks', 'Buscar bricks', 'Buscar bricks', 'Поиск блоков'),
+    ('Show only the bricks whose name, type, group or main value contains this text', 'Mostra só os bricks cujo nome, tipo, grupo ou valor principal contém este texto', 'Muestra solo los bricks cuyo nombre, tipo, grupo o valor principal contiene este texto', 'Показывать только блоки, в имени, типе, группе или главном значении которых есть этот текст'),
+    ('Dynamics (in use)', 'Dinâmica (em uso)', 'Dinámica (en uso)', 'Динамика (используется)'),
+    ('Show force, torque and velocity of the motion', 'Mostra força, torque e velocidade do movimento', 'Muestra la fuerza, el par y la velocidad del movimiento', 'Показывать силу, крутящий момент и скорость движения'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}

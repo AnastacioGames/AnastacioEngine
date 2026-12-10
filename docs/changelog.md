@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Logic Bricks Modern: traduções
+
+- Textos novos do estilo Modern, da busca e do grupo Dynamics em pt_BR, es e ru (`translations_recent.py`); es/ru pedem revisão de falante nativo.
+
 ## 2026-12-10 — Logic Bricks Modern: campos agrupados
 
 - Sensores: a linha comum (pulsos e Skip, Level/Tap, Dt/Invert) segue a mesma ordem do Classic.
