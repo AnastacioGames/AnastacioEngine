@@ -583,7 +583,9 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
     e 16 Point com 1600 objetos parados vão de ~583 para ~813 FPS; mudanças de objetos, luz, cone e distância dão a mesma
     imagem da sombra refeita todo quadro. Faltam layers, ganho no jogo real e visual.
   - KX9: corrigido; faltam estéreo/Camera FX e visual. CV3, CV4 e KX8 conferidos no player (2026-12-10).
-  - A conferir: textura Environment Map **Realtime** (reflexo clássico) saiu preta nas cenas de teste.
+  - Environment Map **Realtime** (reflexo clássico) conferido (2026-12-10): Cube e Plane refletem e acompanham o
+    movimento. A textura precisa de uma imagem 3:2 com faces em potência de 2 (ex.: 768x512), como no Blender
+    original; com imagem quadrada o modo Cube sai preto e o console avisa "Incorrect envmap size".
   - GL2/GL3 (replicação): os 10 cenários locais de multiplayer passam (2026-12-10), com relevância (grade do GL3).
     Falta rede real entre máquinas e medir o ganho.
   - Adiados com motivo: PH1, PY7, LP3 (estéreo), LP9/LP10, GP3, GP7, SP6/SP7/SP9/SP10/SP11/SP14/SP15.
