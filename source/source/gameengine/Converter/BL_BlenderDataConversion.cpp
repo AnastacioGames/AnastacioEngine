@@ -4142,6 +4142,12 @@ static bool BL_AutoStaticBatchCandidate(KX_GameObject *gameobj, Object *blendero
 		if (BL_MaterialUsesObjectData(give_current_material(blenderobj, i))) {
 			return false;
 		}
+		/* Alpha Blend and Alpha Sort draw back to front by object: a batch draws material by material, so a far object
+		 * of the same batch would paint over a near one. */
+		const Material *ma = give_current_material(blenderobj, i);
+		if (ma && (ma->game.alpha_blend & (GEMAT_ALPHA | GEMAT_ALPHA_SORT))) {
+			return false;
+		}
 	}
 	return true;
 }
