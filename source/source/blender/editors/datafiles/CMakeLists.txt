@@ -151,6 +151,7 @@ set(ICON_NAMES
 	preferences
 	clip
 	asset_manager
+	memory
 	object_datamode
 	editmode_hlt
 	facesel_hlt

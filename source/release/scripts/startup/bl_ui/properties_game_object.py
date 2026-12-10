@@ -511,7 +511,9 @@ class OBJECT_OT_game_load_with_scene(Operator):
         name="Load Mode",
         items=(('SCENE', "With Scene", "Created in the game when its scene loads"),
                ('ON_DEMAND', "On Demand", "Left out at load; a script creates it with scene.convertObject()"),
-               ('EDITOR_ONLY', "Editor Only", "Never created in the game, not even by scene.convertObject()")),
+               ('EDITOR_ONLY', "Editor Only", "Never created in the game, not even by scene.convertObject()"),
+               ('LIBRARY', "Game Library", "Loaded once when the game starts and kept for the whole game: "
+                "Add Object of any scene finds it")),
         default='SCENE')
     children: bpy.props.BoolProperty(name="Children", default=True,
                                      description="Also set it on the children of the selected objects")
@@ -534,7 +536,12 @@ class OBJECT_OT_game_load_with_scene(Operator):
             if ob.game_load_mode != self.mode:
                 ob.game_load_mode = self.mode
                 changed += 1
-        self.report({'INFO'}, "%d object(s) changed" % changed)
+        lamps = sorted(ob.name for ob in targets if ob.type == 'LAMP')
+        if self.mode == 'LIBRARY' and lamps:
+            self.report({'WARNING'}, "Lamp in the Game Library (%s): adding a new lamp to a scene recompiles all "
+                                     "its shaders. Prefer a lamp that already exists in the scene" % ", ".join(lamps))
+        else:
+            self.report({'INFO'}, "%d object(s) changed" % changed)
         return {'FINISHED'}
 
 
@@ -556,8 +563,9 @@ class OBJECT_PT_game_object_tasks(GameButtonsPanel, Panel):
 
         box = layout.box()
         row = box.row(align=True)
-        for mode, text in (('SCENE', "With Scene"), ('ON_DEMAND', "On Demand"), ('EDITOR_ONLY', "Editor Only")):
-            row.operator("object.game_load_with_scene", text=text,
+        for mode, text, icon in (('SCENE', "With Scene", 'NONE'), ('ON_DEMAND', "On Demand", 'NONE'),
+                                 ('EDITOR_ONLY', "Editor Only", 'NONE'), ('LIBRARY', "Game Library", 'MEMORY')):
+            row.operator("object.game_load_with_scene", text=text, icon=icon,
                          depress=(ob.game_load_mode == mode)).mode = mode
         box.label(text="Applies to the selected objects and their children")
 
@@ -566,7 +574,12 @@ class OBJECT_PT_game_object_tasks(GameButtonsPanel, Panel):
         while par and par.game_load_mode == 'SCENE':
             par = par.parent
         if par and ob.game_load_mode == 'SCENE':
-            box.label(text="Left out anyway: parent \"%s\" doesn't load with the scene" % par.name, icon='ERROR')
+            if par.game_load_mode == 'LIBRARY':
+                box.label(text="In the Game Library with its parent \"%s\"" % par.name, icon='MEMORY')
+            else:
+                box.label(text="Left out anyway: parent \"%s\" doesn't load with the scene" % par.name, icon='ERROR')
+        if scene.use_game_library and ob.type != 'CAMERA':
+            box.label(text="Scene \"%s\" is in the Game Library: its objects are models" % scene.name, icon='MEMORY')
 
         if ob.game_load_mode == 'ON_DEMAND':
             col = box.column(align=True)
@@ -574,11 +587,21 @@ class OBJECT_PT_game_object_tasks(GameButtonsPanel, Panel):
             col.label(text="    scene.convertObject(\"%s\")" % ob.name)
         elif ob.game_load_mode == 'EDITOR_ONLY':
             box.label(text="Never created in the game, not even by scene.convertObject()", icon='INFO')
+        elif ob.game_load_mode == 'LIBRARY':
+            col = box.column(align=True)
+            col.label(text="Loaded once when the game starts, kept for the whole game.", icon='MEMORY')
+            col.label(text="    Any scene adds it with Add Object or scene.addObject(\"%s\")" % ob.name)
+            if ob.type == 'LAMP':
+                col.label(text="A new lamp recompiles all shaders of the scene it enters", icon='ERROR')
 
         if ob.game_load_mode != 'SCENE':
             descendants = [o for o in scene.objects if o.parent and BL_is_child_of(o, ob)]
             if descendants:
-                box.label(text="%d child object(s) stay out with it" % len(descendants), icon='OUTLINER_OB_EMPTY')
+                if ob.game_load_mode == 'LIBRARY':
+                    box.label(text="%d child object(s) go to the Game Library with it" % len(descendants),
+                              icon='OUTLINER_OB_EMPTY')
+                else:
+                    box.label(text="%d child object(s) stay out with it" % len(descendants), icon='OUTLINER_OB_EMPTY')
 
             for group in ob.users_group:
                 for inst in scene.objects:

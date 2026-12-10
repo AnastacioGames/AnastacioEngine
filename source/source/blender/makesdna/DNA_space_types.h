@@ -1311,6 +1311,7 @@ typedef struct SpaceLogic {
 	int pad;
 
 	char import_string[64];
+	char brick_search[64];  /* only bricks matching this text are drawn; empty shows all */
 
 	struct bGPdata *gpd;        /* grease-pencil data */
 } SpaceLogic;
@@ -1340,6 +1341,8 @@ enum {
 	SLOGIC_HIGHLIGHT_ACTIVE_OFF = (1 << 0),
 	/* Icons in the Add Sensor/Controller/Actuator menus hidden (negated bit: shown by default). */
 	SLOGIC_MENU_ICONS_OFF = (1 << 1),
+	/* Bricks drawn in the old (Classic) style; without it they are drawn as Modern cards. */
+	SLOGIC_STYLE_CLASSIC = (1 << 2),
 };
 
 /** \} */

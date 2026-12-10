@@ -1210,6 +1210,10 @@ static PyObject *gPySetObjectConvert(PyObject *, PyObject *args, PyObject *kwds)
 		PyErr_Format(PyExc_ValueError, "setObjectConvert: object \"%s\" Load Mode is Editor Only", obname);
 		return nullptr;
 	}
+	if (convert && (target->gameflag & OB_TASK_LIBRARY)) {
+		PyErr_Format(PyExc_ValueError, "setObjectConvert: object \"%s\" Load Mode is Game Library (already loaded)", obname);
+		return nullptr;
+	}
 
 	BL_Converter *converter = KX_GetActiveEngine()->GetConverter();
 	int changed = 0;

@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10: busca de bricks no Logic Editor (branch ui/logic-bricks-moderno)
+
+- Campo de busca no header (`SpaceLogic.brick_search`): desenha só os bricks cujo nome, tipo (traduzido ou em inglês), grupo ou campo principal contém o texto; filtra enquanto se digita e vale no Modern e no Classic. O filtro State continua valendo e a ordem de execução não muda. Fios para um brick filtrado deixam de ser desenhados.
+- Grupos recolhidos abrem durante a busca (a seta do grupo fica desativada) e voltam recolhidos ao limpar.
+- Mudou DNA (`SpaceLogic`): recompilar o núcleo wasm do editor web.
+- Testado no editor (`controle.py`): nome, tipo, grupo, campo principal, sem resultado, grupo recolhido, estado oculto, digitação e botão X.
+
 ## 2026-12-09: LibLoad sem prefetch de shader que não será usado
 
 - No LibLoad, o prefetch (`GPU_material_prefetch`, que gera o GLSL e manda o programa ao driver para compilar em paralelo) rodava em todo material, até nos que `ReloadMaterial` depois reaproveitava prontos para a cena (`GPU_material_from_blender` acha o GPUMaterial na lista). No RolimaRacer, cada veículo tinha um material assim: ~6 ms de prefetch, 0 ms de construção.
@@ -20,6 +27,32 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - `KX_Speaker::SharedCachedSound` guarda o som decodificado por chave: conteúdo empacotado (tamanho e hash de 64 bits), 3D do Speaker e Mono do som. Speakers com o mesmo som dividem o buffer (cada reprodução tem o próprio leitor). Sons em arquivo no disco seguem o caminho antigo, porque o arquivo pode mudar durante o jogo. A tabela tem trava (a conversão async roda em outra thread) e é esvaziada em `~BL_Converter`.
 - RolimaRacer: conversão por veículo 24 → 4,5 ms, LibLoad por veículo 40 → 20 ms, tela de carga 5,4 → 4,9 s. Os 80 Speakers da corrida conferidos com amostras e duração certas.
 - Revisão do Codex: 2 pontos aceitos (a chave ignorava a opção Mono do som; hash de 32 bits podia colidir).
+
+## 2026-12-09: Game Library (moldes carregados uma vez e usados em qualquer cena)
+
+- Load Mode novo **Game Library** (`OB_TASK_LIBRARY`, `game_load_mode = 'LIBRARY'`): na abertura do jogo, `BL_Converter::ConvertGameLibrary` converte esses objetos (com filhos, de qualquer cena) numa cena oculta e persistente (`..GameLibrary..`, fora de `CurrentScenes`, sem shaders). Ela vive até o fim do jogo (`FreeGameLibrary` depois de `StopEngine`). A cena de origem não converte o objeto de novo (`BL_InGameLibrary` em `BL_ObjectConverted`).
+- `addObject`, o atuador Add Object (inclusive o modo por nome) e as instâncias de grupo (`DupliGroupRecurse`) procuram o molde na cena atual, depois na biblioteca, depois nas outras cenas rodando. Funciona depois de `scene.replace`. `convertObject`/`setObjectConvert` recusam objetos da biblioteca; `freeUnconvertedData` não libera a malha deles.
+- Arquivo externo inteiro: `Library.use_game_library` (bit `LIB_GAME_LIBRARY` em `id.flag`) e `wm.link_to_libload(game_library=True)`. Cena inteira: `Scene.use_game_library` (mesmo bit); câmeras ficam fora, e objeto também ligado a cena normal fica com ela (`BL_GatherSceneLibraryObjects`).
+- UI: Ctrl+L › Objects to Game Library (`object.game_library_link`); quarto botão no painel Load Object with Scene; seção **Game Library** no Outliner (All Scenes, `TSE_ID_BASE` nr 5) com "+", X e botão RAM em External Files e em Scenes (`scene.game_library_toggle`); a coluna do fantasma mostra RAM (sem clique) para objetos da biblioteca. Ícone novo `MEMORY` (pente de RAM) na vaga `BLANK(57)`, nos `.dat` e nos atlas Blender 5/UPBGE.
+- Avisos: lâmpada na biblioteca (nova lâmpada recompila os shaders da cena) e cena inicial marcada (começa vazia).
+- Testado no runtime (Fase1 → Fase2 com moldes interno, externo, filho e grupo) e no Play do editor (1 partida; a 2ª partida seguida pela ferramenta de teste derruba o editor também sem Game Library, não investigado). Revisão do Codex em duas rodadas (7 problemas corrigidos); a parte da cena inteira ficou sem Codex (limite de chamadas). v1 não descarrega nada.
+
+## 2026-12-09: Logic Bricks Modern avisa propriedade que não existe (branch ui/logic-bricks-moderno)
+
+- No Modern, quando um campo de propriedade aponta para um nome que o objeto não tem, aparece uma linha de aviso com o botão **Create**, que cria a propriedade no objeto dono do brick (Float; texto no Target e booleano no Log Toggle do Keyboard). Não vale para propriedades do World. `logic_missing_property` em `logic_window.c`.
+
+## 2026-12-09: Logic Bricks Modern com menu "⋯" e resumo no modo recolhido (branch ui/logic-bricks-moderno)
+
+- No Modern, o cabeçalho de cada brick fica com tipo, nome, Active e um botão de menu: Move Up/Down, Pinned (sensor e atuador), Priority (controlador), cor (sensor) e Remove. O Classic não mudou. "Then" continua no cabeçalho do atuador.
+- Brick recolhido mostra o campo principal ao lado do nome: tecla (Keyboard), propriedade ou assunto (Property, Message), expressão ou script (Expression, Python), som (Sound). Os demais tipos ficam só com tipo e nome.
+
+## 2026-12-09: Logic Bricks no estilo Modern (branch ui/logic-bricks-moderno)
+
+- Chave **Modern / Classic** no header do Logic Editor (`SpaceLogic.brick_style`, bit `SLOGIC_STYLE_CLASSIC`; Modern é o padrão).
+- Modern: cada brick vira um cartão arredondado com sombra suave; o cabeçalho é tingido pela cor do tipo (ou pela cor que o usuário deu ao brick); portas de ligação redondas no lugar dos ícones de corrente; fios com gradiente entre as cores das pontas; campo com problema usa a cor Warning. Desenho em `widget_logic_card`, `widget_link` e `ui_draw_link_bezier_gradient` (`interface_widgets.c`), ligado por `UI_BLOCK_LOGIC_MODERN` e `uiBut.logic_role`.
+- Tema: 6 cores novas em Themes › Logic Editor (Sensor, Controller, Actuator, Wire, Wire Active, Warning), campos novos no fim de `ThemeSpace`; prefs antigas recebem o padrão por cor (alpha 0) em `versioning_userdef.c`. O cartão deriva do fundo do tema, então temas claros e escuros funcionam. Highlight Active passa a usar Wire Active. Fundo padrão de temas novos: `#2e323b`.
+- Classic conferido pixel a pixel igual ao anterior. Revisão do Codex: 2 pontos aceitos (versioning por cor; não trocar o fundo de prefs existentes).
+- Mudou DNA (`ThemeSpace`, `SpaceLogic` flag): recompilar o núcleo wasm do editor web.
 
 ## 2026-12-09: cena nova herda o motor da cena ativa
 

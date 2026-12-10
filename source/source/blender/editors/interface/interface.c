@@ -780,6 +780,38 @@ static void ui_draw_linkline(uiLinkLine *line, int highlightActiveLines, int das
 	rect.xmax = BLI_rctf_cent_x(&line->to->rect);
 	rect.ymax = BLI_rctf_cent_y(&line->to->rect);
 
+	if ((line->from->block->flag & UI_BLOCK_LOGIC_MODERN) &&
+	    line->from->logic_role == UI_LOGIC_ROLE_PORT && line->to->logic_role == UI_LOGIC_ROLE_PORT)
+	{
+		/* Modern Logic Editor: the theme's Wire color, tinted towards the color of each port */
+		float wire[4], col_from[4], col_to[4], acc[3];
+
+		UI_GetThemeColor3fv(TH_LOGIC_WIRE, wire);
+		wire[3] = 1.0f;
+		rgb_uchar_to_float(acc, line->from->logic_accent);
+		interp_v3_v3v3(col_from, wire, acc, 0.6f);
+		rgb_uchar_to_float(acc, line->to->logic_accent);
+		interp_v3_v3v3(col_to, wire, acc, 0.6f);
+		col_from[3] = col_to[3] = 0.9f;
+
+		if (dashInactiveLines) {
+			copy_v3_v3(col_from, wire);
+			copy_v3_v3(col_to, wire);
+			col_from[3] = col_to[3] = 0.35f;
+		}
+		else if (line->flag & UI_SELECT) {
+			col_from[0] = col_from[1] = col_from[2] = 0.4f;
+			copy_v3_v3(col_to, col_from);
+		}
+		else if (highlightActiveLines && ((line->from->flag & UI_ACTIVE) || (line->to->flag & UI_ACTIVE))) {
+			UI_GetThemeColor3fv(TH_TEXT_HI, col_from);
+			copy_v3_v3(col_to, col_from);
+			col_from[3] = col_to[3] = 1.0f;
+		}
+		ui_draw_link_bezier_gradient(&rect, col_from, col_to);
+		return;
+	}
+
 	if (dashInactiveLines)
 		UI_ThemeColor(TH_GRID);
 	else if (line->flag & UI_SELECT)
@@ -996,6 +1028,8 @@ static bool ui_but_update_from_old_block(const bContext *C, uiBlock *block, uiBu
 		oldbut->icon = but->icon;
 		oldbut->iconadd = but->iconadd;
 		oldbut->alignnr = but->alignnr;
+		oldbut->logic_role = but->logic_role;
+		copy_v3_v3_uchar(oldbut->logic_accent, but->logic_accent);
 
 		/* typically the same pointers, but not on undo/redo */
 		/* XXX some menu buttons store button itself in but->poin. Ugly */
@@ -4440,6 +4474,14 @@ uiBut *uiDefIconTextButO(uiBlock *block, int type, const char *opname, int opcon
 }
 
 /* END Button containing both string label and icon */
+
+void UI_but_logic_port_set(uiBut *but, const unsigned char accent[3])
+{
+	but->logic_role = UI_LOGIC_ROLE_PORT;
+	copy_v3_v3_uchar(but->logic_accent, accent);
+	but->icon = ICON_NONE;
+	but->flag &= ~UI_HAS_ICON;
+}
 
 void UI_but_link_set(uiBut *but, void **poin, void ***ppoin, short *tot, int from, int to, char color[3])
 {

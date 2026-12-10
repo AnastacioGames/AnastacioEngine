@@ -219,9 +219,10 @@ class RENDER_PT_game_cook(RenderButtonsPanel, Panel):
             layout.label(text="Not cooked: shapes and shaders are computed while loading", icon='INFO')
 
 
-class RENDER_PT_game_motion_record(RenderButtonsPanel, Panel):
+class RENDER_PT_game_motion_recording(RenderButtonsPanel, Panel):
     # Rec Play: record actors controlled live (plan: docs/gravacao-de-movimento-plan.md).
     bl_label = "Motion Recording (Experimental)"
+    bl_options = {'DEFAULT_CLOSED'}
     COMPAT_ENGINES = {'BLENDER_GAME'}
     ae_category = 'SYSTEM'
 

@@ -3093,8 +3093,75 @@ void BL_ConvertBlenderObjects(struct Main *maggie,
 			:m_prepared(prepared)
 		{
 		}
+/* True while BL_Converter::ConvertGameLibrary() converts the Game Library scene: only there do
+ * Load Mode "Game Library" objects (and their children) convert. */
+static thread_local bool libraryConversion = false;
+
+void BL_SetLibraryConversion(bool enable)
+{
+	libraryConversion = enable;
+}
+
+/* Objects of the scenes marked Game Library (Scene id.flag LIB_GAME_LIBRARY), gathered once by
+ * BL_GatherSceneLibraryObjects(): cameras stay out, and an object also linked in a regular scene
+ * stays with that scene. */
+static std::unordered_set<const Object *> sceneLibraryObjects;
+
+void BL_GatherSceneLibraryObjects(Main *bmain)
+{
+	sceneLibraryObjects.clear();
+	if (!bmain) {
+		return;
+	}
+	std::unordered_set<const Object *> inRegularScene;
+	for (Scene *sce = (Scene *)bmain->scene.first; sce; sce = (Scene *)sce->id.next) {
+		const bool library = (sce->id.flag & LIB_GAME_LIBRARY) != 0;
+		for (Base *base = (Base *)sce->base.first; base; base = base->next) {
+			if (library) {
+				if (base->object->type != OB_CAMERA && !base->object->id.lib) {
+					sceneLibraryObjects.insert(base->object);
+				}
+			}
+			else {
+				inRegularScene.insert(base->object);
+			}
+		}
+	}
+	for (const Object *ob : inRegularScene) {
+		sceneLibraryObjects.erase(ob);
+	}
+}
+
+bool BL_InGameLibrary(const Object *ob)
+{
+	if (sceneLibraryObjects.count(ob) && !(ob->gameflag & OB_TASK_EDITOR_ONLY)) {
+		return true;
+	}
+	// External file registered in the Game Library (Outliner): all its linked objects.
+	if (ob->id.lib) {
+		return (ob->id.lib->id.flag & LIB_GAME_LIBRARY) && !(ob->gameflag & OB_TASK_EDITOR_ONLY);
+	}
+	// Children follow their parent: the nearest ancestor with Editor Only or Game Library decides.
+	for (const Object *par = ob; par; par = par->parent) {
+		if (par->gameflag & OB_TASK_EDITOR_ONLY) {
+			return false;
+		}
+		if (par->gameflag & OB_TASK_LIBRARY) {
+			return true;
+		}
+	}
+	return false;
+}
+
 		~PreparedMeshesScope()
 		{
+	if (libraryConversion) {
+		return !(ob->gameflag & OB_TASK_EDITOR_ONLY);
+	}
+	// A Game Library hierarchy converts once, in the library, never again in its own scene.
+	if (BL_InGameLibrary(ob)) {
+		return false;
+	}
 			preparedMeshes = nullptr;
 			for (BL_PreparedMesh& entry : m_prepared.meshes) {
 				if (entry.dm) {

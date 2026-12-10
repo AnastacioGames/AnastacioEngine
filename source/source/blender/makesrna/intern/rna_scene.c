@@ -2500,6 +2500,17 @@ const EnumPropertyItem *rna_TransformOrientation_itemf(
 	return item;
 }
 
+static int rna_Scene_use_game_library_get(PointerRNA *ptr)
+{
+	return (((Scene *)ptr->data)->id.flag & LIB_GAME_LIBRARY) != 0;
+}
+
+static void rna_Scene_use_game_library_set(PointerRNA *ptr, int value)
+{
+	Scene *scene = (Scene *)ptr->data;
+	SET_FLAG_FROM_TEST(scene->id.flag, value, LIB_GAME_LIBRARY);
+}
+
 #else
 
 /* Grease Pencil Interpolation tool settings */
@@ -8698,6 +8709,15 @@ void RNA_def_scene(BlenderRNA *brna)
 	                       "defining time and render related settings");
 	RNA_def_struct_ui_icon(srna, ICON_SCENE_DATA);
 	RNA_def_struct_clear_flag(srna, STRUCT_ID_REFCOUNT);
+
+	prop = RNA_def_property(srna, "use_game_library", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_funcs(prop, "rna_Scene_use_game_library_get", "rna_Scene_use_game_library_set");
+	RNA_def_property_ui_text(prop, "Game Library",
+	                         "Every object of this scene (cameras excepted) is a Game Library model: loaded once "
+	                         "when the game starts and found by Add Object in any scene. Objects also linked in a "
+	                         "regular scene stay with it");
+	RNA_def_property_ui_icon(prop, ICON_MEMORY, 0);
+	RNA_def_property_update(prop, NC_WINDOW, NULL);
 
 	/* Global Settings */
 	prop = RNA_def_property(srna, "camera", PROP_POINTER, PROP_NONE);

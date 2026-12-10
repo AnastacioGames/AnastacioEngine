@@ -153,6 +153,8 @@ enum {
 #define UI_BLOCK_DELAY_MOUSEOUT_QUIT (1 << 24)
 /** Popover buttons open when the mouse rests on them (no click). */
 #define UI_BLOCK_POPOVER_HOVER_OPEN (1 << 25)
+/* Logic Editor in the Modern style: cards, round ports and colored wires */
+#define UI_BLOCK_LOGIC_MODERN (1 << 26)
 
 /* uiPopupBlockHandle->menuretval */
 #define UI_RETURN_CANCEL     (1 << 0)   /* cancel all menus cascading */
@@ -1036,6 +1038,16 @@ void uiLayoutSetPropSep(uiLayout *layout, bool is_sep);
 void uiLayoutSetPropDecorate(uiLayout *layout, bool is_sep);
 /* used in logic bricks. */
 void uiLayoutBoxSetCustomColor(uiLayout *layout, const unsigned char col[3]);
+/* Modern Logic Editor: the box is part of a brick card (header tinted with 'accent', or body). */
+enum {
+	UI_LOGIC_ROLE_NONE = 0,
+	UI_LOGIC_ROLE_BODY = 1,
+	UI_LOGIC_ROLE_HEADER = 2,
+	UI_LOGIC_ROLE_PORT = 3,
+};
+void uiLayoutBoxSetLogicCard(uiLayout *layout, int role, const unsigned char accent[3]);
+/* Modern Logic Editor: link button drawn as a round port of color 'accent', without icon. */
+void UI_but_logic_port_set(struct uiBut *but, const unsigned char accent[3]);
 
 int uiLayoutGetOperatorContext(uiLayout *layout);
 bool uiLayoutGetActive(uiLayout *layout);

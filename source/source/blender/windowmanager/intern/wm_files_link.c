@@ -656,12 +656,17 @@ static int wm_link_to_libload_exec(bContext *C, wmOperator *op)
 	 * through LibLoad, including when the selected ID is a Group whose member Objects have
 	 * real users from the Group itself. */
 	{
+		const bool game_library = RNA_boolean_get(op->ptr, "game_library");
 		LinkNode *itemlink;
 		for (itemlink = lapp_data->items.list; itemlink; itemlink = itemlink->next) {
 			ID *new_id = ((WMLinkAppendDataItem *)(itemlink->link))->new_id;
 			if (new_id) {
 				id_fake_user_set(new_id);
 				id_fake_user_set(&new_id->lib->id);
+				/* Game Library "+": the whole file loads at game start (see BL_InGameLibrary). */
+				if (game_library) {
+					new_id->lib->id.flag |= LIB_GAME_LIBRARY;
+				}
 			}
 		}
 	}
@@ -703,6 +708,10 @@ void WM_OT_link_to_libload(wmOperatorType *ot)
 	 * its standard options even though this operator always links silently, so
 	 * the file selector never queries missing RNA properties. */
 	wm_link_append_properties_common(ot, true);
+
+	PropertyRNA *prop = RNA_def_boolean(ot->srna, "game_library", false, "Game Library",
+	                                    "Load the file once when the game starts and keep it for the whole game");
+	RNA_def_property_flag(prop, PROP_SKIP_SAVE | PROP_HIDDEN);
 }
 
 /* Import one Text dependency displayed by External Files.  This deliberately

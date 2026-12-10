@@ -2506,7 +2506,7 @@ static void rna_def_userdef_theme_space_node(BlenderRNA *brna)
 static void rna_def_userdef_theme_space_logic(BlenderRNA *brna)
 {
 	StructRNA *srna;
-//	PropertyRNA *prop;
+	PropertyRNA *prop;
 
 	/* space_logic */
 
@@ -2516,6 +2516,42 @@ static void rna_def_userdef_theme_space_logic(BlenderRNA *brna)
 	RNA_def_struct_ui_text(srna, "Theme Logic Editor", "Theme settings for the Logic Editor");
 
 	rna_def_userdef_theme_spaces_main(srna);
+
+	prop = RNA_def_property(srna, "logic_sensor", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "logic_sensor");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_ui_text(prop, "Sensor", "Color of the sensors in the Modern style");
+	RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+	prop = RNA_def_property(srna, "logic_controller", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "logic_controller");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_ui_text(prop, "Controller", "Color of the controllers in the Modern style");
+	RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+	prop = RNA_def_property(srna, "logic_actuator", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "logic_actuator");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_ui_text(prop, "Actuator", "Color of the actuators in the Modern style");
+	RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+	prop = RNA_def_property(srna, "logic_wire", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "logic_wire");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_ui_text(prop, "Wire", "Color of the wires between bricks in the Modern style");
+	RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+	prop = RNA_def_property(srna, "logic_wire_active", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "logic_wire_active");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_ui_text(prop, "Wire Active", "Color of the wires and bricks lit by Highlight Active");
+	RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+	prop = RNA_def_property(srna, "logic_warning", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "logic_warning");
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_ui_text(prop, "Warning", "Color of fields with a problem in the Modern style");
+	RNA_def_property_update(prop, 0, "rna_userdef_update");
 
 }
 

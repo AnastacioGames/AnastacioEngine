@@ -623,6 +623,11 @@ void LA_Launcher::InitEngine()
 		glFinish();
 	}
 
+	/* Game Library first: the start scene's Add Object actuators then find their models there. */
+	if (!BL_CookAll()) {
+		m_converter->ConvertGameLibrary();
+	}
+
 	const double sceneLoadStart = PIL_check_seconds_timer();
 	m_kxStartScene = m_ketsjiEngine->CreateScene(m_startScene);
 
@@ -761,6 +766,8 @@ void LA_Launcher::ExitEngine()
 	m_rasterizer->SetTextureQuality(m_savedData.textureQuality);
 
 	if (m_converter) {
+		// After StopEngine(): the scenes that held copies of its models are gone.
+		m_converter->FreeGameLibrary();
 		delete m_converter;
 		m_converter = nullptr;
 	}

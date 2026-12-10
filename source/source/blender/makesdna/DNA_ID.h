@@ -293,6 +293,9 @@ typedef enum ID_Type {
 /* id->flag (persitent). */
 enum {
 	LIB_FAKEUSER        = 1 << 9,
+	/* Library and Scene: the file or the whole scene belongs to the Game Library (Outliner), its
+	 * objects are converted once at game start into the hidden persistent library scene. */
+	LIB_GAME_LIBRARY    = 1 << 10,
 };
 
 /**

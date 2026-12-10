@@ -316,6 +316,63 @@ bool BL_Converter::IsChildOf(Object *ob, Object *parent)
 {
 	for (Object *par = ob->parent; par; par = par->parent) {
 		if (par == parent) {
+void BL_Converter::ConvertGameLibrary()
+{
+	if (m_libraryScene) {
+		return;
+	}
+	/* Library objects and their descendants (children follow their parent, as with the other load
+	 * modes); linked objects stay with External Files and the editor-only helpers stay out. */
+	BL_GatherSceneLibraryObjects(m_maggie);
+	std::vector<Object *> objects;
+	for (Object *ob = (Object *)m_maggie->object.first; ob; ob = (Object *)ob->id.next) {
+		if (BL_InGameLibrary(ob)) {
+			objects.push_back(ob);
+		}
+	}
+	if (objects.empty()) {
+		return;
+	}
+
+	const double start = PIL_check_seconds_timer();
+	/* Same throwaway scene as FindOrConvertMainObject(), kept alive with the KX_Scene. Layer 0: every
+	 * object lands in the inactive list, ready for addObject(). */
+	m_libraryBlenderScene = BKE_scene_add(m_maggie, "..GameLibrary..");
+	m_libraryBlenderScene->lay = 0;
+	for (Object *ob : objects) {
+		BKE_scene_base_add(m_libraryBlenderScene, ob);
+		id_us_plus(&ob->id);
+	}
+
+	// Set before converting: Add Object actuators of one library model may point at another.
+	m_libraryScene = m_ketsjiEngine->CreateScene(m_libraryBlenderScene);
+	// Python components of the models see a valid current scene while they initialize.
+	KX_Scene *previousActive = KX_GetActiveScene();
+	KX_SetActiveScene(m_libraryScene);
+	BL_SetLibraryConversion(true);
+	// No shaders: the library never draws; replicas use the materials of their own scene (LocalMesh).
+	ConvertScene(m_libraryScene, false);
+	BL_SetLibraryConversion(false);
+	KX_SetActiveScene(previousActive);
+
+	BL_LoadLog::Add("Game Library", "objects " + std::to_string(objects.size()), PIL_check_seconds_timer() - start, "", true);
+	CM_Message("[Game Library] " << objects.size() << " object(s) loaded in "
+	           << (int)((PIL_check_seconds_timer() - start) * 1000.0) << " ms");
+}
+
+void BL_Converter::FreeGameLibrary()
+{
+	BL_GatherSceneLibraryObjects(nullptr);
+	if (m_libraryScene) {
+		RemoveScene(m_libraryScene);
+		m_libraryScene = nullptr;
+	}
+	if (m_libraryBlenderScene) {
+		BKE_libblock_free(m_maggie, m_libraryBlenderScene);
+		m_libraryBlenderScene = nullptr;
+	}
+}
+
 			return true;
 		}
 	}
@@ -360,6 +417,10 @@ KX_GameObject *BL_Converter::ConvertSceneObject(KX_Scene *scene, const std::stri
 	int lay = blscene->lay;
 	if (BKE_scene_collections_game_exclude_any(blscene)) {
 		lay &= ~SCECOL_GAME_LAYER;
+	if (BL_InGameLibrary(target)) {
+		error = "its Load Mode is Game Library: it is already loaded, scene.addObject() finds it";
+		return nullptr;
+	}
 	}
 
 	/* At load a child whose parent isn't converted, or sits on the other side of the active
@@ -517,7 +578,8 @@ size_t BL_Converter::FreeUnconvertedData(Scene *blscene, std::string& error)
 	Base *base;
 	for (SETLOOPER(blscene, sce_iter, base)) {
 		Object *ob = base->object;
-		if (ob->type == OB_MESH && !(ob->gameflag & OB_TASK_CONVERT) && !isConverted(ob)) {
+		/* Game Library models keep their mesh: replicas in other scenes may convert it again (LocalMesh). */
+		if (ob->type == OB_MESH && !(ob->gameflag & OB_TASK_CONVERT) && !BL_InGameLibrary(ob) && !isConverted(ob)) {
 			candidates.insert(ob);
 		}
 	}

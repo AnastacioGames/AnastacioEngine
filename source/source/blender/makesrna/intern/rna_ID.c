@@ -775,6 +775,17 @@ static void rna_Library_version_get(PointerRNA *ptr, int *value)
 	value[2] = lib->subversionfile;
 }
 
+static int rna_Library_use_game_library_get(PointerRNA *ptr)
+{
+	return (((Library *)ptr->data)->id.flag & LIB_GAME_LIBRARY) != 0;
+}
+
+static void rna_Library_use_game_library_set(PointerRNA *ptr, int value)
+{
+	Library *lib = (Library *)ptr->data;
+	SET_FLAG_FROM_TEST(lib->id.flag, value, LIB_GAME_LIBRARY);
+}
+
 #else
 
 static void rna_def_ID_properties(BlenderRNA *brna)
@@ -1114,6 +1125,13 @@ static void rna_def_library(BlenderRNA *brna)
 	RNA_def_property_string_sdna(prop, NULL, "name");
 	RNA_def_property_ui_text(prop, "File Path", "Path to the library .blend file");
 	RNA_def_property_string_funcs(prop, NULL, NULL, "rna_Library_filepath_set");
+
+	prop = RNA_def_property(srna, "use_game_library", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_funcs(prop, "rna_Library_use_game_library_get", "rna_Library_use_game_library_set");
+	RNA_def_property_ui_text(prop, "Game Library",
+	                         "Load the objects linked from this file once when the game starts and keep them for "
+	                         "the whole game (otherwise they load on the first Add Object)");
+	RNA_def_property_update(prop, NC_WINDOW, NULL);
 
 	prop = RNA_def_property(srna, "parent", PROP_POINTER, PROP_NONE);
 	RNA_def_property_struct_type(prop, "Library");

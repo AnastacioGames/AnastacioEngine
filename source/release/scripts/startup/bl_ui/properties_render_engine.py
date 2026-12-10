@@ -80,7 +80,7 @@ class RENDER_PT_render(Panel):
         scene = context.scene
         if not (scene and scene.render.engine in cls.COMPAT_ENGINES):
             return False
-        # The Engine box only shows under the System tab; Graphics has its own panels.
+        # The Engine panel only shows under the System tab; Graphics has its own panels.
         if scene.render.engine == "BLENDER_GAME":
             return context.window_manager.ae_render_panel_category == 'SYSTEM'
         return True
@@ -91,10 +91,9 @@ class RENDER_PT_render(Panel):
         rd = context.scene.render
 
         if rd.has_multiple_engines:
-            box = layout.box()
             text, icon = next(((t, i) for e, t, i in _engine_items(context) if e == rd.engine),
                               (rd.engine, 'SCENE'))
-            row = box.row()
+            row = layout.row()
             row.scale_y = 1.2
             row.menu("RENDER_MT_engine", text=text, icon=icon)
 

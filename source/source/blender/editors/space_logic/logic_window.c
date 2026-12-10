@@ -37,10 +37,13 @@
 #include "DNA_sensor_types.h"
 #include "DNA_constraint_types.h"
 #include "DNA_object_types.h"
+#include "DNA_sound_types.h"
+#include "DNA_text_types.h"
 
 #include "MEM_guardedalloc.h"
 
 #include "BLI_blenlib.h"
+#include "BLI_ghash.h"
 #include "BLI_string_utils.h"
 #include "BLI_utildefines.h"
 #include "BLI_math.h"
@@ -63,6 +66,7 @@
 #include "BIF_gl.h"
 
 #include "UI_interface.h"
+#include "UI_resources.h"
 #include "WM_api.h"
 #include "ED_logic.h"
 #include "WM_types.h"
@@ -872,7 +876,236 @@ static bool is_sensor_linked(uiBlock *block, bSensor *sens)
 	return 0;
 }
 
+/* ****************** Modern style ****************** */
+
+/* Bricks drawn as Modern cards (SpaceLogic.flag without SLOGIC_STYLE_CLASSIC); set by logic_buttons. */
+static bool logic_modern = false;
+
+/* Color of a brick in the Modern style: the theme color of its kind (TH_LOGIC_SENSOR...), or the
+ * brick's own color when the user picked one (the default is the gray 43 of a new sensor or the box
+ * color of the theme). Inactive bricks are grayed. */
+static void logic_brick_accent(int colorid, const char col[3], bool active, unsigned char r_accent[3])
+{
+	const unsigned char *c = (const unsigned char *)col;
+	bTheme *btheme = U.themes.first;
+	bool custom = (c != NULL);
+
+	if (custom && c[0] == 43 && c[1] == 43 && c[2] == 43)
+		custom = false;
+	if (custom && btheme) {
+		const unsigned char *box = (const unsigned char *)btheme->tui.wcol_box.inner;
+		if (c[0] == box[0] && c[1] == box[1] && c[2] == box[2])
+			custom = false;
+	}
+
+	if (custom)
+		copy_v3_v3_uchar(r_accent, c);
+	else
+		UI_GetThemeColor3ubv(colorid, r_accent);
+
+	if (!active) {
+		int i;
+		for (i = 0; i < 3; i++)
+			r_accent[i] = (unsigned char)(r_accent[i] + (128 - r_accent[i]) * 0.6f);
+	}
+}
+
+static void logic_card_box(uiLayout *box, int role, int colorid, const char col[3], bool active)
+{
+	unsigned char accent[3];
+
+	if (!logic_modern)
+		return;
+	logic_brick_accent(colorid, col, active, accent);
+	uiLayoutBoxSetLogicCard(box, role, accent);
+}
+
+static void logic_port(uiBut *but, int colorid, const char col[3], bool active)
+{
+	unsigned char accent[3];
+
+	if (!logic_modern || but == NULL)
+		return;
+	logic_brick_accent(colorid, col, active, accent);
+	UI_but_logic_port_set(but, accent);
+}
+
+/* Modern warning below a property field whose property does not exist in the object, with a button
+ * to create it. settings_ptr is the owner of the property list (nothing is shown for the World). */
+static void logic_missing_property(uiLayout *layout, PointerRNA *ptr, const char *propname, PointerRNA *settings_ptr)
+{
+	char name[MAX_NAME + 1] = "";
+	char text[256];
+	Object *ob;
+	uiLayout *row, *sub;
+	PointerRNA ob_ptr, op_ptr;
+	PropertyRNA *prop;
+
+	if (!logic_modern || settings_ptr->type != &RNA_GameObjectSettings)
+		return;
+	ob = settings_ptr->id.data;
+	prop = RNA_struct_find_property(ptr, propname);
+	if (prop == NULL || RNA_property_string_length(ptr, prop) > MAX_NAME)
+		return;
+	RNA_property_string_get(ptr, prop, name);
+	if (name[0] == '\0' || BKE_bproperty_object_get(ob, name))
+		return;
+
+	row = uiLayoutRow(layout, false);
+	BLI_snprintf(text, sizeof(text), IFACE_("\"%s\" does not exist in %s"), name, ob->id.name + 2);
+	uiItemL(row, text, ICON_ERROR);
+
+	sub = uiLayoutRow(row, false);
+	uiLayoutSetAlignment(sub, UI_LAYOUT_ALIGN_RIGHT);
+	RNA_id_pointer_create(&ob->id, &ob_ptr);
+	/* the brick may belong to an object that is not the active one */
+	uiLayoutSetContextPointer(sub, "object", &ob_ptr);
+	uiLayoutSetContextPointer(sub, "active_object", &ob_ptr);
+	uiItemFullO(sub, "OBJECT_OT_game_property_new", IFACE_("Create"), ICON_NONE, NULL,
+	            WM_OP_EXEC_DEFAULT, 0, &op_ptr);
+	RNA_string_set(&op_ptr, "name", name);
+	/* Keyboard sensor: "target" receives the typed text and "log" is the on/off of the logging */
+	if (STREQ(propname, "target"))
+		RNA_enum_set(&op_ptr, "type", GPROP_STRING);
+	else if (STREQ(propname, "log"))
+		RNA_enum_set(&op_ptr, "type", GPROP_BOOL);
+}
+
 /* Sensors code */
+
+/* "..." menu of a Modern brick header: move, pin or priority, color and remove, in place of the
+ * small buttons of the Classic header. kind: 0 sensor, 1 controller, 2 actuator. */
+static uiBlock *logic_brick_more_menu(bContext *C, ARegion *ar, void *brick, int kind)
+{
+	static const char *ctx_names[3] = {"sensor", "controller", "actuator"};
+	static const char *move_ops[3] = {"LOGIC_OT_sensor_move", "LOGIC_OT_controller_move", "LOGIC_OT_actuator_move"};
+	static const char *remove_ops[3] = {"LOGIC_OT_sensor_remove", "LOGIC_OT_controller_remove", "LOGIC_OT_actuator_remove"};
+	StructRNA *srna = (kind == 0) ? &RNA_Sensor : (kind == 1) ? &RNA_Controller : &RNA_Actuator;
+	uiStyle *style = UI_style_get_dpi();
+	uiBlock *block;
+	uiLayout *layout;
+	PointerRNA ptr;
+	Object *ob;
+
+	/* owner of the brick */
+	for (ob = CTX_data_main(C)->object.first; ob; ob = ob->id.next) {
+		ListBase *lb = (kind == 0) ? &ob->sensors : (kind == 1) ? &ob->controllers : &ob->actuators;
+		if (BLI_findindex(lb, brick) != -1)
+			break;
+	}
+
+	block = UI_block_begin(C, ar, __func__, UI_EMBOSS);
+	UI_block_flag_enable(block, UI_BLOCK_MOVEMOUSE_QUIT);
+	layout = UI_block_layout(block, UI_LAYOUT_VERTICAL, UI_LAYOUT_PANEL, 0, 0, U.widget_unit * 9, 0, 0, style);
+
+	if (ob) {
+		RNA_pointer_create(&ob->id, srna, brick, &ptr);
+		uiLayoutSetContextPointer(layout, ctx_names[kind], &ptr);
+
+		uiItemEnumO(layout, move_ops[kind], IFACE_("Move Up"), ICON_TRIA_UP, "direction", 1);
+		uiItemEnumO(layout, move_ops[kind], IFACE_("Move Down"), ICON_TRIA_DOWN, "direction", 2);
+		uiItemS(layout);
+		if (kind != 1)
+			uiItemR(layout, &ptr, "pin", 0, NULL, ICON_NONE);
+		else
+			uiItemR(layout, &ptr, "use_priority", 0, IFACE_("Priority"), ICON_NONE);
+		if (kind == 0)
+			uiItemR(layout, &ptr, "color", 0, "", ICON_NONE);
+		uiItemS(layout);
+		uiItemO(layout, IFACE_("Remove"), ICON_X, remove_ops[kind]);
+	}
+
+	UI_block_layout_resolve(block, NULL, NULL);
+	UI_block_bounds_set_normal(block, 6);
+	UI_block_direction_set(block, UI_DIR_DOWN);
+	return block;
+}
+
+static uiBlock *logic_sensor_more_menu(bContext *C, ARegion *ar, void *arg)
+{
+	return logic_brick_more_menu(C, ar, arg, 0);
+}
+
+static uiBlock *logic_controller_more_menu(bContext *C, ARegion *ar, void *arg)
+{
+	return logic_brick_more_menu(C, ar, arg, 1);
+}
+
+static uiBlock *logic_actuator_more_menu(bContext *C, ARegion *ar, void *arg)
+{
+	return logic_brick_more_menu(C, ar, arg, 2);
+}
+
+static void logic_brick_more_button(uiLayout *layout, PointerRNA *ptr, int kind)
+{
+	static uiBlockCreateFunc funcs[3] = {logic_sensor_more_menu, logic_controller_more_menu, logic_actuator_more_menu};
+	uiBlock *block = uiLayoutGetBlock(layout);
+
+	UI_block_layout_set_current(block, layout);
+	uiDefIconBlockBut(block, funcs[kind], ptr->data, 0, ICON_COLLAPSEMENU, 0, 0, UI_UNIT_X, UI_UNIT_Y,
+	                  TIP_("Move, pin, color and remove"));
+}
+
+/* One-line summary of a collapsed Modern brick: the main field of its type. */
+static void logic_brick_summary(char *r_str, size_t maxlen, int kind, short type, void *data)
+{
+	r_str[0] = '\0';
+	if (data == NULL)
+		return;
+	if (kind == 0) {
+		switch (type) {
+			case SENS_KEYBOARD: {
+				bKeyboardSensor *ks = data;
+				if (ks->type)
+					BLI_strncpy(r_str, IFACE_("All Keys"), maxlen);
+				else if (ks->key)
+					BLI_strncpy(r_str, WM_key_event_string(ks->key, false), maxlen);
+				break;
+			}
+			case SENS_PROPERTY: BLI_strncpy(r_str, ((bPropertySensor *)data)->name, maxlen); break;
+			case SENS_MESSAGE: BLI_strncpy(r_str, ((bMessageSensor *)data)->subject, maxlen); break;
+		}
+	}
+	else if (kind == 1) {
+		switch (type) {
+			case CONT_EXPRESSION: BLI_strncpy(r_str, ((bExpressionCont *)data)->str, maxlen); break;
+			case CONT_PYTHON: {
+				bPythonCont *pc = data;
+				if (pc->mode == CONT_PY_SCRIPT && pc->text)
+					BLI_strncpy(r_str, pc->text->id.name + 2, maxlen);
+				else if (pc->mode != CONT_PY_SCRIPT)
+					BLI_strncpy(r_str, pc->module, maxlen);
+				break;
+			}
+		}
+	}
+	else {
+		switch (type) {
+			case ACT_PROPERTY: BLI_strncpy(r_str, ((bPropertyActuator *)data)->name, maxlen); break;
+			case ACT_MESSAGE: BLI_strncpy(r_str, ((bMessageActuator *)data)->subject, maxlen); break;
+			case ACT_SOUND: {
+				bSoundActuator *sa = data;
+				if (sa->sound)
+					BLI_strncpy(r_str, sa->sound->id.name + 2, maxlen);
+				break;
+			}
+		}
+	}
+}
+
+static void logic_brick_summary_label(uiLayout *layout, int kind, short type, void *data)
+{
+	char str[128];
+
+	if (!logic_modern)
+		return;
+	logic_brick_summary(str, sizeof(str), kind, type, data);
+	if (str[0]) {
+		uiLayout *sub = uiLayoutRow(layout, false);
+		uiLayoutSetActive(sub, false);
+		uiItemL(sub, str, ICON_NONE);
+	}
+}
 
 /* arrow next to the brick icon that shows or hides the group field */
 static void draw_brick_group_toggle(uiLayout *layout, PointerRNA *ptr)
@@ -921,8 +1154,15 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 	else {
 		uiItemL(sub, IFACE_(sensor_name(sens->type)), ICON_NONE);
 		uiItemL(sub, sens->name, ICON_NONE);
+		logic_brick_summary_label(sub, 0, sens->type, sens->data);
 	}
 
+	if (logic_modern) {
+		sub = uiLayoutRow(row, false);
+		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
+		logic_brick_more_button(sub, ptr, 0);
+	}
+	else {
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, (((RNA_boolean_get(logic_ptr, "show_sensors_active_states") &&
 	                         RNA_boolean_get(ptr, "show_expanded")) || RNA_boolean_get(ptr, "pin")) &&
@@ -942,6 +1182,7 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemO(sub, "", ICON_X, "LOGIC_OT_sensor_remove");
+	}
 
 	// Sensor Description
 	if (RNA_boolean_get(ptr, "show_description")) {
@@ -950,7 +1191,10 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 	}
 	
 	// Custom Color
-	uiLayoutBoxSetCustomColor(box, sens->color);
+	if (logic_modern)
+		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_SENSOR, sens->color, RNA_boolean_get(ptr, "active"));
+	else
+		uiLayoutBoxSetCustomColor(box, sens->color);
 }
 
 static void draw_sensor_internal_header(uiLayout *layout, PointerRNA *ptr)
@@ -959,6 +1203,7 @@ static void draw_sensor_internal_header(uiLayout *layout, PointerRNA *ptr)
 
 	box = uiLayoutBox(layout);
 	uiLayoutSetActive(box, RNA_boolean_get(ptr, "active"));
+	logic_card_box(box, UI_LOGIC_ROLE_BODY, TH_LOGIC_SENSOR, NULL, true);
 	split = uiLayoutSplit(box, 0.45f, false);
 
 	row = uiLayoutRow(split, true);
@@ -1216,7 +1461,9 @@ static void draw_sensor_keyboard(uiLayout *layout, PointerRNA *ptr)
 
 	RNA_pointer_create((ID *)ob, &RNA_GameObjectSettings, ob, &settings_ptr);
 	uiItemPointerR(layout, ptr, "log", &settings_ptr, "properties", NULL, ICON_NONE);
+	logic_missing_property(layout, ptr, "log", &settings_ptr);
 	uiItemPointerR(layout, ptr, "target", &settings_ptr, "properties", NULL, ICON_NONE);
+	logic_missing_property(layout, ptr, "target", &settings_ptr);
 }
 
 static void draw_sensor_message(uiLayout *layout, PointerRNA *ptr)
@@ -1299,6 +1546,7 @@ static void draw_sensor_property(uiLayout *layout, PointerRNA *ptr)
 	if (!RNA_boolean_get(ptr, "use_runtime_property")) {
 		RNA_pointer_create((ID *)ob, &RNA_GameObjectSettings, ob, &settings_ptr);
 		uiItemPointerR(layout, ptr, "property", &settings_ptr, "properties", NULL, ICON_NONE);
+		logic_missing_property(layout, ptr, "property", &settings_ptr);
 	}
 
 	switch (RNA_enum_get(ptr, "evaluation_type")) {
@@ -1427,6 +1675,7 @@ static void draw_sensor_microphone(uiLayout *layout, PointerRNA *ptr)
 	}
 	RNA_pointer_create((ID *)ob, &RNA_GameObjectSettings, ob, &settings_ptr);
 	uiItemPointerR(layout, ptr, "property", &settings_ptr, "properties", NULL, ICON_NONE);
+	logic_missing_property(layout, ptr, "property", &settings_ptr);
 }
 
 static void draw_brick_sensor(uiLayout *layout, PointerRNA *ptr, bContext *C)
@@ -1441,6 +1690,7 @@ static void draw_brick_sensor(uiLayout *layout, PointerRNA *ptr, bContext *C)
 
 	box = uiLayoutBox(layout);
 	uiLayoutSetActive(box, RNA_boolean_get(ptr, "active"));
+	logic_card_box(box, UI_LOGIC_ROLE_BODY, TH_LOGIC_SENSOR, NULL, true);
 
 	switch (RNA_enum_get(ptr, "type")) {
 
@@ -1526,8 +1776,15 @@ static void draw_controller_header(uiLayout *layout, PointerRNA *ptr, int xco, i
 		uiItemL(sub, IFACE_(controller_name(cont->type)), ICON_NONE);
 		uiItemL(sub, cont->name, ICON_NONE);
 		uiItemL(sub, state, ICON_NONE);
+		logic_brick_summary_label(sub, 1, cont->type, cont->data);
 	}
 
+	if (logic_modern) {
+		sub = uiLayoutRow(row, false);
+		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
+		logic_brick_more_button(sub, ptr, 1);
+	}
+	else {
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemR(sub, ptr, "use_priority", 0, "", ICON_NONE);
@@ -1543,8 +1800,11 @@ static void draw_controller_header(uiLayout *layout, PointerRNA *ptr, int xco, i
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemO(sub, "", ICON_X, "LOGIC_OT_controller_remove");
+	}
 
-	if (cont->color)
+	if (logic_modern)
+		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(ptr, "active"));
+	else if (cont->color)
 		uiLayoutBoxSetCustomColor(box, cont->color);
 }
 
@@ -1584,6 +1844,7 @@ static void draw_brick_controller(uiLayout *layout, PointerRNA *ptr)
 	draw_brick_group_field(layout, ptr, "controller");
 	box = uiLayoutBox(layout);
 	uiLayoutSetActive(box, RNA_boolean_get(ptr, "active"));
+	logic_card_box(box, UI_LOGIC_ROLE_BODY, TH_LOGIC_CONTROLLER, NULL, true);
 
 	draw_controller_state(box, ptr);
 
@@ -1630,13 +1891,16 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 	else {
 		uiItemL(sub, IFACE_(actuator_name(act->type)), ICON_NONE);
 		uiItemL(sub, act->name, ICON_NONE);
+		logic_brick_summary_label(sub, 2, act->type, act->data);
 	}
 
+	if (!logic_modern) {
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, (((RNA_boolean_get(logic_ptr, "show_actuators_active_states") &&
 	                          RNA_boolean_get(ptr, "show_expanded")) || RNA_boolean_get(ptr, "pin")) &&
 	                          RNA_boolean_get(ptr, "active")));
 	uiItemR(sub, ptr, "pin", UI_ITEM_R_NO_BG, "", ICON_NONE);
+	}
 
 	if (ED_logic_actuator_reports_finish(act)) {
 		/* "Then": sensor Finished + And controller, to chain the next actuators */
@@ -1645,6 +1909,12 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 		uiItemO(sub, IFACE_("Then"), ICON_FORWARD, "LOGIC_OT_actuator_then");
 	}
 
+	if (logic_modern) {
+		sub = uiLayoutRow(row, false);
+		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
+		logic_brick_more_button(sub, ptr, 2);
+	}
+	else {
 	sub = uiLayoutRow(row, true);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemEnumO(sub, "LOGIC_OT_actuator_move", "", ICON_TRIA_UP, "direction", 1); // up
@@ -1656,8 +1926,11 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, RNA_boolean_get(ptr, "active"));
 	uiItemO(sub, "", ICON_X, "LOGIC_OT_actuator_remove");
+	}
 
-	if (act->color)
+	if (logic_modern)
+		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_ACTUATOR, act->color, RNA_boolean_get(ptr, "active"));
+	else if (act->color)
 		uiLayoutBoxSetCustomColor(box, act->color);
 }
 
@@ -1685,8 +1958,10 @@ static void draw_actuator_action(uiLayout *layout, PointerRNA *ptr)
 	uiItemR(row, ptr, "use_continue_last_frame", 0, NULL, ICON_NONE);
 
 	row = uiLayoutRow(layout, false);
-	if ((RNA_enum_get(ptr, "play_mode") == ACT_ACTION_FROM_PROP))
+	if ((RNA_enum_get(ptr, "play_mode") == ACT_ACTION_FROM_PROP)) {
 		uiItemPointerR(row, ptr, "property", &settings_ptr, "properties", NULL, ICON_NONE);
+		logic_missing_property(layout, ptr, "property", &settings_ptr);
+	}
 
 	else {
 		uiItemR(row, ptr, "frame_start", 0, NULL, ICON_NONE);
@@ -1703,6 +1978,7 @@ static void draw_actuator_action(uiLayout *layout, PointerRNA *ptr)
 	uiItemR(row, ptr, "blend_mode", 0, "", ICON_NONE);
 
 	uiItemPointerR(layout, ptr, "frame_property", &settings_ptr, "properties", NULL, ICON_NONE);
+	logic_missing_property(layout, ptr, "frame_property", &settings_ptr);
 
 #ifdef __NLA_ACTION_BY_MOTION_ACTUATOR
 	uiItemR(layout, "stride_length", 0, NULL, ICON_NONE);
@@ -2216,8 +2492,10 @@ static void draw_actuator_message(uiLayout *layout, PointerRNA *ptr, bContext *C
 
 	if (RNA_enum_get(ptr, "body_type") == ACT_MESG_MESG)
 		uiItemR(row, ptr, "body_message", 0, "", ICON_NONE);
-	else // mode == ACT_MESG_PROP
+	else { // mode == ACT_MESG_PROP
 		uiItemPointerR(row, ptr, "body_property", &settings_ptr, "properties", "", ICON_NONE);
+		logic_missing_property(layout, ptr, "body_property", &settings_ptr);
+	}
 }
 
 static void draw_actuator_motion(uiLayout *layout, PointerRNA *ptr)
@@ -2469,8 +2747,10 @@ static void draw_actuator_property(uiLayout *layout, PointerRNA *ptr, bContext *
 
 	if ((RNA_boolean_get(ptr, "use_world_property") || actuator_mode == 3) && !world)
 		uiItemL(layout, IFACE_("No World in this scene"), ICON_ERROR);
-	else
+	else {
 		uiItemPointerR(layout, ptr, "property", &settings_ptr, "properties", NULL, ICON_NONE);
+		logic_missing_property(layout, ptr, "property", &settings_ptr);
+	}
 
 	switch (RNA_enum_get(ptr, "mode")) {
 		case ACT_PROP_TOGGLE:
@@ -2488,6 +2768,7 @@ static void draw_actuator_property(uiLayout *layout, PointerRNA *ptr, bContext *
 			if (ob_from) {
 				RNA_pointer_create((ID *)ob_from, &RNA_GameObjectSettings, ob_from, &obj_settings_ptr);
 				uiItemPointerR(row, ptr, "object_property", &obj_settings_ptr, "properties", NULL, ICON_NONE);
+				logic_missing_property(layout, ptr, "object_property", &obj_settings_ptr);
 			}
 			else {
 				sub = uiLayoutRow(row, false);
@@ -2881,6 +3162,7 @@ static void draw_brick_actuator(uiLayout *layout, PointerRNA *ptr, bContext *C)
 	draw_brick_group_field(layout, ptr, "actuator");
 	box = uiLayoutBox(layout);
 	uiLayoutSetActive(box, RNA_boolean_get(ptr, "active"));
+	logic_card_box(box, UI_LOGIC_ROLE_BODY, TH_LOGIC_ACTUATOR, NULL, true);
 
 	switch (RNA_enum_get(ptr, "type")) {
 		case ACT_ACTION:
@@ -2968,6 +3250,7 @@ static void draw_controller_brick(uiBlock *block, uiLayout *layout, Object *ob, 
 	uiLayoutSetActive(col, RNA_boolean_get(&ptr, "active"));
 	uiLayoutSetAlignment(col, UI_LAYOUT_ALIGN_LEFT);
 	but = uiDefIconBut(block, UI_BTYPE_INLINK, 0, ICON_INLINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, cont, LINK_CONTROLLER, 0, 0, 0, "");
+	logic_port(but, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(&ptr, "active"));
 	if (!RNA_boolean_get(&ptr, "active")) {
 		UI_but_flag_enable(but, UI_BUT_SCA_LINK_GREY);
 	}
@@ -2991,6 +3274,7 @@ static void draw_controller_brick(uiBlock *block, uiLayout *layout, Object *ob, 
 	uiLayoutSetActive(col, RNA_boolean_get(&ptr, "active"));
 	uiLayoutSetAlignment(col, UI_LAYOUT_ALIGN_LEFT);
 	but = uiDefIconBut(block, UI_BTYPE_LINK, 0, ICON_LINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, NULL, 0, 0, 0, 0, "");
+	logic_port(but, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(&ptr, "active"));
 	if (!RNA_boolean_get(&ptr, "active")) {
 		UI_but_flag_enable(but, UI_BUT_SCA_LINK_GREY);
 	}
@@ -3053,6 +3337,7 @@ static void draw_sensor_brick(bContext *C, uiBlock *block, uiLayout *layout, Obj
 	col = uiLayoutColumn(split, false);
 	uiLayoutSetActive(col, RNA_boolean_get(&ptr, "active"));
 	but = uiDefIconBut(block, UI_BTYPE_LINK, 0, ICON_LINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, NULL, 0, 0, 0, 0, "");
+	logic_port(but, TH_LOGIC_SENSOR, sens->color, RNA_boolean_get(&ptr, "active"));
 	if (!RNA_boolean_get(&ptr, "active")) {
 		UI_but_flag_enable(but, UI_BUT_SCA_LINK_GREY);
 	}
@@ -3103,6 +3388,7 @@ static void draw_actuator_brick(bContext *C, uiBlock *block, uiLayout *layout, O
 	col = uiLayoutColumn(split, false);
 	uiLayoutSetActive(col, RNA_boolean_get(&ptr, "active"));
 	but = uiDefIconBut(block, UI_BTYPE_INLINK, 0, ICON_INLINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, act, LINK_ACTUATOR, 0, 0, 0, "");
+	logic_port(but, TH_LOGIC_ACTUATOR, act->color, RNA_boolean_get(&ptr, "active"));
 	if (!RNA_boolean_get(&ptr, "active")) {
 		UI_but_flag_enable(but, UI_BUT_SCA_LINK_GREY);
 	}
@@ -3129,22 +3415,61 @@ static void draw_actuator_brick(bContext *C, uiBlock *block, uiLayout *layout, O
  * This only changes the drawing: the execution order is still the order of the lists.
  * Wires that go to (or come from) a brick inside a collapsed group end at the group header. */
 
+/* Header search: matches the name, the type (shown or English), the group or the main value of a brick. */
+static bool brick_matches_search(const SpaceLogic *slogic, int kind, const char *type_name,
+                                 const char *name, const char *group, short type, void *data)
+{
+	const char *search = slogic->brick_search;
+	char summary[128];
+
+	if (search[0] == '\0')
+		return true;
+	if (BLI_strcasestr(name, search) || BLI_strcasestr(group, search) ||
+	    BLI_strcasestr(type_name, search) || BLI_strcasestr(IFACE_(type_name), search))
+	{
+		return true;
+	}
+	logic_brick_summary(summary, sizeof(summary), kind, type, data);
+	return BLI_strcasestr(summary, search) != NULL;
+}
+
+/* Set while the header search is active (NULL otherwise): the controllers that the column would show
+ * without the search, filled by draw_controller_column. The search hides controllers, and with them
+ * their ports, so is_sensor_linked can not be used. */
+static GSet *logic_search_controllers = NULL;
+
+static bool is_sensor_linked_searching(bSensor *sens)
+{
+	int i;
+	for (i = 0; i < sens->totlinks; i++) {
+		if (sens->links[i] && BLI_gset_haskey(logic_search_controllers, sens->links[i]))
+			return true;
+	}
+	return false;
+}
+
 static bool sensor_is_shown(SpaceLogic *slogic, uiBlock *block, Object *ob, bSensor *sens)
 {
+	if (!brick_matches_search(slogic, 0, sensor_name(sens->type), sens->name, sens->group, sens->type, sens->data))
+		return false;
 	return ((ob->scaflag & OB_ALLSTATE) ||
 	        !(slogic->scaflag & BUTS_SENS_STATE) ||
 	        (sens->totlinks == 0) ||                                         /* always display sensor without links so that is can be edited */
 	        (sens->flag & SENS_PIN && slogic->scaflag & BUTS_SENS_STATE) ||  /* states can hide some sensors, pinned sensors ignore the visible state */
-	        (is_sensor_linked(block, sens)));
+	        (logic_search_controllers ? is_sensor_linked_searching(sens) : is_sensor_linked(block, sens)));
 }
 
-static bool controller_is_shown(Object *ob, bController *cont)
+static bool controller_is_shown(SpaceLogic *slogic, Object *ob, bController *cont)
 {
+	if (!brick_matches_search(slogic, 1, controller_name(cont->type), cont->name, cont->group, cont->type, cont->data))
+		return false;
 	return ((ob->scaflag & OB_ALLSTATE) || (ob->state & cont->state_mask));
 }
 
 static bool actuator_is_shown(SpaceLogic *slogic, Object *ob, bActuator *act)
 {
+	if (!brick_matches_search(slogic, 2, actuator_name(act->type), act->name, act->group, act->type, act->data))
+		return false;
 	return ((ob->scaflag & OB_ALLSTATE) ||
 	        !(slogic->scaflag & BUTS_ACT_STATE) ||
 	        !(act->flag & ACT_LINKED) ||   /* always display actuators without links so that is can be edited */
@@ -3306,6 +3631,9 @@ static void draw_group_header_button(uiBlock *block, char *group, bool hidden, i
 	                       hidden ? TIP_("Show the bricks of this group") : TIP_("Hide the bricks of this group"));
 	UI_but_drawflag_enable(but, UI_BUT_TEXT_LEFT);
 	UI_but_func_set(but, func, ob, group);
+	/* the search keeps every group open: the click would only change the stored state */
+	if (logic_search_controllers)
+		UI_but_flag_enable(but, UI_BUT_DISABLED);
 }
 
 static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, uiLayout *layout, Object *ob, PointerRNA *logic_ptr)
@@ -3316,7 +3644,8 @@ static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, 
 
 	for (sens = ob->sensors.first; sens; sens = sens->next) {
 		uiLayout *split, *head, *outrow;
-		bool hidden = (sens->flag & SENS_GROUP_HIDE) != 0;
+		/* the search opens collapsed groups, so that the matches are shown */
+		bool hidden = (sens->flag & SENS_GROUP_HIDE) != 0 && slogic->brick_search[0] == '\0';
 		int count = 0;
 
 		if (sens->group[0] == '\0') {
@@ -3347,6 +3676,7 @@ static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, 
 				uiBut *but;
 				if (!STREQ(other->group, sens->group) || !sensor_is_shown(slogic, block, ob, other)) continue;
 				but = uiDefIconBut(block, UI_BTYPE_LINK, 0, ICON_LINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, NULL, 0, 0, 0, 0, "");
+				logic_port(but, TH_LOGIC_SENSOR, NULL, true);
 				UI_but_link_set(but, NULL, (void ***)&other->links, &other->totlinks, LINK_SENSOR, LINK_CONTROLLER, no_color);
 			}
 		}
@@ -3364,19 +3694,27 @@ static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, 
 	}
 }
 
-static void draw_controller_column(uiBlock *block, uiLayout *layout, Object *ob, int xco, int width, int yco)
+static void draw_controller_column(SpaceLogic *slogic, uiBlock *block, uiLayout *layout, Object *ob, int xco, int width, int yco)
 {
 	static char no_color[3] = {0, 0, 0};
 	bController *cont, *other;
 	bool seen;
 
+	if (logic_search_controllers) {
+		for (cont = ob->controllers.first; cont; cont = cont->next) {
+			if ((ob->scaflag & OB_ALLSTATE) || (ob->state & cont->state_mask))
+				BLI_gset_add(logic_search_controllers, cont);
+		}
+	}
+
 	for (cont = ob->controllers.first; cont; cont = cont->next) {
 		uiLayout *split, *subsplit, *inrow, *head, *outrow;
-		bool hidden = (cont->flag & CONT_GROUP_HIDE) != 0;
+		/* the search opens collapsed groups, so that the matches are shown */
+		bool hidden = (cont->flag & CONT_GROUP_HIDE) != 0 && slogic->brick_search[0] == '\0';
 		int count = 0;
 
 		if (cont->group[0] == '\0') {
-			if (controller_is_shown(ob, cont))
+			if (controller_is_shown(slogic, ob, cont))
 				draw_controller_brick(block, layout, ob, cont, xco, width, yco);
 			continue;
 		}
@@ -3384,7 +3722,7 @@ static void draw_controller_column(uiBlock *block, uiLayout *layout, Object *ob,
 		if (seen) continue;
 
 		for (other = cont; other; other = other->next) {
-			if (STREQ(other->group, cont->group) && controller_is_shown(ob, other)) count++;
+			if (STREQ(other->group, cont->group) && controller_is_shown(slogic, ob, other)) count++;
 		}
 		if (count == 0) continue;
 
@@ -3402,14 +3740,16 @@ static void draw_controller_column(uiBlock *block, uiLayout *layout, Object *ob,
 			/* the wires of the hidden controllers arrive at and leave from the group header */
 			UI_block_layout_set_current(block, inrow);
 			for (other = cont; other; other = other->next) {
-				if (STREQ(other->group, cont->group) && controller_is_shown(ob, other))
-					uiDefIconBut(block, UI_BTYPE_INLINK, 0, ICON_INLINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, other, LINK_CONTROLLER, 0, 0, 0, "");
+				if (STREQ(other->group, cont->group) && controller_is_shown(slogic, ob, other))
+					logic_port(uiDefIconBut(block, UI_BTYPE_INLINK, 0, ICON_INLINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, other, LINK_CONTROLLER, 0, 0, 0, ""),
+					           TH_LOGIC_CONTROLLER, NULL, true);
 			}
 			UI_block_layout_set_current(block, outrow);
 			for (other = cont; other; other = other->next) {
 				uiBut *but;
-				if (!STREQ(other->group, cont->group) || !controller_is_shown(ob, other)) continue;
+				if (!STREQ(other->group, cont->group) || !controller_is_shown(slogic, ob, other)) continue;
 				but = uiDefIconBut(block, UI_BTYPE_LINK, 0, ICON_LINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, NULL, 0, 0, 0, 0, "");
+				logic_port(but, TH_LOGIC_CONTROLLER, NULL, true);
 				UI_but_link_set(but, NULL, (void ***)&other->links, &other->totlinks, LINK_CONTROLLER, LINK_ACTUATOR, no_color);
 			}
 		}
@@ -3421,7 +3761,7 @@ static void draw_controller_column(uiBlock *block, uiLayout *layout, Object *ob,
 
 		if (!hidden) {
 			for (other = cont; other; other = other->next) {
-				if (STREQ(other->group, cont->group) && controller_is_shown(ob, other))
+				if (STREQ(other->group, cont->group) && controller_is_shown(slogic, ob, other))
 					draw_controller_brick(block, layout, ob, other, xco, width, yco);
 			}
 		}
@@ -3435,7 +3775,8 @@ static void draw_actuator_column(bContext *C, SpaceLogic *slogic, uiBlock *block
 
 	for (act = ob->actuators.first; act; act = act->next) {
 		uiLayout *split, *inrow, *head;
-		bool hidden = (act->flag & ACT_GROUP_HIDE) != 0;
+		/* the search opens collapsed groups, so that the matches are shown */
+		bool hidden = (act->flag & ACT_GROUP_HIDE) != 0 && slogic->brick_search[0] == '\0';
 		int count = 0;
 
 		if (act->group[0] == '\0') {
@@ -3464,7 +3805,8 @@ static void draw_actuator_column(bContext *C, SpaceLogic *slogic, uiBlock *block
 			UI_block_layout_set_current(block, inrow);
 			for (other = act; other; other = other->next) {
 				if (STREQ(other->group, act->group) && actuator_is_shown(slogic, ob, other))
-					uiDefIconBut(block, UI_BTYPE_INLINK, 0, ICON_INLINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, other, LINK_ACTUATOR, 0, 0, 0, "");
+					logic_port(uiDefIconBut(block, UI_BTYPE_INLINK, 0, ICON_INLINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, other, LINK_ACTUATOR, 0, 0, 0, ""),
+					           TH_LOGIC_ACTUATOR, NULL, true);
 			}
 		}
 		else {
@@ -3495,7 +3837,15 @@ typedef struct LogicDebugBrick {
 	rctf rect;
 } LogicDebugBrick;
 
-static const float logic_debug_color[3] = {1.0f, 0.72f, 0.18f};
+/* the theme's Wire Active color of the Logic Editor (the overlay may draw outside its theme context) */
+static float logic_debug_color[3] = {1.0f, 0.72f, 0.18f};
+
+static void logic_debug_color_update(void)
+{
+	char col[4];
+	UI_GetThemeColorType4ubv(TH_LOGIC_WIRE_ACTIVE, SPACE_LOGIC, col);
+	rgb_uchar_to_float(logic_debug_color, (const unsigned char *)col);
+}
 
 static const void *logic_debug_link_owner(const uiLink *link)
 {
@@ -3593,6 +3943,7 @@ static void logic_debug_draw(uiBlock *block)
 		return;
 	}
 
+	logic_debug_color_update();
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	glEnable(GL_LINE_SMOOTH);
@@ -3671,7 +4022,12 @@ void logic_buttons(bContext *C, ARegion *ar)
 	BLI_snprintf(uiblockstr, sizeof(uiblockstr), "buttonswin %p", (void *)ar);
 	block= UI_block_begin(C, ar, uiblockstr, UI_EMBOSS);
 	UI_block_func_handle_set(block, do_logic_buts, NULL);
+	logic_modern = (slogic->flag & SLOGIC_STYLE_CLASSIC) == 0;
+	if (logic_modern)
+		UI_block_flag_enable(block, UI_BLOCK_LOGIC_MODERN);
 	UI_block_bounds_set_normal(block, U.widget_unit/2);
+	if (slogic->brick_search[0])
+		logic_search_controllers = BLI_gset_ptr_new(__func__);
 
 	/* loop over all objects and set visible/linked flags for the logic bricks */
 	for (a=0; a<count; a++) {
@@ -3784,7 +4140,7 @@ void logic_buttons(bContext *C, ARegion *ar)
 
 		uiItemS(layout);
 
-		draw_controller_column(block, layout, ob, xco, width, yco);
+		draw_controller_column(slogic, block, layout, ob, xco, width, yco);
 	}
 	UI_block_layout_resolve(block, NULL, &yco);	/* stores final height in yco */
 	height = yco;
@@ -3887,5 +4243,9 @@ void logic_buttons(bContext *C, ARegion *ar)
 	/* restore view matrix */
 	UI_view2d_view_restore(C);
 
+	if (logic_search_controllers) {
+		BLI_gset_free(logic_search_controllers, NULL);
+		logic_search_controllers = NULL;
+	}
 	if (idar) MEM_freeN(idar);
 }

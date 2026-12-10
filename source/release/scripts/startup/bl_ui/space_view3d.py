@@ -1957,6 +1957,9 @@ class VIEW3D_MT_make_links(Menu):
             layout.operator_context = 'EXEC_REGION_WIN'
             layout.operator_menu_enum("object.make_links_scene", "scene", text="Objects to Scene")
 
+        layout.operator_context = 'EXEC_REGION_WIN'
+        layout.operator("object.game_library_link", text="Objects to Game Library", icon='MEMORY')
+
         layout.separator(factor=1)
 
         layout.operator_context = operator_context_default
