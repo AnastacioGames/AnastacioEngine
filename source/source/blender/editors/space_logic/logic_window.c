@@ -2520,7 +2520,7 @@ static void draw_actuator_message(uiLayout *layout, PointerRNA *ptr, bContext *C
 	}
 }
 
-/* Modern: header of the collapsible "Dynamics" group of the simple motion. When collapsed, says
+/* Header of the collapsible "Dynamics" group of the simple motion. When collapsed, says
  * that the hidden fields are in use. Returns whether the fields are drawn. */
 static bool logic_motion_dynamics_group(uiLayout *layout, PointerRNA *ptr)
 {
@@ -2592,9 +2592,7 @@ static void draw_actuator_motion(uiLayout *layout, PointerRNA *ptr)
 			uiItemR(split, ptr, "use_local_rotation", UI_ITEM_R_TOGGLE, NULL, ICON_NONE);
 
 			if (ELEM(physics_type, OB_BODY_TYPE_DYNAMIC, OB_BODY_TYPE_RIGID, OB_BODY_TYPE_SOFT)) {
-				if (!logic_modern)
-					uiItemL(layout, IFACE_("Dynamic Object Settings:"), ICON_NONE);
-				else if (!logic_motion_dynamics_group(layout, ptr))
+				if (!logic_motion_dynamics_group(layout, ptr))
 					break;
 				split = uiLayoutSplit(layout, 0.9, false);
 				row = uiLayoutRow(split, false);

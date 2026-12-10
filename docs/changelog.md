@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Logic Bricks Classic: grupo Dynamics recolhível
+
+O Motion (Simple Motion, objeto dinâmico) no Classic passou a ter o mesmo grupo recolhível **Dynamics** do
+Modern, no lugar do rótulo "Dynamic Object Settings:".
+
 ## 2026-12-10 — Logic Bricks: cor de dentro dos bricks e busca no painel lateral
 
 Duas cores de tema novas, `logic_body` (Modern) e `logic_body_classic` (Classic), com um botão para cada no
