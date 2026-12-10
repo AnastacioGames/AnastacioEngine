@@ -569,8 +569,9 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   - KX14: cache de `Text-Res` e envios de `KX_Speaker`; falta benchmark, visual do texto e áudio 3D (Doppler, pausa).
   - RA3 ([plano](ra3-transparencia-plan.md)): aceito visualmente; faltam casos adicionais do plano e benchmark conclusivo.
   - RA2 e Damage/GP8: falta benchmark/visual no jogo e avaliar cache das inversas por draw.
-  - KX11/RA9: medir ganho em cena com muitas luzes, validar Point/Spot/CSM/Area e a reconstrução de
-    `dynamicCasterSet` com Static Split.
+  - KX11/RA9: em cena controlada (2026-12-10), mover e escalar Point, Spot, Sun com CSM e Area durante o jogo dá a
+    mesma imagem de uma cena criada no destino; `spotsize` também, com **Constant Value > Lamp** desligado no material
+    (ligado, o padrão, fixa o valor no shader). Faltam FPS com muitas luzes e o custo do `dynamicCasterSet` no Static Split.
   - KX10 (Auto Shadow): em cena controlada (2026-12-10), Spot e malha com armature atualizam a sombra como esperado
     e 16 Point com 1600 objetos parados vão de ~583 para ~813 FPS. Faltam layers/parâmetros, ganho no jogo real e visual.
   - CV3/CV4/CV5/CV6, KX6/KX7/KX8/KX9: corrigidos; falta visual/runtime no jogo (o que falta em cada um está no relatório).
