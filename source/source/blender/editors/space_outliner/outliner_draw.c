@@ -1675,6 +1675,21 @@ static void outliner_set_coord_tree_element(TreeElement *te, int startx, int sta
 }
 
 
+/* The header's Help toggle, a property defined in Python on the window manager. */
+static bool outliner_help_is_on(const bContext *C)
+{
+	wmWindowManager *wm = CTX_wm_manager(C);
+	PointerRNA wm_ptr;
+	PropertyRNA *prop;
+
+	if (wm == NULL) {
+		return false;
+	}
+	RNA_id_pointer_create(&wm->id, &wm_ptr);
+	prop = RNA_struct_find_property(&wm_ptr, "range_help_on");
+	return prop && RNA_property_boolean_get(&wm_ptr, prop);
+}
+
 static void outliner_draw_tree_element(
         bContext *C, uiBlock *block, const uiFontStyle *fstyle, Scene *scene, ARegion *ar, SpaceOops *soops,
         TreeElement *te, int startx, int *starty, TreeElement **te_edit)
@@ -1859,6 +1874,17 @@ static void outliner_draw_tree_element(
 			        block, UI_BTYPE_BUT, "WM_OT_link_to_libload", WM_OP_INVOKE_DEFAULT, ICON_ZOOMIN,
 			        action_x, *starty, UI_UNIT_X, UI_UNIT_Y,
 			        TIP_("Register a library's data-block in this file without instantiating it in any scene"));
+		}
+
+		/* Help on (startup/range_help.py): "i" after the External Files and Game Library names,
+		 * opens their topic in the Help window (Help tab of startup/range_tutorials_janela.py). */
+		if (tselem->type == TSE_ID_BASE && ELEM(tselem->nr, 1, 5) && outliner_help_is_on(C)) {
+			uiBut *help_but = uiDefIconButO(
+			        block, UI_BTYPE_BUT, "WM_OT_range_tutorials_window", WM_OP_INVOKE_DEFAULT, ICON_INFO,
+			        startx + offsx, *starty, UI_UNIT_X, UI_UNIT_Y,
+			        TIP_("What is this and how to use it"));
+			RNA_string_set(UI_but_operator_ptr_get(help_but), "topic",
+			               (tselem->nr == 1) ? "external_files" : "game_library");
 		}
 
 		/* Game Library (outliner_tree.c's glib_root, TSE_ID_BASE with nr == 5). */

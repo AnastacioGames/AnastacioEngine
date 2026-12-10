@@ -1,0 +1,42 @@
+{
+ "external_files": {
+  "grupo": {"pt": "Outliner", "en": "Outliner", "es": "Outliner"},
+  "titulo": {"pt": "External Files", "en": "External Files", "es": "External Files"},
+  "blocos": [
+   {"p": {"pt": "Lista os arquivos .range ou .blend de fora que este projeto usa durante o jogo, sem colocar nada deles nas cenas.", "en": "Lists the outside .range or .blend files this project uses during the game, without placing anything from them in the scenes.", "es": "Lista los archivos .range o .blend externos que este proyecto usa durante el juego, sin colocar nada de ellos en las escenas."}},
+   {"h": {"pt": "Quando usar", "en": "When to use it", "es": "Cuándo usarlo"}},
+   {"p": {"pt": "Para o que só aparece às vezes: um personagem escolhido no menu, um veículo, um chefe de fase. Cada coisa fica no seu próprio arquivo e o arquivo principal continua leve.", "en": "For things that only show up sometimes: a character picked in the menu, a vehicle, a level boss. Each one lives in its own file and the main file stays light.", "es": "Para lo que solo aparece a veces: un personaje elegido en el menú, un vehículo, un jefe de nivel. Cada cosa vive en su propio archivo y el archivo principal sigue ligero."}},
+   {"h": {"pt": "Como usar", "en": "How to use it", "es": "Cómo usarlo"}},
+   {"li": {"pt": "Clique no + da linha External Files, abra o arquivo e escolha o objeto ou grupo (pastas Object ou Group).", "en": "Click the + on the External Files row, open the file and pick the object or group (Object or Group folders).", "es": "Haz clic en el + de la fila External Files, abre el archivo y elige el objeto o grupo (carpetas Object o Group)."}},
+   {"li": {"pt": "No jogo, crie pelo nome com o script abaixo.", "en": "In the game, create it by name with the script below.", "es": "En el juego, créalo por nombre con el script de abajo."}},
+   {"code": "import Range\n\nscene = Range.logic.getCurrentScene()\nscene.addObject(\"NomeDoObjeto\")"},
+   {"li": {"pt": "O objeto só é preparado no primeiro addObject: um modelo pesado pode dar um engasgo nessa hora.", "en": "The object is only prepared on the first addObject: a heavy model may cause a hitch at that moment.", "es": "El objeto solo se prepara en el primer addObject: un modelo pesado puede causar un tirón en ese momento."}},
+   {"li": {"pt": "Scripts que estão no arquivo de fora aparecem embaixo dele; use o botão de importar para trazer o texto para este arquivo quando precisar.", "en": "Scripts inside the outside file are listed under it; use the import button to bring a text into this file when you need it.", "es": "Los scripts del archivo externo aparecen debajo de él; usa el botón de importar para traer el texto a este archivo cuando lo necesites."}},
+   {"li": {"pt": "Deixe os arquivos dentro da pasta do projeto, com caminho relativo, para o jogo exportado encontrar todos.", "en": "Keep the files inside the project folder, with relative paths, so the exported game finds them all.", "es": "Deja los archivos dentro de la carpeta del proyecto, con rutas relativas, para que el juego exportado los encuentre todos."}},
+   {"ver": "game_library"}
+  ]
+ },
+ "game_library": {
+  "grupo": {"pt": "Outliner", "en": "Outliner", "es": "Outliner"},
+  "titulo": {"pt": "Game Library", "en": "Game Library", "es": "Game Library"},
+  "blocos": [
+   {"p": {"pt": "Uma estante de moldes: tudo o que está aqui é carregado uma vez, quando o jogo abre, fica na memória até o jogo fechar e pode ser criado em qualquer cena.", "en": "A shelf of templates: everything here is loaded once, when the game starts, stays in memory until the game closes and can be created in any scene.", "es": "Una estantería de moldes: todo lo que está aquí se carga una vez, al abrir el juego, queda en memoria hasta cerrarlo y puede crearse en cualquier escena."}},
+   {"h": {"pt": "Quando usar", "en": "When to use it", "es": "Cuándo usarlo"}},
+   {"p": {"pt": "Para o que se repete muito ou aparece em várias fases: tiros, moedas, explosões, o jogador, inimigos comuns. Assim não há espera na primeira vez e não é preciso copiar o molde em cada cena.", "en": "For things used a lot or present in several levels: bullets, coins, explosions, the player, common enemies. No wait the first time and no need to copy the template into every scene.", "es": "Para lo que se repite mucho o aparece en varios niveles: disparos, monedas, explosiones, el jugador, enemigos comunes. Sin espera la primera vez y sin copiar el molde en cada escena."}},
+   {"h": {"pt": "Como colocar", "en": "How to add things", "es": "Cómo añadir cosas"}},
+   {"li": {"pt": "Objetos: selecione e use Ctrl+L > Objects to Game Library, ou o botão Game Library em Object > Load Object with Scene. Os filhos vão junto.", "en": "Objects: select them and use Ctrl+L > Objects to Game Library, or the Game Library button in Object > Load Object with Scene. Children go along.", "es": "Objetos: selecciónalos y usa Ctrl+L > Objects to Game Library, o el botón Game Library en Object > Load Object with Scene. Los hijos van con ellos."}},
+   {"li": {"pt": "Cena inteira: o botão de memória ao lado da cena, em Scenes. As câmeras ficam de fora.", "en": "A whole scene: the memory button next to the scene, under Scenes. Cameras stay out.", "es": "Escena entera: el botón de memoria junto a la escena, en Scenes. Las cámaras quedan fuera."}},
+   {"li": {"pt": "Arquivo externo: o + da linha Game Library, ou o botão de memória num arquivo de External Files.", "en": "Outside file: the + on the Game Library row, or the memory button on a file in External Files.", "es": "Archivo externo: el + de la fila Game Library, o el botón de memoria en un archivo de External Files."}},
+   {"li": {"pt": "Para tirar, use o X ao lado do item.", "en": "To take it out, use the X next to the item.", "es": "Para quitarlo, usa la X junto al elemento."}},
+   {"h": {"pt": "No jogo", "en": "In the game", "es": "En el juego"}},
+   {"p": {"pt": "O atuador Add Object e o script encontram o molde pelo nome, em qualquer cena:", "en": "The Add Object actuator and scripts find the template by name, in any scene:", "es": "El actuador Add Object y los scripts encuentran el molde por nombre, en cualquier escena:"}},
+   {"code": "import Range\n\nscene = Range.logic.getCurrentScene()\nscene.addObject(\"NomeDoObjeto\")"},
+   {"h": {"pt": "Cuidados", "en": "Watch out", "es": "Cuidado"}},
+   {"li": {"pt": "O molde não aparece sozinho: o objeto sai da cena de origem no jogo.", "en": "The template does not show up by itself: the object leaves its own scene in the game.", "es": "El molde no aparece solo: el objeto sale de su escena de origen en el juego."}},
+   {"li": {"pt": "Não marque a cena em que o jogo começa: ela abriria vazia.", "en": "Do not mark the scene the game starts in: it would open empty.", "es": "No marques la escena en la que empieza el juego: se abriría vacía."}},
+   {"li": {"pt": "Evite lâmpadas: uma lâmpada nova recompila os shaders da cena onde entra.", "en": "Avoid lamps: a new lamp recompiles the shaders of the scene it enters.", "es": "Evita las lámparas: una lámpara nueva recompila los shaders de la escena donde entra."}},
+   {"li": {"pt": "Tudo aqui ocupa memória o jogo inteiro e aumenta a carga inicial.", "en": "Everything here uses memory for the whole game and adds to the initial load.", "es": "Todo lo de aquí ocupa memoria durante todo el juego y alarga la carga inicial."}},
+   {"ver": "external_files"}
+  ]
+ }
+}

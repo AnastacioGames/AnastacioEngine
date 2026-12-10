@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10: aba Ajuda na janela de Tutoriais e "i" no Outliner
+
+- A janela de Tutoriais ganhou as abas **Tutoriais** e **Ajuda** (índice à esquerda, textos PT/EN/ES em `scripts/ajuda/topicos.json`; desenho em `range_help_pagina.py`).
+- Com o Help ligado, as linhas **External Files** e **Game Library** do Outliner mostram um "i" que abre o tópico.
+- Testado no editor (`controle.py`): os dois "i", as abas e o idioma.
+
 ## 2026-12-10: busca de bricks no Logic Editor (branch ui/logic-bricks-moderno)
 
 - Campo de busca no header (`SpaceLogic.brick_search`): desenha só os bricks cujo nome, tipo (traduzido ou em inglês), grupo ou campo principal contém o texto; filtra enquanto se digita e vale no Modern e no Classic. O filtro State continua valendo e a ordem de execução não muda. Fios para um brick filtrado deixam de ser desenhados.

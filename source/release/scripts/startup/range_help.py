@@ -199,7 +199,7 @@ def register():
     bpy.utils.register_class(RANGE_OT_help_show)
     bpy.utils.register_class(RANGE_OT_help_language)
     bpy.types.WindowManager.range_help_on = BoolProperty(
-        name="Help", description="Show an \"i\" on panels: click it to see what the panel does and its tutorial",
+        name="Help", description="Show an \"i\" on panels and on the Outliner: click it to see what each thing does",
         update=_ao_mudar)
     bpy.app.handlers.load_post.append(_ao_carregar)
     bpy.app.handlers.scene_update_post.append(_primeiro_tique)

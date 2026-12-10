@@ -1,5 +1,7 @@
 """Janela de Tutoriais: Help > Tutorials > Tutorials Window.
 
+No topo há duas abas: Tutoriais e Ajuda (índice e textos em range_help_pagina).
+
 Uma janela grande por cima do editor (desenhada pela engine depois das áreas, como o cartão dos
 tutoriais), dividida em: topo (título e progresso), categorias à esquerda, cartões no meio e
 detalhes do tutorial escolhido à direita.  O operador modal segura os eventos enquanto ela está
@@ -12,9 +14,11 @@ import re
 import bgl
 import blf
 import bpy
+from bpy.props import StringProperty
 from bpy.types import Operator
 
 import range_tutorials as rt
+import range_help_pagina
 
 # Cores do tema atual (o escuro do protótipo); _aplicar_tema troca estes nomes pelos de TEMAS.
 FUNDO = (0.086, 0.098, 0.122)
@@ -37,6 +41,13 @@ TEXTOS = {
             "es": "Aprende Anastacio Engine paso a paso, dentro del propio editor."},
     "progresso": {"pt": "Seu progresso", "en": "Your progress", "es": "Tu progreso"},
     "de": {"pt": "de", "en": "of", "es": "de"},
+    "ajuda": {"pt": "Ajuda", "en": "Help", "es": "Ayuda"},
+    "sub_ajuda": {"pt": "O que é cada parte do editor e como usar.",
+                  "en": "What each part of the editor is and how to use it.",
+                  "es": "Qué es cada parte del editor y cómo usarla."},
+    "dica_ajuda": {"pt": "Role o mouse para ler mais.  Esc fecha esta janela.",
+                   "en": "Scroll to read more.  Esc closes this window.",
+                   "es": "Usa la rueda para leer más.  Esc cierra esta ventana."},
     "categorias": {"pt": "CATEGORIAS", "en": "CATEGORIES", "es": "CATEGORÍAS"},
     "todos": {"pt": "Todos", "en": "All", "es": "Todos"},
     "passos": {"pt": "passos", "en": "steps", "es": "pasos"},
@@ -263,6 +274,7 @@ def _imagem(x0, y0, x1, y1, caminho=None, cobrir=False):
         else:
             v0 = (1 - foto / caixa) / 2
             v1 = 1 - v0
+    bgl.glEnable(bgl.GL_BLEND)  # o blf desliga: sem isto o fundo transparente do PNG sai preto
     bgl.glEnable(bgl.GL_TEXTURE_2D)
     bgl.glBindTexture(bgl.GL_TEXTURE_2D, img.bindcode[0])
     bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
@@ -333,28 +345,49 @@ def _desenhar_tudo():
     _ret(x0 - 1, y0 - 1, x1 + 1, y1 + 1, BORDA, raio=11 * e)
     _ret(x0, y0, x1, y1, FUNDO, raio=10 * e)
 
-    topo, rodape, nav, lado = 112 * e, 40 * e, 220 * e, 300 * e
+    topo, rodape, nav, lado = 136 * e, 40 * e, 220 * e, 300 * e
     m0, m1 = y0 + rodape, y1 - topo  # faixa do meio
 
-    # ---- topo
+    # ---- topo: faixa das abas em cima e, embaixo, o cabeçalho na cor da aba ativa
+    def escuro(f):
+        return tuple(c * f for c in PAINEL)
+
+    ajuda = janela["aba"] == "ajuda"
+    aba_y = y1 - 46 * e  # base das abas
     _ret(x0, m1, x1, y1, PAINEL, raio=10 * e)
     _ret(x0, m1, x1, m1 + 12 * e, PAINEL)
     _ret(x0, m1, x1, m1 + 1, BORDA)
-    cy = m1 + topo / 2
-    if not _imagem(x0 + 28 * e, cy - 34 * e, x0 + 96 * e, cy + 34 * e):
-        _icone_cubo(x0 + 60 * e, cy, 22 * e, DOURADO)
-    _txt(x0 + 112 * e, cy + 4 * e, _t("titulo"), TEXTO, 28)
-    _txt(x0 + 112 * e, cy - 20 * e, _t("sub"), TEXTO_2, 13)
-    total = len(cats[0][1])
-    feitos = sum(1 for n, _, _, t, _ in cats[0][1] if _estado_item(progresso, n, t)[0] == "feito")
-    bx1 = x1 - 96 * e
-    bx0 = bx1 - 240 * e
-    _txt(bx0, cy + 8 * e, _t("progresso"), TEXTO_2, 12)
-    contagem = "%d %s %d" % (feitos, _t("de"), total)
-    _txt(bx1 - _largura(contagem, 12), cy + 8 * e, contagem, TEXTO, 12)
-    _ret(bx0, cy - 10 * e, bx1, cy - 2 * e, BORDA, raio=4 * e)
-    if total and feitos:
-        _ret(bx0, cy - 10 * e, bx0 + (bx1 - bx0) * feitos / total, cy - 2 * e, DOURADO, raio=4 * e)
+    _ret(x0, aba_y, x1, y1, escuro(0.80), raio=10 * e)
+    _ret(x0, aba_y, x1, aba_y + 12 * e, escuro(0.80))
+    x = x0 + 16 * e
+    for aba, chave in (("tutoriais", "titulo"), ("ajuda", "ajuda")):
+        largura = max(150 * e, _largura(_t(chave), 16) + 48 * e)
+        r = (x, aba_y, x + largura, y1 - 7 * e)
+        ativa = aba == janela["aba"]
+        cor = PAINEL if ativa else escuro(0.95 if sobre(r) else 0.88)
+        _ret(*r, cor=cor, raio=9 * e)
+        _ret(r[0], r[1], r[2], r[1] + 10 * e, cor)  # cantos de baixo retos: a aba encosta no cabeçalho
+        if ativa:
+            _ret(r[0] + 9 * e, r[3] - 3 * e, r[2] - 9 * e, r[3], DOURADO)
+        _txt(x + (largura - _largura(_t(chave), 16)) / 2, aba_y + 13 * e, _t(chave),
+             TEXTO if ativa else TEXTO_2, 16)
+        alvos.append((r, "aba", aba))
+        x += largura + 4 * e
+    cy = (m1 + aba_y) / 2
+    if not _imagem(x0 + 28 * e, cy - 30 * e, x0 + 88 * e, cy + 30 * e):
+        _icone_cubo(x0 + 58 * e, cy, 22 * e, DOURADO)
+    _txt(x0 + 108 * e, cy - 6 * e, _t("sub_ajuda" if ajuda else "sub"), TEXTO, 16)
+    if not ajuda:
+        total = len(cats[0][1])
+        feitos = sum(1 for n, _, _, t, _ in cats[0][1] if _estado_item(progresso, n, t)[0] == "feito")
+        bx1 = x1 - 96 * e
+        bx0 = bx1 - 240 * e
+        _txt(bx0, cy + 8 * e, _t("progresso"), TEXTO_2, 12)
+        contagem = "%d %s %d" % (feitos, _t("de"), total)
+        _txt(bx1 - _largura(contagem, 12), cy + 8 * e, contagem, TEXTO, 12)
+        _ret(bx0, cy - 10 * e, bx1, cy - 2 * e, BORDA, raio=4 * e)
+        if total and feitos:
+            _ret(bx0, cy - 10 * e, bx0 + (bx1 - bx0) * feitos / total, cy - 2 * e, DOURADO, raio=4 * e)
     fechar = (x1 - 76 * e, cy - 22 * e, x1 - 32 * e, cy + 22 * e)
     if sobre(fechar):
         _ret(*fechar, cor=BORDA, raio=8 * e)
@@ -365,7 +398,7 @@ def _desenhar_tudo():
     _ret(x0, y0, x1, y0 + rodape, LATERAL, raio=10 * e)
     _ret(x0, y0 + rodape - 12 * e, x1, y0 + rodape, LATERAL)
     _ret(x0, y0 + rodape - 1, x1, y0 + rodape, BORDA)
-    _txt(x0 + 32 * e, y0 + 14 * e, _t("dica"), TEXTO_3, 12)
+    _txt(x0 + 32 * e, y0 + 14 * e, _t("dica_ajuda" if ajuda else "dica"), TEXTO_3, 12)
     x = x1 - 32 * e
     atual = rt._idioma()
     for codigo in reversed(rt.IDIOMAS):
@@ -391,6 +424,11 @@ def _desenhar_tudo():
         x -= 30 * e
     rotulo = rt._txt(NOMES_TEMA[_tema.get("nome", "claro")])
     _txt(x - _largura(rotulo, 12) + 2 * e, y0 + 14 * e, rotulo, TEXTO_3, 12)
+
+    if ajuda:
+        range_help_pagina.desenhar(janela, x0, m0, x1, m1, 240 * e, alvos, sobre)
+        janela["alvos"] = alvos
+        return
 
     # ---- categorias (rolam se não couberem)
     _ret(x0, m0, x0 + nav, m1, LATERAL)
@@ -558,14 +596,21 @@ class RANGE_OT_tutorials_window(Operator):
     bl_idname = "wm.range_tutorials_window"
     bl_label = "Tutorials Window"
 
+    # Com um tópico, abre direto na aba Ajuda (o "i" do Outliner).
+    topic = StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
     def invoke(self, context, event):
         _fechar(context)
         if rt.estado:
             rt._parar()  # o cartão do tutorial por baixo da janela confundiria
         self.chave = object()
         _aplicar_tema()
+        topicos = range_help_pagina._topicos()
+        janela.update(aba="ajuda" if self.topic else "tutoriais", topicos=topicos,
+                      topico=self.topic if self.topic in topicos else next(iter(topicos), None))
         janela.update(chave=self.chave, janela=context.window.as_pointer(), cat=0, tut=None, alvos=[],
-                      rolagem={"nav": 0.0, "grade": 0.0}, rolagem_max={"nav": 0.0, "grade": 0.0},
+                      rolagem={"nav": 0.0, "grade": 0.0, "indice": 0.0, "texto": 0.0},
+                      rolagem_max={"nav": 0.0, "grade": 0.0, "indice": 0.0, "texto": 0.0},
                       regioes={}, mouse=(event.mouse_x, event.mouse_y),
                       handle=bpy.types.WindowManager.draw_handler_add(_desenhar, ()))
         context.window_manager.modal_handler_add(self)
@@ -583,7 +628,7 @@ class RANGE_OT_tutorials_window(Operator):
             return {'CANCELLED'}
         if event.type in ('WHEELUPMOUSE', 'WHEELDOWNMOUSE'):
             passo = 60 * rt._escala() * (-1 if event.type == 'WHEELUPMOUSE' else 1)
-            for regiao in ("nav", "grade"):
+            for regiao in ("nav", "grade", "indice", "texto"):
                 r = janela["regioes"].get(regiao)
                 if r and _dentro(r, event.mouse_x, event.mouse_y):
                     novo = janela["rolagem"][regiao] + passo
@@ -599,12 +644,18 @@ class RANGE_OT_tutorials_window(Operator):
         if acao == "fechar":
             _fechar(context)
             return {'CANCELLED'}
-        if acao == "comecar":
+        if acao == "aba":
+            janela["aba"] = valor
+            janela["regioes"].clear()  # a roda do mouse só vale para o que está na tela
+        elif acao == "topico":
+            janela["topico"] = valor
+            janela["rolagem"]["texto"] = 0.0
+        elif acao == "comecar":
             nome, passo = valor
             _fechar(context)
             bpy.ops.wm.range_tutorial_start('INVOKE_DEFAULT', name=nome, step=passo)
             return {'FINISHED'}
-        if acao == "categoria":
+        elif acao == "categoria":
             janela["cat"], janela["tut"] = valor, None
             janela["rolagem"]["grade"] = 0.0
         elif acao == "filtro":
