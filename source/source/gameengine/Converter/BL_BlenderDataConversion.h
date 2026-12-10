@@ -79,7 +79,7 @@ void BL_SetLibraryConversion(bool enable);
 /// Object with Load Mode "Game Library" or a child of one (local objects only).
 bool BL_InGameLibrary(const struct Object *ob);
 /// Game start: objects of the scenes marked Game Library (call before BL_InGameLibrary is used).
-void BL_GatherSceneLibraryObjects(struct Main *bmain);
+void BL_GatherSceneLibraryObjects(struct Main *bmain, const struct Scene *startScene);
 void BL_ConvertDerivedMeshToArray(DerivedMesh *dm, Mesh *me, Object *blenderobj, const std::vector<BL_MeshMaterial>& mats,
                                   const RAS_Mesh::LayersInfo& layersInfo,
                                   std::vector<KX_Mesh::BitmapTextFace> *bitmapTextFaces = nullptr,

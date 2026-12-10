@@ -3065,10 +3065,11 @@ void BL_SetLibraryConversion(bool enable)
 
 /* Objects of the scenes marked Game Library (Scene id.flag LIB_GAME_LIBRARY), gathered once by
  * BL_GatherSceneLibraryObjects(): cameras stay out, and an object also linked in a regular scene
- * stays with that scene. */
+ * stays with that scene. The start scene and its set scenes are never library scenes, even if marked:
+ * the game would start empty. */
 static std::unordered_set<const Object *> sceneLibraryObjects;
 
-void BL_GatherSceneLibraryObjects(Main *bmain)
+void BL_GatherSceneLibraryObjects(Main *bmain, const Scene *startScene)
 {
 	sceneLibraryObjects.clear();
 	if (!bmain) {
@@ -3076,7 +3077,13 @@ void BL_GatherSceneLibraryObjects(Main *bmain)
 	}
 	std::unordered_set<const Object *> inRegularScene;
 	for (Scene *sce = (Scene *)bmain->scene.first; sce; sce = (Scene *)sce->id.next) {
-		const bool library = (sce->id.flag & LIB_GAME_LIBRARY) != 0;
+		bool library = (sce->id.flag & LIB_GAME_LIBRARY) != 0;
+		for (const Scene *start = startScene; library && start; start = start->set) {
+			if (start == sce) {
+				CM_Warning("[Game Library] scene \"" << (sce->id.name + 2) << "\" is the start scene: mark ignored");
+				library = false;
+			}
+		}
 		for (Base *base = (Base *)sce->base.first; base; base = base->next) {
 			if (library) {
 				if (base->object->type != OB_CAMERA && !base->object->id.lib) {
