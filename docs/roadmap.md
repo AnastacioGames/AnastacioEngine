@@ -571,8 +571,9 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
     sem ela (~951). Falta o áudio 3D do `KX_Speaker` (Doppler, pausa).
   - RA3 ([plano](ra3-transparencia-plan.md)): aceito visualmente. Cena controlada (2026-12-10): malha com 22.500 quads
     `ALPHA_SORT` custa 0,34 ms por quadro sem mudar de direção contra 5,9 ms girando; com um material, mover câmera e
-    objetos dá a mesma imagem de uma cena criada no destino. Com três materiais, a sobreposição de dois objetos mudou
-    (não isolado se vem da ordem entre materiais). Faltam passes adicionais (reflexo e sombra) e o jogo real.
+    objetos dá a mesma imagem de uma cena criada no destino. Com três materiais, **girar** dois objetos sobrepostos
+    durante o jogo muda a mistura em relação à cena criada já girada (causa não encontrada; igual com o cache desligado,
+    então não vem do RA3). Faltam passes adicionais (reflexo e sombra) e o jogo real.
   - RA2 e Damage/GP8: falta benchmark/visual no jogo e avaliar cache das inversas por draw.
   - KX11/RA9: em cena controlada (2026-12-10), mover e escalar Point, Spot, Sun com CSM e Area durante o jogo dá a
     mesma imagem de uma cena criada no destino; `spotsize` também, com **Constant Value > Lamp** desligado no material
@@ -580,7 +581,8 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   - KX10 (Auto Shadow): em cena controlada (2026-12-10), Spot e malha com armature atualizam a sombra como esperado
     e 16 Point com 1600 objetos parados vão de ~583 para ~813 FPS. Faltam layers/parâmetros, ganho no jogo real e visual.
   - CV3/CV4/CV5/CV6, KX6/KX7/KX8/KX9: corrigidos; falta visual/runtime no jogo (o que falta em cada um está no relatório).
-  - GL2/GL3 (replicação): compilados, não testados em rede.
+  - GL2/GL3 (replicação): os 10 cenários locais de multiplayer passam (2026-12-10), com relevância (grade do GL3).
+    Falta rede real entre máquinas e medir o ganho.
   - Adiados com motivo: PH1, PY7, LP3 (estéreo), LP9/LP10, GP3, GP7, SP6/SP7/SP9/SP10/SP11/SP14/SP15.
   - RA4: cena de instancing fecha após `endGame()` no `--server` e com janela (2026-11-29).
 - **Uploads repetidos de estado no PBR (2026-10-08):** cache de probes ausentes (+20% FPS com 1600 objetos PBR) e
