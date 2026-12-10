@@ -878,10 +878,12 @@ static bool is_sensor_linked(uiBlock *block, bSensor *sens)
 
 /* ****************** Modern style ****************** */
 
-/* Bricks drawn as Modern cards (SpaceLogic.flag without SLOGIC_STYLE_CLASSIC); set by logic_buttons. */
-static bool logic_modern = false;
+/* View menu: the old header buttons instead of the "..." menu, and the old link icons and wires
+ * instead of round ports and colored wires. Set by logic_buttons. */
+static bool logic_old_buttons = false;
+static bool logic_old_links = false;
 
-/* Color of a brick (both styles): the theme color of its kind (TH_LOGIC_SENSOR...), or the
+/* Color of a brick: the theme color of its kind (TH_LOGIC_SENSOR...), or the
  * brick's own color when the user picked one (the default is the gray 43 of a new sensor or the box
  * color of the theme). Inactive bricks are grayed. Returns true for a color picked by the user. */
 static bool logic_brick_accent(int colorid, const char col[3], bool active, unsigned char r_accent[3])
@@ -916,36 +918,15 @@ static void logic_card_box(uiLayout *box, int role, int colorid, const char col[
 {
 	unsigned char accent[3];
 
-	if (!logic_modern) {
-		if (role == UI_LOGIC_ROLE_BODY) {
-			UI_GetThemeColor3ubv(TH_LOGIC_BODY_CLASSIC, accent);
-			uiLayoutBoxSetCustomColor(box, (const char *)accent);
-		}
-		return;
-	}
 	logic_brick_accent(colorid, col, active, accent);
 	uiLayoutBoxSetLogicCard(box, role, accent);
-}
-
-/* Classic brick box. A brick without a color of its own gets the theme color of its kind, muted:
- * the Classic box is filled entirely with it. */
-static void logic_classic_box(uiLayout *box, int colorid, const char col[3], bool active)
-{
-	unsigned char accent[3];
-
-	if (!logic_brick_accent(colorid, col, active, accent)) {
-		int i;
-		for (i = 0; i < 3; i++)
-			accent[i] = (unsigned char)(accent[i] + (60 - accent[i]) * 0.55f);
-	}
-	uiLayoutBoxSetCustomColor(box, (const char *)accent);
 }
 
 static void logic_port(uiBut *but, int colorid, const char col[3], bool active)
 {
 	unsigned char accent[3];
 
-	if (!logic_modern || but == NULL)
+	if (logic_old_links || but == NULL)
 		return;
 	logic_brick_accent(colorid, col, active, accent);
 	UI_but_logic_port_set(but, accent);
@@ -962,7 +943,7 @@ static void logic_missing_property(uiLayout *layout, PointerRNA *ptr, const char
 	PointerRNA ob_ptr, op_ptr;
 	PropertyRNA *prop;
 
-	if (!logic_modern || settings_ptr->type != &RNA_GameObjectSettings)
+	if (settings_ptr->type != &RNA_GameObjectSettings)
 		return;
 	ob = settings_ptr->id.data;
 	prop = RNA_struct_find_property(ptr, propname);
@@ -1118,8 +1099,6 @@ static void logic_brick_summary_label(uiLayout *layout, int kind, short type, vo
 {
 	char str[128];
 
-	if (!logic_modern)
-		return;
 	logic_brick_summary(str, sizeof(str), kind, type, data);
 	if (str[0]) {
 		uiLayout *sub = uiLayoutRow(layout, false);
@@ -1178,7 +1157,7 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 		logic_brick_summary_label(sub, 0, sens->type, sens->data);
 	}
 
-	if (logic_modern) {
+	if (!logic_old_buttons) {
 		sub = uiLayoutRow(row, false);
 		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
 		logic_brick_more_button(sub, ptr, 0);
@@ -1212,10 +1191,7 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 	}
 	
 	// Custom Color
-	if (logic_modern)
-		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_SENSOR, sens->color, RNA_boolean_get(ptr, "active"));
-	else
-		logic_classic_box(box, TH_LOGIC_SENSOR, sens->color, RNA_boolean_get(ptr, "active"));
+	logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_SENSOR, sens->color, RNA_boolean_get(ptr, "active"));
 }
 
 static void draw_sensor_internal_header(uiLayout *layout, PointerRNA *ptr)
@@ -1801,7 +1777,7 @@ static void draw_controller_header(uiLayout *layout, PointerRNA *ptr, int xco, i
 		logic_brick_summary_label(sub, 1, cont->type, cont->data);
 	}
 
-	if (logic_modern) {
+	if (!logic_old_buttons) {
 		sub = uiLayoutRow(row, false);
 		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
 		logic_brick_more_button(sub, ptr, 1);
@@ -1824,10 +1800,7 @@ static void draw_controller_header(uiLayout *layout, PointerRNA *ptr, int xco, i
 	uiItemO(sub, "", ICON_X, "LOGIC_OT_controller_remove");
 	}
 
-	if (logic_modern)
-		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(ptr, "active"));
-	else
-		logic_classic_box(box, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(ptr, "active"));
+	logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(ptr, "active"));
 }
 
 static void draw_controller_expression(uiLayout *layout, PointerRNA *ptr)
@@ -1916,7 +1889,7 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 		logic_brick_summary_label(sub, 2, act->type, act->data);
 	}
 
-	if (!logic_modern) {
+	if (logic_old_buttons) {
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, (((RNA_boolean_get(logic_ptr, "show_actuators_active_states") &&
 	                          RNA_boolean_get(ptr, "show_expanded")) || RNA_boolean_get(ptr, "pin")) &&
@@ -1931,7 +1904,7 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 		uiItemO(sub, IFACE_("Then"), ICON_FORWARD, "LOGIC_OT_actuator_then");
 	}
 
-	if (logic_modern) {
+	if (!logic_old_buttons) {
 		sub = uiLayoutRow(row, false);
 		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
 		logic_brick_more_button(sub, ptr, 2);
@@ -1950,10 +1923,7 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 	uiItemO(sub, "", ICON_X, "LOGIC_OT_actuator_remove");
 	}
 
-	if (logic_modern)
-		logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_ACTUATOR, act->color, RNA_boolean_get(ptr, "active"));
-	else
-		logic_classic_box(box, TH_LOGIC_ACTUATOR, act->color, RNA_boolean_get(ptr, "active"));
+	logic_card_box(box, UI_LOGIC_ROLE_HEADER, TH_LOGIC_ACTUATOR, act->color, RNA_boolean_get(ptr, "active"));
 }
 
 static void draw_actuator_action(uiLayout *layout, PointerRNA *ptr)
@@ -4078,9 +4048,9 @@ void logic_buttons(bContext *C, ARegion *ar)
 	BLI_snprintf(uiblockstr, sizeof(uiblockstr), "buttonswin %p", (void *)ar);
 	block= UI_block_begin(C, ar, uiblockstr, UI_EMBOSS);
 	UI_block_func_handle_set(block, do_logic_buts, NULL);
-	logic_modern = (slogic->flag & SLOGIC_STYLE_CLASSIC) == 0;
-	if (logic_modern)
-		UI_block_flag_enable(block, UI_BLOCK_LOGIC_MODERN);
+	logic_old_buttons = (slogic->flag & SLOGIC_OLD_BUTTONS) != 0;
+	logic_old_links = (slogic->flag & SLOGIC_OLD_LINKS) != 0;
+	UI_block_flag_enable(block, UI_BLOCK_LOGIC_MODERN);
 	UI_block_bounds_set_normal(block, U.widget_unit/2);
 	if (slogic->brick_search[0])
 		logic_search_controllers = BLI_gset_ptr_new(__func__);

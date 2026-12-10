@@ -309,8 +309,7 @@ enum {
 	TH_LOGIC_WIRE,
 	TH_LOGIC_WIRE_ACTIVE,
 	TH_LOGIC_WARNING,
-	TH_LOGIC_BODY,
-	TH_LOGIC_BODY_CLASSIC
+	TH_LOGIC_BODY
 };
 
 /* specific defines per space should have higher define values */

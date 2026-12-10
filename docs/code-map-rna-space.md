@@ -3,7 +3,7 @@
 Índice de `rna_space.c`: propriedades Python e UI dos editores (`bpy.types.Space*`), incluindo o que é da engine
 (opções e HUDs da 3D View, Asset Browser, Logic Bricks, Mind Map). Não descreve arquitetura.
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-10 (`HEAD` `5b1d37ab`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 O arquivo tem duas metades: callbacks `rna_*` (get, set, update, itemf) dentro de `#ifdef RNA_RUNTIME` e, depois,
@@ -25,7 +25,7 @@ enums e definições `rna_def_*` que declaram as propriedades.
 **Editor novo.** `rna_enum_space_type_items` (topo), `case` em `rna_Space_refine`, `rna_def_space_<editor>` e
 chamada em `RNA_def_space`.
 
-## `source/source/blender/makesrna/intern/rna_space.c` (5.335 linhas)
+## `source/source/blender/makesrna/intern/rna_space.c` (5.334 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -46,8 +46,8 @@ chamada em `RNA_def_space`.
 | Definições: Properties, Image, Sequencer, Text | `rna_def_space_buttons` 3264, `rna_def_space_image` 3327, `rna_def_space_sequencer` 3477, `rna_def_space_text` 3655 |
 | Definições: animação e console | `rna_def_space_dopesheet` 3807, `rna_def_space_graph` 3904, `rna_def_space_nla` 4052, `rna_def_space_time` 4105, `rna_def_console_line` 4163, `rna_def_space_console` 4197 |
 | Definições: arquivos, Info, Preferences | `rna_def_fileselect_params` 4239, `rna_def_filemenu_entry` 4468, `rna_def_space_filebrowser` 4504, `rna_def_space_info` 4629, `rna_def_space_userpref` 4675 |
-| Definições: nodes, Mind Map, Logic, Clip | `rna_def_node_tree_path` 4702, `rna_def_space_node_path_api` 4717, `rna_def_space_node` 4756, `rna_def_space_mindmap` 4922, `rna_def_space_logic` 4944, `rna_def_space_clip` 5045 |
-| Registro | `RNA_def_space` 5307 |
+| Definições: nodes, Mind Map, Logic, Clip | `rna_def_node_tree_path` 4702, `rna_def_space_node_path_api` 4717, `rna_def_space_node` 4756, `rna_def_space_mindmap` 4922, `rna_def_space_logic` 4944, `rna_def_space_clip` 5044 |
+| Registro | `RNA_def_space` 5306 |
 
 ## Dentro das definições: o que é da engine
 

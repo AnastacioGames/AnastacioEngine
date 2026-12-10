@@ -52,7 +52,6 @@ void BLO_theme_space_logic_defaults(ThemeSpace *ts)
   rgba_char_args_set(ts->logic_wire_active, 255, 184, 46, 255);
   rgba_char_args_set(ts->logic_warning, 224, 90, 90, 255);
   rgba_char_args_set(ts->logic_body, 110, 115, 129, 255);
-  rgba_char_args_set(ts->logic_body_classic, 30, 30, 30, 255);
 }
 
 /* patching UserDef struct and Themes */
@@ -1334,10 +1333,6 @@ void BLO_version_defaults_userpref_blend(UserDef *userdef)
         ts->logic_body[i] = (char)(back[i] + (255 - back[i]) * (dark ? 0.09f : 0.60f));
       }
       ts->logic_body[3] = (char)255;
-    }
-    if (ts->logic_body_classic[3] == 0) {
-      copy_v4_v4_char(ts->logic_body_classic, btheme->tui.wcol_box.inner);
-      ts->logic_body_classic[3] = (char)255;
     }
     for (int i = 0; i < 6; i++) {
       if (cur[i][3] == 0) {

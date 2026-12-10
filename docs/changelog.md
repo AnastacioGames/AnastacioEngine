@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Logic Bricks: um estilo só, com opções no menu View
+
+Os botões Modern/Classic saíram: os bricks são sempre os cartões do Modern, com o aviso de propriedade e o
+botão Create. No menu **View**, **Brick Menu** (menu ≡ ou os botões antigos do cabeçalho) e **Round Ports and
+Colored Wires** (portas redondas e fios coloridos ou os ícones de elo antigos), ligadas por padrão
+(`SpaceLogic.use_brick_menu`, `use_colored_links`). Ficou um botão de cor de fundo (`logic_body`);
+`brick_style` e `logic_body_classic` foram removidos. Arquivo salvo em Classic abre no padrão novo.
+
 ## 2026-12-10 — Logic Bricks Classic: grupo Dynamics recolhível
 
 O Motion (Simple Motion, objeto dinâmico) no Classic passou a ter o mesmo grupo recolhível **Dynamics** do

@@ -381,8 +381,9 @@ typedef struct ThemeSpace {
 	/* Logic Editor, Modern style (alpha 0 = not set yet, see versioning_userdef.c) */
 	char logic_sensor[4], logic_controller[4], logic_actuator[4];
 	char logic_wire[4], logic_wire_active[4], logic_warning[4];
-	/* inside (fields area) of the bricks, one per style */
-	char logic_body[4], logic_body_classic[4];
+	/* inside (fields area) of the bricks */
+	char logic_body[4];
+	char _pad_logic[4];
 } ThemeSpace;
 
 

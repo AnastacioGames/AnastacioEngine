@@ -260,11 +260,8 @@ class LOGIC_HT_header(Header):
         if space is not None and space.type == 'LOGIC_EDITOR':
             layout.row().prop(space, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
             layout.separator()
-            layout.row().prop(space, "brick_style", expand=True)
             theme = context.user_preferences.themes[0].logic_editor
-            row = layout.row(align=True)
-            row.prop(theme, "logic_body", text="")
-            row.prop(theme, "logic_body_classic", text="")
+            layout.row().prop(theme, "logic_body", text="")
 
 
 class LOGIC_MT_editor_menus(Menu):
@@ -291,6 +288,8 @@ class LOGIC_MT_view(Menu):
         layout.separator()
 
         layout.prop(context.space_data, "show_menu_icons")
+        layout.prop(context.space_data, "use_brick_menu")
+        layout.prop(context.space_data, "use_colored_links")
 
         layout.separator()
 

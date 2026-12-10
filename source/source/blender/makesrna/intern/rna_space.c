@@ -5030,15 +5030,14 @@ static void rna_def_space_logic(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Menu Icons", "Show icons in the Add Sensor, Controller and Actuator menus");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 
-	static const EnumPropertyItem brick_style_items[] = {
-		{0, "MODERN", 0, "Modern", "Bricks as rounded cards with colored headers, round ports and colored wires"},
-		{SLOGIC_STYLE_CLASSIC, "CLASSIC", 0, "Classic", "Bricks in the original Logic Editor style"},
-		{0, NULL, 0, NULL, NULL}
-	};
-	prop = RNA_def_property(srna, "brick_style", PROP_ENUM, PROP_NONE);
-	RNA_def_property_enum_bitflag_sdna(prop, NULL, "flag");
-	RNA_def_property_enum_items(prop, brick_style_items);
-	RNA_def_property_ui_text(prop, "Brick Style", "How the logic bricks are drawn (the colors come from the theme)");
+	prop = RNA_def_property(srna, "use_brick_menu", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_negative_sdna(prop, NULL, "flag", SLOGIC_OLD_BUTTONS);
+	RNA_def_property_ui_text(prop, "Brick Menu", "Group move, pin, color and remove in a menu on the brick header");
+	RNA_def_property_update(prop, NC_LOGIC, NULL);
+
+	prop = RNA_def_property(srna, "use_colored_links", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_negative_sdna(prop, NULL, "flag", SLOGIC_OLD_LINKS);
+	RNA_def_property_ui_text(prop, "Round Ports and Colored Wires", "Draw round link ports and wires with the color of the bricks");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 }
 
