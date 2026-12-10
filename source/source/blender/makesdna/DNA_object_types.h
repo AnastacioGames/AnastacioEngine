@@ -1150,6 +1150,9 @@ enum {
 	OB_TASK_CONVERT			 = 1 << 26,
 	/* Never converted, not even by scene.convertObject(): editor-only helper. Clears OB_TASK_CONVERT. */
 	OB_TASK_EDITOR_ONLY		 = 1 << 27,
+	/* Game Library: left out of its own scene, converted once at game start into the hidden
+	 * persistent library scene, where addObject() of any scene finds it. Clears the two above. */
+	OB_TASK_LIBRARY			 = 1 << 28,
 };
 
 /* ob->gameflag2 */

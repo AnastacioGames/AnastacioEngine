@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-09: Game Library (moldes carregados uma vez e usados em qualquer cena)
+
+- Load Mode novo **Game Library** (`OB_TASK_LIBRARY`, `game_load_mode = 'LIBRARY'`): na abertura do jogo, `BL_Converter::ConvertGameLibrary` converte esses objetos (com filhos, de qualquer cena) numa cena oculta e persistente (`..GameLibrary..`, fora de `CurrentScenes`, sem shaders). Ela vive até o fim do jogo (`FreeGameLibrary` depois de `StopEngine`). A cena de origem não converte o objeto de novo (`BL_InGameLibrary` em `BL_ObjectConverted`).
+- `addObject`, o atuador Add Object (inclusive o modo por nome) e as instâncias de grupo (`DupliGroupRecurse`) procuram o molde na cena atual, depois na biblioteca, depois nas outras cenas rodando. Funciona depois de `scene.replace`. `convertObject`/`setObjectConvert` recusam objetos da biblioteca; `freeUnconvertedData` não libera a malha deles.
+- Arquivo externo inteiro: `Library.use_game_library` (bit `LIB_GAME_LIBRARY` em `id.flag`) e `wm.link_to_libload(game_library=True)`. Cena inteira: `Scene.use_game_library` (mesmo bit); câmeras ficam fora, e objeto também ligado a cena normal fica com ela (`BL_GatherSceneLibraryObjects`).
+- UI: Ctrl+L › Objects to Game Library (`object.game_library_link`); quarto botão no painel Load Object with Scene; seção **Game Library** no Outliner (All Scenes, `TSE_ID_BASE` nr 5) com "+", X e botão RAM em External Files e em Scenes (`scene.game_library_toggle`); a coluna do fantasma mostra RAM (sem clique) para objetos da biblioteca. Ícone novo `MEMORY` (pente de RAM) na vaga `BLANK(57)`, nos `.dat` e nos atlas Blender 5/UPBGE.
+- Avisos: lâmpada na biblioteca (nova lâmpada recompila os shaders da cena) e cena inicial marcada (começa vazia).
+- Testado no runtime (Fase1 → Fase2 com moldes interno, externo, filho e grupo) e no Play do editor (1 partida; a 2ª partida seguida pela ferramenta de teste derruba o editor também sem Game Library, não investigado). Revisão do Codex em duas rodadas (7 problemas corrigidos); a parte da cena inteira ficou sem Codex (limite de chamadas). v1 não descarrega nada.
+
 ## 2026-12-09: Logic Bricks Modern avisa propriedade que não existe (branch ui/logic-bricks-moderno)
 
 - No Modern, quando um campo de propriedade aponta para um nome que o objeto não tem, aparece uma linha de aviso com o botão **Create**, que cria a propriedade no objeto dono do brick (Float; texto no Target e booleano no Log Toggle do Keyboard). Não vale para propriedades do World. `logic_missing_property` em `logic_window.c`.

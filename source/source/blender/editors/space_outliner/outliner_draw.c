@@ -756,7 +756,38 @@ static void outliner_draw_restrictbuts(uiBlock *block, Scene *scene, ARegion *ar
 
 				/* Game load mode, left of the eye like the collections' game checkbox. */
 				if (BKE_scene_uses_blender_game(scene)) {
-					if (ob->gameflag & OB_TASK_EDITOR_ONLY) {
+					/* Game Library object, or child of one: loaded once at game start into the library.
+					 * Shown, not toggled, so a click on the ghost column never takes it out silently. */
+					const Object *glib_owner = NULL;
+					/* Row under a scene marked Game Library (the scene of this row, not the active one). */
+					for (TreeElement *te_up = te->parent; te_up; te_up = te_up->parent) {
+						const TreeStoreElem *up_store = TREESTORE(te_up);
+						if (up_store->type == 0 && up_store->id && GS(up_store->id->name) == ID_SCE) {
+							if ((up_store->id->flag & LIB_GAME_LIBRARY) && ob->type != OB_CAMERA) {
+								glib_owner = ob;
+							}
+							break;
+						}
+					}
+					for (const Object *par = ob; par && !glib_owner; par = par->parent) {
+						if (par->gameflag & OB_TASK_EDITOR_ONLY) {
+							break;
+						}
+						if (par->gameflag & OB_TASK_LIBRARY) {
+							glib_owner = par;
+							break;
+						}
+					}
+					if (glib_owner) {
+						bt = uiDefIconBut(block, UI_BTYPE_LABEL, 0, ICON_MEMORY,
+						             (int)(ar->v2d.cur.xmax - OL_TOG_RESTRICT_VIEWX - UI_UNIT_X), te->ys, UI_UNIT_X, UI_UNIT_Y,
+						             NULL, 0, 0, 0, 0,
+						             glib_owner == ob ?
+						             TIP_("Load Mode: Game Library, loaded once when the game starts and kept for the "
+						                  "whole game. To take it out: X in the Game Library section or Object > Game") :
+						             TIP_("In the Game Library with its parent: loaded once when the game starts"));
+					}
+					else if (ob->gameflag & OB_TASK_EDITOR_ONLY) {
 						/* Faded, so it differs from the On Demand empty ghost. */
 						bt = uiDefIconBut(block, UI_BTYPE_LABEL, 0, ICON_GHOST_DISABLED,
 						             (int)(ar->v2d.cur.xmax - OL_TOG_RESTRICT_VIEWX - UI_UNIT_X), te->ys, UI_UNIT_X, UI_UNIT_Y,
@@ -1828,6 +1859,56 @@ static void outliner_draw_tree_element(
 			        block, UI_BTYPE_BUT, "WM_OT_link_to_libload", WM_OP_INVOKE_DEFAULT, ICON_ZOOMIN,
 			        action_x, *starty, UI_UNIT_X, UI_UNIT_Y,
 			        TIP_("Register a library's data-block in this file without instantiating it in any scene"));
+		}
+
+		/* Game Library (outliner_tree.c's glib_root, TSE_ID_BASE with nr == 5). */
+		{
+			const TreeStoreElem *parent_store = te->parent ? TREESTORE(te->parent) : NULL;
+			const bool under_ext = parent_store && parent_store->type == TSE_ID_BASE && parent_store->nr == 1;
+			const bool under_glib = parent_store && parent_store->type == TSE_ID_BASE && parent_store->nr == 5;
+			const int but_x = startx + offsx;
+
+			if (tselem->type == TSE_ID_BASE && tselem->nr == 5) {
+				uiBut *add_but = uiDefIconButO(
+				        block, UI_BTYPE_BUT, "WM_OT_link_to_libload", WM_OP_INVOKE_DEFAULT, ICON_ZOOMIN,
+				        action_x, *starty, UI_UNIT_X, UI_UNIT_Y,
+				        TIP_("Add an external file to the Game Library: loaded once when the game starts"));
+				RNA_boolean_set(UI_but_operator_ptr_get(add_but), "game_library", true);
+			}
+			else if ((under_ext || under_glib) && tselem->type == 0 && tselem->id && GS(tselem->id->name) == ID_LI) {
+				PointerRNA lib_ptr;
+				RNA_id_pointer_create(tselem->id, &lib_ptr);
+				uiBut *move_but = uiDefIconButR(
+				        block, UI_BTYPE_ICON_TOGGLE, 0, under_glib ? ICON_X : ICON_MEMORY,
+				        but_x, *starty, UI_UNIT_X, UI_UNIT_Y, &lib_ptr, "use_game_library", -1, 0, 0, 0, 0,
+				        under_glib ? TIP_("Back to External Files: loaded on the first Add Object") :
+				                     TIP_("Move to the Game Library: loaded once when the game starts"));
+				(void)move_but;
+			}
+			else if ((under_glib || (parent_store && parent_store->type == TSE_ID_BASE && parent_store->nr == 3)) &&
+			         tselem->type == 0 && tselem->id && GS(tselem->id->name) == ID_SCE)
+			{
+				/* Whole scene in the Game Library: RAM toggle in Scenes, X in the Game Library section. */
+				/* Operator, not a plain toggle: it warns about the start scene and about lamps. */
+				const bool marked = (tselem->id->flag & LIB_GAME_LIBRARY) != 0;
+				uiBut *sce_but = uiDefIconButO(
+				        block, UI_BTYPE_BUT, "SCENE_OT_game_library_toggle", WM_OP_EXEC_DEFAULT,
+				        under_glib ? ICON_X : ICON_MEMORY, but_x, *starty, UI_UNIT_X, UI_UNIT_Y,
+				        under_glib ? TIP_("Take the scene out of the Game Library") :
+				        marked ? TIP_("In the Game Library: its objects load once when the game starts. Click: take it out") :
+				                 TIP_("Put the whole scene in the Game Library: its objects (cameras excepted) load once "
+				                      "when the game starts and Add Object finds them in any scene"));
+				RNA_string_set(UI_but_operator_ptr_get(sce_but), "scene", tselem->id->name + 2);
+			}
+			else if (under_glib && tselem->type == 0 && tselem->id && GS(tselem->id->name) == ID_OB) {
+				uiBut *rem_but = uiDefIconButO(
+				        block, UI_BTYPE_BUT, "OBJECT_OT_game_library_link", WM_OP_EXEC_DEFAULT, ICON_X,
+				        but_x, *starty, UI_UNIT_X, UI_UNIT_Y,
+				        TIP_("Take out of the Game Library: loads with its scene again"));
+				PointerRNA *rem_ptr = UI_but_operator_ptr_get(rem_but);
+				RNA_boolean_set(rem_ptr, "remove", true);
+				RNA_string_set(rem_ptr, "object", tselem->id->name + 2);
+			}
 		}
 
 		/* A broken Text below External Files is only metadata until explicitly

@@ -501,7 +501,16 @@ void BL_ConvertActuators(const char *maggiename,
 						// Outliner's External Files entry has not been converted yet,
 						// so convert it into this scene's inactive list on demand.
 						KX_GameObject *originalval = nullptr;
-						if (editobact->ob) {
+						// Model of the Game Library not converted yet (one model adding another): resolved by name on first use.
+						bool libraryModel = false;
+						if (editobact->ob && BL_InGameLibrary(editobact->ob)) {
+							// Model in the Game Library, converted before any scene.
+							if (KX_Scene *library = KX_GetActiveEngine()->GetConverter()->GetLibraryScene()) {
+								originalval = library->FindInactiveObjectByName(editobact->ob->id.name + 2);
+							}
+							libraryModel = !originalval;
+						}
+						else if (editobact->ob) {
 							originalval = converter.FindGameObject(editobact->ob);
 							if (originalval && (editobact->ob->lay & activeLayerBitInfo)) {
 								CM_Warning("object \"" << objectname << "\" from AddObject actuator \"" << uniquename
@@ -523,8 +532,8 @@ void BL_ConvertActuators(const char *maggiename,
 							(editobact->localflag & ACT_EDOB_LOCAL_ANGV) != 0);
 
 						// Load Mode "On Demand": nothing is converted until the actuator first adds it.
-						if (!originalval && editobact->ob && !editobact->ob->id.lib &&
-						    !(editobact->ob->gameflag & (OB_TASK_CONVERT | OB_TASK_EDITOR_ONLY)))
+						if (libraryModel || (!originalval && editobact->ob && !editobact->ob->id.lib &&
+						    !(editobact->ob->gameflag & (OB_TASK_CONVERT | OB_TASK_EDITOR_ONLY))))
 						{
 							tmpaddact->SetOnDemandObject(editobact->ob->id.name + 2);
 						}

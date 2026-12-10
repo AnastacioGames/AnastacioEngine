@@ -1967,7 +1967,7 @@ void outliner_build_tree(Main *mainvar, Scene *scene, SpaceOops *soops)
 			/* Only show libraries explicitly registered through the '+' button.
 			 * Regular File > Link and Append operations never mark the Library,
 			 * so they remain visible only in the standard Blender File tree. */
-			if (!outliner_library_is_libload(mainvar, ext_lib)) {
+			if (!outliner_library_is_libload(mainvar, ext_lib) || (ext_lib->id.flag & LIB_GAME_LIBRARY)) {
 				continue;
 			}
 			TreeElement *ext_item = outliner_add_element(soops, &ext_root->subtree, ext_lib, ext_root, 0, 0);
@@ -1986,6 +1986,44 @@ void outliner_build_tree(Main *mainvar, Scene *scene, SpaceOops *soops)
 			 * a disclosure triangle, while its "texts" category remains
 			 * independently collapsible. */
 			outliner_add_libload_texts(mainvar, soops, ext_path, ext_lib);
+		}
+
+		/* "Game Library" (nr=5; nr=4 is a library's Texts node): what the game loads once at start and keeps for the whole game --
+		 * external files moved here (Library LIB_GAME_LIBRARY) and local objects with Load Mode
+		 * "Game Library" (Ctrl+L > Objects to Game Library), from any scene. */
+		TreeElement *glib_root = outliner_add_element(soops, &soops->tree, mainvar, NULL, TSE_ID_BASE, 5);
+		glib_root->name = IFACE_("Game Library");
+		glib_root->directdata = POINTER_FROM_INT(ICON_MEMORY);
+		glib_root->flag |= TE_DIRECTDATA_ICON;
+		if (!TREESTORE(glib_root)->used)
+			TREESTORE(glib_root)->flag &= ~TSE_CLOSED;
+		for (Library *glib = mainvar->library.first; glib; glib = glib->id.next) {
+			if (!(glib->id.flag & LIB_GAME_LIBRARY)) {
+				continue;
+			}
+			TreeElement *glib_item = outliner_add_element(soops, &glib_root->subtree, glib, glib_root, 0, 0);
+			TreeElement *glib_path = outliner_add_element(soops, &glib_item->subtree, glib, glib_item, TSE_ID_BASE, 2);
+			glib_path->name = glib->filepath;
+			glib_path->directdata = POINTER_FROM_INT(ICON_FILE_BLEND);
+			glib_path->flag |= TE_DIRECTDATA_ICON;
+			outliner_add_libload_texts(mainvar, soops, glib_path, glib);
+		}
+		/* Whole scenes marked Game Library, with their objects (cameras stay out of the library). */
+		for (Scene *glib_sce = mainvar->scene.first; glib_sce; glib_sce = glib_sce->id.next) {
+			if (!(glib_sce->id.flag & LIB_GAME_LIBRARY)) {
+				continue;
+			}
+			TreeElement *glib_scene_te = outliner_add_element(soops, &glib_root->subtree, glib_sce, glib_root, 0, 0);
+			for (Base *glib_base = glib_sce->base.first; glib_base; glib_base = glib_base->next) {
+				if (glib_base->object->type != OB_CAMERA) {
+					outliner_add_element(soops, &glib_scene_te->subtree, glib_base->object, glib_scene_te, 0, 0);
+				}
+			}
+		}
+		for (Object *glib_ob = mainvar->object.first; glib_ob; glib_ob = glib_ob->id.next) {
+			if (glib_ob->id.lib == NULL && (glib_ob->gameflag & OB_TASK_LIBRARY)) {
+				outliner_add_element(soops, &glib_root->subtree, glib_ob, glib_root, 0, 0);
+			}
 		}
 
 		/* nr=3 gives this root a persistence key distinct from every other

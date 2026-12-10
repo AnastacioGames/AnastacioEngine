@@ -1646,6 +1646,12 @@ void KX_Scene::DupliGroupRecurse(KX_GameObject *groupobj, int level)
 
 		KX_GameObject *gameobj = (KX_GameObject *)m_logicmgr->FindGameObjByBlendObj(blenderobj);
 		if (gameobj == nullptr) {
+			// Group instance from the Game Library: its members were converted there with it.
+			if (KX_Scene *library = KX_GetActiveEngine()->GetConverter()->GetLibraryScene()) {
+				gameobj = (KX_GameObject *)library->GetLogicManager()->FindGameObjByBlendObj(blenderobj);
+			}
+		}
+		if (gameobj == nullptr) {
 			// The group instance may come from a model kept in another running scene.
 			for (KX_Scene *scene : KX_GetActiveEngine()->CurrentScenes()) {
 				gameobj = (KX_GameObject *)scene->GetLogicManager()->FindGameObjByBlendObj(blenderobj);
@@ -1786,6 +1792,14 @@ KX_GameObject *KX_Scene::FindInactiveObjectAcrossScenes(const std::string& name)
 {
 	if (KX_GameObject *ob = FindInactiveObjectByName(name)) {
 		return ob;
+	}
+	// Game Library (Load Mode "Game Library"): after this scene, before the other running ones.
+	if (KX_Scene *library = KX_GetActiveEngine()->GetConverter()->GetLibraryScene()) {
+		if (library != this) {
+			if (KX_GameObject *ob = library->FindInactiveObjectByName(name)) {
+				return ob;
+			}
+		}
 	}
 	for (KX_Scene *scene : KX_GetActiveEngine()->CurrentScenes()) {
 		if (scene == this) {

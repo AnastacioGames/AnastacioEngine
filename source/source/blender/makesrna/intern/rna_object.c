@@ -1187,14 +1187,17 @@ static int rna_Object_game_load_mode_get(PointerRNA *ptr)
 	if (ob->gameflag & OB_TASK_EDITOR_ONLY) {
 		return OB_TASK_EDITOR_ONLY;
 	}
+	if (ob->gameflag & OB_TASK_LIBRARY) {
+		return OB_TASK_LIBRARY;
+	}
 	return ob->gameflag & OB_TASK_CONVERT;
 }
 
 static void rna_Object_game_load_mode_set(PointerRNA *ptr, int value)
 {
 	Object *ob = (Object *)ptr->data;
-	ob->gameflag &= ~(OB_TASK_CONVERT | OB_TASK_EDITOR_ONLY);
-	ob->gameflag |= value & (OB_TASK_CONVERT | OB_TASK_EDITOR_ONLY);
+	ob->gameflag &= ~(OB_TASK_CONVERT | OB_TASK_EDITOR_ONLY | OB_TASK_LIBRARY);
+	ob->gameflag |= value & (OB_TASK_CONVERT | OB_TASK_EDITOR_ONLY | OB_TASK_LIBRARY);
 }
 
 static void rna_Object_convert_object_set(PointerRNA *ptr, int value)
@@ -3966,6 +3969,9 @@ static void rna_def_object(BlenderRNA *brna)
 		{0, "ON_DEMAND", 0, "On Demand", "Left out at load; a script creates it with scene.convertObject()"},
 		{OB_TASK_EDITOR_ONLY, "EDITOR_ONLY", 0, "Editor Only",
 		 "Never created in the game, not even by scene.convertObject(): a helper for the editor"},
+		{OB_TASK_LIBRARY, "LIBRARY", ICON_MEMORY, "Game Library",
+		 "Loaded once when the game starts and kept for the whole game: Add Object and scene.addObject() "
+		 "of any scene find it, without converting it again"},
 		{0, NULL, 0, NULL, NULL}
 	};
 	prop = RNA_def_property(srna, "game_load_mode", PROP_ENUM, PROP_NONE);

@@ -142,6 +142,11 @@ private:
 	std::map<Scene *, Object *> m_flashLamps;
 	Object *GetFlashLamp(Scene *blenderscene);
 
+	/// Game Library: hidden scene holding the Load Mode "Game Library" objects for the whole game
+	/// (never rendered nor updated, not in the engine scene list), and its throwaway blender scene.
+	KX_Scene *m_libraryScene = nullptr;
+	Scene *m_libraryBlenderScene = nullptr;
+
 	/// Blender current maggie at game start.
 	Main *m_maggie;
 	/// Libloaded maggies.
@@ -286,6 +291,18 @@ public:
 	 * addObject(). Returns nullptr if no such object exists in bmain.
 	 */
 	KX_GameObject *FindOrConvertMainObject(const std::string& name, KX_Scene *scene_merge);
+
+	/** Game Library: converts once every local object with Load Mode "Game Library" (and its
+	 * children) of any scene of the file into a hidden scene kept until the game ends. Its objects
+	 * stay inactive models that addObject() of any scene finds (KX_Scene::FindInactiveObjectAcrossScenes).
+	 */
+	void ConvertGameLibrary();
+	/// Frees the Game Library scene; after every other scene, which may hold copies of its models.
+	void FreeGameLibrary();
+	KX_Scene *GetLibraryScene() const
+	{
+		return m_libraryScene;
+	}
 
 	/** Convert into a running scene an object of its own blender scene left out at load by the
 	 * Convert flag, plus (with children) its unconverted descendants. Lands in the active list when

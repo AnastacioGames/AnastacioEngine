@@ -1274,8 +1274,102 @@ class DestructionFragmentsGenerate(Operator):
         return {'FINISHED'}
 
 
+class GameLibraryLink(Operator):
+    """Send the selected objects to the Game Library: loaded once when the game starts """ \
+        """and found by Add Object in any scene"""
+    bl_idname = "object.game_library_link"
+    bl_label = "Objects to Game Library"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    remove: BoolProperty(
+        name="Remove",
+        description="Take the objects out of the Game Library (they load with their scene again)",
+        default=False,
+    )
+    object: StringProperty(
+        name="Object",
+        description="Only this object (the Outliner row); empty uses the selected objects",
+        options={'SKIP_SAVE', 'HIDDEN'},
+    )
+
+    def execute(self, context):
+        mode = 'SCENE' if self.remove else 'LIBRARY'
+        if self.object:
+            ob = bpy.data.objects.get(self.object)
+            objects = [ob] if ob is not None else []
+        else:
+            objects = list(context.selected_objects)
+        if not objects:
+            self.report({'WARNING'}, "No object selected")
+            return {'CANCELLED'}
+        count = 0
+        for ob in objects:
+            if ob.library is not None or ob.game_load_mode == mode:
+                continue
+            ob.game_load_mode = mode
+            count += 1
+        if self.remove:
+            self.report({'INFO'}, "%d object(s) taken out of the Game Library" % count)
+            return {'FINISHED'}
+
+        def lamps(ob):
+            found = [ob] if ob.type == 'LAMP' else []
+            for child in ob.children:
+                found += lamps(child)
+            return found
+
+        lamp_names = sorted({lamp.name for ob in objects for lamp in lamps(ob)})
+        if lamp_names:
+            self.report({'WARNING'},
+                        "Lamp in the Game Library (%s): adding a new lamp to a scene recompiles all its shaders. "
+                        "Prefer a lamp that already exists in the scene" % ", ".join(lamp_names))
+        else:
+            self.report({'INFO'}, "%d object(s) in the Game Library" % count)
+        return {'FINISHED'}
+
+
+class GameLibrarySceneToggle(Operator):
+    """Put the whole scene in the Game Library or take it out: its objects (cameras excepted) """         """load once when the game starts and Add Object finds them in any scene"""
+    bl_idname = "scene.game_library_toggle"
+    bl_label = "Scene to Game Library"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    scene: StringProperty(
+        name="Scene",
+        description="Scene to put in or take out of the Game Library",
+        options={'SKIP_SAVE', 'HIDDEN'},
+    )
+
+    def execute(self, context):
+        scene = bpy.data.scenes.get(self.scene) if self.scene else context.scene
+        if scene is None:
+            self.report({'WARNING'}, "Scene not found")
+            return {'CANCELLED'}
+        scene.use_game_library = not scene.use_game_library
+        if not scene.use_game_library:
+            self.report({'INFO'}, "Scene \"%s\" taken out of the Game Library" % scene.name)
+            return {'FINISHED'}
+
+        warnings = []
+        # The game starts in the scene open in the editor: marked, it would start empty.
+        if scene == context.scene:
+            warnings.append("it is the scene the game starts in: its objects become models and it starts empty")
+        regular = {ob for sce in bpy.data.scenes if not sce.use_game_library for ob in sce.objects}
+        lamps = sorted(ob.name for ob in scene.objects if ob.type == 'LAMP' and ob not in regular)
+        if lamps:
+            warnings.append("lamp (%s): adding a new lamp to a scene recompiles all its shaders, "
+                            "prefer a lamp that already exists in the scene" % ", ".join(lamps))
+        if warnings:
+            self.report({'WARNING'}, "Scene \"%s\" in the Game Library, but %s" % (scene.name, "; ".join(warnings)))
+        else:
+            self.report({'INFO'}, "Scene \"%s\" in the Game Library" % scene.name)
+        return {'FINISHED'}
+
+
 classes = (
     ClearAllRestrictRender,
+    GameLibraryLink,
+    GameLibrarySceneToggle,
     DestructionFragmentsGenerate,
     DupliOffsetFromCursor,
     IsolateTypeRender,

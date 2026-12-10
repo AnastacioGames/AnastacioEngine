@@ -266,7 +266,13 @@ KX_GameObject *KX_AddObjectActuator::ResolveOriginalObject()
 			const std::string name = m_onDemandName;
 			m_onDemandName.clear();
 			std::string error;
-			m_OriginalObject = KX_GetActiveEngine()->GetConverter()->ConvertSceneObject(m_scene, name, true, error);
+			// A Game Library model is already converted (in the library): found by name.
+			if (KX_Scene *library = KX_GetActiveEngine()->GetConverter()->GetLibraryScene()) {
+				m_OriginalObject = library->FindInactiveObjectByName(name);
+			}
+			if (!m_OriginalObject) {
+				m_OriginalObject = KX_GetActiveEngine()->GetConverter()->ConvertSceneObject(m_scene, name, true, error);
+			}
 			if (m_OriginalObject) {
 				m_OriginalObject->RegisterActuator(this);
 			}
