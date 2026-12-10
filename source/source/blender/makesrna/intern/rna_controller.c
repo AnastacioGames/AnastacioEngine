@@ -36,12 +36,12 @@
 #include "WM_types.h"
 
 const EnumPropertyItem rna_enum_controller_type_items[] = {
-	{CONT_LOGIC_AND, "LOGIC_AND", ICON_GATE_AND, "And", "Logic And"},
-	{CONT_LOGIC_OR, "LOGIC_OR", ICON_GATE_OR, "Or", "Logic Or"},
-	{CONT_LOGIC_NAND, "LOGIC_NAND", ICON_GATE_NAND, "Nand", "Logic Nand"},
-	{CONT_LOGIC_NOR, "LOGIC_NOR", ICON_GATE_NOR, "Nor", "Logic Nor"},
-	{CONT_LOGIC_XOR, "LOGIC_XOR", ICON_GATE_XOR, "Xor", "Logic Xor"},
-	{CONT_LOGIC_XNOR, "LOGIC_XNOR", ICON_GATE_XNOR, "Xnor", "Logic Xnor"},
+	{CONT_LOGIC_AND, "LOGIC_AND", ICON_NONE, "And", "Logic And"},
+	{CONT_LOGIC_OR, "LOGIC_OR", ICON_NONE, "Or", "Logic Or"},
+	{CONT_LOGIC_NAND, "LOGIC_NAND", ICON_NONE, "Nand", "Logic Nand"},
+	{CONT_LOGIC_NOR, "LOGIC_NOR", ICON_NONE, "Nor", "Logic Nor"},
+	{CONT_LOGIC_XOR, "LOGIC_XOR", ICON_NONE, "Xor", "Logic Xor"},
+	{CONT_LOGIC_XNOR, "LOGIC_XNOR", ICON_NONE, "Xnor", "Logic Xnor"},
 	{CONT_EXPRESSION, "EXPRESSION", ICON_SYNTAX_ON, "Expression", ""},
 	{CONT_PYTHON, "PYTHON", ICON_FILE_SCRIPT, "Python", ""},
 	{0, NULL, 0, NULL, NULL}
