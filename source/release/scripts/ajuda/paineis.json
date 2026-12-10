@@ -1,5 +1,6 @@
 {
  "CUSTOM_PT_game_world": {
+  "topico": "clima",
   "titulo": {
    "pt": "Céu",
    "en": "Sky",
@@ -13,6 +14,7 @@
   "tutorial": "ceu_entardecer"
  },
  "CUSTOM_PT_game_world_sun": {
+  "topico": "clima",
   "titulo": {
    "pt": "Sol",
    "en": "Sun",
@@ -26,6 +28,7 @@
   "tutorial": "ceu_entardecer"
  },
  "CUSTOM_PT_game_world_night": {
+  "topico": "clima",
   "titulo": {
    "pt": "Noite",
    "en": "Night",
@@ -39,6 +42,7 @@
   "tutorial": "ceu_entardecer"
  },
  "CUSTOM_PT_game_weather": {
+  "topico": "clima",
   "titulo": {
    "pt": "Clima",
    "en": "Weather",
@@ -65,6 +69,7 @@
   "tutorial": "basico_primeiro_jogo"
  },
  "CUSTOM_PT_game_components": {
+  "topico": "componentes",
   "titulo": {
    "pt": "Componentes",
    "en": "Components",
@@ -91,6 +96,7 @@
   "tutorial": "basico_transformar"
  },
  "DATA_PT_camera_game_focus": {
+  "topico": "camera",
   "titulo": {
    "pt": "Foco e rastreio",
    "en": "Focus & Tracking",
@@ -104,6 +110,7 @@
   "tutorial": "camera_foco"
  },
  "DATA_PT_camera_game_effects": {
+  "topico": "camera",
   "titulo": {
    "pt": "Efeitos da câmera",
    "en": "Camera Effects",
@@ -117,6 +124,7 @@
   "tutorial": "camera_foco"
  },
  "DATA_PT_shadow_game": {
+  "topico": "luz",
   "titulo": {
    "pt": "Sombra",
    "en": "Shadow",
@@ -130,6 +138,7 @@
   "tutorial": "sombra_realista"
  },
  "DATA_PT_probe_volume": {
+  "topico": "luz",
   "titulo": {
    "pt": "Light Probe Volume",
    "en": "Light Probe Volume",
@@ -143,6 +152,7 @@
   "tutorial": "probe_volume_luz"
  },
  "RENDER_PT_game_ssgi": {
+  "topico": "luz",
   "titulo": {
    "pt": "SSGI",
    "en": "SSGI",
@@ -169,6 +179,7 @@
   "tutorial": "texto_caixa_dialogo"
  },
  "MATERIAL_PT_anastacio_atlas": {
+  "topico": "desempenho",
   "titulo": {
    "pt": "Material Atlas",
    "en": "Material Atlas",
@@ -182,6 +193,7 @@
   "tutorial": "material_atlas_paleta"
  },
  "OBJECT_PT_levels_of_detail": {
+  "topico": "desempenho",
   "titulo": {
    "pt": "LOD",
    "en": "LOD",
@@ -221,6 +233,7 @@
   "tutorial": "minimap_radar"
  },
  "SCENE_PT_range_web": {
+  "topico": "exportar",
   "titulo": {
    "pt": "Exportar para Web",
    "en": "Web export",
@@ -247,6 +260,7 @@
   "tutorial": "som_world_sound"
  },
  "SCENE_PT_scene_doctor": {
+  "topico": "desempenho",
   "titulo": {
    "pt": "Scene Doctor",
    "en": "Scene Doctor",
@@ -271,6 +285,7 @@
   }
  },
  "RENDER_PT_game_cook": {
+  "topico": "load_mode",
   "titulo": {
    "pt": "Cook",
    "en": "Cook",
@@ -296,6 +311,7 @@
   "tutorial": "basico_primeiro_jogo"
  },
  "RENDER_PT_game_motion_recording": {
+  "topico": "rec_play",
   "titulo": {
    "pt": "Gravar movimento",
    "en": "Motion Recording",
@@ -358,6 +374,7 @@
   }
  },
  "LOGIC_PT_properties": {
+  "topico": "logica",
   "titulo": {
    "pt": "Propriedades do jogo",
    "en": "Game Properties",
@@ -371,6 +388,7 @@
   "tutorial": "logica_andar"
  },
  "LOGIC_PT_brick_groups": {
+  "topico": "logica",
   "titulo": {
    "pt": "Grupos de bricks",
    "en": "Brick Groups",
@@ -383,6 +401,7 @@
   }
  },
  "LOGIC_PT_states": {
+  "topico": "logica",
   "titulo": {
    "pt": "Estados",
    "en": "States",
@@ -395,6 +414,7 @@
   }
  },
  "LOGIC_PT_brick_inspector": {
+  "topico": "logica",
   "titulo": {
    "pt": "Brick Inspector",
    "en": "Brick Inspector",
@@ -431,6 +451,7 @@
   }
  },
  "OBJECT_PT_game_object_tasks": {
+  "topico": "load_mode",
   "titulo": {
    "pt": "Carregar com a cena",
    "en": "Load with Scene",
@@ -443,6 +464,7 @@
   }
  },
  "OBJECT_PT_activity_culling": {
+  "topico": "desempenho",
   "titulo": {
    "pt": "Desligar de longe",
    "en": "Activity Culling",
@@ -455,6 +477,7 @@
   }
  },
  "PHYSICS_PT_game_destruction": {
+  "topico": "destruicao",
   "titulo": {
    "pt": "Destruição",
    "en": "Destruction",
@@ -468,6 +491,7 @@
   "tutorial": "destruicao_bomba"
  },
  "PHYSICS_PT_game_explosive": {
+  "topico": "destruicao",
   "titulo": {
    "pt": "Explosivo",
    "en": "Explosive",
@@ -481,6 +505,7 @@
   "tutorial": "destruicao_bomba"
  },
  "PHYSICS_PT_game_obstacles": {
+  "topico": "navmesh",
   "titulo": {
    "pt": "Criar obstáculo",
    "en": "Create Obstacle",
@@ -493,6 +518,7 @@
   }
  },
  "SCENE_PT_game_navmesh": {
+  "topico": "navmesh",
   "titulo": {
    "pt": "Malha de navegação",
    "en": "Navigation Mesh",
@@ -529,6 +555,7 @@
   }
  },
  "DATA_PT_camera_game_shake": {
+  "topico": "camera",
   "titulo": {
    "pt": "Tremor da câmera",
    "en": "Camera Shake",
@@ -541,6 +568,7 @@
   }
  },
  "DATA_PT_camera_game_culling": {
+  "topico": "desempenho",
   "titulo": {
    "pt": "Culling e LOD",
    "en": "Culling & LOD",
@@ -565,6 +593,7 @@
   }
  },
  "DATA_PT_shadow_csm_game": {
+  "topico": "luz",
   "titulo": {
    "pt": "Sombra em cascatas",
    "en": "Cascaded Shadow Mapping",
@@ -578,6 +607,7 @@
   "tutorial": "sombra_realista"
  },
  "DATA_PT_light_culling_game": {
+  "topico": "desempenho",
   "titulo": {
    "pt": "Desligar luz de longe",
    "en": "Distance Culling",
@@ -626,6 +656,7 @@
   }
  },
  "DATA_PT_game_text_translation": {
+  "topico": "idiomas",
   "titulo": {
    "pt": "Tradução",
    "en": "Translation",
@@ -710,6 +741,7 @@
   }
  },
  "SCENE_PT_game_info": {
+  "topico": "exportar",
   "titulo": {
    "pt": "Jogo",
    "en": "Game",
@@ -722,6 +754,7 @@
   }
  },
  "SCENE_PT_rangearmor_export": {
+  "topico": "exportar",
   "titulo": {
    "pt": "Exportar para PC",
    "en": "Export to Desktop",
@@ -735,6 +768,7 @@
   "tutorial": "exportar_desktop"
  },
  "SCENE_PT_range_android": {
+  "topico": "exportar",
   "titulo": {
    "pt": "Android",
    "en": "Android (Web)",
@@ -747,6 +781,7 @@
   }
  },
  "OBJECT_PT_game_network": {
+  "topico": "multiplayer",
   "titulo": {
    "pt": "Rede",
    "en": "Network",

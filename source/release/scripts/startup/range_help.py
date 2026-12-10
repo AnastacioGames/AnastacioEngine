@@ -2,7 +2,7 @@
 
 O "i" abre uma janela com o que é o painel e, quando há, um botão para fazer o tutorial dele.
 As explicações ficam em scripts/ajuda/paineis.json: {"ID_DO_PAINEL": {"titulo": {...}, "texto": {...},
-"tutorial": "pasta"}}, com textos em pt/en/es (o idioma é o mesmo escolhido no cartão dos tutoriais).
+"tutorial": "pasta", "topico": "id em topicos.json"}}, com textos em pt/en/es (o idioma é o mesmo escolhido no cartão dos tutoriais).
 """
 import json
 import os
@@ -18,6 +18,7 @@ ARQUIVO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 _dados = {}
 _originais = {}  # painel -> draw_header original (None quando não tinha)
 _LARGURA = 420
+_MAIS = {"pt": "Saber mais", "en": "Learn more", "es": "Saber más"}
 _FAZER = {"pt": "Fazer o tutorial", "en": "Do the tutorial", "es": "Hacer el tutorial"}
 
 
@@ -147,6 +148,10 @@ class RANGE_OT_help_show(Operator):
             linha.scale_y = 1.3
             linha.operator("wm.range_tutorial_start", text="%s: %s" % (_FAZER.get(t._idioma(), _FAZER["en"]), titulo),
                            icon='PLAY').name = nome
+        if item.get("topico"):
+            layout.separator()
+            layout.operator("wm.range_tutorials_window", text=_MAIS.get(t._idioma(), _MAIS["en"]),
+                            icon='HELP').topic = item["topico"]
         # Idioma: o mesmo dos tutoriais.
         layout.separator()
         linha = layout.row(align=True)

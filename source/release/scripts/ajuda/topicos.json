@@ -243,5 +243,894 @@
     "ver": "external_files"
    }
   ]
+ },
+ "load_mode": {
+  "grupo": {
+   "pt": "Carregamento",
+   "en": "Loading",
+   "es": "Carga"
+  },
+  "titulo": {
+   "pt": "Load Mode e Cook",
+   "en": "Load Mode and Cook",
+   "es": "Load Mode y Cook"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Uma cena grande demora a abrir porque a engine prepara todos os objetos antes do primeiro quadro. Load Mode escolhe o que fica para depois; Cook guarda o que já foi calculado.",
+     "en": "A big scene takes long to open because the engine prepares every object before the first frame. Load Mode chooses what is left for later; Cook stores what was already computed.",
+     "es": "Una escena grande tarda en abrir porque el motor prepara todos los objetos antes del primer cuadro. Load Mode elige qué se deja para después; Cook guarda lo ya calculado."
+    }
+   },
+   {
+    "h": {
+     "pt": "Os modos (Object > Load Object with Scene)",
+     "en": "The modes (Object > Load Object with Scene)",
+     "es": "Los modos (Object > Load Object with Scene)"
+    }
+   },
+   {
+    "li": {
+     "pt": "With Scene: o padrão, o objeto é criado junto com a cena.",
+     "en": "With Scene: the default, the object is created with the scene.",
+     "es": "With Scene: el normal, el objeto se crea con la escena."
+    }
+   },
+   {
+    "li": {
+     "pt": "On Demand: fica de fora no começo. É criado por script ou na primeira vez que um Add Object o usa.",
+     "en": "On Demand: left out at start. Created by script or the first time an Add Object uses it.",
+     "es": "On Demand: queda fuera al inicio. Se crea por script o la primera vez que un Add Object lo usa."
+    }
+   },
+   {
+    "li": {
+     "pt": "Editor Only: nunca vai para o jogo. Bom para referências e blocagem.",
+     "en": "Editor Only: never goes into the game. Good for references and blockouts.",
+     "es": "Editor Only: nunca va al juego. Bueno para referencias y bocetos."
+    }
+   },
+   {
+    "li": {
+     "pt": "Game Library: carregado uma vez na abertura e encontrado pelo Add Object de qualquer cena.",
+     "en": "Game Library: loaded once at start and found by Add Object in any scene.",
+     "es": "Game Library: se carga una vez al abrir y Add Object lo encuentra en cualquier escena."
+    }
+   },
+   {
+    "img": "load_object.png",
+    "legenda": {
+     "pt": "Painel Load Object with Scene.",
+     "en": "Load Object with Scene panel.",
+     "es": "Panel Load Object with Scene."
+    }
+   },
+   {
+    "p": {
+     "pt": "O modo vale para os objetos selecionados e seus filhos.",
+     "en": "The mode applies to the selected objects and their children.",
+     "es": "El modo vale para los objetos seleccionados y sus hijos."
+    }
+   },
+   {
+    "h": {
+     "pt": "Criar um objeto On Demand por script",
+     "en": "Creating an On Demand object by script",
+     "es": "Crear un objeto On Demand por script"
+    }
+   },
+   {
+    "code": "import Range\n\nscene = Range.logic.getCurrentScene()\nchefe = scene.convertObject(\"Chefe\")"
+   },
+   {
+    "h": {
+     "pt": "Cook",
+     "en": "Cook",
+     "es": "Cook"
+    }
+   },
+   {
+    "p": {
+     "pt": "O botão Cook (painel Render e cabeçalho) grava ao lado do .range um arquivo .cooked com colisões, malhas e shaders já calculados. Salve a cena antes. Clear Cooked apaga o cache.",
+     "en": "The Cook button (Render panel and header) writes a .cooked file next to the .range with collision shapes, meshes and shaders already computed. Save the scene first. Clear Cooked deletes the cache.",
+     "es": "El botón Cook (panel Render y cabecera) guarda junto al .range un archivo .cooked con colisiones, mallas y shaders ya calculados. Guarda la escena antes. Clear Cooked borra la caché."
+    }
+   },
+   {
+    "ver": "game_library"
+   }
+  ]
+ },
+ "componentes": {
+  "grupo": {
+   "pt": "Lógica e jogo",
+   "en": "Logic and gameplay",
+   "es": "Lógica y juego"
+  },
+  "titulo": {
+   "pt": "Componentes Python",
+   "en": "Python components",
+   "es": "Componentes Python"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Um componente é um comportamento em Python que você liga num objeto. Os campos aparecem no painel e podem ser ajustados sem mexer no código.",
+     "en": "A component is a Python behavior you attach to an object. Its fields show up in the panel and can be tuned without touching the code.",
+     "es": "Un componente es un comportamiento en Python que conectas a un objeto. Sus campos aparecen en el panel y se ajustan sin tocar el código."
+    }
+   },
+   {
+    "h": {
+     "pt": "Como começar",
+     "en": "Getting started",
+     "es": "Cómo empezar"
+    }
+   },
+   {
+    "li": {
+     "pt": "Sem programar: o Smart Wizard cria o componente respondendo perguntas.",
+     "en": "Without coding: the Smart Wizard builds the component by asking questions.",
+     "es": "Sin programar: el Smart Wizard crea el componente haciendo preguntas."
+    }
+   },
+   {
+    "li": {
+     "pt": "Com um exemplo pronto: Text Editor > Templates > Components.",
+     "en": "From an example: Text Editor > Templates > Components.",
+     "es": "Con un ejemplo: Text Editor > Templates > Components."
+    }
+   },
+   {
+    "img": "painel_componentes.png",
+    "legenda": {
+     "pt": "Component Manager: criar um Smart Component.",
+     "en": "Component Manager: creating a Smart Component.",
+     "es": "Component Manager: crear un Smart Component."
+    }
+   },
+   {
+    "h": {
+     "pt": "Campos melhores (Range.args)",
+     "en": "Better fields (Range.args)",
+     "es": "Campos mejores (Range.args)"
+    }
+   },
+   {
+    "p": {
+     "pt": "Float, Int, Bool, Text, Choice, Object, Scene e Color dão slider com limite, dica ao passar o mouse e escolha com o mouse. Header cria seções.",
+     "en": "Float, Int, Bool, Text, Choice, Object, Scene and Color give limited sliders, tooltips and mouse picking. Header creates sections.",
+     "es": "Float, Int, Bool, Text, Choice, Object, Scene y Color dan deslizadores con límite, ayudas al pasar el ratón y selección con el ratón. Header crea secciones."
+    }
+   },
+   {
+    "code": "from Range import types\nfrom Range.args import Float\n\nclass Andar(types.KX_PythonComponent):\n    args = [(\"Velocidade\", Float(3.0, min=0, max=20))]\n\n    def start(self, args):\n        self.vel = args[\"Velocidade\"]\n\n    def update(self):\n        self.object.applyMovement((0, self.vel * 0.01, 0), True)"
+   },
+   {
+    "p": {
+     "pt": "Uma classe Editor dentro do componente roda só no editor: avisa sobre valores errados, cria botões e desenha guias na viewport.",
+     "en": "An Editor class inside the component runs only in the editor: it warns about bad values, adds buttons and draws viewport guides.",
+     "es": "Una clase Editor dentro del componente se ejecuta solo en el editor: avisa de valores erróneos, crea botones y dibuja guías en la vista."
+    }
+   }
+  ]
+ },
+ "logica": {
+  "grupo": {
+   "pt": "Lógica e jogo",
+   "en": "Logic and gameplay",
+   "es": "Lógica y juego"
+  },
+  "titulo": {
+   "pt": "Logic Bricks",
+   "en": "Logic Bricks",
+   "es": "Logic Bricks"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "A lógica se monta ligando três peças: o sensor percebe algo, o controlador decide e o atuador faz.",
+     "en": "Logic is built by wiring three pieces: the sensor notices something, the controller decides and the actuator does it.",
+     "es": "La lógica se monta conectando tres piezas: el sensor percibe algo, el controlador decide y el actuador actúa."
+    }
+   },
+   {
+    "li": {
+     "pt": "Propriedades são variáveis do objeto (vida, pontos, nome). Bricks e Python leem e mudam.",
+     "en": "Properties are variables on the object (health, score, name). Bricks and Python read and change them.",
+     "es": "Las propiedades son variables del objeto (vida, puntos, nombre). Bricks y Python las leen y cambian."
+    }
+   },
+   {
+    "li": {
+     "pt": "Estados são camadas de lógica: só os bricks do estado ativo rodam. Initial marca o estado de partida.",
+     "en": "States are logic layers: only the active state's bricks run. Initial marks the starting state.",
+     "es": "Los estados son capas de lógica: solo se ejecutan los bricks del estado activo. Initial marca el estado inicial."
+    }
+   },
+   {
+    "li": {
+     "pt": "Grupos juntam bricks com um nome, para organizar objetos com muita lógica.",
+     "en": "Groups bundle bricks under a name to organize objects with lots of logic.",
+     "es": "Los grupos juntan bricks con un nombre para ordenar objetos con mucha lógica."
+    }
+   },
+   {
+    "li": {
+     "pt": "Brick Inspector aponta o que parece errado sem rodar o jogo, como um sensor sem ligação.",
+     "en": "Brick Inspector points out likely mistakes without running the game, such as an unconnected sensor.",
+     "es": "Brick Inspector señala posibles errores sin ejecutar el juego, como un sensor sin conexión."
+    }
+   },
+   {
+    "ver": "componentes"
+   }
+  ]
+ },
+ "destruicao": {
+  "grupo": {
+   "pt": "Lógica e jogo",
+   "en": "Logic and gameplay",
+   "es": "Lógica y juego"
+  },
+  "titulo": {
+   "pt": "Destruição e explosivos",
+   "en": "Destruction and explosives",
+   "es": "Destrucción y explosivos"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Os dois ficam na aba Physics do objeto e não precisam de script.",
+     "en": "Both are in the object's Physics tab and need no script.",
+     "es": "Ambos están en la pestaña Physics del objeto y no requieren script."
+    }
+   },
+   {
+    "h": {
+     "pt": "Destruição",
+     "en": "Destruction",
+     "es": "Destrucción"
+    }
+   },
+   {
+    "li": {
+     "pt": "Ligue Enabled e use Generate Fragments para criar os pedaços.",
+     "en": "Turn on Enabled and use Generate Fragments to create the pieces.",
+     "es": "Activa Enabled y usa Generate Fragments para crear los trozos."
+    }
+   },
+   {
+    "li": {
+     "pt": "Break Impulse é a força da batida necessária para quebrar.",
+     "en": "Break Impulse is the hit strength needed to break.",
+     "es": "Break Impulse es la fuerza del golpe necesaria para romper."
+    }
+   },
+   {
+    "li": {
+     "pt": "Debris controla a velocidade dos pedaços e quanto tempo ficam.",
+     "en": "Debris controls how fast the pieces fly and how long they stay.",
+     "es": "Debris controla la velocidad de los trozos y cuánto duran."
+    }
+   },
+   {
+    "img": "painel_destruicao.png",
+    "legenda": {
+     "pt": "Painel Destruction.",
+     "en": "Destruction panel.",
+     "es": "Panel Destruction."
+    }
+   },
+   {
+    "h": {
+     "pt": "Explosivo",
+     "en": "Explosive",
+     "es": "Explosivo"
+    }
+   },
+   {
+    "li": {
+     "pt": "Radius e Force definem o empurrão, Fuse o tempo até explodir, Explode on Impact explode ao bater.",
+     "en": "Radius and Force set the push, Fuse the delay, Explode on Impact blows up on hit.",
+     "es": "Radius y Force definen el empuje, Fuse el retardo, Explode on Impact explota al chocar."
+    }
+   },
+   {
+    "li": {
+     "pt": "Dá para ligar fogo e fumaça, som, clarão e marca no chão.",
+     "en": "Fire and smoke, sound, flash and ground mark can be enabled.",
+     "es": "Se pueden activar fuego y humo, sonido, destello y marca en el suelo."
+    }
+   },
+   {
+    "img": "painel_explosivo.png",
+    "legenda": {
+     "pt": "Painel Explosive.",
+     "en": "Explosive panel.",
+     "es": "Panel Explosive."
+    }
+   }
+  ]
+ },
+ "navmesh": {
+  "grupo": {
+   "pt": "Lógica e jogo",
+   "en": "Logic and gameplay",
+   "es": "Lógica y juego"
+  },
+  "titulo": {
+   "pt": "Caminhos da IA (navmesh)",
+   "en": "AI paths (navmesh)",
+   "es": "Caminos de la IA (navmesh)"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "A malha de navegação é o chão por onde os personagens controlados pelo jogo podem andar.",
+     "en": "The navigation mesh is the ground computer-controlled characters can walk on.",
+     "es": "La malla de navegación es el suelo por donde pueden caminar los personajes controlados por el juego."
+    }
+   },
+   {
+    "li": {
+     "pt": "Na aba Scene, ajuste Agent: altura, raio, rampa máxima e degrau do personagem.",
+     "en": "In the Scene tab set Agent: character height, radius, maximum slope and step.",
+     "es": "En la pestaña Scene ajusta Agent: altura, radio, pendiente máxima y escalón del personaje."
+    }
+   },
+   {
+    "li": {
+     "pt": "Clique em Build Navigation Mesh. Refaça quando o cenário mudar.",
+     "en": "Click Build Navigation Mesh. Build it again when the level changes.",
+     "es": "Pulsa Build Navigation Mesh. Repítelo cuando cambie el escenario."
+    }
+   },
+   {
+    "img": "painel_navmesh.png",
+    "legenda": {
+     "pt": "Painel Navigation Mesh.",
+     "en": "Navigation Mesh panel.",
+     "es": "Panel Navigation Mesh."
+    }
+   },
+   {
+    "li": {
+     "pt": "Para objetos que bloqueiam o caminho, ligue Obstacle na física do objeto; a navmesh precisa ser dinâmica.",
+     "en": "For objects that block the way, enable Obstacle in the object's physics; the navmesh must be dynamic.",
+     "es": "Para objetos que bloquean el paso, activa Obstacle en la física del objeto; la navmesh debe ser dinámica."
+    }
+   }
+  ]
+ },
+ "multiplayer": {
+  "grupo": {
+   "pt": "Lógica e jogo",
+   "en": "Logic and gameplay",
+   "es": "Lógica y juego"
+  },
+  "titulo": {
+   "pt": "Multiplayer",
+   "en": "Multiplayer",
+   "es": "Multijugador"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Quem cria a sala (host) roda o jogo; os outros recebem o estado dele. Funciona em rede local, por IP e, com o complemento, pela Steam.",
+     "en": "Whoever creates the room (host) runs the game; the others receive its state. Works on a local network, by IP and, with the add-on, through Steam.",
+     "es": "Quien crea la sala (host) ejecuta el juego; los demás reciben su estado. Funciona en red local, por IP y, con el complemento, por Steam."
+    }
+   },
+   {
+    "li": {
+     "pt": "Menu pronto: anexe o componente anastacio_network.component.AnastacioNetworkComponent a um objeto fixo.",
+     "en": "Ready-made menu: attach the anastacio_network.component.AnastacioNetworkComponent component to a permanent object.",
+     "es": "Menú listo: añade el componente anastacio_network.component.AnastacioNetworkComponent a un objeto fijo."
+    }
+   },
+   {
+    "li": {
+     "pt": "Sincronizar: na aba Game, painel Network, ligue Replicate. Para enviar uma propriedade, ligue Rep ao lado dela.",
+     "en": "Sync: in the Game tab, Network panel, turn on Replicate. To send a property, turn on Rep next to it.",
+     "es": "Sincronizar: en la pestaña Game, panel Network, activa Replicate. Para enviar una propiedad, activa Rep a su lado."
+    }
+   },
+   {
+    "img": "painel_rede.png",
+    "legenda": {
+     "pt": "Painel Network do objeto.",
+     "en": "The object's Network panel.",
+     "es": "Panel Network del objeto."
+    }
+   },
+   {
+    "li": {
+     "pt": "Um boneco por jogador: deixe o molde numa camada inativa e crie com network.spawn quando alguém entrar.",
+     "en": "One character per player: keep the template on an inactive layer and create it with network.spawn when someone joins.",
+     "es": "Un personaje por jugador: deja el molde en una capa inactiva y créalo con network.spawn cuando alguien entre."
+    }
+   },
+   {
+    "li": {
+     "pt": "Testar: abra o jogo duas vezes e entre por 127.0.0.1.",
+     "en": "Testing: open the game twice and join 127.0.0.1.",
+     "es": "Probar: abre el juego dos veces y entra con 127.0.0.1."
+    }
+   },
+   {
+    "p": {
+     "pt": "Web e Android entram por WebSocket (porta 7778), em sala aberta por um jogo de PC ou servidor.",
+     "en": "Web and Android join over WebSocket (port 7778), into a room opened by a PC game or server.",
+     "es": "Web y Android entran por WebSocket (puerto 7778), en una sala abierta por un juego de PC o un servidor."
+    }
+   }
+  ]
+ },
+ "idiomas": {
+  "grupo": {
+   "pt": "Lógica e jogo",
+   "en": "Logic and gameplay",
+   "es": "Lógica y juego"
+  },
+  "titulo": {
+   "pt": "Idiomas do jogo",
+   "en": "Game languages",
+   "es": "Idiomas del juego"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Os textos são traduzidos sem código, por uma tabela em locale/translations.csv ao lado do .range.",
+     "en": "Texts are translated without code through a table in locale/translations.csv next to the .range.",
+     "es": "Los textos se traducen sin código con una tabla en locale/translations.csv junto al .range."
+    }
+   },
+   {
+    "li": {
+     "pt": "Salve o arquivo e use Scene > Game Languages > Enable Languages.",
+     "en": "Save the file and use Scene > Game Languages > Enable Languages.",
+     "es": "Guarda el archivo y usa Scene > Game Languages > Enable Languages."
+    }
+   },
+   {
+    "li": {
+     "pt": "Escreva as traduções com Open Table ou numa planilha. Célula vazia mostra o original.",
+     "en": "Write translations with Open Table or in a spreadsheet. An empty cell shows the original.",
+     "es": "Escribe las traducciones con Open Table o en una hoja de cálculo. Una celda vacía muestra el original."
+    }
+   },
+   {
+    "li": {
+     "pt": "Confira com Preview Language.",
+     "en": "Check with Preview Language.",
+     "es": "Comprueba con Preview Language."
+    }
+   },
+   {
+    "li": {
+     "pt": "Botão de idioma: selecione um texto e use Make it a Language Button.",
+     "en": "Language button: select a text and use Make it a Language Button.",
+     "es": "Botón de idioma: selecciona un texto y usa Make it a Language Button."
+    }
+   },
+   {
+    "li": {
+     "pt": "Texto novo: clique em Translate All Texts de novo. Faltam letras na fonte: Generate Atlases.",
+     "en": "New text: click Translate All Texts again. Missing letters in the font: Generate Atlases.",
+     "es": "Texto nuevo: pulsa Translate All Texts otra vez. Faltan letras en la fuente: Generate Atlases."
+    }
+   }
+  ]
+ },
+ "rec_play": {
+  "grupo": {
+   "pt": "Lógica e jogo",
+   "en": "Logic and gameplay",
+   "es": "Lógica y juego"
+  },
+  "titulo": {
+   "pt": "Rec Play",
+   "en": "Rec Play",
+   "es": "Rec Play"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Grava o movimento enquanto você joga. Cada gravação vira um Take, que pode virar vídeo, entrar numa cutscene ou tocar por script.",
+     "en": "Records movement while you play. Each recording becomes a Take that can be turned into a video, put in a cutscene or played by script.",
+     "es": "Graba el movimiento mientras juegas. Cada grabación es un Take que puede ser un vídeo, entrar en una cinemática o reproducirse por script."
+    }
+   },
+   {
+    "li": {
+     "pt": "Abra Window > Rec Studio, arraste cenário, personagem e ação, aperte Record e pare com F10.",
+     "en": "Open Window > Rec Studio, drag in scenery, character and action, press Record and stop with F10.",
+     "es": "Abre Window > Rec Studio, arrastra escenario, personaje y acción, pulsa Record y para con F10."
+    }
+   },
+   {
+    "img": "painel_rec_play.png",
+    "legenda": {
+     "pt": "Painel Motion Recording.",
+     "en": "Motion Recording panel.",
+     "es": "Panel Motion Recording."
+    }
+   },
+   {
+    "li": {
+     "pt": "Em camadas: quem não está sendo gravado repete o Take mais recente.",
+     "en": "Layers: whoever is not being recorded replays the latest Take.",
+     "es": "Por capas: quien no se está grabando repite el Take más reciente."
+    }
+   },
+   {
+    "li": {
+     "pt": "Cutscene: em Motion Recording, selecione o Take e clique em Add to Cutscene.",
+     "en": "Cutscene: in Motion Recording select the Take and click Add to Cutscene.",
+     "es": "Cinemática: en Motion Recording selecciona el Take y pulsa Add to Cutscene."
+    }
+   },
+   {
+    "p": {
+     "pt": "A pose de cada osso ainda não é gravada.",
+     "en": "Per-bone poses are not recorded yet.",
+     "es": "La pose de cada hueso todavía no se graba."
+    }
+   }
+  ]
+ },
+ "clima": {
+  "grupo": {
+   "pt": "Visual",
+   "en": "Visuals",
+   "es": "Visual"
+  },
+  "titulo": {
+   "pt": "Céu e clima",
+   "en": "Sky and weather",
+   "es": "Cielo y clima"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "O céu e o clima ficam na aba World. Deixe tudo pronto no editor e mude os valores durante o jogo.",
+     "en": "Sky and weather live in the World tab. Set everything up in the editor and change the values during the game.",
+     "es": "El cielo y el clima están en la pestaña World. Déjalo listo en el editor y cambia los valores durante el juego."
+    }
+   },
+   {
+    "li": {
+     "pt": "Céu: Flat, Gradient, Procedural ou Atmospheric. Com Auto Sun Position, Hour muda a hora do dia.",
+     "en": "Sky: Flat, Gradient, Procedural or Atmospheric. With Auto Sun Position, Hour changes the time of day.",
+     "es": "Cielo: Flat, Gradient, Procedural o Atmospheric. Con Auto Sun Position, Hour cambia la hora del día."
+    }
+   },
+   {
+    "li": {
+     "pt": "Estrelas, lua e aurora aparecem quando o sol está baixo.",
+     "en": "Stars, moon and aurora appear when the sun is low.",
+     "es": "Estrellas, luna y aurora aparecen cuando el sol está bajo."
+    }
+   },
+   {
+    "img": "painel_ceu.png",
+    "legenda": {
+     "pt": "Tipos de céu na aba World.",
+     "en": "Sky types in the World tab.",
+     "es": "Tipos de cielo en la pestaña World."
+    }
+   },
+   {
+    "li": {
+     "pt": "Weather: chuva, neve, poças, raios e névoa sem montar partículas.",
+     "en": "Weather: rain, snow, puddles, lightning and fog without building particles.",
+     "es": "Weather: lluvia, nieve, charcos, rayos y niebla sin montar partículas."
+    }
+   },
+   {
+    "img": "painel_clima.png",
+    "legenda": {
+     "pt": "Weather Effects, na sub-aba Atmosphere.",
+     "en": "Weather Effects, in the Atmosphere sub-tab.",
+     "es": "Weather Effects, en la subpestaña Atmosphere."
+    }
+   },
+   {
+    "h": {
+     "pt": "Mudar durante o jogo",
+     "en": "Changing it in game",
+     "es": "Cambiarlo en el juego"
+    }
+   },
+   {
+    "p": {
+     "pt": "Sem script, use o atuador Property no modo Weather Effects. Em Python:",
+     "en": "Without scripts, use the Property actuator in Weather Effects mode. In Python:",
+     "es": "Sin script, usa el actuador Property en modo Weather Effects. En Python:"
+    }
+   },
+   {
+    "code": "import Range\n\nworld = Range.logic.getCurrentScene().world\nworld.setWeather(\"rain\", True)\nworld.setWeather(\"rain_intensity\", 1.0)\nworld.strikeLightning()"
+   },
+   {
+    "p": {
+     "pt": "Atenção: nuvens precisam estar ligadas no editor. Se nenhuma estiver ligada quando o jogo abre, não dá para ligar depois.",
+     "en": "Note: clouds must be enabled in the editor. If none is on when the game starts, they cannot be turned on later.",
+     "es": "Atención: las nubes deben estar activadas en el editor. Si ninguna lo está al abrir el juego, no se pueden activar después."
+    }
+   }
+  ]
+ },
+ "luz": {
+  "grupo": {
+   "pt": "Visual",
+   "en": "Visuals",
+   "es": "Visual"
+  },
+  "titulo": {
+   "pt": "Luz rebatida e sombras",
+   "en": "Bounced light and shadows",
+   "es": "Luz rebotada y sombras"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Luz rebatida é a luz que bate numa parede e clareia o resto. Há duas formas de ter isso no jogo.",
+     "en": "Bounced light is light that hits a wall and brightens the rest. There are two ways to get it in game.",
+     "es": "La luz rebotada es la que choca con una pared e ilumina el resto. Hay dos formas de tenerla en el juego."
+    }
+   },
+   {
+    "li": {
+     "pt": "Light Probe Volume: uma caixa que guarda a luz calculada antes (Bake Probes). Barata no jogo, mas refaça o bake se a cena mudar.",
+     "en": "Light Probe Volume: a box that stores light computed beforehand (Bake Probes). Cheap in game, but bake again if the scene changes.",
+     "es": "Light Probe Volume: una caja que guarda la luz calculada antes (Bake Probes). Barata en el juego, pero repite el bake si la escena cambia."
+    }
+   },
+   {
+    "li": {
+     "pt": "SSGI: calculada na tela a cada quadro. Não precisa de bake, mas pesa mais na placa de vídeo.",
+     "en": "SSGI: computed on screen every frame. No bake needed, but heavier on the graphics card.",
+     "es": "SSGI: calculada en pantalla cada cuadro. No necesita bake, pero pesa más en la tarjeta gráfica."
+    }
+   },
+   {
+    "img": "painel_ssgi.png",
+    "legenda": {
+     "pt": "Painel SSGI.",
+     "en": "SSGI panel.",
+     "es": "Panel SSGI."
+    }
+   },
+   {
+    "h": {
+     "pt": "Sombras",
+     "en": "Shadows",
+     "es": "Sombras"
+    }
+   },
+   {
+    "p": {
+     "pt": "Ligue a sombra no painel Shadow da luz. Para o sol em cenários grandes, use as cascatas: nítidas perto da câmera e mais leves longe. Em Look escolha Hard, Soft ou Realistic; Size aumenta o detalhe e o custo.",
+     "en": "Turn shadows on in the light's Shadow panel. For the sun in large scenes use cascades: sharp near the camera, lighter far away. Look picks Hard, Soft or Realistic; Size adds detail and cost.",
+     "es": "Activa la sombra en el panel Shadow de la luz. Para el sol en escenarios grandes usa cascadas: nítidas cerca de la cámara y ligeras lejos. Look elige Hard, Soft o Realistic; Size sube el detalle y el coste."
+    }
+   },
+   {
+    "img": "painel_sombra.png",
+    "legenda": {
+     "pt": "Sombra da luz e cascatas.",
+     "en": "Light shadow and cascades.",
+     "es": "Sombra de la luz y cascadas."
+    }
+   }
+  ]
+ },
+ "camera": {
+  "grupo": {
+   "pt": "Visual",
+   "en": "Visuals",
+   "es": "Visual"
+  },
+  "titulo": {
+   "pt": "Câmera do jogo",
+   "en": "Game camera",
+   "es": "Cámara del juego"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "A câmera tem foco, rastreio, efeitos de lente e tremor prontos. Tudo começa desligado e só a câmera ativa é atualizada.",
+     "en": "The camera has built-in focus, tracking, lens effects and shake. Everything starts off and only the active camera is updated.",
+     "es": "La cámara tiene foco, seguimiento, efectos de lente y temblor. Todo empieza apagado y solo se actualiza la cámara activa."
+    }
+   },
+   {
+    "li": {
+     "pt": "Focus & Tracking: escolha o objeto em Focus e Look At em Tracking; Track Smooth suaviza o giro.",
+     "en": "Focus & Tracking: pick the object in Focus and Look At in Tracking; Track Smooth softens the turn.",
+     "es": "Focus & Tracking: elige el objeto en Focus y Look At en Tracking; Track Smooth suaviza el giro."
+    }
+   },
+   {
+    "img": "painel_camera.png",
+    "legenda": {
+     "pt": "Foco, rastreio e efeitos da câmera.",
+     "en": "Camera focus, tracking and effects.",
+     "es": "Foco, seguimiento y efectos de la cámara."
+    }
+   },
+   {
+    "li": {
+     "pt": "DOF desfoca o que está fora do foco. Speed Blur borra conforme a velocidade; Protect Focus mantém o alvo nítido.",
+     "en": "DOF blurs what is out of focus. Speed Blur grows with speed; Protect Focus keeps the target sharp.",
+     "es": "DOF desenfoca lo que está fuera de foco. Speed Blur crece con la velocidad; Protect Focus mantiene nítido el objetivo."
+    }
+   },
+   {
+    "li": {
+     "pt": "Camera Shake define força e rapidez do tremor, disparado por camera.shake().",
+     "en": "Camera Shake sets strength and speed of the shake, triggered by camera.shake().",
+     "es": "Camera Shake define fuerza y rapidez del temblor, activado por camera.shake()."
+    }
+   },
+   {
+    "code": "import Range\n\ncamera = Range.logic.getCurrentScene().active_camera\ncamera.shake(0.8, 0.6)"
+   }
+  ]
+ },
+ "desempenho": {
+  "grupo": {
+   "pt": "Desempenho",
+   "en": "Performance",
+   "es": "Rendimiento"
+  },
+  "titulo": {
+   "pt": "Deixar o jogo leve",
+   "en": "Making the game light",
+   "es": "Aligerar el juego"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Comece pelo Scene Doctor (aba Scene): ele confere a cena e aponta o que pode deixar o jogo lento ou dar erro.",
+     "en": "Start with Scene Doctor (Scene tab): it checks the scene and points out what may slow the game down or fail.",
+     "es": "Empieza por Scene Doctor (pestaña Scene): revisa la escena y señala lo que puede ralentizar el juego o fallar."
+    }
+   },
+   {
+    "img": "painel_doctor.png",
+    "legenda": {
+     "pt": "Scene Doctor: comece por Check Scene.",
+     "en": "Scene Doctor: start with Check Scene.",
+     "es": "Scene Doctor: empieza por Check Scene."
+    }
+   },
+   {
+    "h": {
+     "pt": "Longe da câmera",
+     "en": "Far from the camera",
+     "es": "Lejos de la cámara"
+    }
+   },
+   {
+    "li": {
+     "pt": "LOD: de longe o objeto troca por versões simples. Os níveis podem ser gerados sozinhos.",
+     "en": "LOD: far away the object swaps to simpler versions. Levels can be generated automatically.",
+     "es": "LOD: de lejos el objeto cambia a versiones simples. Los niveles se pueden generar solos."
+    }
+   },
+   {
+    "li": {
+     "pt": "Activity Culling: desliga física e lógica além do raio escolhido.",
+     "en": "Activity Culling: turns physics and logic off beyond the chosen radius.",
+     "es": "Activity Culling: apaga física y lógica más allá del radio elegido."
+    }
+   },
+   {
+    "li": {
+     "pt": "Cull Distance da luz: apaga luzes distantes.",
+     "en": "Light Cull Distance: switches distant lights off.",
+     "es": "Cull Distance de la luz: apaga las luces lejanas."
+    }
+   },
+   {
+    "h": {
+     "pt": "Imagem e materiais",
+     "en": "Image and materials",
+     "es": "Imagen y materiales"
+    }
+   },
+   {
+    "li": {
+     "pt": "Material Atlas junta vários materiais numa imagem só; com menos materiais o jogo desenha mais rápido.",
+     "en": "Material Atlas merges several materials into one image; fewer materials draw faster.",
+     "es": "Material Atlas junta varios materiales en una imagen; con menos materiales se dibuja más rápido."
+    }
+   },
+   {
+    "li": {
+     "pt": "Dynamic Resolution (Render > Display) baixa a resolução sozinha para segurar o FPS.",
+     "en": "Dynamic Resolution (Render > Display) lowers resolution on its own to hold the FPS.",
+     "es": "Dynamic Resolution (Render > Display) baja la resolución sola para mantener los FPS."
+    }
+   },
+   {
+    "ver": "load_mode"
+   }
+  ]
+ },
+ "exportar": {
+  "grupo": {
+   "pt": "Publicar",
+   "en": "Publishing",
+   "es": "Publicar"
+  },
+  "titulo": {
+   "pt": "Exportar o jogo",
+   "en": "Exporting the game",
+   "es": "Exportar el juego"
+  },
+  "blocos": [
+   {
+    "p": {
+     "pt": "Preencha antes nome, versão e ícone no painel Game (aba Scene): valem para as três exportações.",
+     "en": "First fill in name, version and icon in the Game panel (Scene tab): all three exports use them.",
+     "es": "Antes rellena nombre, versión e icono en el panel Game (pestaña Scene): sirven para las tres exportaciones."
+    }
+   },
+   {
+    "h": {
+     "pt": "PC",
+     "en": "PC",
+     "es": "PC"
+    }
+   },
+   {
+    "p": {
+     "pt": "Exportar para PC... pede nome e plataformas (Windows e Linux), cria a pasta do projeto e protege os arquivos.",
+     "en": "Export for PC... asks for name and platforms (Windows and Linux), creates the project folder and protects the files.",
+     "es": "Exportar para PC... pide nombre y plataformas (Windows y Linux), crea la carpeta del proyecto y protege los archivos."
+    }
+   },
+   {
+    "img": "painel_exportar.png",
+    "legenda": {
+     "pt": "Dados do jogo e exportação para PC.",
+     "en": "Game data and PC export.",
+     "es": "Datos del juego y exportación para PC."
+    }
+   },
+   {
+    "h": {
+     "pt": "Web",
+     "en": "Web",
+     "es": "Web"
+    }
+   },
+   {
+    "p": {
+     "pt": "Gera o jogo para o navegador (itch.io, celular). Comprimir as texturas faz carregar mais rápido. Teste no navegador: alguns efeitos têm limites na Web.",
+     "en": "Builds the game for the browser (itch.io, phones). Compressing textures speeds up loading. Test in the browser: some effects are limited on the Web.",
+     "es": "Genera el juego para el navegador (itch.io, móvil). Comprimir las texturas acelera la carga. Pruébalo en el navegador: algunos efectos tienen límites en la Web."
+    }
+   },
+   {
+    "h": {
+     "pt": "Android",
+     "en": "Android",
+     "es": "Android"
+    }
+   },
+   {
+    "p": {
+     "pt": "Transforma o pacote Web num APK: preencha nome, ID e ícone, crie a chave de assinatura, use Build e, com o celular conectado, Install. Guarde a chave: atualizações do app precisam dela.",
+     "en": "Turns the Web package into an APK: fill in name, ID and icon, create the signing key, use Build and, with the phone connected, Install. Keep the key: app updates need it.",
+     "es": "Convierte el paquete Web en un APK: rellena nombre, ID e icono, crea la clave de firma, usa Build y, con el móvil conectado, Install. Guarda la clave: las actualizaciones la necesitan."
+    }
+   }
+  ]
  }
 }

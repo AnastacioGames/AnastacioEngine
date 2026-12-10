@@ -1906,7 +1906,7 @@ static void outliner_draw_tree_element(
 				RNA_id_pointer_create(tselem->id, &lib_ptr);
 				uiBut *move_but = uiDefIconButR(
 				        block, UI_BTYPE_ICON_TOGGLE, 0, under_glib ? ICON_X : ICON_MEMORY,
-				        but_x, *starty, UI_UNIT_X, UI_UNIT_Y, &lib_ptr, "use_game_library", -1, 0, 0, 0, 0,
+				        action_x, *starty, UI_UNIT_X, UI_UNIT_Y, &lib_ptr, "use_game_library", -1, 0, 0, 0, 0,
 				        under_glib ? TIP_("Back to External Files: loaded on the first Add Object") :
 				                     TIP_("Move to the Game Library: loaded once when the game starts"));
 				(void)move_but;
@@ -1919,7 +1919,7 @@ static void outliner_draw_tree_element(
 				const bool marked = (tselem->id->flag & LIB_GAME_LIBRARY) != 0;
 				uiBut *sce_but = uiDefIconButO(
 				        block, UI_BTYPE_BUT, "SCENE_OT_game_library_toggle", WM_OP_EXEC_DEFAULT,
-				        under_glib ? ICON_X : ICON_MEMORY, but_x, *starty, UI_UNIT_X, UI_UNIT_Y,
+				        under_glib ? ICON_X : ICON_MEMORY, action_x, *starty, UI_UNIT_X, UI_UNIT_Y,
 				        under_glib ? TIP_("Take the scene out of the Game Library") :
 				        marked ? TIP_("In the Game Library: its objects load once when the game starts. Click: take it out") :
 				                 TIP_("Put the whole scene in the Game Library: its objects (cameras excepted) load once "

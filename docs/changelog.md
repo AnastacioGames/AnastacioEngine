@@ -30,6 +30,14 @@ nada é gravado no arquivo (`logic_classic_box`).
 - Motion (Simple Motion, objeto dinâmico): Force, Torque, velocidades e Damping ficam no grupo recolhível **Dynamics**, fechado por padrão; fechado com algum valor, mostra "Dynamics (in use)". Em objeto linkado fica sempre aberto.
 - O estado fica no atuador (`show_dynamics`, bit 4096 de `bObjectActuator.flag`); o Classic não muda.
 
+## 2026-12-10: mais 13 tópicos na aba Ajuda e botão "Saber mais" nos "i"
+
+- Tópicos novos em PT/EN/ES (`scripts/ajuda/topicos.json`): Load Mode e Cook, componentes, Logic Bricks, destruição, navmesh, multiplayer, idiomas, Rec Play, céu e clima, luz e sombras, câmera, desempenho e exportação.
+- A janelinha do "i" de 35 painéis ganhou **Saber mais** (campo `topico` em `paineis.json`), que abre o tópico. O texto curto continua nela.
+- Testado no editor (`controle.py`): tópicos desenhados e clique no botão.
+- Prints dos painéis do próprio editor nos tópicos (`scripts/ajuda/img/painel_*.png`).
+- Outliner: os botões de RAM/X das linhas de cena e de arquivo externo (Game Library) ficam na borda direita, na coluna do "+".
+
 ## 2026-12-10: aba Ajuda na janela de Tutoriais e "i" no Outliner
 
 - A janela de Tutoriais ganhou as abas **Tutoriais** e **Ajuda** (índice à esquerda, textos PT/EN/ES em `scripts/ajuda/topicos.json`; desenho em `range_help_pagina.py`).
