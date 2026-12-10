@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 — Logic Bricks Modern: campos agrupados
+
+- Sensores: a linha comum fica em dois grupos, Level/Tap/Invert/Dt e pulso verdadeiro/falso + Skip.
+- Motion (Simple Motion, objeto dinâmico): Force, Torque, velocidades e Damping ficam no grupo recolhível **Dynamics**, fechado por padrão; fechado com algum valor, mostra "Dynamics (in use)". Em objeto linkado fica sempre aberto.
+- O estado fica no atuador (`show_dynamics`, bit 4096 de `bObjectActuator.flag`); o Classic não muda.
+
 ## 2026-12-10: aba Ajuda na janela de Tutoriais e "i" no Outliner
 
 - A janela de Tutoriais ganhou as abas **Tutoriais** e **Ajuda** (índice à esquerda, textos PT/EN/ES em `scripts/ajuda/topicos.json`; desenho em `range_help_pagina.py`).

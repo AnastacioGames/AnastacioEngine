@@ -1204,6 +1204,28 @@ static void draw_sensor_internal_header(uiLayout *layout, PointerRNA *ptr)
 	box = uiLayoutBox(layout);
 	uiLayoutSetActive(box, RNA_boolean_get(ptr, "active"));
 	logic_card_box(box, UI_LOGIC_ROLE_BODY, TH_LOGIC_SENSOR, NULL, true);
+
+	if (logic_modern) {
+		/* two groups: how the signal is read | repetition of the pulses */
+		split = uiLayoutSplit(box, 0.55f, false);
+
+		row = uiLayoutRow(split, true);
+		uiItemR(row, ptr, "use_level", UI_ITEM_R_TOGGLE, NULL, ICON_NONE);
+		uiItemR(row, ptr, "use_tap", UI_ITEM_R_TOGGLE, NULL, ICON_NONE);
+		uiItemR(row, ptr, "invert", UI_ITEM_R_TOGGLE, IFACE_("Invert"), ICON_NONE);
+		uiItemR(row, ptr, "use_dt", UI_ITEM_R_TOGGLE, IFACE_("Dt"), ICON_NONE);
+
+		row = uiLayoutRow(split, true);
+		uiItemR(row, ptr, "use_pulse_true_level", UI_ITEM_R_TOGGLE, "", ICON_DOTSUP);
+		uiItemR(row, ptr, "use_pulse_false_level", UI_ITEM_R_TOGGLE, "", ICON_DOTSDOWN);
+		sub = uiLayoutRow(row, true);
+		uiLayoutSetActive(sub, (RNA_boolean_get(ptr, "use_pulse_true_level") ||
+		                        RNA_boolean_get(ptr, "use_pulse_false_level")));
+		uiItemR(sub, ptr, RNA_boolean_get(ptr, "use_dt") ? "tick_skip_dt" : "tick_skip", 0,
+		        RNA_boolean_get(ptr, "use_dt") ? IFACE_("Skip dt") : IFACE_("Skip"), ICON_NONE);
+		return;
+	}
+
 	split = uiLayoutSplit(box, 0.45f, false);
 
 	row = uiLayoutRow(split, true);
@@ -2498,6 +2520,39 @@ static void draw_actuator_message(uiLayout *layout, PointerRNA *ptr, bContext *C
 	}
 }
 
+/* Modern: header of the collapsible "Dynamics" group of the simple motion. When collapsed, says
+ * that the hidden fields are in use. Returns whether the fields are drawn. */
+static bool logic_motion_dynamics_group(uiLayout *layout, PointerRNA *ptr)
+{
+	static const char *vectors[] = {"force", "torque", "linear_velocity", "angular_velocity"};
+	const bool open = RNA_boolean_get(ptr, "show_dynamics");
+	bool in_use = false;
+	uiLayout *row;
+	int i;
+
+	/* linked data: the toggle cannot be edited, so the fields stay visible */
+	if (((ID *)ptr->id.data)->lib) {
+		uiItemL(layout, IFACE_("Dynamics"), ICON_NONE);
+		return true;
+	}
+
+	for (i = 0; i < ARRAY_SIZE(vectors); i++) {
+		float v[3];
+		RNA_float_get_array(ptr, vectors[i], v);
+		if (!is_zero_v3(v))
+			in_use = true;
+	}
+	if (!RNA_boolean_get(ptr, "use_vr_gaze") && RNA_int_get(ptr, "damping") != 0)
+		in_use = true;
+
+	row = uiLayoutRow(layout, false);
+	uiLayoutSetAlignment(row, UI_LAYOUT_ALIGN_LEFT);
+	uiItemR(row, ptr, "show_dynamics", UI_ITEM_R_NO_BG,
+	        (!open && in_use) ? IFACE_("Dynamics (in use)") : IFACE_("Dynamics"),
+	        open ? ICON_TRIA_DOWN : ICON_TRIA_RIGHT);
+	return open;
+}
+
 static void draw_actuator_motion(uiLayout *layout, PointerRNA *ptr)
 {
 	Object *ob;
@@ -2537,7 +2592,10 @@ static void draw_actuator_motion(uiLayout *layout, PointerRNA *ptr)
 			uiItemR(split, ptr, "use_local_rotation", UI_ITEM_R_TOGGLE, NULL, ICON_NONE);
 
 			if (ELEM(physics_type, OB_BODY_TYPE_DYNAMIC, OB_BODY_TYPE_RIGID, OB_BODY_TYPE_SOFT)) {
-				uiItemL(layout, IFACE_("Dynamic Object Settings:"), ICON_NONE);
+				if (!logic_modern)
+					uiItemL(layout, IFACE_("Dynamic Object Settings:"), ICON_NONE);
+				else if (!logic_motion_dynamics_group(layout, ptr))
+					break;
 				split = uiLayoutSplit(layout, 0.9, false);
 				row = uiLayoutRow(split, false);
 				uiItemR(row, ptr, "force", 0, NULL, ICON_NONE);

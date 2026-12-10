@@ -346,6 +346,9 @@ typedef struct bActuator {
 #define ACT_CHAR_RUN			2048 /* character motion: run (Run Speed of the physics settings) */
 #define ACT_DLOC_VR_TELEPORT	1024 /* with VR Gaze: jump once to the looked-at ground point (Loc Y = max distance) instead of walking */
 
+/* objectactuator->flag, UI only */
+#define ACT_OBJ_SHOW_DYNAMICS	4096 /* Modern bricks: dynamics group open */
+
 /* objectactuator->type */
 #define ACT_OBJECT_NORMAL		0
 #define ACT_OBJECT_SERVO		1

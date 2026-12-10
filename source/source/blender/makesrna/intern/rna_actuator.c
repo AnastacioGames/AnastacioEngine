@@ -1054,6 +1054,11 @@ static void rna_def_object_actuator(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Z", "Set limit to force/torque along the Z axis");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 
+	prop = RNA_def_property(srna, "show_dynamics", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", ACT_OBJ_SHOW_DYNAMICS);
+	RNA_def_property_ui_text(prop, "Dynamics", "Show force, torque and velocity of the motion");
+	RNA_def_property_update(prop, NC_LOGIC, NULL);
+
 	prop = RNA_def_property(srna, "use_character_run", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "flag", ACT_CHAR_RUN);
 	RNA_def_property_ui_text(prop, "Run", "Run while active, using the Run Speed of the physics properties");
