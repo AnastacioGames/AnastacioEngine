@@ -22,7 +22,8 @@ import time
 
 import bpy
 from bpy.app.translations import pgettext_tip as tip_
-from bpy.props import IntProperty, StringProperty
+from bpy.app.handlers import persistent
+from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Operator, Panel
 
 SEVERITY_ORDER = {'HIGH': 0, 'MEDIUM': 1, 'LOW': 2}
@@ -759,6 +760,39 @@ def rule_auto_occlusion(scene, objects):
         sorted(walls, key=lambda o: o.name), fix)]
 
 
+LEGACY_SHADOW_BIAS = 1.0   # the Blender/UPBGE default; new lamps start at SHADOW_BIAS_NEW
+SHADOW_BIAS_NEW = 0.1
+
+
+def rule_legacy_shadow_bias(scene, objects):
+    """Lamps still on the old default shadow bias (1.0): too large for the game shadows, it detaches
+    the shadow from its object. Only the untouched default is flagged, never a value the author set."""
+    lamps = {}
+    for ob in objects:
+        if ob.type == 'LAMP' and getattr(ob.data, "use_shadow", False) and ob.data.type in {'SUN', 'SPOT', 'POINT'}:
+            if abs(ob.data.shadow_buffer_bias - LEGACY_SHADOW_BIAS) < 1e-4:
+                lamps.setdefault(ob.data, []).append(ob)
+    if not lamps:
+        return []
+
+    def fix(lamps=tuple(lamps)):
+        old = [(la, la.shadow_buffer_bias) for la in lamps]
+        for la in lamps:
+            la.shadow_buffer_bias = SHADOW_BIAS_NEW
+
+        def revert():
+            for la, bias in old:
+                la.shadow_buffer_bias = bias
+        return revert
+    users = sorted({ob for obs in lamps.values() for ob in obs}, key=lambda o: o.name)
+    return [Issue(
+        "legacy_shadow_bias", scene.name, 'MEDIUM',
+        tip_("%d lamp(s) use the old shadow bias (1.0)") % len(lamps),
+        tip_("1.0 was the default of older versions and makes shadows float away from their objects. "
+             "New lamps use 0.1. Update changes only the lamps still on 1.0 and can be reverted."),
+        users, fix)]
+
+
 def rule_shadow_culling(scene, objects):
     """Files opened without versioning and saved again keep Shadow Culling at 0."""
     gs = scene.game_settings
@@ -850,6 +884,7 @@ RULES = (
     rule_probe_volume,
     rule_auto_occlusion,
     rule_shadow_culling,
+    rule_legacy_shadow_bias,
     rule_game_trace,
 )
 
@@ -1112,7 +1147,93 @@ def _wrap(text, width):
     return lines
 
 
+class GAME_OT_scene_doctor_legacy_notice(Operator):
+    """Old settings found when the file was opened"""
+    bl_idname = "game.scene_doctor_legacy_notice"
+    bl_label = "Update"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    dialog_centered: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self, width=440)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text="This file has settings from an older version", icon='ERROR')
+        box = layout.box()
+        for issue in _visible_issues():
+            if issue.rule in LEGACY_RULES:
+                box.label(text=issue.title, translate=False, icon=LEGACY_ICONS.get(issue.rule, 'DOT'))
+        col = layout.column(align=True)
+        col.scale_y = 0.8
+        col.label(text="OK updates these settings to the current defaults.", icon='FILE_REFRESH')
+        col.label(text="Esc keeps the file as it is.", icon='CANCEL')
+        col.label(text="Each change can be reverted in Scene Doctor.", icon='LOOP_BACK')
+
+    def execute(self, context):
+        for issue in [i for i in _visible_issues() if i.rule in LEGACY_RULES and i.fix is not None]:
+            revert = issue.fix()
+            if revert is not None:
+                _applied.append((issue.title, revert))
+        _run(context)
+        return {'FINISHED'}
+
+
+LEGACY_RULES = {"legacy_shadow_bias"}
+LEGACY_ICONS = {"legacy_shadow_bias": 'LAMP_SUN'}
+
+
+_notify_pending = False
+
+
+@persistent
+def _notify_legacy(*args):
+    """scene_update_post (this engine has no app.timers): show the notice as soon as a window can take
+    a dialog, once, then stop listening."""
+    global _notify_pending
+    if not _notify_pending or not bpy.context.window_manager.windows:
+        return
+    _notify_pending = False
+    if _notify_legacy in bpy.app.handlers.scene_update_post:
+        bpy.app.handlers.scene_update_post.remove(_notify_legacy)
+    try:
+        bpy.ops.game.scene_doctor_legacy_notice('INVOKE_DEFAULT')
+    except RuntimeError:
+        pass
+
+
+@persistent
+def _load_post(*args):
+    global _issues, _notify_pending
+    if bpy.app.background or bpy.context.scene is None:
+        return
+    scene = bpy.context.scene
+    try:
+        found = rule_legacy_shadow_bias(scene, _scene_objects(scene))
+    except Exception:
+        return
+    if found:
+        _issues = found
+        _notify_pending = True
+        if _notify_legacy not in bpy.app.handlers.scene_update_post:
+            bpy.app.handlers.scene_update_post.append(_notify_legacy)
+
+
+def register_props():
+    if _load_post not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_load_post)
+
+
+def unregister_props():
+    if _load_post in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(_load_post)
+    if _notify_legacy in bpy.app.handlers.scene_update_post:
+        bpy.app.handlers.scene_update_post.remove(_notify_legacy)
+
+
 classes = (
+    GAME_OT_scene_doctor_legacy_notice,
     GAME_OT_scene_doctor,
     GAME_OT_scene_doctor_select,
     GAME_OT_scene_doctor_fix,

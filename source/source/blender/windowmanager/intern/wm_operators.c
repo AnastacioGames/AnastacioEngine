@@ -1080,8 +1080,18 @@ static uiBlock *wm_block_dialog_create(bContext *C, ARegion *ar, void *userData)
 		UI_but_func_set(btn, dialog_exec_cb, data, col_block);
 	}
 
-	/* center around the mouse */
-	UI_block_bounds_set_popup(block, 4, data->width / -2, data->height / 2);
+	/* Operators with a boolean "dialog_centered" property (true) open in the middle of the window
+	 * (notices that are not an answer to a click); everything else centers around the mouse. */
+	PropertyRNA *centered_prop = RNA_struct_find_property(op->ptr, "dialog_centered");
+	if (centered_prop && RNA_property_type(centered_prop) == PROP_BOOLEAN &&
+	    RNA_property_boolean_get(op->ptr, centered_prop))
+	{
+		UI_block_bounds_set_centered(block, 4);
+	}
+	else {
+		/* center around the mouse */
+		UI_block_bounds_set_popup(block, 4, data->width / -2, data->height / 2);
+	}
 
 	UI_block_active_only_flagged_buttons(C, ar, block);
 
