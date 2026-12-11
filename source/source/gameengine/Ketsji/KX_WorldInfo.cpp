@@ -92,6 +92,7 @@ KX_WorldInfo::KX_WorldInfo(Scene *blenderscene, World *blenderworld)
 		m_do_color_management = BKE_scene_check_color_management_enabled(blenderscene);
 		m_hasworld = true;
 		m_hasmist = ((blenderworld->mode) & WO_MIST ? true : false);
+		m_mistColorAuto = (blenderworld->mode & WO_MIST_FIXED_COLOR) == 0;
 		m_hasEnvLight = ((blenderworld->mode) & WO_ENV_LIGHT ? true : false);
 		m_savedData.horizonColor[0] = blenderworld->horr;
 		m_savedData.horizonColor[1] = blenderworld->horg;
@@ -130,6 +131,7 @@ KX_WorldInfo::KX_WorldInfo(Scene *blenderscene, World *blenderworld)
 	}
 	else {
 		m_hasworld = false;
+		m_mistColorAuto = false;
 	}
 }
 
@@ -668,6 +670,9 @@ void KX_WorldInfo::UpdateWorldSettings(RAS_Rasterizer *rasty)
 		GPU_update_envlight_energy(m_envLightEnergy);
 
 		if (m_hasmist) {
+			if (m_mistColorAuto) {
+				setMistColor(mt::vec3(m_horizoncolor[0], m_horizoncolor[1], m_horizoncolor[2]));
+			}
 			rasty->SetFog(m_misttype, m_miststart, m_mistdistance, m_mistintensity, m_con_mistcolor);
 			GPU_mist_update_values(m_misttype, m_miststart, m_mistdistance, m_mistheight, m_mistdensity, m_mistintensity, m_mistcolor.Data());
 			GPU_mist_update_enable(true);
@@ -1143,6 +1148,7 @@ PyObject *KX_WorldInfo::PystrikeLightning(PyObject *args)
 
 PyAttributeDef KX_WorldInfo::Attributes[] = {
 	EXP_PYATTRIBUTE_BOOL_RW("mistEnable", KX_WorldInfo, m_hasmist),
+	EXP_PYATTRIBUTE_BOOL_RW("mistColorAuto", KX_WorldInfo, m_mistColorAuto),
 	EXP_PYATTRIBUTE_FLOAT_RW("mistStart", 0.0f, 10000.0f, KX_WorldInfo, m_miststart),
 	EXP_PYATTRIBUTE_FLOAT_RW("mistDistance", 0.001f, 10000.0f, KX_WorldInfo, m_mistdistance),
 	EXP_PYATTRIBUTE_FLOAT_RW("mistIntensity", 0.0f, 1.0f, KX_WorldInfo, m_mistintensity),
@@ -1410,6 +1416,7 @@ static int mathutils_world_color_set(BaseMathObject *bmo, int subtype)
 	switch (subtype) {
 		case MATHUTILS_COL_CB_MIST_COLOR:
 		{
+			self->m_mistColorAuto = false;
 			self->setMistColor(mt::vec3(bmo->data));
 			break;
 		}
@@ -1488,6 +1495,7 @@ static int mathutils_world_color_set_index(BaseMathObject *bmo, int subtype, int
 		{
 			mt::vec3 color = self->m_mistcolor;
 			color[index] = bmo->data[index];
+			self->m_mistColorAuto = false;
 			self->setMistColor(color);
 			break;
 		}
@@ -1584,6 +1592,7 @@ int KX_WorldInfo::pyattr_set_mist_color(EXP_PyObjectPlus *self_v, const EXP_PYAT
 
 	mt::vec3 color;
 	if (PyVecTo(value, color)) {
+		self->m_mistColorAuto = false;
 		self->setMistColor(color);
 		return PY_SET_ATTR_SUCCESS;
 	}

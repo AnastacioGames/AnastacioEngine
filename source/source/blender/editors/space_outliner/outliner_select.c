@@ -1013,8 +1013,8 @@ static bool do_outliner_item_activate_from_cursor(
 
 			return true;
 		}
-		/* name and first icon */
-		else if (mval[0] > te->xs + UI_UNIT_X && mval[0] < te->xend) {
+		/* name and first icon, or the whole icon (and count) in a closed row */
+		else if (mval[0] > te->xs + ((te->flag & TE_ICONROW) ? 0 : UI_UNIT_X) && mval[0] < te->xend) {
 			do_outliner_item_activate_tree_element(
 			        C, scene, soops,
 			        te, tselem,

@@ -1596,68 +1596,147 @@ static void tselem_draw_icon(uiBlock *block, int xmax, float x, float y, TreeSto
 	}
 }
 
-static void outliner_draw_iconrow(bContext *C, uiBlock *block, Scene *scene, SpaceOops *soops, ListBase *lb, int level,
-                                  int xmax, int *offsx, int ys)
+/* Closed rows show one icon per type of hidden child, with a count. */
+#define OL_ICONGROUP_MAX 32
+
+typedef struct OutlinerIconGroup {
+	int type, subtype;
+	const void *rna_type;
+	TreeElement *te;  /* element drawn and clicked: the active one, else the first */
+	eOLDrawState active;
+	int count;
+} OutlinerIconGroup;
+
+static void outliner_collect_icongroups(
+        bContext *C, Scene *scene, SpaceOops *soops, ListBase *lb, int level,
+        OutlinerIconGroup *groups, int *totgroup)
 {
 	TreeElement *te;
 	TreeStoreElem *tselem;
 	eOLDrawState active;
 
 	for (te = lb->first; te; te = te->next) {
-
-		/* exit drawing early */
-		if ((*offsx) - UI_UNIT_X > xmax)
-			break;
-
 		tselem = TREESTORE(te);
 
 		/* object hierarchy always, further constrained on level */
 		if (level < 1 || (tselem->type == 0 && te->idcode == ID_OB)) {
+			const void *rna_type = NULL;
+			int subtype = 0;
+			int i;
 
 			/* active blocks get white circle */
 			if (tselem->type == 0) {
 				if (te->idcode == ID_OB) {
 					active = (OBACT == (Object *)tselem->id) ? OL_DRAWSEL_NORMAL : OL_DRAWSEL_NONE;
-				}
-				else if (scene->obedit && scene->obedit->data == tselem->id) {
-					active = OL_DRAWSEL_NORMAL;
+					subtype = ((Object *)tselem->id)->type;
 				}
 				else {
-					active = tree_element_active(C, scene, soops, te, OL_SETSEL_NONE, false);
+					if (scene->obedit && scene->obedit->data == tselem->id) {
+						active = OL_DRAWSEL_NORMAL;
+					}
+					else {
+						active = tree_element_active(C, scene, soops, te, OL_SETSEL_NONE, false);
+					}
+					if (te->idcode == ID_LA) {
+						subtype = ((Lamp *)tselem->id)->type;
+					}
 				}
 			}
 			else {
 				active = tree_element_type_active(NULL, scene, soops, te, tselem, OL_SETSEL_NONE, false);
+				if (ELEM(tselem->type, TSE_RNA_STRUCT, TSE_RNA_PROPERTY, TSE_RNA_ARRAY_ELEM)) {
+					rna_type = te->rnaptr.type;
+				}
 			}
 
-			if (active != OL_DRAWSEL_NONE) {
-				float ufac = UI_UNIT_X / 20.0f;
+			const int idcode = (tselem->type == 0 || tselem->type == TSE_SEQUENCE) ? te->idcode : 0;
+			const int type = (tselem->type << 16) | (unsigned short)idcode;
 
-				UI_draw_roundbox_corner_set(UI_CNR_ALL);
-				glColor4ub(255, 255, 255, 100);
-				UI_draw_roundbox(
-				        (float) *offsx + 1.0f * ufac,
-				        (float)ys + 1.0f * ufac,
-				        (float)*offsx + UI_UNIT_X - 1.0f * ufac,
-				        (float)ys + UI_UNIT_Y - ufac,
-				        (float)UI_UNIT_Y / 2.0f - ufac);
-				glEnable(GL_BLEND); /* roundbox disables */
+			for (i = 0; i < *totgroup; i++) {
+				if (groups[i].type == type && groups[i].subtype == subtype && groups[i].rna_type == rna_type) {
+					break;
+				}
 			}
 
-			tselem_draw_icon(block, xmax, (float)*offsx, (float)ys, tselem, te, 0.5f);
-			te->xs = *offsx;
-			te->ys = ys;
-			te->xend = (short)*offsx + UI_UNIT_X;
-			te->flag |= TE_ICONROW; // for click
+			if (i < OL_ICONGROUP_MAX) {
+				OutlinerIconGroup *group = &groups[i];
 
-			(*offsx) += UI_UNIT_X;
+				if (i == *totgroup) {
+					group->type = type;
+					group->subtype = subtype;
+					group->rna_type = rna_type;
+					group->te = te;
+					group->active = active;
+					group->count = 0;
+					(*totgroup)++;
+				}
+				else if (group->active == OL_DRAWSEL_NONE && active != OL_DRAWSEL_NONE) {
+					group->te = te;
+					group->active = active;
+				}
+				group->count++;
+			}
 		}
 
 		/* this tree element always has same amount of branches, so don't draw */
 		if (tselem->type != TSE_R_LAYER)
-			outliner_draw_iconrow(C, block, scene, soops, &te->subtree, level + 1, xmax, offsx, ys);
+			outliner_collect_icongroups(C, scene, soops, &te->subtree, level + 1, groups, totgroup);
 	}
+}
 
+static void outliner_draw_iconrow(
+        bContext *C, uiBlock *block, const uiFontStyle *fstyle, Scene *scene, SpaceOops *soops, ListBase *lb,
+        int xmax, int offsx, int ys)
+{
+	OutlinerIconGroup groups[OL_ICONGROUP_MAX];
+	uiFontStyle fstyle_count = *fstyle;
+	const float ufac = UI_UNIT_X / 20.0f;
+	int totgroup = 0;
+
+	fstyle_count.points = (short)max_ii(6, (fstyle->points * 3) / 4);
+
+	outliner_collect_icongroups(C, scene, soops, lb, 0, groups, &totgroup);
+
+	for (int i = 0; i < totgroup; i++) {
+		TreeElement *te = groups[i].te;
+		char count_str[16];
+		int width = UI_UNIT_X;
+
+		if (groups[i].count > 1) {
+			BLI_snprintf(count_str, sizeof(count_str), "%d", groups[i].count);
+			width = max_ii(width, (int)(0.8f * UI_UNIT_X + 2.0f * ufac) +
+			                      UI_fontstyle_string_width(&fstyle_count, count_str));
+		}
+
+		/* never draw into the restriction columns */
+		if (offsx + width > xmax)
+			break;
+
+		if (groups[i].active != OL_DRAWSEL_NONE) {
+			UI_draw_roundbox_corner_set(UI_CNR_ALL);
+			glColor4ub(255, 255, 255, 100);
+			UI_draw_roundbox(
+			        (float)offsx + 1.0f * ufac,
+			        (float)ys + 1.0f * ufac,
+			        (float)offsx + UI_UNIT_X - 1.0f * ufac,
+			        (float)ys + UI_UNIT_Y - ufac,
+			        (float)UI_UNIT_Y / 2.0f - ufac);
+			glEnable(GL_BLEND); /* roundbox disables */
+		}
+
+		tselem_draw_icon(block, xmax, (float)offsx, (float)ys, TREESTORE(te), te, 0.5f);
+		te->xs = offsx;
+		te->ys = ys;
+		te->xend = (short)(offsx + width);
+		te->flag |= TE_ICONROW; // for click
+
+		if (groups[i].count > 1) {
+			UI_ThemeColor(TH_TEXT);
+			UI_fontstyle_draw_simple(&fstyle_count, offsx + 0.8f * UI_UNIT_X, ys + 3.0f * ufac, count_str);
+		}
+
+		offsx += width;
+	}
 }
 
 /* closed tree element */
@@ -1668,6 +1747,9 @@ static void outliner_set_coord_tree_element(TreeElement *te, int startx, int sta
 	/* store coord and continue, we need coordinates for elements outside view too */
 	te->xs = startx;
 	te->ys = starty;
+	/* hidden: not clickable, unless the icon row places it again */
+	te->xend = 0;
+	te->flag |= TE_ICONROW;
 
 	for (ten = te->subtree.first; ten; ten = ten->next) {
 		outliner_set_coord_tree_element(ten, startx + UI_UNIT_X, starty);
@@ -1701,6 +1783,14 @@ static void outliner_draw_tree_element(
 	eOLDrawState active = OL_DRAWSEL_NONE;
 
 	tselem = TREESTORE(te);
+
+	/* drawn as a full row; the hidden children are reset before the icon row places some of them */
+	te->flag &= ~TE_ICONROW;
+	if (!TSELEM_OPEN(tselem, soops)) {
+		for (ten = te->subtree.first; ten; ten = ten->next) {
+			outliner_set_coord_tree_element(ten, startx, *starty);
+		}
+	}
 
 	if (*starty + 2 * UI_UNIT_Y >= ar->v2d.cur.ymin && *starty <= ar->v2d.cur.ymax) {
 		int xmax = ar->v2d.cur.xmax;
@@ -1972,8 +2062,6 @@ static void outliner_draw_tree_element(
 				else if (tselem->type != TSE_R_LAYER) {
 					/* this tree element always has same amount of branches, so don't draw */
 
-					int tempx = startx + offsx;
-
 					/* divider */
 					/*UI_ThemeColorShade(TH_BACK, -40);
 					glRecti(tempx   - 10.0f * ufac,
@@ -1984,7 +2072,7 @@ static void outliner_draw_tree_element(
 					glEnable(GL_BLEND);
 					glPixelTransferf(GL_ALPHA_SCALE, 0.5);*/
 
-					outliner_draw_iconrow(C, block, scene, soops, &te->subtree, 0, xmax, &tempx, *starty);
+					outliner_draw_iconrow(C, block, fstyle, scene, soops, &te->subtree, xmax, startx + offsx, *starty);
 
 					glPixelTransferf(GL_ALPHA_SCALE, 1.0);
 					glDisable(GL_BLEND);
@@ -2005,10 +2093,6 @@ static void outliner_draw_tree_element(
 		}
 	}
 	else {
-		for (ten = te->subtree.first; ten; ten = ten->next) {
-			outliner_set_coord_tree_element(ten, startx, *starty);
-		}
-
 		*starty -= UI_UNIT_Y;
 	}
 }

@@ -543,6 +543,7 @@ def draw_fog_settings(layout, world):
         row.prop(world, "nadir_color", text="Inscattering")
     else:
         box.label(text="Uses the sky horizon color", icon='INFO')
+    box.prop(mist, "use_auto_color")
     row = box.row(align=True)
     row.prop(mist, "mist_blend_type", text="")
     row.prop(mist, "falloff", text="")

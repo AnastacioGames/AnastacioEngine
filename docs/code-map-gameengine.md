@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `e8502170`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-11 (`HEAD` `e33f2819`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -13,7 +13,7 @@ Caminhos abaixo relativos a `source/source/gameengine/`.
 
 ---
 
-## `Ketsji/KX_Scene.cpp` (5.353 linhas)
+## `Ketsji/KX_Scene.cpp` (5.362 linhas)
 
 Cena em execução: dona dos objetos, listas de render, câmera ativa e bindings Python. Cutscene e Trace Rail ficam em
 `Ketsji/KX_SceneCutscene.cpp` (mesma classe `KX_Scene`). O header é
@@ -28,21 +28,21 @@ Cena em execução: dona dos objetos, listas de render, câmera ativa e bindings
 | Objetos: criação/réplica/grupos | `AddNodeReplicaObject` 1305, `ReplicateLogic` 1533, `DupliGroupRecurse` 1619, `IsObjectInGroup` 1786, `FindInactiveObjectAcrossScenes` 1791, `AddReplicaObject` 1872 |
 | Objetos: remoção | `RemoveNodeDestructObject` 1287, `RemoveObject` 1977, `RemoveDupliGroup` 1990, `DelayedRemoveObject` 1999, `RemoveEuthanasyObjects` 2006, `NewRemoveObject` 2026 |
 | Câmera e estatísticas de culling | `Get/SetActiveCamera` 1450–1468, contadores `GetLast*` 1474–1504, `Get/SetOverrideCullingCamera` 1511–1516, `SetCameraOnTop` 2432 |
-| Culling e listas visíveis | `PhysicsCullingCallback` 2469, `CalculateVisibleMeshes` 2488–2511, `UpdateObjectActivity` 3864; Automatic Occluders: `CountCullingCallback` 2460 e liga/desliga dentro de `CalculateVisibleMeshes` 2488 |
+| Culling e listas visíveis | `PhysicsCullingCallback` 2469, `CalculateVisibleMeshes` 2488–2511, `UpdateObjectActivity` 3873; Automatic Occluders: `CountCullingCallback` 2460 e liga/desliga dentro de `CalculateVisibleMeshes` 2488 |
 | Debug (desenho e ImGui) | `GetDebugDraw` 2733, `DrawDebug` 2738, `RenderDebugProperties` 2775, `RenderDebugPropertiesImGui` 2828, `FlushDebugDraw` 2978, `AddObjectDebugProperties` 1269 |
-| Frame lógico | `LogicBeginFrame` 2993, `LogicUpdateFrame` 3323, `LogicEndFrame` 3349, `UpdateParents` 3372 |
-| Animação | `AddAnimatedObject` 3010, `UpdateAnimPoseTask` 3098, `UpdateAnimDeformTask` 3128, `UpdateAnimations` 3096, `UpdateAnimationDeformers` 3314 |
-| Render | `RenderBuckets` 3395, `RenderTextureRenderers` 3425, `Get2DFilterManager` 4210, `Render2DFilters` 4215 |
-| LOD | `UpdateObjectLods` 3431, hysteresis 2185–2200 |
-| Partículas GPU | `UpdateGpuParticleEmitters` 3552, listas de emissores/colisores 2219–2250 |
+| Frame lógico | `LogicBeginFrame` 2993, `LogicUpdateFrame` 3332, `LogicEndFrame` 3358, `UpdateParents` 3381 |
+| Animação | `AddAnimatedObject` 3010, `UpdateAnimPoseTask` 3098, `UpdateAnimDeformTask` 3128, `UpdateAnimations` 3096, `UpdateAnimationDeformers` 3323 |
+| Render | `RenderBuckets` 3404, `RenderTextureRenderers` 3434, `Get2DFilterManager` 4219, `Render2DFilters` 4224 |
+| LOD | `UpdateObjectLods` 3440, hysteresis 2185–2200 |
+| Partículas GPU | `UpdateGpuParticleEmitters` 3561, listas de emissores/colisores 2219–2250 |
 | Sombras (listas) | casters estáticos/dinâmicos e flag "dirty" 2255–2298 |
 | Física e rede | `Get/SetPhysicsEnvironment` 2339–2344, gravidade 2353–2358, `Get/SetNetworkMessageScene` 2329–2334, `Get/SetSuspendedDelta` 2363–2368 |
-| Merge de cenas | `MergeScene_LogicBrick` 3941, `MergeScene_GameObject` 3970, `MergeScene` 4045 |
+| Merge de cenas | `MergeScene_LogicBrick` 3950, `MergeScene_GameObject` 3979, `MergeScene` 4054 |
 | Iluminação (flag) | `Get/SetUseLightScatter` 2582–2587 |
 | Cutscene e Trace Rail (em `Ketsji/KX_SceneCutscene.cpp`, 901 linhas) | `SetCutsceneManager` 153, `StopCutscene` 164, `RestartCutscene` 174, `UpdateCutscene` 185, `StartTraceRail` 241, `StartTraceRailOrigin` 295, `UpdateTraceRail` 361, `UpdateCutscenePaths` 467, `TakePendingCutsceneEvents` 518, `DispatchCutsceneEvents` 574 (~300 linhas), `ClearCutsceneSpawnedObjects` 877, `GetCutsceneManager` 893 |
 | Busca e texto (`static`, em `KX_SceneCutscene.cpp`) | `FindObjectWithComponent` 526, `FindGameObject` 548, `GetLocalizedText` 566 |
-| Callbacks de Python | `RunDrawingCallbacks` 4294, `RunOnRemoveCallbacks` 4311 |
-| Bindings Python (3014–fim) | `Type` 3043, `Methods[]` 3068, `Attributes[]` 3441, `Map_*`/`Seq_Contains` (`static`) 3085–3186, `pyattr_*` 3225–3428, métodos (`addObject` 3466, `end`, `restart`, `replace`, `suspend`, `resume`, `play_cutscene`, `get`…) 3466–3692, `ConvertPythonToScene` 5297 |
+| Callbacks de Python | `RunDrawingCallbacks` 4303, `RunOnRemoveCallbacks` 4320 |
+| Bindings Python (3014–fim) | `Type` 3043, `Methods[]` 3068, `Attributes[]` 3441, `Map_*`/`Seq_Contains` (`static`) 3085–3186, `pyattr_*` 3225–3428, métodos (`addObject` 3466, `end`, `restart`, `replace`, `suspend`, `resume`, `play_cutscene`, `get`…) 3466–3692, `ConvertPythonToScene` 5306 |
 
 Observações: `DispatchCutsceneEvents` e `AddReplicaObject` são as funções mais longas; a remoção de objetos tem
 cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`, `NewRemoveObject`,

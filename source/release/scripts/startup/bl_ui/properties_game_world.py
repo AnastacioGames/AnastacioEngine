@@ -174,6 +174,9 @@ class WORLD_PT_game_mist(WorldButtonsPanel, Panel):
         row = layout.row(align=True)
         row.prop(world.mist_settings, "falloff", expand=True)
 
+        row = layout.row()
+        row.prop(world.mist_settings, "use_auto_color")
+
         # Distance is a nested section, matching the other grouped settings.
         box = layout.box()
         box.label(text="Distance:", icon='SCENE_DATA')

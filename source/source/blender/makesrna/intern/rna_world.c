@@ -664,6 +664,12 @@ static void rna_def_world_mist(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Use Mist", "Occlude objects with the environment color as they are further away");
 	RNA_def_property_update(prop, 0, "rna_World_shader_draw_update");
 
+	prop = RNA_def_property(srna, "use_auto_color", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_negative_sdna(prop, NULL, "mode", WO_MIST_FIXED_COLOR);
+	RNA_def_property_ui_text(prop, "Auto Color",
+	                         "In game, the mist color follows the horizon color (until a script sets mistColor)");
+	RNA_def_property_update(prop, 0, "rna_World_draw_update");
+
 	prop = RNA_def_property(srna, "intensity", PROP_FLOAT, PROP_NONE);
 	RNA_def_property_float_sdna(prop, NULL, "misi");
 	RNA_def_property_range(prop, 0, 1);

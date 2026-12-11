@@ -72,7 +72,6 @@ bool KX_WorldIpoController::Update(SG_Node *node)
 
 	if (m_modify_horizon_color) {
 		world->setHorizonColor(mt::vec4(m_hori_rgb[0], m_hori_rgb[1], m_hori_rgb[2], 1.0f));
-		world->setMistColor(m_hori_rgb);
 	}
 
 	if (m_modify_zenith_color) {

@@ -348,6 +348,7 @@ typedef struct World {
 #define WO_ACTIVITY_CULLING    (1 << 3)
 #define WO_ENV_LIGHT          (1 << 4)
 #define WO_DBVT_CULLING       (1 << 5)
+#define WO_MIST_FIXED_COLOR   (1 << 8) /* Game: mist color does not follow the horizon color (0 = it does). */
 #define WO_AMB_OCC            (1 << 6)
 #define WO_INDIRECT_LIGHT     (1 << 7)
 

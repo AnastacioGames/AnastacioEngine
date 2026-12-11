@@ -4433,7 +4433,7 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 			GPU_select_uniform(&GPUWorld.mistype, GPU_DYNAMIC_MIST_TYPE, NULL, ma),
 			GPU_select_uniform(&GPUWorld.mistintensity, GPU_DYNAMIC_MIST_INTENSITY, NULL, ma),
 			GPU_select_uniform(&GPUWorld.envlightenergy, GPU_DYNAMIC_ENVLIGHT_ENERGY, NULL, ma),
-			GPU_select_uniform(GPUWorld.mistcol, GPU_DYNAMIC_MIST_COLOR, NULL, ma),
+			GPU_dynamic_uniform(GPUWorld.mistcol, GPU_DYNAMIC_MIST_COLOR, NULL),
 			GPU_select_uniform(GPUWorld.horicol, GPU_DYNAMIC_HORIZON_COLOR, NULL, ma),
 			GPU_select_uniform(GPUWorld.zencol, GPU_DYNAMIC_ZENITH_COLOR, NULL, ma),
 			//GPU_dynamic_uniform(&world->nadr, GPU_DYNAMIC_NADIR_COLOR, NULL),
@@ -4765,16 +4765,18 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 			GPU_select_uniform(&GPUWorld.mistintensity, GPU_DYNAMIC_MIST_INTENSITY, NULL, ma),
 			&mistfac);
 
+		/* The mist color is always a live uniform: it follows the sky or scripts during the game, even in
+		 * materials with constant mist settings. */
 		if (world && GPUWorld.mistype == 3 && (world->skytype & WO_SKYATMOSPHERIC)) {
 			GPU_link(mat, "shade_mix_mist_atmospheric", mistfac, GPU_dynamic_uniform(&world->misthi, GPU_DYNAMIC_NONE, NULL), shr->combined,
-				GPU_select_uniform(GPUWorld.mistcol, GPU_DYNAMIC_MIST_COLOR, NULL, ma),
+				GPU_dynamic_uniform(GPUWorld.mistcol, GPU_DYNAMIC_MIST_COLOR, NULL),
 				GPU_select_uniform(GPUWorld.zencol, GPU_DYNAMIC_ZENITH_COLOR, NULL, ma),
 				GPU_dynamic_uniform(&world->nadr, GPU_DYNAMIC_NADIR_COLOR, NULL), sunDir, sunSize, &shr->combined);
 		}
 		else {
 			char* mixfunc = (world && world->aomix == WO_AOADD) ? "mix_screen" : "mix_blend";
 			GPU_link(mat, mixfunc, mistfac, shr->combined,
-				GPU_select_uniform(GPUWorld.mistcol, GPU_DYNAMIC_MIST_COLOR, NULL, ma), &shr->combined);
+				GPU_dynamic_uniform(GPUWorld.mistcol, GPU_DYNAMIC_MIST_COLOR, NULL), &shr->combined);
 		}
 	}
 

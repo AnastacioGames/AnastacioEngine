@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-11 - Névoa simples: cor ao vivo e Auto Color
+
+- A cor da névoa era gravada como constante no shader dos materiais com `MA_CONSTANT_MIST` (padrão), e mudá-la
+  durante o jogo não tinha efeito. Agora é sempre um uniform dinâmico (`gpu_material.c`).
+- **World > Mist > Auto Color** (ligado por padrão, bit `WO_MIST_FIXED_COLOR` desligado): no jogo a névoa segue a
+  cor do horizonte. Definir `world.mistColor` por script desliga; Python: `world.mistColorAuto`.
+
+## 2026-12-11 - Outliner: linha fechada agrupa os ícones por tipo
+
+Linhas fechadas (coleções) desenhavam um ícone por filho e passavam por cima das colunas de restrição. Agora há um ícone por tipo, com contagem, e nada é desenhado sobre as colunas. Clicar no ícone ativa o objeto ativo do grupo ou, se não houver, o primeiro (`outliner_draw.c`, `outliner_select.c`).
+
 ## 2026-12-10 - Driver Scripted em shape key de malha com armature travava o jogo
 
 - A deformação das malhas roda em threads do pool de animação; o driver Python do shape key pede o GIL numa delas,

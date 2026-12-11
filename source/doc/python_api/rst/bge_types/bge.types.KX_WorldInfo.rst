@@ -88,8 +88,15 @@ base class --- :class:`EXP_PyObjectPlus`
 
       The color of the mist. Black = [0.0, 0.0, 0.0], White = [1.0, 1.0, 1.0].
       Mist and background color sould always set to the same color.
+      Setting it turns :data:`mistColorAuto` off.
 
       :type: :class:`mathutils.Color`
+
+   .. attribute:: mistColorAuto
+
+      The mist color follows :data:`horizonColor`. Starts as the World > Mist > Auto Color option (on by default).
+
+      :type: boolean
 
    .. attribute:: horizonColor
 

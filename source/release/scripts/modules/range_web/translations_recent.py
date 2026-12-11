@@ -638,6 +638,9 @@ TABLE = (
     ('Show only the bricks whose name, type, group or main value contains this text', 'Mostra só os bricks cujo nome, tipo, grupo ou valor principal contém este texto', 'Muestra solo los bricks cuyo nombre, tipo, grupo o valor principal contiene este texto', 'Показывать только блоки, в имени, типе, группе или главном значении которых есть этот текст'),
     ('Dynamics (in use)', 'Dinâmica (em uso)', 'Dinámica (en uso)', 'Динамика (используется)'),
     ('Show force, torque and velocity of the motion', 'Mostra força, torque e velocidade do movimento', 'Muestra la fuerza, el par y la velocidad del movimiento', 'Показывать силу, крутящий момент и скорость движения'),
+    # World > Mist
+    ('Auto Color', 'Cor automática', 'Color automático', 'Автоцвет'),
+    ('In game, the mist color follows the horizon color (until a script sets mistColor)', 'No jogo, a cor da névoa segue a cor do horizonte (até um script definir mistColor)', 'En el juego, el color de la niebla sigue el color del horizonte (hasta que un script defina mistColor)', 'В игре цвет тумана следует цвету горизонта (пока скрипт не задаст mistColor)'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}

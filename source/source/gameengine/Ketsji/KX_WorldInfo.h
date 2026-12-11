@@ -54,6 +54,7 @@ class KX_WorldInfo : public EXP_Value, public mt::SimdClassAllocator
 	bool m_do_color_management;
 	bool m_hasworld;
 	bool m_hasmist;
+	bool m_mistColorAuto; /* mist follows the horizon color */
 	bool m_hasEnvLight;
 	short m_misttype;
 	short m_envLightColor;
