@@ -295,6 +295,21 @@ static void rna_Main_version_get(PointerRNA *ptr, int *value)
 	value[2] = bmain->subversionfile;
 }
 
+static void rna_Main_range_version_get(PointerRNA *ptr, int *value)
+{
+	Main *bmain = (Main *)ptr->data;
+	value[0] = bmain->rangeversionfile;
+	value[1] = bmain->rangesubversionfile;
+	value[2] = bmain->rangeminsubversionfile;
+}
+
+static void rna_Main_upbge_version_get(PointerRNA *ptr, int *value)
+{
+	Main *bmain = (Main *)ptr->data;
+	value[0] = bmain->upbgeversionfile;
+	value[1] = bmain->upbgesubversionfile;
+}
+
 #ifdef UNIT_TEST
 
 static PointerRNA rna_Test_test_get(PointerRNA *ptr)
@@ -395,6 +410,20 @@ void RNA_def_main(BlenderRNA *brna)
 	prop = RNA_def_int_vector(srna, "version", 3, NULL, 0, INT_MAX,
 	                   "Version", "Version of Blender the .blend was saved with", 0, INT_MAX);
 	RNA_def_property_int_funcs(prop, "rna_Main_version_get", NULL, NULL);
+	RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+	RNA_def_property_flag(prop, PROP_THICK_WRAP);
+
+	prop = RNA_def_int_vector(srna, "range_version", 3, NULL, 0, INT_MAX,
+	                   "Range Version", "Range Engine version the file was saved with (0 = never saved by Range: "
+	                   "UPBGE or Blender Game files); version, subversion, preview number", 0, INT_MAX);
+	RNA_def_property_int_funcs(prop, "rna_Main_range_version_get", NULL, NULL);
+	RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+	RNA_def_property_flag(prop, PROP_THICK_WRAP);
+
+	prop = RNA_def_int_vector(srna, "upbge_version", 2, NULL, 0, INT_MAX,
+	                   "UPBGE Version", "UPBGE version the file was saved with (0 = original Blender Game)",
+	                   0, INT_MAX);
+	RNA_def_property_int_funcs(prop, "rna_Main_upbge_version_get", NULL, NULL);
 	RNA_def_property_clear_flag(prop, PROP_EDITABLE);
 	RNA_def_property_flag(prop, PROP_THICK_WRAP);
 

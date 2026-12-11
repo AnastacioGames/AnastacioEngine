@@ -793,6 +793,57 @@ def rule_legacy_shadow_bias(scene, objects):
         users, fix)]
 
 
+def rule_legacy_auto_static_batch(scene, objects):
+    """Old files have Auto Static Batch off (the setting did not exist): turning it on is safe and saves draw calls."""
+    gs = scene.game_settings
+    if gs.use_auto_static_batch:
+        return []
+    candidates = [ob for ob in _active_objects(scene, objects) if _static_batch_candidate(ob) and not _has_logic(ob)]
+    if len(candidates) < 2:
+        return []
+
+    def fix(gs=gs):
+        gs.use_auto_static_batch = True
+
+        def revert():
+            gs.use_auto_static_batch = False
+        return revert
+    return [Issue(
+        "legacy_auto_static_batch", scene.name, 'MEDIUM',
+        tip_("Auto Static Batch is off with %d static object(s)") % len(candidates),
+        tip_("Old files do not have it. It draws the objects that never move together, with fewer draw calls. "
+             "Scene > Game Settings > Physics > Culling."),
+        sorted(candidates, key=lambda o: o.name), fix)]
+
+
+def rule_legacy_capsule(scene, objects):
+    """Information only: the legacy capsule keeps the old height the game was tuned for."""
+    capsules = [ob for ob in _active_objects(scene, objects)
+                if ob.type == 'MESH' and ob.use_legacy_capsule_height and ob.game.use_collision_bounds
+                and ob.game.collision_bounds_type == 'CAPSULE']
+    if not capsules:
+        return []
+    return [Issue(
+        "legacy_capsule", scene.name, 'LOW',
+        tip_("%d capsule(s) use the legacy height") % len(capsules),
+        tip_("Old files keep the taller capsule they were tuned for. New capsules fit the mesh height. "
+             "To switch, turn off Legacy Capsule Height on the object and test the movement and collisions."),
+        sorted(capsules, key=lambda o: o.name))]
+
+
+def rule_legacy_fixed_timestep(scene, objects):
+    """Information only: changing it alters the physics and the pace of the game."""
+    gs = scene.game_settings
+    if gs.use_fixed_timestep:
+        return []
+    return [Issue(
+        "legacy_fixed_timestep", scene.name, 'LOW',
+        tip_("Fixed Timestep is off"),
+        tip_("New scenes run the physics at a fixed rate. Old files keep it off, so the physics follows the frame "
+             "rate. Turning it on changes how the game feels: test it before saving. Scene > Game Settings > Physics."),
+        [])]
+
+
 def rule_shadow_culling(scene, objects):
     """Files opened without versioning and saved again keep Shadow Culling at 0."""
     gs = scene.game_settings
@@ -885,6 +936,9 @@ RULES = (
     rule_auto_occlusion,
     rule_shadow_culling,
     rule_legacy_shadow_bias,
+    rule_legacy_auto_static_batch,
+    rule_legacy_capsule,
+    rule_legacy_fixed_timestep,
     rule_game_trace,
 )
 
@@ -1162,14 +1216,19 @@ class GAME_OT_scene_doctor_legacy_notice(Operator):
         layout = self.layout
         layout.label(text="This file has settings from an older version", icon='ERROR')
         box = layout.box()
+        notes = 0
         for issue in _visible_issues():
             if issue.rule in LEGACY_RULES:
                 box.label(text=issue.title, translate=False, icon=LEGACY_ICONS.get(issue.rule, 'DOT'))
+            elif issue.rule in LEGACY_NOTES:
+                notes += 1
         col = layout.column(align=True)
         col.scale_y = 0.8
         col.label(text="OK updates these settings to the current defaults.", icon='FILE_REFRESH')
         col.label(text="Esc keeps the file as it is.", icon='CANCEL')
         col.label(text="Each change can be reverted in Scene Doctor.", icon='LOOP_BACK')
+        if notes:
+            col.label(text="%d more note(s) in Scene Doctor (not changed)." % notes, translate=False, icon='INFO')
 
     def execute(self, context):
         for issue in [i for i in _visible_issues() if i.rule in LEGACY_RULES and i.fix is not None]:
@@ -1180,8 +1239,9 @@ class GAME_OT_scene_doctor_legacy_notice(Operator):
         return {'FINISHED'}
 
 
-LEGACY_RULES = {"legacy_shadow_bias"}
-LEGACY_ICONS = {"legacy_shadow_bias": 'LAMP_SUN'}
+LEGACY_RULES = {"legacy_shadow_bias", "legacy_auto_static_batch"}
+LEGACY_NOTES = {"legacy_capsule", "legacy_fixed_timestep"}   # shown in Scene Doctor, never changed by OK
+LEGACY_ICONS = {"legacy_shadow_bias": 'LAMP_SUN', "legacy_auto_static_batch": 'MOD_BUILD'}
 
 
 _notify_pending = False
@@ -1203,17 +1263,34 @@ def _notify_legacy(*args):
         pass
 
 
+CURRENT_RANGE_VERSION = (1, 6, 121)   # keep with RANGE_VERSION/SUBVERSION/MINSUBVERSION (BKE_blender_version.h)
+
+
+def _file_is_legacy():
+    """True for files saved by an older AGE (or UPBGE/Blender Game: version 0) and for the original Range
+    Engine (1.7+), whose defaults differ from the current ones."""
+    try:
+        rv = tuple(bpy.data.range_version)
+    except AttributeError:
+        return False
+    return rv < CURRENT_RANGE_VERSION or rv >= (1, 7, 0)
+
+
 @persistent
 def _load_post(*args):
     global _issues, _notify_pending
-    if bpy.app.background or bpy.context.scene is None:
+    if bpy.app.background or bpy.context.scene is None or not _file_is_legacy():
         return
     scene = bpy.context.scene
-    try:
-        found = rule_legacy_shadow_bias(scene, _scene_objects(scene))
-    except Exception:
-        return
-    if found:
+    objects = _scene_objects(scene)
+    found = []
+    for rule in (rule_legacy_shadow_bias, rule_legacy_auto_static_batch, rule_legacy_capsule,
+                 rule_legacy_fixed_timestep):
+        try:
+            found.extend(rule(scene, objects))
+        except Exception:
+            pass
+    if any(i.rule in LEGACY_RULES for i in found):
         _issues = found
         _notify_pending = True
         if _notify_legacy not in bpy.app.handlers.scene_update_post:
