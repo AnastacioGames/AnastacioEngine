@@ -36,6 +36,8 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Exemplos: `tools/debug/cenas/criar_cena_colete.py` (colete de dia e à noite, texturas em PNG) e
   `criar_cena_retrorreflexao.py`, agora com Metallic 0: material novo nasce 0,5, e o retorno toma o lugar desse
   reflexo. Para a faixa estourar em branco o colete usa força 18.
+- `criar_cena_colete_nos.py`: o mesmo colete com um material Principled só, cor e Retroreflection Mask por textura
+  (força 7; com 18 o grão da faixa some no branco).
 
 ## 2026-12-10 - Material: Retroreflection (placas, adesivos, tecido refletivo)
 
