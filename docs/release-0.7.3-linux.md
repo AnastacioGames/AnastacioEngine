@@ -1,0 +1,44 @@
+# Release 0.7.3 — passo a passo para o Linux (notebook)
+
+Instruções para a sessão do Claude no notebook Linux. A 0.7.3 **já foi publicada só com Windows**, com o aviso
+de que o Linux sai depois. O Linux monta, testa e acrescenta o pacote à release existente. Leia antes
+[AGENTS.md](../AGENTS.md) e a seção "Dicas comuns de montagem" de [releases.md](releases.md).
+
+## Regras
+
+- **Não** rode `gh release create` (a release `v0.7.3` já existe; confira com `gh release view v0.7.3`).
+- Não mude a tag nem a versão (já é 0.7.3). Se precisar corrigir código, commit pequeno com caminhos explícitos
+  (`git add <arquivos>`, nunca `-a`), push no `main` e anote o hash.
+- Abra janelas do editor/jogo só se o usuário pedir; valide em background.
+
+## Passos
+
+1. **Clone de release** (separado do de trabalho): `git fetch --tags && git checkout main && git pull`.
+   Houve mudança em `DNA_*.h` desde a 0.7.2: **build limpo** (apague `build-linux*/` e `build-web-release/`).
+   Compile a tag (`git checkout v0.7.3`), para o Linux sair do mesmo código do Windows. Se faltar correção para
+   o Linux, use o `main` e anote o hash.
+2. **Runtime Web** (`emsdk` ativo): `cmake --preset web-runtime-release-linux -S source` e
+   `cmake --build --preset web-runtime-release-linux`. Se não linkar por função do editor sem stub no player,
+   adicione o stub.
+3. **Container**:
+   `VERSION=0.7.3 WEB_RUNTIME_DIR=/work/build-web-release/bin bash tools/linux/container-build.sh`
+   Saída: `build-linux/dist/AnastacioEngine-0.7.3-linux-x86_64.tar.xz` + `.sha256`.
+4. **Testes**: `bash tools/linux/testar-release.sh 0.7.3` (pacote extraído em pasta limpa), tudo OK. Depois,
+   Export Web do pacote extraído com um projeto que use LibLoad. Confira no pacote a pasta
+   `2.79/scripts/export_desktop/` (Export to Desktop) e que o editor carrega sem erro de Python em
+   `-b --python-expr "import bpy"`.
+5. **RangeArmor:** não há mais pacote separado a partir desta versão.
+6. **Hashes**: baixe o `SHA256SUMS.txt` da release (`gh release download v0.7.3 -p SHA256SUMS.txt`) e
+   acrescente a linha do `.tar.xz`, mantendo a do Windows.
+7. **Enviar**:
+   `gh release upload v0.7.3 AnastacioEngine-0.7.3-linux-x86_64.tar.xz SHA256SUMS.txt --clobber`
+   Baixe de volta e confira o hash.
+8. **Tirar o aviso** de "Linux sai depois" (volte ao `main` antes de editar): no [README.md](../README.md) (link do pacote Linux 0.7.3), em
+   [release-notes-0.7.3.md](release-notes-0.7.3.md) e na página da release
+   (`gh release edit v0.7.3 --notes-file docs/release-notes-0.7.3.md`).
+9. **Registrar** em `## 0.7.3` de [releases.md](releases.md) a subseção `### Linux (<data>, notebook, <hash>)`
+   com tamanho, sha256, testes e problemas. Commit desses arquivos e push no `main`.
+
+## Se algo falhar
+
+Pare e relate a etapa, o comando e as últimas linhas do erro. Não publique pacote parcial.

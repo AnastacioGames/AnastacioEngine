@@ -14,20 +14,31 @@ compatíveis: o formato `.range` e os módulos `Range` e `bge` permanecem os mes
 
 ## Download
 
-Versão atual: **[AnastacioEngine 0.7.2](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.2)** (Windows e Linux)
+Versão atual: **[AnastacioEngine 0.7.3](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.3)** (Windows)
+
+> [!NOTE]
+> **A versão Linux da 0.7.3 vai sair depois.** Por enquanto, no Linux use a [0.7.2](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.2).
 
 | Pacote | Conteúdo |
 |---|---|
-| [Windows x64 (0.7.2)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.2/AnastacioEngine-0.7.2-windows-x64.zip) | Editor e runtime, portátil (extraia e rode). |
-| [Linux x86_64 (0.7.2)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.2/AnastacioEngine-0.7.2-linux-x86_64.tar.xz) | Editor e runtime, portátil (extraia e rode), com as bibliotecas incluídas. |
-| [RangeArmor 0.7.2 Windows](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.2/RangeArmor-0.7.2-windows-x64.zip) · [Linux](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.2/RangeArmor-0.7.2-linux-x86_64.tar.xz) | Ferramenta separada para criar e empacotar projetos. O painel roda no Windows e no Linux e exporta jogos para Windows e Linux. |
-| [SHA-256 dos pacotes 0.7.2](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.2/SHA256SUMS.txt) | Hashes para conferir o download. |
+| [Windows x64 (0.7.3)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/AnastacioEngine-0.7.3-windows-x64.zip) | Editor e runtime, portátil (extraia e rode). |
+| [SHA-256 da 0.7.3](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/SHA256SUMS.txt) | Hash para conferir o download. |
+| [Linux x86_64 (0.7.2)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.2/AnastacioEngine-0.7.2-linux-x86_64.tar.xz) | Última versão Linux publicada, portátil, com as bibliotecas incluídas. |
 
 **Como usar:** extraia o pacote numa pasta própria e abra `AnastacioEngine.exe` (Windows) ou `AnastacioEngine` (Linux).
 Para rodar um jogo exportado, use `AnastacioRuntime.exe` (Windows) ou `AnastacioRuntime` (Linux). Os alvos de build continuam `RangeEngine`/`RangeRuntime`.
 No Linux não é preciso instalar bibliotecas: o pacote já traz
 as que usa em `lib/` e depende só do que qualquer desktop tem (driver de vídeo, X11/Wayland, som). Para pôr o
 ícone no menu e na dock, rode `./install-desktop.sh` dentro da pasta.
+
+## Novidades da 0.7.3
+
+- **Export to Desktop, Web e Android** em janelas passo a passo; o RangeArmor deixa de ser um pacote separado.
+- **Prévia do jogo na 3D View**, sem apertar P, e uma 3D View bem mais rápida.
+- **PBR e Classic juntos**, escolha por material, com Retrorreflexão, Impostor de Caixa e Tessellation.
+- **Física:** campos de força no jogo e transições de cena com efeitos de tela.
+
+Lista completa nas [notas do release](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.3).
 
 ## Novidades da 0.7.2
 

@@ -29,9 +29,18 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
 
 ## 0.7.3
 
-Estado: **em preparo** (só documentação). Falta fechar PBR + Classic na Web, subir o número da versão, montar os
-pacotes e publicar. Texto da página do GitHub: [release-notes-0.7.3.md](release-notes-0.7.3.md). Sem asset
-RangeArmor a partir desta versão.
+Estado: **publicada em 2026-12-11** (tag `v0.7.3`), **só Windows**; o Linux sai depois, pelo roteiro
+[release-0.7.3-linux.md](release-0.7.3-linux.md). Texto da página do GitHub:
+[release-notes-0.7.3.md](release-notes-0.7.3.md). Sem asset RangeArmor a partir desta versão.
+
+### Windows (2026-12-11, `main` em `7a9bfbff1`)
+
+- `AnastacioEngine-0.7.3-windows-x64.zip` (235,4 MiB) sha256 `51b51de7bc0dfd3287f8f75aa660146a84206cf3f711a1563013d0d8c9d72243`
+
+`pre_release.bat` OK (ctest 16/16). Runtime Web recompilado no mesmo commit. Ficaram fora do pacote as mudanças
+não commitadas dos pilotos e os presets `cloth_*.glsl` (restaurados do `HEAD` na pasta de staging), e os
+`.range1` dos tutoriais. Zip extraído em pasta limpa: editor `-b` sem erro de Python; runtime `--server` rodou
+12 s. Export Web não foi refeito a partir do pacote.
 
 ## 0.7.2
 
