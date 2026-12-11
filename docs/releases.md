@@ -42,6 +42,10 @@ não commitadas dos pilotos e os presets `cloth_*.glsl` (restaurados do `HEAD` n
 `.range1` dos tutoriais. Zip extraído em pasta limpa: editor `-b` sem erro de Python; runtime `--server` rodou
 12 s. Export Web não foi refeito a partir do pacote.
 
+### Linux (CI, 2026-12-11)
+
+Pacote montado e testado no GitHub (workflow `linux-release.yml`, run 48838869978, sem publicar): sha256 `6ecf922590a394838630a78db26fa23c1f2d4206dcf12654dbf1a47ac3341c1a`. `testar-release.sh` 23/23 e `testar-recursos.sh` tudo OK (Mesa por software). Falta o teste com GPU real e o upload, em [release-0.7.3-linux.md](release-0.7.3-linux.md).
+
 ## 0.7.2
 
 Estado: **publicada completa em 2026-11-14** (tag `v0.7.2`), Windows e Linux. Tutoriais e botão Help, Mind Map,

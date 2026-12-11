@@ -11,6 +11,32 @@ de que o Linux sai depois. O Linux monta, testa e acrescenta o pacote à release
   (`git add <arquivos>`, nunca `-a`), push no `main` e anote o hash.
 - Abra janelas do editor/jogo só se o usuário pedir; valide em background.
 
+## Já feito no GitHub (2026-12-11)
+
+O workflow [linux-release.yml](../.github/workflows/linux-release.yml) (Actions > "Linux release package" >
+Run workflow, `version` = 0.7.3) monta o pacote da tag `v0.7.3` no container Ubuntu 22.04 e o testa com Xvfb e
+Mesa (OpenGL por software). Última execução: **verde** (run 48838869978). Ele guarda como artefatos o
+`pacote-linux` (tar.xz, sha256 `6ecf922590a394838630a78db26fa23c1f2d4206dcf12654dbf1a47ac3341c1a`) e os
+`resultados` (logs e capturas de tela). Os artefatos expiram em 90 dias; rode o workflow de novo se precisar.
+
+- `testar-release.sh`: 23/23 OK (bibliotecas, Python 3.11 do pacote, testes headless, runtime `--server`).
+- `testar-recursos.sh` (cenas de PBR e Classic juntos, lightmap, atlas, SSGI, Probe Volume, Retrorreflexão,
+  DDS/KTX2, Export Web, Export to Desktop): tudo OK. O jogo exportado pelo Export to Desktop rodou no Linux.
+- O launcher Linux do Export to Desktop não está no git: o workflow o pega do RangeArmor 0.7.2 e do zip Windows
+  e o coloca em `2.79/scripts/export_desktop/launcher/` antes de compilar. Se montar à mão, faça o mesmo.
+- O teste KTX2 só confere o ciclo escrever e ler; o caso `externo.ktx2` (arquivo de outra ferramenta) não existe no CI.
+
+## O que ainda precisa do notebook
+
+Só o que depende de GPU e janela reais (o CI desenha por software):
+
+1. Abrir o editor e o jogo com a GPU de verdade: visual PBR/Classic, SSGI, Probe Volume, Retrorreflexão e a
+   janela Export to Desktop (temas e idiomas).
+2. Exportar um jogo e rodar o resultado.
+3. Se estiver tudo certo, **não precisa recompilar**: baixe o artefato `pacote-linux` do workflow
+   (`gh run download <run> -n pacote-linux`), confira o sha256 e siga do passo 6 abaixo (hashes e envio).
+   Compile só se achar problema no pacote.
+
 ## Passos
 
 1. **Clone de release** (separado do de trabalho): `git fetch --tags && git checkout main && git pull`.
