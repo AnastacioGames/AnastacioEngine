@@ -1279,6 +1279,9 @@ def _file_is_legacy():
 @persistent
 def _load_post(*args):
     global _issues, _notify_pending
+    _notify_pending = False   # a notice still waiting belongs to the previous file
+    if _notify_legacy in bpy.app.handlers.scene_update_post:
+        bpy.app.handlers.scene_update_post.remove(_notify_legacy)
     if bpy.app.background or bpy.context.scene is None or not _file_is_legacy():
         return
     scene = bpy.context.scene
