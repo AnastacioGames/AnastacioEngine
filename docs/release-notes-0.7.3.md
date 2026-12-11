@@ -32,6 +32,8 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 - **Coordenada Interior** (interior mapping) para janelas de prédios, com Bake Room.
 - **Tessellation** de material, também na 3D View.
 - **Grama e partículas:** Build Grass em células e partículas Hair de objeto no jogo.
+- **Retrorreflexão** no material para placas, adesivos e tecido refletivo.
+- **World > Mist > Auto Color:** no jogo a névoa segue a cor do horizonte, e a cor agora muda ao vivo.
 - Texture Array no GLSL Script, Depth Pre-Pass opcional, perfil de material Simple e presets de Color Grading.
 
 ### Física, lógica e jogo
@@ -55,6 +57,8 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
   automática.
 - **Controle por IA:** addon que conecta um assistente ao editor aberto, em modo só observar até você liberar. Vem desligado (Preferences > Add-ons) e, por
   enquanto, não tem muitas utilidades significativas.
+- **Outliner:** linha fechada agrupa os ícones por tipo, com contagem.
+- **Logic Bricks:** um estilo só, com Brick Menu e portas e fios coloridos no menu View.
 - **Tutoriais:** nova janela com categorias e a trilha "Meu primeiro jogo completo".
 - Draw Call Debugger e tempo de GPU por passe.
 - A pasta de configuração passa a ser própria da AnastacioEngine, com cópia única da configuração antiga.
@@ -62,6 +66,7 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 ### Desempenho
 
 - 3D View: na cena de teste (demo da Range 1.8), o quadro caiu de 80 ms para cerca de 22 ms.
+- FPS sem limite, `setDepthPrepass` e céu atmosférico mais barato.
 - Menos CPU por objeto em cenas grandes; menu de materiais abre mais rápido; shaders preparados sem reiniciar.
 - Demo da Range 1.8 numa RX 6800M: primeira abertura do jogo a frio caiu de cerca de 6 min para 40 s, e a carga no
   editor de cerca de 54 s para 33 s. Um aviso aparece enquanto os shaders compilam.
@@ -76,6 +81,11 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 ## Correções
 
 - AA 16x não dá mais tela preta em placas AMD.
+- Driver Scripted em shape key de malha com armature não trava mais o jogo.
+- Câmera em estéreo: rastreio e tremor voltam a funcionar.
+- Auto Shadow: mudar o tamanho do Spot no jogo atualiza a sombra.
+- A cápsula de colisão passa a ter o tamanho da malha.
+- Auto Static Batch deixa transparências fora do lote.
 - Web reinicia e troca de jogo sem congelar; ritmo da lógica estável.
 - Bolas não atravessam mais plataforma girando.
 - Add Object aplica Linear Velocity como velocidade, não como força.
@@ -87,8 +97,10 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 
 ## Downloads
 
+> **Linux:** a versão Linux da 0.7.3 vai sair depois. Por enquanto, quem usa Linux continua com a
+> [0.7.2](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.2).
+
 - Windows: `AnastacioEngine-0.7.3-windows-x64.zip`
-- Linux: `AnastacioEngine-0.7.3-linux-x86_64.tar.xz` (Ubuntu 22.04 ou mais novo; inclui o runtime Web)
 
 O pacote separado RangeArmor deixa de ser publicado: use **Export to Desktop** no editor.
-Confira os arquivos com `SHA256SUMS.txt`.
+Confira o arquivo com `SHA256SUMS.txt`.
