@@ -502,7 +502,11 @@ class MATERIAL_PT_specular(MaterialButtonsPanel, Panel):
         row = col.row()
         row.prop(mat, "specular_intensity", text="Intensity")
         row.prop(mat, "specular_hardness", text="Hardness")
-        col.prop(mat, "retroreflection")
+        row = col.row()
+        row.prop(mat, "retroreflection")
+        sub = row.row()
+        sub.active = mat.retroreflection > 0.0
+        sub.prop(mat, "retroreflection_angle", text="Width")
 
         col = box.column()
 
@@ -961,8 +965,11 @@ class MATERIAL_PT_game_settings(MaterialButtonsPanel, Panel):
         col = box.column()
         col.prop(game, "use_backface_culling")
         col.prop(game, "invisible")
-        if mat.use_nodes:
+        # Only the Principled BSDF reads the material value (it may be inside a group).
+        if mat.use_nodes and mat.node_tree and any(
+                node.type in {'BSDF_PRINCIPLED', 'GROUP'} for node in mat.node_tree.nodes):
             col.prop(mat, "retroreflection")
+            col.prop(mat, "retroreflection_angle", text="Width")
         col.prop(game, "physics")
         col.label(text="Face Orientation:")
         col.prop(game, "face_orientation", text="")

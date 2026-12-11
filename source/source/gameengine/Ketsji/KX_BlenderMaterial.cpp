@@ -87,6 +87,8 @@ KX_BlenderMaterial::KX_BlenderMaterial(Material *mat, const std::string& name, K
 	m_savedData.specularalpha = m_material->spectra;
 	m_savedData.roughness_bsdf = m_material->roughness_bsdf;
 	m_savedData.metallic_bsdf = m_material->metallic_bsdf;
+	m_savedData.retroreflect = m_material->retroreflect;
+	m_savedData.retroreflect_angle = m_material->retroreflect_angle;
 
 	m_alphablend = mat->game.alpha_blend;
 
@@ -176,6 +178,8 @@ KX_BlenderMaterial::~KX_BlenderMaterial()
 	m_material->ref = m_savedData.ref;
 	m_material->har = m_savedData.hardness;
 	m_material->emit = m_savedData.emit;
+	m_material->retroreflect = m_savedData.retroreflect;
+	m_material->retroreflect_angle = m_savedData.retroreflect_angle;
 	m_material->amb = m_savedData.ambient;
 	m_material->spectra = m_savedData.specularalpha;
 	if (!m_scriptUniforms.empty()) {
@@ -706,6 +710,8 @@ PyAttributeDef KX_BlenderMaterial::Attributes[] = {
 	EXP_PYATTRIBUTE_RW_FUNCTION("emit", KX_BlenderMaterial, pyattr_get_emit, pyattr_set_emit),
 	EXP_PYATTRIBUTE_RW_FUNCTION("ambient", KX_BlenderMaterial, pyattr_get_ambient, pyattr_set_ambient),
 	EXP_PYATTRIBUTE_RW_FUNCTION("specularAlpha", KX_BlenderMaterial, pyattr_get_specular_alpha, pyattr_set_specular_alpha),
+	EXP_PYATTRIBUTE_RW_FUNCTION("retroreflection", KX_BlenderMaterial, pyattr_get_retroreflection, pyattr_set_retroreflection),
+	EXP_PYATTRIBUTE_RW_FUNCTION("retroreflectionAngle", KX_BlenderMaterial, pyattr_get_retroreflection_angle, pyattr_set_retroreflection_angle),
 	EXP_PYATTRIBUTE_SHORT_RW("passIndex", 0, SHRT_MAX, false, KX_BlenderMaterial, m_passIndex),
 
 	EXP_PYATTRIBUTE_NULL //Sentinel
@@ -839,6 +845,50 @@ int KX_BlenderMaterial::pyattr_set_hardness(EXP_PyObjectPlus *self_v, const EXP_
 	CLAMP(val, 1, 511);
 
 	self->GetBlenderMaterial()->har = val;
+	return PY_SET_ATTR_SUCCESS;
+}
+
+PyObject *KX_BlenderMaterial::pyattr_get_retroreflection(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
+{
+	KX_BlenderMaterial *self = static_cast<KX_BlenderMaterial *>(self_v);
+	return PyFloat_FromDouble(self->GetBlenderMaterial()->retroreflect);
+}
+
+int KX_BlenderMaterial::pyattr_set_retroreflection(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
+{
+	KX_BlenderMaterial *self = static_cast<KX_BlenderMaterial *>(self_v);
+	float val = PyFloat_AsDouble(value);
+
+	if (val == -1 && PyErr_Occurred()) {
+		PyErr_Format(PyExc_AttributeError, "material.%s = float: KX_BlenderMaterial, expected a float", attrdef->m_name.c_str());
+		return PY_SET_ATTR_FAIL;
+	}
+
+	CLAMP(val, 0.0f, 100.0f);
+
+	self->GetBlenderMaterial()->retroreflect = val;
+	return PY_SET_ATTR_SUCCESS;
+}
+
+PyObject *KX_BlenderMaterial::pyattr_get_retroreflection_angle(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
+{
+	KX_BlenderMaterial *self = static_cast<KX_BlenderMaterial *>(self_v);
+	return PyFloat_FromDouble(self->GetBlenderMaterial()->retroreflect_angle);
+}
+
+int KX_BlenderMaterial::pyattr_set_retroreflection_angle(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
+{
+	KX_BlenderMaterial *self = static_cast<KX_BlenderMaterial *>(self_v);
+	float val = PyFloat_AsDouble(value);
+
+	if (val == -1 && PyErr_Occurred()) {
+		PyErr_Format(PyExc_AttributeError, "material.%s = float: KX_BlenderMaterial, expected a float", attrdef->m_name.c_str());
+		return PY_SET_ATTR_FAIL;
+	}
+
+	CLAMP(val, 1.0f, 80.0f);
+
+	self->GetBlenderMaterial()->retroreflect_angle = val;
 	return PY_SET_ATTR_SUCCESS;
 }
 

@@ -347,6 +347,7 @@ GPUNodeLink *GPU_material_builtin(GPUMaterial *mat, GPUBuiltin builtin);
 /* High level functions to create and use GPU materials */
 /* &Material.retroreflect, or a pointer to zero for materials without one (world). */
 float *GPU_material_retroreflection(GPUMaterial *material);
+float *GPU_material_retroreflection_angle(GPUMaterial *material);
 
 GPUMaterial *GPU_material_world(struct Scene *scene, struct World *wo);
 /* Sends the world program to the driver during a GPU_shader_prefetch pass, only when it isn't built yet. */

@@ -377,4 +377,10 @@ void blo_do_versions_upbge(FileData *fd, Library *lib, Main *main)
       mat->metallic_bsdf = 0.0f;
     }
   }
+
+  if (!DNA_struct_elem_find(fd->filesdna, "Material", "float", "retroreflect_angle")) {
+    for (Material *mat = main->mat.first; mat; mat = mat->id.next) {
+      mat->retroreflect_angle = 25.0f;
+    }
+  }
 }

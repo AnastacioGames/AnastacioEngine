@@ -210,7 +210,8 @@ typedef struct Material {
 
 	/* multiple tangent (Normal Map node) */
 	char nmap_tangent_names[9][64]; /* [MAX_MTFACE+1][MAX_NAME]; +1 for empty name */
-	int nmap_tangent_names_count, pad5;
+	int nmap_tangent_names_count;
+	float retroreflect_angle; /* degrees from the lamp where it falls to half */
 
 	struct TexPaintSlot *texpaintslot; /* cached slot for painting. Make sure to recalculate before use
 	                                    * with refresh_texpaint_image_cache */

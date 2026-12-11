@@ -44,6 +44,7 @@ static bNodeSocketTemplate sh_node_bsdf_principled_in[] = {
 	{	SOCK_VECTOR, 1, N_("Normal"),				0.0f, 0.0f, 0.0f, 1.0f, -1.0f, 1.0f, PROP_NONE, SOCK_HIDE_VALUE},
 	{	SOCK_VECTOR, 1, N_("Clearcoat Normal"),		0.0f, 0.0f, 0.0f, 1.0f, -1.0f, 1.0f, PROP_NONE, SOCK_HIDE_VALUE},
 	{	SOCK_VECTOR, 1, N_("Tangent"),				0.0f, 0.0f, 0.0f, 1.0f, -1.0f, 1.0f, PROP_NONE, SOCK_HIDE_VALUE},
+	{	SOCK_FLOAT, 1, N_("Retroreflection Mask"),	1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, PROP_FACTOR},
 	{	-1, 0, ""	}
 };
 
@@ -120,7 +121,8 @@ static int node_shader_gpu_bsdf_principled(GPUMaterial *mat, bNode *node, bNodeE
 	GPUNodeLink *ssgi_normal, *ssgi_albedo, *ssgi_direct, *ssgi_linear;
 	return GPU_stack_link(mat, "node_bsdf_principled", in, out, view, env_mirror, env_diffuse, env_flag, scol,
 	                      lightmap, brdf_lut, GPU_uniform(&lut_on), GPU_uniform(&ms_on), env_cc_mirror,
-	                      GPU_uniform(GPU_material_retroreflection(mat)),
+	                      GPU_dynamic_uniform(GPU_material_retroreflection(mat), GPU_DYNAMIC_NONE, NULL),
+	                      GPU_dynamic_uniform(GPU_material_retroreflection_angle(mat), GPU_DYNAMIC_NONE, NULL),
 	                      &ssgi_normal, &ssgi_albedo, &ssgi_direct, &ssgi_linear);
 }
 

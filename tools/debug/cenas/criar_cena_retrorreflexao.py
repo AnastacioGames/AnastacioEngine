@@ -4,6 +4,7 @@ Top row of signs: retroreflection ON. Bottom row: same materials, OFF.
 In game, smooth automatic motion (SPACE switches mode, P pauses, Esc quits):
 1) the headlight slides away from the camera and back (the effect fades and returns; the small
 white ball at the bottom shows where the headlight is);
+T turns the effect of the top row off and on (live change through the material Python API);
 2) the car (camera + headlight) approaches and weaves, so the effect stays.
 """
 import bpy
@@ -26,7 +27,7 @@ world.ambient_color = (0.0, 0.0, 0.0)
 scene.world = world
 
 
-def material(name, color, retro=0.0, rough=0.3, spec=0.05):
+def material(name, color, retro=0.0, rough=0.3, spec=0.05, width=20.0):
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = color
     mat.diffuse_intensity = 0.8
@@ -35,7 +36,10 @@ def material(name, color, retro=0.0, rough=0.3, spec=0.05):
     mat.specular_shader = 'COOKTORR'
     mat.specular_hardness = 12
     mat.specular_roughness_bsdf = rough
+    # new materials start half metallic: its colored highlight would outshine the signs without the effect
+    mat.specular_metallic_bsdf = 0.0
     mat.retroreflection = retro
+    mat.retroreflection_angle = width
     return mat
 
 
@@ -150,7 +154,7 @@ def signs(tag, z, retro):
         mesh("Tape%d%s" % (i, tag), rect(1.0, 0.14), tape, (3.6, -0.01, z + dz))
 
 
-signs("On", 3.0, 0.45)
+signs("On", 3.0, 4.0)
 cells, grain = honeycomb(), beads()
 for mat in bpy.data.materials:
     if mat.retroreflection > 0.0:
@@ -212,10 +216,23 @@ def main():
     if pressed(ev.SPACEKEY):
         cam["mode"] = 1 - cam.get("mode", 0)
         cam["t"] = 0.0
+    # T: turn the effect of the top row off and on while the game runs
+    if pressed(ev.TKEY):
+        off = not cam.get("off", False)
+        cam["off"] = off
+        for ob in cam.scene.objects:
+            if ob.name.endswith("On"):
+                mat = ob.meshes[0].materials[0]
+                if ob.name + "_retro" not in cam:
+                    cam[ob.name + "_retro"] = mat.retroreflection
+                mat.retroreflection = 0.0 if off else cam[ob.name + "_retro"]
     if pressed(ev.PKEY):
         cam["paused"] = not cam.get("paused", False)
+    now = Range.logic.getRealTime()
     if not cam.get("paused", False):
-        cam["t"] = cam.get("t", 0.0) + 1.0 / 60.0
+        # real elapsed time, so the speed does not depend on the logic rate
+        cam["t"] = cam.get("t", 0.0) + min(now - cam.get("last", now), 0.1)
+    cam["last"] = now
     t = cam.get("t", 0.0)
     head = cam.scene.objects["Headlight"]
     side = 0.0

@@ -83,6 +83,11 @@ Etapas 1-9 de [plano-mind-map.md](plano-mind-map.md) aceitas com janela em 2026-
 No `main`; plano em [plano-microfone-ui.md](plano-microfone-ui.md). Desktop aprovado com microfone físico; Web testada em Chrome com microfone simulado. APK e Chrome do celular
 aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
+## Retrorreflexão (placas e tecido refletivo)
+
+`Material.retroreflection` testada no Windows (changelog de 2026-12-10). Falta conferir Web e Android. Sem fazer:
+luz do ambiente.
+
 ## Track Tool (pistas e vias)
 
 - [Plano](plano-track-tool.md): F0-F5 implementadas (09718960: gerador por faixas, inclinação, terreno,

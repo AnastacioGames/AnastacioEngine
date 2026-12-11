@@ -136,6 +136,20 @@ static void rna_Material_value_update(Main *bmain, Scene *UNUSED(scene), Pointer
 	WM_main_add_notifier(NC_MATERIAL | ND_SHADING_DRAW, ma);
 }
 
+/* The classic shader only has the retroreflective path when the value is above zero: crossing it
+ * needs a new shader, any other change is a live uniform. */
+static void rna_Material_retroreflection_set(PointerRNA *ptr, float value)
+{
+	Material *ma = ptr->data;
+
+	/* Deferred like rna_Material_draw_update: the running game keeps pointers to these shaders, so they
+	 * must not be freed here. */
+	if ((ma->retroreflect > 0.0f) != (value > 0.0f)) {
+		DAG_id_tag_update(&ma->id, 0);
+	}
+	ma->retroreflect = value;
+}
+
 static PointerRNA rna_Material_mirror_get(PointerRNA *ptr)
 {
 	return rna_pointer_inherit_refine(ptr, &RNA_MaterialRaytraceMirror, ptr->id.data);
@@ -1268,12 +1282,21 @@ static void rna_def_material_diffuse(StructRNA *srna)
 
 	prop = RNA_def_property(srna, "retroreflection", PROP_FLOAT, PROP_NONE);
 	RNA_def_property_float_sdna(prop, NULL, "retroreflect");
+	RNA_def_property_float_funcs(prop, NULL, "rna_Material_retroreflection_set", NULL);
 	RNA_def_property_range(prop, 0.0f, 100.0f);
 	RNA_def_property_ui_range(prop, 0.0f, 10.0f, 10, 2);
 	RNA_def_property_ui_text(prop, "Retroreflection",
 	                         "Highlight that returns toward the light, in the surface color (road signs, "
-	                         "reflective tape and fabric). 0 disables it");
-	RNA_def_property_update(prop, 0, "rna_Material_draw_update");
+	                         "reflective tape and fabric). Up to 1 it takes over the normal specular; 0 disables it");
+	RNA_def_property_update(prop, 0, "rna_Material_value_update");
+
+	prop = RNA_def_property(srna, "retroreflection_angle", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_sdna(prop, NULL, "retroreflect_angle");
+	RNA_def_property_range(prop, 1.0f, 80.0f);
+	RNA_def_property_ui_range(prop, 1.0f, 60.0f, 100, 1);
+	RNA_def_property_ui_text(prop, "Retroreflection Width",
+	                         "Angle in degrees between the lamp and the eye where the returned light falls to half");
+	RNA_def_property_update(prop, 0, "rna_Material_value_update");
 
 	prop = RNA_def_property(srna, "roughness", PROP_FLOAT, PROP_NONE);
 	RNA_def_property_range(prop, 0.0f, 3.14f);

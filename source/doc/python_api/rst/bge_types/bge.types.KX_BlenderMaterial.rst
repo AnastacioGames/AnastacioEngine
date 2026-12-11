@@ -122,6 +122,19 @@ base class --- :class:`EXP_PyObjectPlus`
 
       :type: float between 0.0 and 1.0 inclusive (alpha must be < 1.0)
 
+   .. attribute:: retroreflection
+
+      Strength of the returned light (road signs, reflective tape). Up to 1 it takes over the normal specular.
+      A classic material only has the effect in game if it starts above zero.
+
+      :type: float [0, 100]
+
+   .. attribute:: retroreflectionAngle
+
+      Angle in degrees between the lamp and the eye where the returned light falls to half.
+
+      :type: float [1, 80]
+
    .. attribute:: specularIntensity
 
       How intense (bright) the material's specular reflection is.

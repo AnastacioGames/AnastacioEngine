@@ -3,6 +3,12 @@
 # es/ru pedem revisao nativa.
 
 TABLE = (
+    # Material: Retroreflection
+    ('Retroreflection Mask', 'Máscara de retrorreflexão', 'Máscara de retrorreflexión', 'Маска световозвращения'),
+    ('Retroreflection', 'Retrorreflexão', 'Retrorreflexión', 'Световозвращение'),
+    ('Retroreflection Width', 'Largura da retrorreflexão', 'Anchura de la retrorreflexión', 'Ширина световозвращения'),
+    ('Highlight that returns toward the light, in the surface color (road signs, reflective tape and fabric). Up to 1 it takes over the normal specular; 0 disables it', 'Brilho que volta em direção à luz, na cor da superfície (placas, fitas e tecidos refletivos). Até 1 ela vai tomando o lugar do especular normal; 0 desliga', 'Brillo que vuelve hacia la luz, en el color de la superficie (señales, cintas y telas reflectantes). Hasta 1 va ocupando el lugar del especular normal; 0 lo desactiva', 'Блик, возвращающийся к источнику света, в цвете поверхности (дорожные знаки, светоотражающая лента и ткань). До 1 постепенно заменяет обычный блик; 0 отключает'),
+    ('Angle in degrees between the lamp and the eye where the returned light falls to half', 'Ângulo em graus entre a lâmpada e o olho em que a luz devolvida cai pela metade', 'Ángulo en grados entre la lámpara y el ojo en el que la luz devuelta cae a la mitad', 'Угол в градусах между лампой и глазом, при котором возвращаемый свет падает вдвое'),
     # Janela Export to Web
     ('Appearance', 'Aparência', 'Apariencia', 'Внешний вид'),
     ('None', 'Nenhum', 'Ninguno', 'Нет'),

@@ -8,6 +8,26 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 - Retroreflection: largura própria, mudança em jogo e correção no Classic
+
+- **Corrigido:** no Classic, material constante com Specular Intensity 0 e Metallic 0 perdia o efeito no jogo.
+- **Corrigido:** no Classic, a conservação de energia (`MA_ENERGY_CONSERV`) trocava a cor difusa pelo brilho em vez
+  de somar. Materiais retrorrefletivos não passam por ela.
+- **Retroreflection Width** (`retroreflection_angle`, graus; padrão 25): ângulo entre lâmpada e olho em que o brilho
+  cai à metade. O retorno agora é um lóbulo próprio: o pico é igual à força em qualquer largura e não depende da
+  roughness (a força muda de escala em relação à versão anterior).
+- Até força 1 o retorno vai tomando o lugar do especular normal (sem salto ao sair do 0); a conservação de
+  energia some junto.
+- Principled: entrada **Retroreflection Mask** (0 a 1) no nó, para uma textura dizer onde reflete.
+- Força e largura são uniforms vivos; no jogo, `KX_BlenderMaterial.retroreflection` e `.retroreflectionAngle`. No
+  Classic o material precisa começar acima de zero para poder mudar no jogo.
+- Retifica a entrada abaixo: no Principled a lâmpada Area também retrorreflete (como pontual).
+- Limite: no Classic, um material retrorrefletivo iluminado por lâmpada Area perde a conservação de energia também
+  nela, embora ela não retrorreflita.
+- Exemplos: `tools/debug/cenas/criar_cena_colete.py` (colete de dia e à noite, texturas em PNG) e
+  `criar_cena_retrorreflexao.py`, agora com Metallic 0: material novo nasce 0,5, e o retorno toma o lugar desse
+  reflexo. Para a faixa estourar em branco o colete usa força 18.
+
 ## 2026-12-10 - Material: Retroreflection (placas, adesivos, tecido refletivo)
 
 - `Material.retroreflection` (0 = desligado, > 0 = força), no painel Specular e, em material por nós, em Game
