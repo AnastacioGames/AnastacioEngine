@@ -8,6 +8,19 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-11 - Scene Doctor: aviso ao abrir arquivo antigo (todos os elementos)
+
+- Ao abrir um arquivo anterior à versão atual (UPBGE, Blender Game ou Range original), a engine mostra um diálogo
+  centralizado, com ícones, listando valores antigos. **OK** aplica as trocas; **Esc** mantém o arquivo; cada
+  troca pode ser revertida no Scene Doctor. Arquivo atual não é incomodado.
+- Regras com troca automática: bias de sombra da luz Sun (1.0 → 0.1) e Auto Static Batch desligado com 2 ou mais
+  objetos estáticos sem lógica. Só informam (não mudam): cápsula com altura legada e Fixed Timestep desligado.
+  World e materiais ficam de fora (escolhas visuais, não dados antigos).
+- `bpy.data.range_version` e `bpy.data.upbge_version` (`rna_main.c`); `dialog_centered` em `wm_operators.c`.
+  `CURRENT_RANGE_VERSION` no script deve acompanhar `BKE_blender_version.h`.
+- Conferido no editor invisível com `arquivo_upbge.blend` e `bsdf_sun.range`. Não exercitado: regra da cápsula e
+  diálogo em janela visível com mouse.
+
 ## 2026-12-11 - Névoa simples: cor ao vivo e Auto Color
 
 - A cor da névoa era gravada como constante no shader dos materiais com `MA_CONSTANT_MIST` (padrão), e mudá-la
