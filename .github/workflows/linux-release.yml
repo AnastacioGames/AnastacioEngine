@@ -81,7 +81,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa libegl1 libasound2t64 \
-            libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 imagemagick
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 imagemagick libpulse0
       - name: Testes da release
         run: xvfb-run -a -s "-screen 0 1280x800x24" bash tools/linux/testar-release.sh "$VERSION"
       - name: Testes dos recursos novos
