@@ -581,7 +581,9 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
     no Sun com cascatas: 4,1 → 2,0 ms com 400 objetos, empate com 3000, mesma imagem. Falta o jogo real e visual.
   - KX10 (Auto Shadow): em cena controlada (2026-12-10), Spot e malha com armature atualizam a sombra como esperado
     e 16 Point com 1600 objetos parados vão de ~583 para ~813 FPS; mudanças de objetos, luz, cone e distância dão a mesma
-    imagem da sombra refeita todo quadro. Faltam layers, ganho no jogo real e visual.
+    imagem da sombra refeita todo quadro. Camadas conferidas (Layer e Layer Shadow em Spot, Layer Shadow em Point,
+    trocando a camada da lâmpada e adicionando objetos no jogo): mesma imagem. Visual aceito pelo usuário em cena de
+    teste (2026-12-10). Falta o ganho no jogo real.
   - KX9: corrigido; faltam estéreo/Camera FX e visual. CV3, CV4 e KX8 conferidos no player (2026-12-10).
   - Environment Map **Realtime** (reflexo clássico) conferido (2026-12-10): Cube e Plane refletem e acompanham o
     movimento. A textura precisa de uma imagem 3:2 com faces em potência de 2 (ex.: 768x512), como no Blender
