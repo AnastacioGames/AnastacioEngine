@@ -3192,7 +3192,16 @@ static void anim_run_in_chunks(TaskPool *pool, TaskRunFunction func, const std::
 	for (AnimTaskChunk& chunk : chunks) {
 		BLI_task_pool_push(pool, anim_chunk_task, &chunk, false, TASK_PRIORITY_LOW);
 	}
+#ifdef WITH_PYTHON
+	/* A Python driver (shape key) evaluated by a worker takes the GIL: waiting while holding it deadlocks. */
+	PyThreadState *pystate = PyGILState_Check() ? PyEval_SaveThread() : nullptr;
+#endif
 	BLI_task_pool_work_and_wait(pool);
+#ifdef WITH_PYTHON
+	if (pystate) {
+		PyEval_RestoreThread(pystate);
+	}
+#endif
 }
 
 bool KX_Scene::UpdateAnimations(double curtime, bool restrict)

@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 - Driver Scripted em shape key de malha com armature travava o jogo
+
+- A deformação das malhas roda em threads do pool de animação; o driver Python do shape key pede o GIL numa delas,
+  enquanto a thread principal o segurava em `BLI_task_pool_work_and_wait` (impasse, dependente do agendamento).
+  `anim_run_in_chunks` (`KX_Scene.cpp`) solta o GIL durante a espera.
+- Conferido no player (CV6, driver ligado a um osso): antes parava em 3 de 3 execuções no desktop invisível, depois
+  completa em 3 de 3; CV5, CV3/CV4, KX6 e KX7 passam. `jogo_animacao` falha com e sem a
+  correção (no desktop invisível a action termina antes da checagem de meio de curso).
+
 ## 2026-12-10 - Retroreflection: largura própria, mudança em jogo e correção no Classic
 
 - **Corrigido:** no Classic, material constante com Specular Intensity 0 e Metallic 0 perdia o efeito no jogo.
