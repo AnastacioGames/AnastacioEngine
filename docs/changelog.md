@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 - Material: Retroreflection (placas, adesivos, tecido refletivo)
+
+- `Material.retroreflection` (0 = desligado, > 0 = força), no painel Specular e, em material por nós, em Game
+  Settings. Modelo MRM (Portsmouth et al. 2026): o especular usa a visão refletida na normal, então o pico fica
+  quando a luz está junto da câmera; sai na cor do material. Sem segunda avaliação do especular.
+- Vale no Classic e no Principled, só para luz direta (ambiente e lâmpada Area ficam como antes). O valor entra no
+  shader na compilação: mudar durante o jogo não atualiza.
+- Exemplo: `tools/debug/cenas/criar_cena_retrorreflexao.py`. Testado no Windows; falta Web/Android.
+
 ## 2026-12-10 - Câmera em estéreo: rastreio e tremor voltam a funcionar
 
 - Em estéreo o jogo desenha com uma câmera temporária por olho (`KX_RenderPipeline::GetCameraRenderData`) que só

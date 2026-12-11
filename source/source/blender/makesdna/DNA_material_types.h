@@ -178,7 +178,8 @@ typedef struct Material {
 	float friction DNA_DEPRECATED, rolling_friction DNA_DEPRECATED;
 	float fh DNA_DEPRECATED, reflect DNA_DEPRECATED;
 	float fhdist DNA_DEPRECATED, xyfrict DNA_DEPRECATED;
-	short dynamode DNA_DEPRECATED, pad2[3];
+	short dynamode DNA_DEPRECATED, pad2;
+	float retroreflect; /* 0 = off, > 0 = strength of the retroreflective (MRM) highlight */
 
 	/* subsurface scattering */
 	float sss_radius[3], sss_col[3];

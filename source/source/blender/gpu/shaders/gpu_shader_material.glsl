@@ -3553,6 +3553,19 @@ void shade_add_spec(float t, vec3 lampcol, vec3 speccol, vec3 diffcol, float f0,
 	outcol = lampcol * (t * metal * diffcol + t * f0 * speccol);
 }
 
+/* Retroreflection: view mirrored about the normal (holds too with every vector negated). */
+void shade_retro_view(vec3 n, vec3 v, out vec3 vr)
+{
+	vec3 nn = normalize(n);
+	vr = 2.0 * dot(nn, v) * nn - v;
+}
+
+/* The returned light takes the surface color, so a printed sign stays readable. */
+void shade_retro_spec(float t, vec3 lampcol, vec3 speccol, vec3 diffcol, float strength, out vec3 outcol)
+{
+	outcol = lampcol * speccol * diffcol * (t * strength);
+}
+
 void shade_add_mirror(vec3 mir, vec4 refcol, vec3 skyref, out vec3 result)
 {
 	refcol.rgb = mix(refcol.rgb - vec3(0.5), refcol.rgb, refcol.a);
@@ -5877,7 +5890,7 @@ void node_bsdf_principled(vec4 base_color, float subsurface, vec3 subsurface_rad
 	float specular_tint, float roughness, float anisotropic, float anisotropic_rotation, float sheen, float sheen_tint, float clearcoat,
 	float clearcoat_roughness, float ior, float transmission, float transmission_roughness, vec3 N, vec3 CN, vec3 T, vec3 I,
 	vec4 env_mirror, vec4 env_diffuse, float env_on, sampler2D scol, vec4 lightmap,
-	sampler2D brdf_lut, float lut_on, float ms_on, vec4 env_cc_mirror,
+	sampler2D brdf_lut, float lut_on, float ms_on, vec4 env_cc_mirror, float retro,
 	out vec4 result,
     out vec4 ssgi_normal, out vec4 ssgi_albedo, out vec4 ssgi_direct, out vec4 ssgi_linear)
 {
@@ -6003,7 +6016,9 @@ void node_bsdf_principled(vec4 base_color, float subsurface, vec3 subsurface_rad
 			float a = sqr(max(roughness, RANGE_SPEC_MIN_ROUGHNESS));
 			float ax = max(0.001, a / aspect);
 			float ay = max(0.001, a * aspect);
-			float Ds = GTR2_aniso(NdotH, dot(H, X), dot(H, Y), ax, ay); //GTR2(NdotH, a);
+			/* retroreflection (MRM): the specular half vector uses the view mirrored about N */
+			vec3 Hs = (retro > 0.0) ? normalize(light_position + (2.0 * NdotV + 1e-5) * N - V) : H; /* 1e-5: never zero */
+			float Ds = GTR2_aniso(dot(N, Hs), dot(Hs, X), dot(Hs, Y), ax, ay); //GTR2(NdotH, a);
 			float FH = (fresnel_dielectric_cos(LdotH, eta) - F0) * F0_norm;
 			vec3 Fs = mix(Cspec0, vec3(1.0), FH);
 			float roughg = sqr(roughness * 0.5 + 0.5);
@@ -6015,6 +6030,9 @@ void node_bsdf_principled(vec4 base_color, float subsurface, vec3 subsurface_rad
 			vec3 diffuse_bsdf = (mix(Fd * base_color.rgb, ss * subsurface_color.rgb, subsurface) + Fsheen) * light_diffuse;
             ssgi_light = diffuse_bsdf * (1.0 - metallic) * (1.0 - transmission);
 			vec3 specular_bsdf = Gs * Fs * Ds * light_specular * ms;
+			if (retro > 0.0) {
+				specular_bsdf = Gs * Ds * retro * base_color.rgb * light_specular;
+			}
 			diffuse_and_specular_bsdf = diffuse_bsdf * (1.0 - metallic) *
 			                            (1.0 - baked_static_diffuse) + specular_bsdf;
 		}

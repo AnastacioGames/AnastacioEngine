@@ -244,6 +244,12 @@ static GPUMaterial *GPU_material_construct_begin(Material *ma)
 	return material;
 }
 
+float *GPU_material_retroreflection(GPUMaterial *material)
+{
+	static float zero = 0.0f;
+	return material->ma ? &material->ma->retroreflect : &zero;
+}
+
 static void gpu_material_set_attrib_id(GPUMaterial *material)
 {
 	GPUVertexAttribs *attribs = &material->attribs;
@@ -2739,6 +2745,11 @@ static void shade_one_light(GPUShadeInput *shi, GPUShadeResult *shr, GPULamp *la
 	GPUNodeLink *vn = shi->vn;
 	GPUNodeLink *view = shi->view;
 
+	/* Retroreflection (MRM, Portsmouth et al. 2026): the highlight is evaluated with the view mirrored
+	 * about the normal, so it peaks when the light is next to the camera. Area lamps keep the normal one. */
+	const bool retro = (ma->retroreflect > 0.0f) && (lamp->type != LA_AREA);
+	GPUNodeLink *specview = view;
+
 	if (lamp->type == LA_AREA) {
 		GPU_link(mat, "lamp_area",
 			GPU_dynamic_uniform(lamp->dynarearight, GPU_DYNAMIC_LAMP_DYNAREARIGHT, lamp->ob),
@@ -3111,6 +3122,9 @@ static void shade_one_light(GPUShadeInput *shi, GPUShadeResult *shr, GPULamp *la
 	GPUNodeLink *specf0;
 	GPU_link(mat, "fresnel_refl", shi->view, shi->vn, shi->spec, GPU_select_uniform(&ma->refrac, GPU_DYNAMIC_MAT_IOR, ma, ma), shi->roughness_bsdf, &specf0);
 
+	if (retro)
+		GPU_link(mat, "shade_retro_view", vn, view, &specview);
+
 	if (mat->scene->gm.flag & GAME_GLSL_NO_SHADERS) {
 		/* pass */
 		GPU_link(mat, "shade_ggx_spec", is, vn, lv, view,
@@ -3127,8 +3141,11 @@ static void shade_one_light(GPUShadeInput *shi, GPUShadeResult *shr, GPULamp *la
 
 		if (lamp->type == LA_HEMI) {
 			GPU_link(mat, "shade_hemi_spec", GPU_dynamic_uniform(lamp->dyncol, GPU_DYNAMIC_LAMP_DYNCOL, lamp->ob),
-				gpu_lamp_uniform(lamp->shadow_color), vn, lv, view, shi->roughness_bsdf, visifac, energy, &lcol, &t);
-			GPU_link(mat, "shade_add_spec", t, lcol, shi->specrgb, shi->rgb, specf0, shi->metallic_bsdf, &outcol);
+				gpu_lamp_uniform(lamp->shadow_color), vn, lv, specview, shi->roughness_bsdf, visifac, energy, &lcol, &t);
+			if (retro)
+				GPU_link(mat, "shade_retro_spec", t, lcol, shi->specrgb, shi->rgb, GPU_uniform(&ma->retroreflect), &outcol);
+			else
+				GPU_link(mat, "shade_add_spec", t, lcol, shi->specrgb, shi->rgb, specf0, shi->metallic_bsdf, &outcol);
 			GPU_link(mat, "shade_add_clamped", shr->spec, outcol, &shr->spec);
 		}
 		else if (lamp->type == LA_AREA) {
@@ -3155,25 +3172,25 @@ static void shade_one_light(GPUShadeInput *shi, GPUShadeResult *shr, GPULamp *la
 		}
 		else {
 			if (ma->spec_shader == MA_SPEC_PHONG) {
-				GPU_link(mat, "shade_phong_spec", inp, vn, lv, view, shi->roughness_bsdf, &specfac);
+				GPU_link(mat, "shade_phong_spec", inp, vn, lv, specview, shi->roughness_bsdf, &specfac);
 			}
 			else if (ma->spec_shader == MA_SPEC_COOKTORR) {
-				GPU_link(mat, "shade_cooktorr_spec", vn, lv, view, shi->roughness_bsdf, &specfac);
+				GPU_link(mat, "shade_cooktorr_spec", vn, lv, specview, shi->roughness_bsdf, &specfac);
 			}
 			else if (ma->spec_shader == MA_SPEC_BLINN) {
-				GPU_link(mat, "shade_blinn_spec", vn, lv, view,
+				GPU_link(mat, "shade_blinn_spec", vn, lv, specview,
 					shi->spec, shi->roughness_bsdf, &specfac);
 			}
 			else if (ma->spec_shader == MA_SPEC_WARDISO) {
-				GPU_link(mat, "shade_wardiso_spec", vn, lv, view,
+				GPU_link(mat, "shade_wardiso_spec", vn, lv, specview,
 					shi->roughness_bsdf, GPU_uniform(&ma->param[3]), &specfac);
 			}
 			else if (ma->spec_shader == MA_SPEC_GGX_BSDF) {
-				GPU_link(mat, "shade_BSDF_ggx_spec", vn, lv, view,
+				GPU_link(mat, "shade_BSDF_ggx_spec", vn, lv, specview,
 					shi->roughness_bsdf, shi->metallic_bsdf, &specfac);
 			}
 			else {
-				GPU_link(mat, "shade_toon_spec", vn, lv, view,
+				GPU_link(mat, "shade_toon_spec", vn, lv, specview,
 					GPU_uniform(&ma->param[2]), GPU_uniform(&ma->param[3]), &specfac);
 			}
 
@@ -3182,11 +3199,17 @@ static void shade_one_light(GPUShadeInput *shi, GPUShadeResult *shr, GPULamp *la
 			if (ma->mode & MA_RAMP_SPEC) {
 				GPUNodeLink *spec;
 				do_specular_ramp(shi, specfac, t, &spec);
-				GPU_link(mat, "shade_add_spec", t, lcol, spec, shi->rgb, specf0, shi->metallic_bsdf, &outcol);
+				if (retro)
+					GPU_link(mat, "shade_retro_spec", t, lcol, spec, shi->rgb, GPU_uniform(&ma->retroreflect), &outcol);
+				else
+					GPU_link(mat, "shade_add_spec", t, lcol, spec, shi->rgb, specf0, shi->metallic_bsdf, &outcol);
 				GPU_link(mat, "shade_add_clamped", shr->spec, outcol, &shr->spec);
 			}
 			else {
-				GPU_link(mat, "shade_add_spec", t, lcol, shi->specrgb, shi->rgb, specf0, shi->metallic_bsdf, &outcol);
+				if (retro)
+					GPU_link(mat, "shade_retro_spec", t, lcol, shi->specrgb, shi->rgb, GPU_uniform(&ma->retroreflect), &outcol);
+				else
+					GPU_link(mat, "shade_add_spec", t, lcol, shi->specrgb, shi->rgb, specf0, shi->metallic_bsdf, &outcol);
 				GPU_link(mat, "shade_add_clamped", shr->spec, outcol, &shr->spec);
 			}
 		}

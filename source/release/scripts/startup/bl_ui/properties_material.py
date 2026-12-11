@@ -502,6 +502,7 @@ class MATERIAL_PT_specular(MaterialButtonsPanel, Panel):
         row = col.row()
         row.prop(mat, "specular_intensity", text="Intensity")
         row.prop(mat, "specular_hardness", text="Hardness")
+        col.prop(mat, "retroreflection")
 
         col = box.column()
 
@@ -960,6 +961,8 @@ class MATERIAL_PT_game_settings(MaterialButtonsPanel, Panel):
         col = box.column()
         col.prop(game, "use_backface_culling")
         col.prop(game, "invisible")
+        if mat.use_nodes:
+            col.prop(mat, "retroreflection")
         col.prop(game, "physics")
         col.label(text="Face Orientation:")
         col.prop(game, "face_orientation", text="")
