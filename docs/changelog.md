@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-10 - Câmera em estéreo: rastreio e tremor voltam a funcionar
+
+- Em estéreo o jogo desenha com uma câmera temporária por olho (`KX_RenderPipeline::GetCameraRenderData`) que só
+  copiava a transformação do objeto e o head tracking: **Tracking** (Look At/Drone) e **Camera Shake** (incluindo o
+  terremoto do World) não apareciam. `KX_Camera::CopyRenderState` copia também o rastreio e o tremor.
+- Conferido no player: movimento e lente com Anaglyph, Side-by-Side e Above-Below dão a mesma imagem de uma cena
+  criada no destino (KX9); rastreio e tremor passam a atuar em Side-by-Side.
+
 ## 2026-12-10 — Auditoria: conferências em cena controlada
 
 - RA3: transparentes com sombra e no Planar Reflection dão a mesma imagem com e sem Auto Static Batch e a de uma

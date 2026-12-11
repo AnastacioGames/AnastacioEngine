@@ -584,7 +584,8 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
     imagem da sombra refeita todo quadro. Camadas conferidas (Layer e Layer Shadow em Spot, Layer Shadow em Point,
     trocando a camada da lâmpada e adicionando objetos no jogo): mesma imagem. Visual aceito pelo usuário em cena de
     teste (2026-12-10). Falta o ganho no jogo real.
-  - KX9: corrigido; faltam estéreo/Camera FX e visual. CV3, CV4 e KX8 conferidos no player (2026-12-10).
+  - KX9: corrigido; estéreo, rastreio e tremor conferidos no player (2026-12-10), com correção do rastreio/tremor em
+    estéreo. Falta visual. CV3, CV4 e KX8 conferidos no player (2026-12-10).
   - Environment Map **Realtime** (reflexo clássico) conferido (2026-12-10): Cube e Plane refletem e acompanham o
     movimento. A textura precisa de uma imagem 3:2 com faces em potência de 2 (ex.: 768x512), como no Blender
     original; com imagem quadrada o modo Cube sai preto e o console avisa "Incorrect envmap size".

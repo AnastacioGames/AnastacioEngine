@@ -257,8 +257,8 @@ public:
 	void UpdateHeadTracking(float dt);
 	void UpdateVRComfort(float dt);
 	float GetVRVignette() const { return m_vrVignette; }
-	/// Stereo render copies take the head rotation of the camera they stand for.
-	void CopyHeadView(const KX_Camera *other) { m_headActive = other->m_headActive; m_headRotation = other->m_headRotation; }
+	/// Stereo render copies take what is applied over the object transform: head tracking, tracking and shake.
+	void CopyRenderState(const KX_Camera *other);
 	/// Adds shake trauma (0..1), decays at shake_decay per second.
 	void AddShake(float trauma, float duration);
 

@@ -197,6 +197,17 @@ void KX_Camera::SetShakeShift(float x, float y)
 	InvalidateProjectionMatrix();
 }
 
+void KX_Camera::CopyRenderState(const KX_Camera *other)
+{
+	m_headActive = other->m_headActive;
+	m_headRotation = other->m_headRotation;
+	m_trackActive = other->m_trackActive;
+	m_trackRotation = other->m_trackRotation;
+	m_trackOffset = other->m_trackOffset;
+	m_shakeRoll = other->m_shakeRoll;
+	SetShakeShift(other->m_shakeShiftX, other->m_shakeShiftY);
+}
+
 void KX_Camera::SetEarthquakeShift(float x, float y)
 {
 	m_quakeShiftX = x;
