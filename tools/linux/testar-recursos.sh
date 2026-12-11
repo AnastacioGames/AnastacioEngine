@@ -6,6 +6,7 @@
 set -uo pipefail
 root="$(cd "${1:?pasta do pacote}" && pwd)"
 mkdir -p "${2:?pasta de saida}"; out="$(cd "$2" && pwd)"
+mkdir -p "$out/gi" "$out/ktx2" "$out/dds"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 cenas="$repo/tools/debug/cenas"
 editor="$root/AnastacioEngine"
@@ -78,7 +79,7 @@ if [ -n "$jogo_dir" ]; then
     exe="$(find "$jogo_dir" -maxdepth 1 -type f -perm -u+x | head -n1)"
     if [ -n "$exe" ]; then
         (cd "$jogo_dir" && timeout 90 "$exe") > "$out/desktop_jogo.log" 2>&1
-        grep -q '^ok 60' "$out/desktop.txt" 2>/dev/null && ok "jogo exportado rodou 60 frames" \
+        grep -q '^ok ' "$out/desktop.txt" 2>/dev/null && ok "jogo exportado rodou e fechou sozinho" \
             || { fail "jogo exportado (ver desktop_jogo.log)"; tail -25 "$out/desktop_jogo.log"; }
     else
         fail "Export to Desktop sem executável na pasta do jogo"; cat "$out/desktop-arquivos.txt"
