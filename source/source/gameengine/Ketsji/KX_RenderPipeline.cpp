@@ -53,6 +53,7 @@ extern "C" {
 #include "KX_VFogGlow.h"
 #include "RAS_ParticleBuffer.h" // Per-object GPU particle emitters, see KX_GameObject::GetParticleBuffer.
 #include "GPU_texture.h"
+#include "GPU_draw.h" // GPU_set_material_alpha_blend
 
 #include "KX_Camera.h"
 #include "KX_GameObject.h"
@@ -198,11 +199,95 @@ struct EarlyCloudsData {
 	KX_Scene *scene;
 	RAS_ICanvas *canvas;
 	bool particles; // GPU particles / blasts are drawn after the buckets, also over the sky
+	bool drawSky; // the sky waited for the solid objects: draw it first
+	bool clouds;
 };
+
+namespace {
+/// Profiler on: names a camera render phase slow enough to be a hitch, in the spike log.
+struct SlowPhaseNote
+{
+	const char *phase;
+	KX_Scene *scene;
+	const bool on = KX_EngineProfiler::Enabled();
+	std::chrono::steady_clock::time_point start;
+	SlowPhaseNote(const char *p, KX_Scene *s) : phase(p), scene(s)
+	{
+		if (on) {
+			start = std::chrono::steady_clock::now();
+		}
+	}
+	~SlowPhaseNote()
+	{
+		if (!on) {
+			return;
+		}
+		const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+		if (ms >= 3.0) {
+			char buf[32];
+			snprintf(buf, sizeof(buf), "=%.0fms", ms);
+			KX_EngineProfiler::Note(std::string(phase) + "(" + scene->GetName() + ")" + buf);
+		}
+	}
+};
+}
+
+/* The World sky shader, on the pixels the solid objects left empty. The velocity target stays at the
+ * zero written before the objects: the world shader has no output for it. */
+static void KX_DrawSky(RAS_Rasterizer *rasty, KX_Scene *scene, bool behindGeometry)
+{
+	if (KX_EngineProfiler::Enabled()) {
+		/* Sky on its own GPU stage (Performance Report): stars, moon and atmosphere cost per pixel
+		 * and would otherwise hide inside render.cameras with the objects. */
+		/* Deferred, the span before the sky is the solid objects. */
+		static const int beforeSkyId = KX_EngineProfiler::Register("render.camera_setup");
+		static const int solidId = KX_EngineProfiler::Register("pass.main");
+		KX_EngineProfiler::GpuStamp(behindGeometry ? solidId : beforeSkyId);
+	}
+
+	int velocitySlot = 0;
+#ifndef __EMSCRIPTEN__ // the overlay plane already narrows the draw buffers there
+	if (behindGeometry) {
+		velocitySlot = GPU_material_velocity_slot(scene->GetBlenderScene());
+		RAS_OffScreen *bound = RAS_OffScreen::GetLastOffScreen();
+		if (!bound || velocitySlot >= bound->GetNumColorSlot()) {
+			velocitySlot = 0;
+		}
+		if (velocitySlot) {
+			glColorMaski(velocitySlot, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+		}
+	}
+#endif
+
+	{ SlowPhaseNote note("cam.background", scene); scene->GetWorldInfo()->RenderBackground(rasty, behindGeometry); }
+
+#ifndef __EMSCRIPTEN__
+	if (velocitySlot) {
+		glColorMaski(velocitySlot, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	}
+#endif
+
+	if (KX_EngineProfiler::Enabled()) {
+		static const int skyId = KX_EngineProfiler::Register("render.sky");
+		KX_EngineProfiler::GpuStamp(skyId);
+	}
+}
 
 static void KX_EarlyCloudsHook(RAS_Rasterizer *rasty, RAS_OffScreen *offScreen, bool hasAlpha, void *data)
 {
 	EarlyCloudsData *clouds = static_cast<EarlyCloudsData *>(data);
+	if (clouds->drawSky) {
+		/* Before the transparent objects and the color snapshot of Glass, which both read the sky. */
+		/* The last solid material may have left Alpha to Coverage or the alpha test on. */
+		GPU_set_material_alpha_blend(-1);
+		GPU_set_material_alpha_blend(GPU_BLEND_SOLID);
+		KX_DrawSky(rasty, clouds->scene, true);
+		rasty->SetCullFace(true);
+		GPU_set_material_alpha_blend(-1);
+	}
+	if (!clouds->clouds) {
+		return;
+	}
 	if (!hasAlpha && !clouds->particles) {
 		return;
 	}
@@ -956,35 +1041,6 @@ const std::vector<KX_GameObject *>& KX_RenderPipeline::GetVisibleMeshes(KX_Scene
 }
 
 // update graphics
-namespace {
-/// Profiler on: names a camera render phase slow enough to be a hitch, in the spike log.
-struct SlowPhaseNote
-{
-	const char *phase;
-	KX_Scene *scene;
-	const bool on = KX_EngineProfiler::Enabled();
-	std::chrono::steady_clock::time_point start;
-	SlowPhaseNote(const char *p, KX_Scene *s) : phase(p), scene(s)
-	{
-		if (on) {
-			start = std::chrono::steady_clock::now();
-		}
-	}
-	~SlowPhaseNote()
-	{
-		if (!on) {
-			return;
-		}
-		const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-		if (ms >= 3.0) {
-			char buf[32];
-			snprintf(buf, sizeof(buf), "=%.0fms", ms);
-			KX_EngineProfiler::Note(std::string(phase) + "(" + scene->GetName() + ")" + buf);
-		}
-	}
-};
-}
-
 void KX_RenderPipeline::RenderCamera(KX_Scene *scene, const KX_CameraRenderData& cameraFrameData, RAS_OffScreen *offScreen,
                                       unsigned short pass, bool isFirstScene)
 {
@@ -1048,21 +1104,22 @@ void KX_RenderPipeline::RenderCamera(KX_Scene *scene, const KX_CameraRenderData&
 	rasterizer->SetProjectionMatrix(projection);
 	rasterizer->SetViewMatrix(rendercam->GetModelviewMatrix(eye), rendercam->NodeGetWorldScaling());
 
+	bool deferSky = false;
 	if (isFirstScene) {
 		KX_WorldInfo *worldInfo = scene->GetWorldInfo();
 		// Update background and render it.
 		worldInfo->UpdateBackGround(rasterizer, scene->GetWorldSun());
 		{ SlowPhaseNote note("cam.skycube", scene); worldInfo->UpdateSkyCube(rasterizer); }
-		/* Sky on its own GPU stage (Performance Report): stars, moon and atmosphere cost per pixel
-		 * and would otherwise hide inside render.cameras with the objects. */
-		if (KX_EngineProfiler::Enabled()) {
-			static const int beforeSkyId = KX_EngineProfiler::Register("render.camera_setup");
-			KX_EngineProfiler::GpuStamp(beforeSkyId);
-		}
-		{ SlowPhaseNote note("cam.background", scene); worldInfo->RenderBackground(rasterizer); }
-		if (KX_EngineProfiler::Enabled()) {
-			static const int skyId = KX_EngineProfiler::Register("render.sky");
-			KX_EngineProfiler::GpuStamp(skyId);
+		/* Drawn after the solid objects, so the sky shader only runs where they leave a hole.
+		 * A solid color clears now, and so does wireframe, which has no point between the passes.
+		 * Pre-draw callbacks draw on top of the sky, so with them it has to come first too. */
+		deferSky = worldInfo->CanDeferBackground() &&
+		           rasterizer->GetDrawingMode() == RAS_Rasterizer::RAS_TEXTURED;
+#ifdef WITH_PYTHON
+		deferSky = deferSky && !scene->HasDrawingCallbacks(KX_Scene::PRE_DRAW);
+#endif
+		if (!deferSky) {
+			KX_DrawSky(rasterizer, scene, false);
 		}
 	}
 
@@ -1122,7 +1179,9 @@ void KX_RenderPipeline::RenderCamera(KX_Scene *scene, const KX_CameraRenderData&
 		SlowPhaseNote note("cam.buckets", scene);
 		EarlyCloudsData earlyClouds = {scene, m_engine->GetCanvas(),
 		                               !scene->GetGpuParticleObjects().empty() || scene->HasParticleBlasts()};
-		if (m_earlyCloudsAllowed && isFirstScene) {
+		earlyClouds.drawSky = deferSky;
+		earlyClouds.clouds = m_earlyCloudsAllowed && isFirstScene;
+		if (earlyClouds.clouds || deferSky) {
 			RAS_BucketManager::BeforeAlphaHook = KX_EarlyCloudsHook;
 			RAS_BucketManager::BeforeAlphaData = &earlyClouds;
 		}

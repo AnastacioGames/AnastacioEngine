@@ -1259,6 +1259,9 @@ enum {
 /* Depth pre-pass: the solid buckets are drawn once with only depth written, then again with color
  * (RAS_BucketManager::Renderbuckets), so hidden fragments skip the expensive shading. Off by default. */
 #define SCE_DEPTH_PREPASS		(1 << 4)
+/* Draw without the frame cap: logic and physics keep running in fixed steps at the logic FPS and the
+ * frames in between are interpolated. Off in old files (bit never used before). */
+#define SCE_UNLIMITED_FPS		(1 << 5)
 
 /* GameData.hdr */
 #define GAME_HDR_NONE		0

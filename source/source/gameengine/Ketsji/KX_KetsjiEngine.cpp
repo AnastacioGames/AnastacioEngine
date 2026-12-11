@@ -508,6 +508,17 @@ static std::string DrawDebuggerObjectName(void *clientObject)
 	return (info && info->m_gameobject) ? info->m_gameobject->GetName() : std::string();
 }
 
+/* Web: no in-frame wait, so rAF arrives 1-2 ms early/late; a frame at 0.96 step would give 0 steps. */
+static double step_tolerance(double framestep)
+{
+#ifdef __EMSCRIPTEN__
+	return (framestep > 0.006) ? 0.002 : 0.0;
+#else
+	(void)framestep;
+	return 0.0;
+#endif
+}
+
 void KX_KetsjiEngine::BeginFrame()
 {
 	RAS_DrawDebugger::SetNameResolver(DrawDebuggerObjectName);
@@ -567,7 +578,16 @@ void KX_KetsjiEngine::EndFrame()
 
 	if (m_needsRender) {// needed or profile bugs
 
-		if (m_imgui) {
+		if (m_imgui && !m_stepFrame) {
+			// Between logic steps there is no new ImGui frame: draw the last one again.
+			if (m_flags & SHOW_RENDER_QUERIES) {
+				for (RAS_Query& query : m_renderQueries) {
+					query.End();
+				}
+			}
+			m_imgui->RenderLast();
+		}
+		else if (m_imgui) {
 			if (m_flags & SHOW_RENDER_QUERIES) {
 				for (RAS_Query& query : m_renderQueries) {
 					query.End();
@@ -791,7 +811,14 @@ bool KX_KetsjiEngine::NextFrame()
 		m_inputDevice->ReleaseMoveEvent();
 	}
 	
-	if (m_needsRender) {
+	m_frameNow = m_clock.GetTimeSecond();
+	m_stepFrame = true;
+	if (m_unlimitedFrameRate && m_timescale > 0.0 && m_framestep > 0.0) {
+		const double owed = m_simAccumulator + (m_frameNow - m_accumulatorPreviousRealTime) * m_timescale;
+		m_stepFrame = (owed + step_tolerance(m_framestep) >= m_framestep);
+	}
+
+	if (m_needsRender && m_stepFrame) {
 		if (m_imgui) {
 			// Started here (before logic runs) so Python game-logic controllers can safely
 			// call into imgui.* this tick; ImGui::Render() still happens later in EndFrame().
@@ -815,7 +842,7 @@ bool KX_KetsjiEngine::NextFrame()
 				break;
 			}
 		}
-		if (particleDebugEnabledSomewhere &&
+		if (particleDebugEnabledSomewhere && m_stepFrame &&
 		    m_inputDevice->GetInput(SCA_IInputDevice::F9KEY).Find(SCA_InputEvent::JUSTACTIVATED)) {
 			m_particleDebugUIVisible = !m_particleDebugUIVisible;
 		}
@@ -829,10 +856,10 @@ bool KX_KetsjiEngine::NextFrame()
 		m_particleDebugUIWasActive = particleDebugActive;
 
 		// process events in debugmode, with show profile, or with the game UI open.
-		if ((m_flags & SHOW_DEBUG_MODE) || (m_flags & SHOW_PROFILE) || (m_flags & SHOW_GAME_UI)) {
+		if (m_stepFrame && ((m_flags & SHOW_DEBUG_MODE) || (m_flags & SHOW_PROFILE) || (m_flags & SHOW_GAME_UI))) {
 			m_imgui->ProcessInputEvents();
 		}
-		if ((m_flags & SHOW_DEBUG_MODE)) {
+		if (m_stepFrame && (m_flags & SHOW_DEBUG_MODE)) {
 			m_debugMode->ProcessDebugEvents();
 
 			/* Allow Mouse */
@@ -897,13 +924,13 @@ bool KX_KetsjiEngine::NextFrame()
 
 	// for each scene, call the proceed functions
 	int steps = 1;
-	if (m_useFixedTimestep) {
+	if (IsFixedStep()) {
 		// Plano 8: fixed-timestep accumulator. m_framestep is the fixed logical step
 		// (m_timestep * m_timescale); real elapsed time is measured here, and as many whole
 		// steps as are owed run, capped at m_maxLogicFrame to avoid a spiral of death.
 		// Each step advances the game clocks itself (AdvanceStepTime), so logic, physics and
 		// animation time stay in step with the number of simulation updates.
-		double now = m_clock.GetTimeSecond();
+		const double now = m_frameNow;
 		double realDelta = now - m_accumulatorPreviousRealTime;
 		m_accumulatorPreviousRealTime = now;
 		m_simAccumulator += realDelta * m_timescale;
@@ -912,13 +939,7 @@ bool KX_KetsjiEngine::NextFrame()
 		// backlog never converts an out-of-range quotient to int (CLK-01).
 		steps = 0;
 		if (m_framestep > 0.0) {
-#ifdef __EMSCRIPTEN__
-			/* Web: no in-frame wait, so rAF arrives 1-2 ms early/late; a frame at 0.96 step would give 0 steps. */
-			const double stepTolerance = (m_framestep > 0.006) ? 0.002 : 0.0;
-#else
-			const double stepTolerance = 0.0;
-#endif
-			steps = (int)std::min(std::floor((m_simAccumulator + stepTolerance) / m_framestep),
+			steps = (int)std::min(std::floor((m_simAccumulator + step_tolerance(m_framestep)) / m_framestep),
 			                      (double)m_maxLogicFrame);
 		}
 		for (int i = 0; i < steps; ++i) {
@@ -937,10 +958,21 @@ bool KX_KetsjiEngine::NextFrame()
 			if (i == steps - 1) {
 				SnapshotInterpolation();
 			}
+			/* Debug lines of the last step only, also when this frame catches up several steps. */
+			if (m_unlimitedFrameRate) {
+				for (KX_Scene *scene : m_scenes) {
+					scene->DiscardDebugDraw();
+				}
+			}
 			AdvanceStepTime();
 			m_simulationPipeline->Update(i == steps - 1);
 			clearJoystickEvents();
 			m_simAccumulator -= m_framestep;
+		}
+		if (steps > 0 && m_unlimitedFrameRate) {
+			for (KX_Scene *scene : m_scenes) {
+				scene->KeepDebugDraw();
+			}
 		}
 		KX_AnimLog("F real_dt=%.4f steps=%d acc=%.4f timescale=%.3f frameT=%.3f animT=%.3f", realDelta, steps,
 		           m_simAccumulator, m_timescale, m_frameTime, m_animationsTime);
@@ -1073,7 +1105,11 @@ void KX_KetsjiEngine::UpdateSleepTime()
 	m_logger.StartLog(tc_outside);
 	ClockTiming();
 	m_sleeptime = 2.0;
-	if (m_useFixedTimestep) {
+	if (m_unlimitedFrameRate && m_doRender) {
+		// No cap. A server (no rendering) keeps the paced paths below.
+		m_overframetime = 0.0;
+	}
+	else if (IsFixedStep()) {
 		// The accumulator owns pacing: wait until the next whole step is owed (minus a margin)
 		// instead of the legacy catch-up, which made steps alternate 0/2. Frames without a step
 		// would let per-frame Python (e.g. net.set_input) overwrite state no step consumed.
@@ -1120,11 +1156,12 @@ void KX_KetsjiEngine::UpdateSleepTime()
 	m_lastrendertime = m_rendertime - m_rendertimestart;
 	FrameOver(); // update m_overframetime (accumulated drift vs. m_timestep) for the legacy sleep-based catch-up above
 	// If we do not need render yet pass it.
-	if (m_doRender && m_lastrendertime + m_overrendertime > m_renderrate) {
+	if (m_doRender && (m_unlimitedFrameRate || m_lastrendertime + m_overrendertime > m_renderrate)) {
 		m_needsRender = true;
 		// get the render time for next time
 		m_rendertimestart = m_rendertime;
-		m_overrendertime = (m_lastrendertime - m_renderrate + m_overrendertime);
+		// Without a cap there is no debt to carry (it would only grow negative).
+		m_overrendertime = m_unlimitedFrameRate ? 0.0 : (m_lastrendertime - m_renderrate + m_overrendertime);
 		if (m_flags & (SHOW_FRAMERATE | SHOW_PROFILE)) {
 			m_rendertimeaverage = ((m_rendertimeaverage * (m_ticrate - 1.0)) + m_lastrendertime) / m_ticrate;
 		}
@@ -1140,11 +1177,13 @@ void KX_KetsjiEngine::UpdateSleepTime()
 	// Get last Animation start time.
 	m_lastanimationtime = m_animationtime - m_animationtimestart;
 	// If we do not need render yet pass it.
-	if ((m_doRender || m_serverMode) && m_lastanimationtime + m_overanimationtime > m_animationrate) {
+	// Unlimited: animation follows the logic steps; a wall clock gate would miss some of them.
+	if ((m_doRender || m_serverMode) &&
+	    (m_unlimitedFrameRate || m_lastanimationtime + m_overanimationtime > m_animationrate)) {
 		m_needsAnimation = true;
 		// get the render time for next time
 		m_animationtimestart = m_animationtime;
-		m_overanimationtime = ((m_lastanimationtime - m_animationrate) + m_overanimationtime);
+		m_overanimationtime = m_unlimitedFrameRate ? 0.0 : ((m_lastanimationtime - m_animationrate) + m_overanimationtime);
 		if (m_flags & (SHOW_FRAMERATE | SHOW_PROFILE)) {
 			m_animationtimeaverage = ((m_animationtimeaverage * (m_ticrate - 1.0)) + m_lastanimationtime) / m_ticrate;
 		}
@@ -1156,8 +1195,9 @@ void KX_KetsjiEngine::UpdateSleepTime()
 		m_needsAnimation = false;
 	}
 
-	if (m_tottime < 1e-3) {
-		m_tottime = 1e-3;
+	// The floor only avoids a division by zero; 1 ms would report at most 1000 FPS.
+	if (m_tottime < 1e-5) {
+		m_tottime = 1e-5;
 	}
 
 	FrameTiming();
@@ -1180,7 +1220,7 @@ static bool InterpolationEnabled()
 void KX_KetsjiEngine::SnapshotInterpolation()
 {
 	++m_interpStamp;  // Invalidates every previous snapshot.
-	if (!m_useFixedTimestep || !InterpolationEnabled()) {
+	if (!IsFixedStep() || !InterpolationEnabled()) {
 		return;
 	}
 	for (KX_Scene *scene : m_scenes) {
@@ -1208,7 +1248,7 @@ static void SyncInterpolatedCulling(KX_GameObject *gameobj)
 void KX_KetsjiEngine::ApplyInterpolation()
 {
 	m_interpSaved.clear();
-	if (!m_useFixedTimestep || m_interpStamp == 0 || m_framestep <= 0.0) {
+	if (!IsFixedStep() || m_interpStamp == 0 || m_framestep <= 0.0) {
 		return;
 	}
 	// Drawn one step behind: alpha 0 shows the state before the last step, 1 the current one.
@@ -1393,7 +1433,7 @@ void KX_KetsjiEngine::ClockTiming()
 void KX_KetsjiEngine::FrameOver()
 {
 	m_previousRealTime = m_clockTime;
-	if (m_useFixedTimestep) {
+	if (IsFixedStep()) {
 		// Pacing comes from the accumulator; no drift to carry.
 		m_overframetime = 0.0;
 		return;
@@ -1427,7 +1467,7 @@ void KX_KetsjiEngine::FrameTiming()
 	m_deltaTime = m_framestep;
 	m_physicsTime = m_framestep;
 	// With the fixed timestep, NextFrame() advances the clocks once per simulation step.
-	if (!m_useFixedTimestep) {
+	if (!IsFixedStep()) {
 		AdvanceStepTime();
 	}
 }
@@ -1647,7 +1687,7 @@ bool KX_KetsjiEngine::GetUseFixedTimestep() const
 
 void KX_KetsjiEngine::SetUseFixedTimestep(bool useFixedTimestep)
 {
-	if (useFixedTimestep && !m_useFixedTimestep) {
+	if (useFixedTimestep && !IsFixedStep()) {
 		// Entering the accumulator path: start it from zero backlog and re-sync its real
 		// time reference, instead of consuming whatever wall-clock gap piled up while the
 		// legacy sleep-based path (not this accumulator) owned catch-up.
@@ -1655,6 +1695,16 @@ void KX_KetsjiEngine::SetUseFixedTimestep(bool useFixedTimestep)
 		m_accumulatorPreviousRealTime = m_clock.GetTimeSecond();
 	}
 	m_useFixedTimestep = useFixedTimestep;
+}
+
+void KX_KetsjiEngine::SetUnlimitedFrameRate(bool unlimited)
+{
+	if (unlimited && !IsFixedStep()) {
+		// Same restart as entering the fixed timestep.
+		m_simAccumulator = 0.0;
+		m_accumulatorPreviousRealTime = m_clock.GetTimeSecond();
+	}
+	m_unlimitedFrameRate = unlimited;
 }
 
 bool KX_KetsjiEngine::GetMaxPhysicsFrame()

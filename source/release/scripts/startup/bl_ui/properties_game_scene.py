@@ -71,7 +71,7 @@ class SCENE_PT_game_physics(SceneButtonsPanel, Panel):
 
             col = split.column()
             col.label(text="Game Rate:")
-            col.prop(gs, "fps", text="FPS")
+            col.prop(gs, "fps", text="Logic FPS")
             col.prop(gs, "time_scale")
 
             col = split.column()
@@ -80,7 +80,17 @@ class SCENE_PT_game_physics(SceneButtonsPanel, Panel):
                 col.prop(gs, "physics_step_sub", text="Physics Substeps")
             col.prop(gs, "sleep_timer", text="Max Logic Frames")
 
-            box.prop(gs, "use_fixed_timestep")
+            row = box.row()
+            row.prop(gs, "use_unlimited_frame_rate")
+            if gs.use_unlimited_frame_rate:
+                # Same setting as in Display: vsync would still cap the frame rate.
+                row.prop(gs, "vsync", text="Vsync")
+            # Unlimited drawing always runs the logic in fixed steps.
+            sub = box.column()
+            sub.active = not gs.use_unlimited_frame_rate
+            sub.prop(gs, "use_fixed_timestep")
+            if gs.physics_engine != 'NONE':
+                box.prop(gs, "use_frame_rate")
 
             if gs.physics_engine != 'NONE':
                 box = main_box.box()

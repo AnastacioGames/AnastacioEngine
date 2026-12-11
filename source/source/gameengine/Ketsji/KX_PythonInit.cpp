@@ -1944,9 +1944,7 @@ static PyObject *gPySetDepthPrepass(PyObject *, PyObject *args)
 	}
 
 	for (KX_Scene *scene : KX_GetActiveEngine()->CurrentScenes()) {
-		if (scene->GetBucketManager()) {
-			scene->GetBucketManager()->SetDepthPrepass(enable != 0);
-		}
+		scene->SetDepthPrepassOverride(enable != 0);
 	}
 
 	Py_RETURN_NONE;

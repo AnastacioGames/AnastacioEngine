@@ -2980,6 +2980,16 @@ void KX_Scene::FlushDebugDraw(RAS_Rasterizer *rasty, RAS_ICanvas *canvas)
 	m_debugDraw.Flush(rasty, canvas);
 }
 
+void KX_Scene::KeepDebugDraw()
+{
+	m_debugDraw.Keep();
+}
+
+void KX_Scene::DiscardDebugDraw()
+{
+	m_debugDraw.Discard();
+}
+
 void KX_Scene::LogicBeginFrame(double curtime, double framestep)
 {
 	// Have a look at temp objects.
@@ -3393,7 +3403,8 @@ void KX_Scene::RenderBuckets(const std::vector<KX_GameObject *>& objects, RAS_Ra
 
 	/* Between passes 2D filters and others bind textures without telling GPU_texture_bind_cached(). */
 	GPU_texture_unit_cache_reset();
-	m_bucketmanager->SetDepthPrepass(m_autoDepthPrepass || (m_blenderScene->gm.lodflag & SCE_DEPTH_PREPASS) != 0);
+	m_bucketmanager->SetDepthPrepass((m_depthPrepassOverride >= 0) ? (m_depthPrepassOverride != 0) :
+	                                 (m_autoDepthPrepass || (m_blenderScene->gm.lodflag & SCE_DEPTH_PREPASS) != 0));
 	if (KX_EngineProfiler::Enabled()) {
 		/* GPU time per pass: the span before the pass goes to "pass.other", the pass itself to its own stage. */
 		static const int idOther = KX_EngineProfiler::Register("pass.other");
@@ -4273,6 +4284,12 @@ void KX_Scene::SetObstacleSimulation(KX_ObstacleSimulation *obstacleSimulation)
 }
 
 #ifdef WITH_PYTHON
+
+bool KX_Scene::HasDrawingCallbacks(DrawingCallbackType callbackType) const
+{
+	PyObject *list = m_drawCallbacks[callbackType];
+	return list && PyList_GET_SIZE(list) != 0;
+}
 
 void KX_Scene::RunDrawingCallbacks(DrawingCallbackType callbackType, KX_Camera *camera)
 {

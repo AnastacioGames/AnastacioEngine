@@ -683,6 +683,11 @@ TABLE = (
     ('Model the relief in the mesh for those platforms.', 'Modele o relevo na própria malha nessas plataformas.',
      'Modele el relieve en la malla en esas plataformas.', 'Для этих платформ смоделируйте рельеф в сетке.'),
     ('Expected module.ComponentName', 'Esperado modulo.Componente', 'Se esperaba módulo.Componente', 'Ожидается модуль.Компонент'),
+    ('Unlimited Frame Rate', 'Taxa de quadros sem limite', 'Tasa de cuadros sin límite', 'Неограниченная частота кадров'),
+    ('Draw as many frames as the hardware can: logic and physics stay at the logic FPS (fixed steps) and the frames in between are interpolated. Vsync still limits the frame rate', 'Desenha quantos quadros o hardware conseguir: lógica e física continuam no FPS de lógica (passos fixos) e os quadros intermediários são interpolados. O Vsync ainda limita a taxa de quadros', 'Dibuja tantos cuadros como permita el hardware: la lógica y la física siguen al FPS de lógica (pasos fijos) y los cuadros intermedios se interpolan. El Vsync sigue limitando la tasa', 'Рисует столько кадров, сколько позволяет железо: логика и физика остаются на частоте логики (фиксированные шаги), промежуточные кадры интерполируются. Vsync всё равно ограничивает частоту'),
+    ('Fixed Physics Steps', 'Passos fixos de física', 'Pasos fijos de física', 'Фиксированные шаги физики'),
+    ('Physics advances in fixed steps of the logic rate (steadier vehicles); off uses softer physics. It does not change the frame rate limit', 'A física avança em passos fixos da taxa de lógica (veículos mais firmes); desligado usa uma física mais suave. Não muda o limite de quadros', 'La física avanza en pasos fijos de la tasa de lógica (vehículos más firmes); apagado usa una física más suave. No cambia el límite de cuadros', 'Физика идёт фиксированными шагами частоты логики (машины устойчивее); выключено — более мягкая физика. На ограничение кадров не влияет'),
+    ('Logic FPS', 'FPS da lógica', 'FPS de la lógica', 'FPS логики'),
 )
 
 PT_BR = {en: pt for en, pt, _es, _ru in TABLE if pt}

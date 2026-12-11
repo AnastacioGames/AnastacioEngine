@@ -103,6 +103,8 @@ private:
 	};
 
 	std::vector<Line> m_lines;
+	/// Sizes of the lists at the last Keep(); 0 drops everything on Flush().
+	size_t m_kept[6] = {0, 0, 0, 0, 0, 0};
 	std::vector<Aabb> m_aabbs;
 	std::vector<Frustum> m_frustums;
 	std::vector<Text2d> m_texts2d;
@@ -141,6 +143,10 @@ public:
 	void DrawLightGlow(const mt::vec3& pos, float size, const mt::vec4& color);
 
 	void Flush(RAS_Rasterizer *rasty, RAS_ICanvas *canvas);
+	/** Unlimited frame rate: what the logic added stays listed, so frames drawn between two logic
+	 * steps show it too. Keep() after the step, Discard() before the next one. */
+	void Keep();
+	void Discard();
 };
 
 #endif  // __RAS_DEBUG_DRAW_H__

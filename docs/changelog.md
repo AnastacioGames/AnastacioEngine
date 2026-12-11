@@ -17,6 +17,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   shader na compilação: mudar durante o jogo não atualiza.
 - Exemplo: `tools/debug/cenas/criar_cena_retrorreflexao.py`. Testado no Windows; falta Web/Android.
 
+## 2026-12-10 - Céu atmosférico mais barato: foto do céu e desenho depois dos objetos
+
+- **Cached Light não era criado** com Environment Lighting desligado no World, embora os materiais por nós usem a
+  luz do céu assim mesmo (`env_sky_atmospheric` por pixel). `KX_WorldInfo::UpdateSkyCube` não exige mais a opção.
+  Com a foto, os lados sombreados da grama ficam um pouco mais escuros que no cálculo por pixel.
+- **Fundo desenhado depois dos opacos** (`KX_RenderPipeline`, antes dos transparentes e das nuvens): o shader do céu
+  roda só onde sobrou profundidade 1.0. Continua antes dos objetos em wireframe, com cor sólida e quando a cena tem
+  callback `pre_draw`.
+- Medido no player (`demos/grama_trilha.range`, 2560×1415, Vsync off, Depth Pre-Pass): foto do céu ~138 → ~167 FPS;
+  céu depois dos objetos ~170 → ~210 FPS, `render.sky` 1,55 → 0,07 ms. Com o tempo parado, as duas ordens dão imagens
+  idênticas.
+
 ## 2026-12-10 - Câmera em estéreo: rastreio e tremor voltam a funcionar
 
 - Em estéreo o jogo desenha com uma câmera temporária por olho (`KX_RenderPipeline::GetCameraRenderData`) que só
@@ -24,6 +36,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   terremoto do World) não apareciam. `KX_Camera::CopyRenderState` copia também o rastreio e o tremor.
 - Conferido no player: movimento e lente com Anaglyph, Side-by-Side e Above-Below dão a mesma imagem de uma cena
   criada no destino (KX9); rastreio e tremor passam a atuar em Side-by-Side.
+
+## 2026-12-10 — `Range.render.setDepthPrepass()` passa a ter efeito
+
+- **Causa**: `KX_Scene::RenderBuckets` reescrevia o valor da opção da cena a cada desenho, apagando o que o Python pedia.
+- **Correção**: a chamada guarda uma escolha por cena em execução (`SetDepthPrepassOverride`), que vale sobre a opção
+  `use_depth_prepass` e sobre o ligamento automático. Cenas adicionadas depois seguem a própria opção.
+- **Verificado** no player (`grama_trilha.range`, 2560×1440): alternando a chamada na mesma execução, o FPS sobe ao ligar e
+  desce ao desligar.
 
 ## 2026-12-10 — Auditoria: conferências em cena controlada
 
@@ -38,6 +58,19 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   `RAS_OpenGLLight::Update` montava a projeção da sombra antes de aplicar o novo ângulo.
 - Conferido no player (Spot e Point): imagem igual à da sombra refeita todo quadro ao girar, escalar, mover,
   esconder, remover e adicionar objetos, mover/apagar a luz e mudar cone e distância.
+
+## 2026-12-10 — Unlimited Frame Rate (desenho sem o limite do FPS da lógica)
+
+- Nova opção da cena em **Steps & Timing**: **Unlimited Frame Rate** (`use_unlimited_frame_rate`, `lodflag`
+  `SCE_UNLIMITED_FPS`; `-g unlimited_fps = 1` no player). Lógica e física ficam em passos fixos no **Logic FPS**
+  e os quadros intermediários são interpolados. O Vsync continua limitando.
+- **Use Frame Rate** passou a se chamar **Fixed Physics Steps** (só muda a física) e foi para o mesmo painel;
+  **FPS** virou **Logic FPS**. Identificadores Python mantidos.
+- Quadros entre passos repetem o último ImGui e as linhas de debug; teclas do motor (F9, debug) esperam o passo.
+- `grama_trilha.range`, 1280×720, Vsync Off, player invisível: 60 FPS sem a opção, 371 FPS com ela; 60 passos/s
+  e tempo de jogo/real 1,000.
+- Limites: ossos e shape keys animam no Logic FPS (a interpolação cobre posição, rotação e escala dos objetos);
+  o cursor personalizado também; `pre_draw` roda por quadro desenhado. Web não testada.
 
 ## 2026-12-10 — Video Player: Fade In e Fade Out separados
 

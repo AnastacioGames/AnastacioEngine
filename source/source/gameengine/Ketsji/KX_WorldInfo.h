@@ -152,7 +152,11 @@ public:
 	void UpdateWorldSettings(RAS_Rasterizer *rasty);
 	bool SetWeatherRuntimeProperty(const char *identifier, float value, bool boolValue, bool useBool);
 	bool GetWeatherRuntimeProperty(const char *identifier, float &value, bool &isBool);
-	void RenderBackground(RAS_Rasterizer *rasty);
+	/** \param behindGeometry Drawn after the solid objects: only the pixels they left at the far
+	 * depth (the full screen plane is at depth 1.0) run the sky shader. */
+	void RenderBackground(RAS_Rasterizer *rasty, bool behindGeometry = false);
+	/// The background is a shader, so it can wait for the solid objects (a solid color is a clear).
+	bool CanDeferBackground();
 	/// Recaptures the sky cube when due (a few times a second), before the camera passes.
 	void UpdateSkyCube(RAS_Rasterizer *rasty);
 	/// The sky cube for objects without a local probe, or nullptr (the shader samples the sky itself).

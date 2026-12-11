@@ -578,7 +578,10 @@ void LA_Launcher::InitEngine()
 	                                     gm.dynamicResolutionMaxScale,
 	                                     gm.dynamicResolutionStep);
 	m_ketsjiEngine->SetTimeScale(gm.timeScale);
-	// "-g fixed_timestep 1" overrides the scene option, to test a game without saving it.
+	// "-g unlimited_fps = 1" overrides the scene option, like fixed_timestep below.
+	m_ketsjiEngine->SetUnlimitedFrameRate(
+	        SYS_GetCommandLineInt(syshandle, "unlimited_fps", (gm.lodflag & SCE_UNLIMITED_FPS) != 0) != 0);
+	// "-g fixed_timestep = 1" overrides the scene option, to test a game without saving it.
 	m_ketsjiEngine->SetUseFixedTimestep(
 	        SYS_GetCommandLineInt(syshandle, "fixed_timestep", (gm.flag & GAME_USE_FIXED_TIMESTEP) != 0) != 0);
 
@@ -1063,7 +1066,7 @@ KX_ExitInfo LA_Launcher::EngineMainLoop()
 				 * game). When rAF is near the game rate every frame runs: skipping on jitter gave
 				 * 0/1/2 logic steps per frame. */
 				const bool monitorFaster = rafAvg > 0.0 && rafAvg < step * 0.75;
-				if (monitorFaster && now < next - 2.0) {
+				if (monitorFaster && !self->m_ketsjiEngine->GetUnlimitedFrameRate() && now < next - 2.0) {
 					return;
 				}
 				/* Keep the phase; only drop the lag beyond one step (no full re-anchor). */

@@ -168,6 +168,8 @@ private:
 	KX_TextureRendererManager *m_rendererManager;
 	RAS_BucketManager *m_bucketmanager;
 	bool m_autoDepthPrepass = false;
+	/* Set by Range.render.setDepthPrepass(): -1 follows the scene, 0 off, 1 on. */
+	int m_depthPrepassOverride = -1;
 
 	/// Fase I.2: objects with a GPU particle emitter (KX_GameObject::m_particleBuffer),
 	/// cached so UpdateGpuParticleEmitters/RenderCamera don't need to scan every object
@@ -531,6 +533,7 @@ public:
 	RAS_BucketManager *GetBucketManager() const;
 	/* Depth pre-pass turned on by the converter (dense hair-object foliage), on top of the scene setting. */
 	void SetAutoDepthPrepass(bool enable) { m_autoDepthPrepass = enable; }
+	void SetDepthPrepassOverride(bool enable) { m_depthPrepassOverride = enable ? 1 : 0; }
 	KX_TextureRendererManager *GetTextureRendererManager() const;
 	RAS_BoundingBoxManager *GetBoundingBoxManager() const;
 	void RenderBuckets(const std::vector<KX_GameObject *>& objects, RAS_Rasterizer::DrawType drawingMode,
@@ -686,6 +689,9 @@ public:
 	void RenderDebugProperties(RAS_DebugDraw& debugDraw, int xindent, int ysize, int& xcoord, int& ycoord, unsigned short propsMax);
 	void RenderDebugPropertiesImGui(int sceneIndex);
 	void FlushDebugDraw(RAS_Rasterizer *rasty, RAS_ICanvas *canvas);
+	/// Unlimited frame rate: see RAS_DebugDraw::Keep().
+	void KeepDebugDraw();
+	void DiscardDebugDraw();
 
 	/// Replicate the logic bricks associated to this object.
 	void ReplicateLogic(KX_GameObject *newobj);
@@ -954,6 +960,7 @@ public:
 
 	/// Run the registered python drawing functions.
 	void RunDrawingCallbacks(DrawingCallbackType callbackType, KX_Camera *camera);
+	bool HasDrawingCallbacks(DrawingCallbackType callbackType) const;
 
 	// Run the registered python callbacks when the scene is removed.
 	void RunOnRemoveCallbacks();

@@ -776,7 +776,6 @@ class RENDER_PT_game_system(RenderButtonsPanel, Panel):
         box = split.box()
         box.label(text="System:", icon="SETTINGS")
         col = box.column()
-        col.prop(gs, "use_frame_rate")
         col.prop(gs, "use_deprecation_warnings")
         col.prop(context.scene, "ae_loading_screen")
         if context.scene.ae_loading_screen:

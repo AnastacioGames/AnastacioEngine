@@ -5432,8 +5432,9 @@ static void rna_def_scene_game_data(BlenderRNA *brna)
 
 	prop = RNA_def_property(srna, "use_frame_rate", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_negative_sdna(prop, NULL, "flag", GAME_ENABLE_ALL_FRAMES);
-	RNA_def_property_ui_text(prop, "Use Frame Rate",
-	                         "Physics advances in fixed steps of the logic rate (steadier vehicles); off uses softer physics. The game is always paced by the logic FPS");
+	RNA_def_property_ui_text(prop, "Fixed Physics Steps",
+	                         "Physics advances in fixed steps of the logic rate (steadier vehicles); off uses softer "
+	                         "physics. It does not change the frame rate limit");
 
 	prop = RNA_def_property(srna, "use_deprecation_warnings", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_negative_sdna(prop, NULL, "flag", GAME_IGNORE_DEPRECATION_WARNINGS);
@@ -5635,6 +5636,14 @@ static void rna_def_scene_game_data(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "FPS Counter",
 	                         "Show a small FPS and draw calls counter in the corner of the game "
 	                         "(also in exported games), without the full profile");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
+	prop = RNA_def_property(srna, "use_unlimited_frame_rate", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "lodflag", SCE_UNLIMITED_FPS);
+	RNA_def_property_ui_text(prop, "Unlimited Frame Rate",
+	                         "Draw as many frames as the hardware can: logic and physics stay at the logic FPS "
+	                         "(fixed steps) and the frames in between are interpolated. Vsync still limits "
+	                         "the frame rate");
 	RNA_def_property_update(prop, NC_SCENE, NULL);
 
 	prop = RNA_def_property(srna, "scene_hysteresis_percentage", PROP_INT, PROP_PERCENTAGE);

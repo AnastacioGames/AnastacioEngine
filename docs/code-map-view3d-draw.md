@@ -3,7 +3,7 @@
 Índice de `view3d_draw.c` e dos arquivos separados dele (`view3d_draw_shadows.c`, `view3d_draw_warmup.c`): grade, cursor, bordas de câmera, profundidade e seleção, sombras na viewport,
 offscreen, overlays e o aquecimento de shaders. Não descreve arquitetura.
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-10 (`HEAD` `c77f5050`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Regra da casa: não mudar o shading dos meshes na viewport; ajustes visuais vão nos overlays.
@@ -34,7 +34,7 @@ Regra da casa: não mudar o shading dos meshes na viewport; ajustes visuais vão
 |---|---|
 | Lâmpadas e sombras (CSM) | `gpu_render_lamp_update` 180, `view3d_compute_cascade_shadow_matrix` 238, `gpu_update_lamps_shadows_world` 367 |
 
-## `source/source/blender/editors/space_view3d/view3d_draw_warmup.c` (714 linhas)
+## `source/source/blender/editors/space_view3d/view3d_draw_warmup.c` (716 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|

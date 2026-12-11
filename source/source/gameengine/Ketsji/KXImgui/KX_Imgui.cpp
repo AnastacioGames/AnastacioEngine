@@ -222,6 +222,17 @@ void KX_Imgui::ProcessInputEvents()
 	KX_ImGui_Impl_Inputs_ProcessEvent();
 }
 
+void KX_Imgui::RenderLast()
+{
+	/* Draw data stays valid until the next NewFrame. */
+	ImDrawData *data = ImGui::GetDrawData();
+	if (!data || data->TotalVtxCount == 0) {
+		return;
+	}
+	ImVec2 viewport(KX_GetActiveEngine()->GetCanvas()->GetArea().GetLeft(), KX_GetActiveEngine()->GetCanvas()->GetArea().GetBottom());
+	ImGui_ImplOpenGL3_RenderDrawData(data, viewport);
+}
+
 void KX_Imgui::Render()
 {
 	DrawCustomCursor();

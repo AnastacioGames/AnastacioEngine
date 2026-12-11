@@ -287,6 +287,13 @@ private:
 	/// owed, capped at m_maxLogicFrame steps per frame; leftover time above that cap is
 	/// dropped to avoid a spiral of death instead of growing unboundedly.
 	bool m_useFixedTimestep;
+	/// Scene option Unlimited Frame Rate: no wait between frames; the logic runs in fixed steps.
+	bool m_unlimitedFrameRate = false;
+	/// Clock reading shared by the whole NextFrame(), so the number of steps is known before the logic.
+	double m_frameNow = 0.0;
+	/// False on a frame drawn between two logic steps (unlimited frame rate only): the ImGui frame
+	/// and the per-press keys of the engine wait for the next step.
+	bool m_stepFrame = true;
 	/// Real time (m_clock seconds) accumulated but not yet consumed by a simulation
 	/// step, only meaningful while m_useFixedTimestep is true.
 	double m_simAccumulator;
@@ -744,6 +751,16 @@ public:
 	 * (no Python/DNA exposure), so this getter/setter pair is currently inert.
 	 */
 	bool GetUseFixedTimestep() const;
+	/// Logic runs in fixed steps: Fixed Timestep, or implied by Unlimited Frame Rate.
+	bool IsFixedStep() const
+	{
+		return m_useFixedTimestep || m_unlimitedFrameRate;
+	}
+	bool GetUnlimitedFrameRate() const
+	{
+		return m_unlimitedFrameRate;
+	}
+	void SetUnlimitedFrameRate(bool unlimited);
 	void SetUseFixedTimestep(bool useFixedTimestep);
 	/**
 	 * Deprecated: no longer consumed by the engine. Kept only for the legacy

@@ -694,9 +694,10 @@ void KX_WorldInfo::UpdateSkyCube(RAS_Rasterizer *rasty)
 		disabled = getenv("RANGE_NO_WORLD_CUBE") != nullptr;
 	}
 	World *world = m_hasworld ? m_scene->world : nullptr;
-	/* Only the atmospheric sky ray marches per pixel; the other skies are already cheap. */
-	if (disabled || !world || m_skyDirty || !UsesWorldShader() || !(world->skytype & WO_SKYREAL) || !(world->skytype & WO_SKYATMOSPHERIC) || (world->skytype & WO_SKY_NO_CUBE) ||
-	    !(world->mode & WO_ENV_LIGHT) || (m_scene->gm.flag & GAME_GLSL_NO_ENV_LIGHTING))
+	/* Only the atmospheric sky ray marches per pixel; the other skies are already cheap.
+	 * Environment Lighting off does not skip this: node materials (GPU_material_world_env) light from
+	 * the sky anyway. */
+	if (disabled || !world || m_skyDirty || !UsesWorldShader() || !(world->skytype & WO_SKYREAL) || !(world->skytype & WO_SKYATMOSPHERIC) || (world->skytype & WO_SKY_NO_CUBE))
 	{
 		m_skyCubeValid = false;
 		return;
@@ -849,7 +850,12 @@ void KX_WorldInfo::PrepareShader()
 	}
 }
 
-void KX_WorldInfo::RenderBackground(RAS_Rasterizer *rasty)
+bool KX_WorldInfo::CanDeferBackground()
+{
+	return m_hasworld && UsesWorldShader();
+}
+
+void KX_WorldInfo::RenderBackground(RAS_Rasterizer *rasty, bool behindGeometry)
 {
 	if (m_hasworld) {
 		if (m_skyDirty) {
@@ -870,7 +876,7 @@ void KX_WorldInfo::RenderBackground(RAS_Rasterizer *rasty)
 			 */
 			rasty->SetCullFace(false);
 			rasty->Enable(RAS_Rasterizer::RAS_DEPTH_TEST);
-			rasty->SetDepthFunc(RAS_Rasterizer::RAS_ALWAYS);
+			rasty->SetDepthFunc(behindGeometry ? RAS_Rasterizer::RAS_LEQUAL : RAS_Rasterizer::RAS_ALWAYS);
 
 			rasty->DrawOverlayPlane();
 

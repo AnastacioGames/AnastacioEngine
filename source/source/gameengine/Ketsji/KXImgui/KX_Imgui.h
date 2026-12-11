@@ -50,6 +50,8 @@ public:
 	void NextFrame();
 	void ProcessInputEvents();
 	void Render();
+	/// Draws the last rendered frame again, without NextFrame().
+	void RenderLast();
 	void Stop();
 
 	/** Index of the engine font (Roboto + ForkAwesome) at  size in the atlas, or -1 while it

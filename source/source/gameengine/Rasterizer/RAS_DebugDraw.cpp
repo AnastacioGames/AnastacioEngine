@@ -136,10 +136,29 @@ void RAS_DebugDraw::Flush(RAS_Rasterizer *rasty, RAS_ICanvas *canvas)
 
 	rasty->FlushDebug(canvas, this);
 
+	/* Drops what was added while drawing; erase() also for types without a default constructor. */
+	m_lines.erase(m_lines.begin() + m_kept[0], m_lines.end());
+	m_aabbs.erase(m_aabbs.begin() + m_kept[1], m_aabbs.end());
+	m_frustums.erase(m_frustums.begin() + m_kept[2], m_frustums.end());
+	m_texts2d.erase(m_texts2d.begin() + m_kept[3], m_texts2d.end());
+	m_boxes2d.erase(m_boxes2d.begin() + m_kept[4], m_boxes2d.end());
+	m_lightGlows.erase(m_lightGlows.begin() + m_kept[5], m_lightGlows.end());
+}
+
+void RAS_DebugDraw::Keep()
+{
+	const size_t sizes[6] = {m_lines.size(), m_aabbs.size(), m_frustums.size(), m_texts2d.size(),
+	                         m_boxes2d.size(), m_lightGlows.size()};
+	std::copy(sizes, sizes + 6, m_kept);
+}
+
+void RAS_DebugDraw::Discard()
+{
 	m_lines.clear();
 	m_aabbs.clear();
 	m_frustums.clear();
 	m_texts2d.clear();
 	m_boxes2d.clear();
 	m_lightGlows.clear();
+	std::fill(m_kept, m_kept + 6, 0);
 }

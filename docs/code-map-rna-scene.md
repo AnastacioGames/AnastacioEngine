@@ -3,7 +3,7 @@
 Índice de `rna_scene.c`: propriedades Python e UI da Scene, incluindo as da engine (Game Settings, rede,
 pós-processo/TAA, FX da 3D View, cutscene e takes). Não descreve arquitetura.
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-10 (`HEAD` `c77f5050`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 O arquivo tem duas metades: callbacks `rna_*` (get, set, update) antes do `#else` de `RNA_RUNTIME` e definições
@@ -27,7 +27,7 @@ efeito). 3) UI em `properties_game_render.py`. 4) Levar ao jogo em `gameengine/K
 **Propriedade de render (`scene.render`).** Campo em `RenderData`, `RNA_def_property` em
 `rna_def_scene_render_data`; se muda shader da viewport, update `rna_Scene_glsl_update`.
 
-## `source/source/blender/makesrna/intern/rna_scene.c` (9.200 linhas)
+## `source/source/blender/makesrna/intern/rna_scene.c` (9.209 linhas)
 
 Antes da linha 496: includes e listas de enums (`*_items`) usadas por várias propriedades.
 
@@ -58,16 +58,16 @@ Antes da linha 496: includes e listas de enums (`*_items`) usadas por várias pr
 | Navmesh (Recast), bake, attachments | `rna_def_scene_game_recast_data` 4487, `rna_def_bake_data` 4605, `rna_def_game_render_attachment` 4768 |
 | **Rede** (`game_settings.network`) | `rna_def_scene_network` 4822 |
 | **Game Settings** | **`rna_def_scene_game_data`** 4927 (≈720 linhas; seções abaixo) |
-| **FX da 3D View** (DOF e prévias do jogo: TAA, SSGI, partículas, compositor) | `rna_def_gpu_dof_fx` 5654, `rna_def_gpu_fx` 5707 |
-| **FX da cena** (um struct por efeito) | `rna_def_scene_gpu_bloom_fx` 5786, `rna_def_scene_gpu_tonemap_fx` 5817 (tonemap e color grading), `rna_def_scene_gpu_lightscatter_fx` 5916, `rna_def_scene_gpu_ssr_fx` 5946, `rna_def_scene_gpu_ssao_fx` 5976 |
-| **`scene.scenefx_settings`** (liga/desliga, FXAA, TAA, grain, preset) | **`rna_def_scene_shaders_fx`** 6013 |
-| Render layers, views e formato de saída | `rna_def_scene_render_layer` 6308, `rna_def_scene_render_view` 6383, `rna_def_image_format_stereo3d_format` 6461, `rna_def_scene_image_format_data` 6520, `rna_def_scene_ffmpeg_settings` 6700 |
-| **`scene.render`** | **`rna_def_scene_render_data`** 6939 (≈980 linhas; seções abaixo) |
-| Coleções da cena | `rna_def_scene_objects` 7920, `rna_def_scene_collection` 7959, `rna_def_scene_bases` 8028, `rna_def_timeline_markers` 8050, `rna_def_scene_keying_sets` 8083 |
-| **Cutscene** | `rna_def_cutscene_events` 8153, `rna_def_cutscene_sequence` 8163, `rna_def_cutscene_event` 8196 (≈250 linhas), `rna_def_cutscene_settings` 8561 |
-| **Motion takes** (REC) | `rna_def_motion_take_actor` 8482, `rna_def_motion_take` 8517, `rna_def_motion_takes` 8543 |
-| Auxiliares | `rna_def_selected_uv_element` 8588, `rna_def_scene_layer_name` 8606, `rna_def_display_safe_areas` 8630 |
-| Struct `Scene` e registro | **`RNA_def_scene`** 8680 (câmera, frames, áudio, ponteiros `render`/`game_settings`; chama as `rna_def_*` no fim) |
+| **FX da 3D View** (DOF e prévias do jogo: TAA, SSGI, partículas, compositor) | `rna_def_gpu_dof_fx` 5663, `rna_def_gpu_fx` 5716 |
+| **FX da cena** (um struct por efeito) | `rna_def_scene_gpu_bloom_fx` 5795, `rna_def_scene_gpu_tonemap_fx` 5826 (tonemap e color grading), `rna_def_scene_gpu_lightscatter_fx` 5925, `rna_def_scene_gpu_ssr_fx` 5955, `rna_def_scene_gpu_ssao_fx` 5985 |
+| **`scene.scenefx_settings`** (liga/desliga, FXAA, TAA, grain, preset) | **`rna_def_scene_shaders_fx`** 6022 |
+| Render layers, views e formato de saída | `rna_def_scene_render_layer` 6317, `rna_def_scene_render_view` 6392, `rna_def_image_format_stereo3d_format` 6470, `rna_def_scene_image_format_data` 6529, `rna_def_scene_ffmpeg_settings` 6709 |
+| **`scene.render`** | **`rna_def_scene_render_data`** 6948 (≈980 linhas; seções abaixo) |
+| Coleções da cena | `rna_def_scene_objects` 7929, `rna_def_scene_collection` 7968, `rna_def_scene_bases` 8037, `rna_def_timeline_markers` 8059, `rna_def_scene_keying_sets` 8092 |
+| **Cutscene** | `rna_def_cutscene_events` 8162, `rna_def_cutscene_sequence` 8172, `rna_def_cutscene_event` 8205 (≈250 linhas), `rna_def_cutscene_settings` 8570 |
+| **Motion takes** (REC) | `rna_def_motion_take_actor` 8491, `rna_def_motion_take` 8526, `rna_def_motion_takes` 8552 |
+| Auxiliares | `rna_def_selected_uv_element` 8597, `rna_def_scene_layer_name` 8615, `rna_def_display_safe_areas` 8639 |
+| Struct `Scene` e registro | **`RNA_def_scene`** 8689 (câmera, frames, áudio, ponteiros `render`/`game_settings`; chama as `rna_def_*` no fim) |
 
 ## Dentro das funções grandes
 
