@@ -1,8 +1,10 @@
-# Release 0.7.3 — passo a passo para o Linux (notebook)
+# Release 0.7.3 — teste final do Linux (notebook)
 
-Instruções para a sessão do Claude no notebook Linux. A 0.7.3 **já foi publicada só com Windows**, com o aviso
-de que o Linux sai depois. O Linux monta, testa e acrescenta o pacote à release existente. Leia antes
-[AGENTS.md](../AGENTS.md) e a seção "Dicas comuns de montagem" de [releases.md](releases.md).
+**Atualização:** o pacote Linux **já foi publicado** (2026-12-11), montado e testado pelo CI. Falta só o teste
+final com GPU real, descrito em "O que ainda precisa do notebook". Se achar problema, troque o pacote
+(`gh release upload v0.7.3 ... --clobber`, com o `SHA256SUMS.txt` atualizado) e tire o aviso "em teste final" do
+[README.md](../README.md) e de [release-notes-0.7.3.md](release-notes-0.7.3.md) quando estiver tudo certo. Os passos
+de montagem abaixo valem se for preciso refazer o pacote.
 
 ## Regras
 

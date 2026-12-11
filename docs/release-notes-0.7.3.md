@@ -97,10 +97,12 @@ Classic na mesma cena, Impostor de Caixa, física com campos de força e uma 3D 
 
 ## Downloads
 
-> **Linux:** a versão Linux da 0.7.3 vai sair depois. Por enquanto, quem usa Linux continua com a
-> [0.7.2](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.2).
+> **Linux:** o pacote Linux já está publicado, mas **ainda vai passar pelo teste final** numa máquina Linux com
+> placa de vídeo real. Montado e testado no GitHub (Mesa por software): compila, abre, roda as cenas de teste e
+> exporta jogos. Se achar algum problema, avise; o pacote pode ser trocado.
 
 - Windows: `AnastacioEngine-0.7.3-windows-x64.zip`
+- Linux: `AnastacioEngine-0.7.3-linux-x86_64.tar.xz` (Ubuntu 22.04 ou mais novo; inclui o runtime Web)
 
 O pacote separado RangeArmor deixa de ser publicado: use **Export to Desktop** no editor.
 Confira o arquivo com `SHA256SUMS.txt`.

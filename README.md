@@ -14,16 +14,17 @@ compatíveis: o formato `.range` e os módulos `Range` e `bge` permanecem os mes
 
 ## Download
 
-Versão atual: **[AnastacioEngine 0.7.3](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.3)** (Windows)
+Versão atual: **[AnastacioEngine 0.7.3](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.3)** (Windows e Linux)
 
 > [!NOTE]
-> **A versão Linux da 0.7.3 vai sair depois.** Por enquanto, no Linux use a [0.7.2](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.2).
+> **O pacote Linux da 0.7.3 já está publicado, mas ainda vai passar pelo teste final** com placa de vídeo real.
+> Se preferir a versão Linux já testada à mão, use a [0.7.2](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.2).
 
 | Pacote | Conteúdo |
 |---|---|
 | [Windows x64 (0.7.3)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/AnastacioEngine-0.7.3-windows-x64.zip) | Editor e runtime, portátil (extraia e rode). |
-| [SHA-256 da 0.7.3](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/SHA256SUMS.txt) | Hash para conferir o download. |
-| [Linux x86_64 (0.7.2)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.2/AnastacioEngine-0.7.2-linux-x86_64.tar.xz) | Última versão Linux publicada, portátil, com as bibliotecas incluídas. |
+| [SHA-256 dos pacotes 0.7.3](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/SHA256SUMS.txt) | Hash para conferir o download. |
+| [Linux x86_64 (0.7.3)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/AnastacioEngine-0.7.3-linux-x86_64.tar.xz) | Editor e runtime, portátil (extraia e rode), com as bibliotecas incluídas. Em teste final. |
 
 **Como usar:** extraia o pacote numa pasta própria e abra `AnastacioEngine.exe` (Windows) ou `AnastacioEngine` (Linux).
 Para rodar um jogo exportado, use `AnastacioRuntime.exe` (Windows) ou `AnastacioRuntime` (Linux). Os alvos de build continuam `RangeEngine`/`RangeRuntime`.

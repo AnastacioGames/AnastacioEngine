@@ -29,8 +29,8 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
 
 ## 0.7.3
 
-Estado: **publicada em 2026-12-11** (tag `v0.7.3`), **só Windows**; o Linux sai depois, pelo roteiro
-[release-0.7.3-linux.md](release-0.7.3-linux.md). Texto da página do GitHub:
+Estado: **publicada em 2026-12-11** (tag `v0.7.3`), Windows e Linux; o pacote Linux saiu do CI, ainda sem o teste
+final com GPU real ([release-0.7.3-linux.md](release-0.7.3-linux.md)). Texto da página do GitHub:
 [release-notes-0.7.3.md](release-notes-0.7.3.md). Sem asset RangeArmor a partir desta versão.
 
 ### Windows (2026-12-11, `main` em `7a9bfbff1`)
