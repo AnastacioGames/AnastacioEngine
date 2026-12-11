@@ -1,0 +1,103 @@
+# Monta o pacote Linux de uma release no GitHub e o testa (docs/release-<versao>-linux.md).
+# Não publica nada: o pacote e os resultados ficam como artefatos da execução.
+# O runtime Web é o mesmo nas duas plataformas, então vem do zip Windows já publicado.
+name: Linux release package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão (a tag v<versao> precisa existir)"
+        default: "0.7.3"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/linux-release.yml"
+      - "tools/linux/testar-recursos.sh"
+      - "tools/linux/export_desktop_test.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: ${{ inputs.version || '0.7.3' }}
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - name: Código da release
+        uses: actions/checkout@v4
+        with:
+          ref: v${{ env.VERSION }}
+      - name: Testes do main
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: ci
+      - name: Runtime Web e launchers das releases publicadas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/dl build-web-release/bin
+          gh release download "v$VERSION" -p "AnastacioEngine-$VERSION-windows-x64.zip" -D /tmp/dl
+          gh release download v0.7.2 -p "RangeArmor-0.7.2-linux-x86_64.tar.xz" -D /tmp/dl
+          unzip -q "/tmp/dl/AnastacioEngine-$VERSION-windows-x64.zip" -d /tmp/dl/win
+          win="/tmp/dl/win/AnastacioEngine-$VERSION-windows-x64"
+          cp "$win"/web/runtime/RangeRuntime.* build-web-release/bin/
+          tar -xJf /tmp/dl/RangeArmor-0.7.2-linux-x86_64.tar.xz -C /tmp/dl
+          mkdir -p source/release/scripts/export_desktop/launcher
+          cp -rn "$win"/2.79/scripts/export_desktop/launcher/. source/release/scripts/export_desktop/launcher/
+          install -m755 /tmp/dl/RangeArmor-0.7.2-linux-x86_64/release/launcher/Launcher \
+            source/release/scripts/export_desktop/launcher/Launcher
+          sha256sum source/release/scripts/export_desktop/launcher/Launcher* | tee /tmp/launchers.sha256
+          rm -rf /tmp/dl
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache-linux
+          key: ccache-release-${{ github.run_id }}
+          restore-keys: ccache-release-
+      - name: Compilar e empacotar (container 22.04)
+        env:
+          WEB_RUNTIME_DIR: /work/build-web-release/bin
+          CCACHE_MAXSIZE: 3G
+        run: bash tools/linux/container-build.sh
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache-linux
+          key: ccache-release-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacote-linux
+          path: build-linux/dist/*.tar.xz*
+          compression-level: 0
+      - name: Xvfb e Mesa
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa libegl1 libasound2t64 \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 imagemagick
+      - name: Testes da release
+        run: xvfb-run -a -s "-screen 0 1280x800x24" bash tools/linux/testar-release.sh "$VERSION"
+      - name: Testes dos recursos novos
+        if: success() || failure()
+        run: |
+          work="/tmp/anastacio-release-$VERSION"
+          xvfb-run -a -s "-screen 0 1280x800x24" bash ci/tools/linux/testar-recursos.sh \
+            "$work/AnastacioEngine-$VERSION-linux-x86_64" /tmp/recursos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados
+          path: |
+            /tmp/recursos/*.txt
+            /tmp/recursos/*.log
+            /tmp/recursos/*.png
+            /tmp/anastacio-release-*/resultado.txt
+            /tmp/anastacio-release-*/out/*.log
+          if-no-files-found: ignore
