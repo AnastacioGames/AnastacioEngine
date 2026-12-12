@@ -658,6 +658,7 @@ TABLE = (
     ('Fixed Timestep is off', 'Fixed Timestep desligado', 'Fixed Timestep desactivado', 'Fixed Timestep выключен'),
     ('The World uses the old procedural sky', 'O World usa o céu procedural antigo', 'El World usa el cielo procedural antiguo', 'World использует старое процедурное небо'),
     ('%d material(s) have BSDF roughness and metallic at 0', '%d material(is) com rugosidade e metálico BSDF em 0', '%d material(es) con rugosidad y metálico BSDF en 0', 'Материалов с шероховатостью и металличностью BSDF = 0: %d'),
+    ('Saved by: %s', 'Salvo por: %s', 'Guardado por: %s', 'Сохранено в: %s'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}

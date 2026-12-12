@@ -1275,6 +1275,8 @@ class GAME_OT_scene_doctor_legacy_notice(Operator):
         fixes = [i for i in _visible_issues() if i.rule in LEGACY_RULES]
         if fixes:
             layout.label(text="This file has settings from an older version", icon='ERROR')
+        if _file_origin:
+            layout.label(text=tip_("Saved by: %s") % _file_origin, translate=False, icon='FILE_BLEND')
         box = layout.box() if fixes else layout
         notes = 0
         for issue in _visible_issues():
@@ -1312,6 +1314,7 @@ LEGACY_ICONS = {"legacy_shadow_bias": 'LAMP_SUN', "legacy_auto_static_batch": 'M
 
 
 _notify_pending = False
+_file_origin = ""   # e.g. "UPBGE", "Blender Game 2.79", "Range Engine", "AGE 1.6.120"
 _file_newer = False   # saved by a newer AGE or by the original Range: saving here may drop unknown fields
 
 
@@ -1334,6 +1337,22 @@ def _notify_legacy(*args):
 CURRENT_RANGE_VERSION = (1, 6, 121)   # keep with RANGE_VERSION/SUBVERSION/MINSUBVERSION (BKE_blender_version.h)
 
 
+def _file_origin_text():
+    """Which engine saved the file, from the version stamps (Blender Game and UPBGE have no Range stamp)."""
+    try:
+        rv = tuple(bpy.data.range_version)
+        uv = tuple(bpy.data.upbge_version)
+    except AttributeError:
+        return ""
+    if rv >= (1, 7, 0):
+        return "Range Engine %d.%d.%d" % rv
+    if rv != (0, 0, 0):
+        return "AGE / Range %d.%d.%d" % rv
+    if uv != (0, 0):
+        return "UPBGE (Blender %d.%d)" % tuple(bpy.data.version[:2])
+    return "Blender Game (Blender %d.%d)" % tuple(bpy.data.version[:2])
+
+
 def _file_is_legacy():
     """True for files saved by an older AGE (or UPBGE/Blender Game: version 0) and for the original Range
     Engine (1.7+), whose defaults differ from the current ones."""
@@ -1346,7 +1365,7 @@ def _file_is_legacy():
 
 @persistent
 def _load_post(*args):
-    global _issues, _notify_pending, _file_newer
+    global _issues, _notify_pending, _file_newer, _file_origin
     _file_newer = False
     _notify_pending = False   # a notice still waiting belongs to the previous file
     if _notify_legacy in bpy.app.handlers.scene_update_post:
@@ -1356,6 +1375,7 @@ def _load_post(*args):
     scene = bpy.context.scene
     rv = tuple(bpy.data.range_version)
     _file_newer = rv > CURRENT_RANGE_VERSION
+    _file_origin = _file_origin_text()
     migrate = not _file_newer or rv >= (1, 7, 0)   # a newer AGE has its own defaults: warn, never migrate
     objects = _scene_objects(scene)
     found = []
