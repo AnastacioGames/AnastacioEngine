@@ -844,6 +844,38 @@ def rule_legacy_fixed_timestep(scene, objects):
         [])]
 
 
+def rule_legacy_world(scene, objects):
+    """Information only: old worlds keep the procedural sky they were made with."""
+    world = scene.world
+    if world is None or not _file_is_legacy() or not (world.use_sky_paper or world.use_sky_blend or world.use_sky_real):
+        return []
+    return [Issue(
+        "legacy_world", scene.name, 'LOW',
+        tip_("The World uses the old procedural sky"),
+        tip_("Old files keep the sky they were made with. Sky Layers and the HDRI sky look better and cost less; "
+             "switching changes the look of the scene, so it is your choice."), [])]
+
+
+def rule_legacy_materials(scene, objects):
+    """Information only: BSDF roughness and metallic at 0 in old materials."""
+    mats = {}
+    for ob in (objects if _file_is_legacy() else ()):
+        if ob.type == 'MESH':
+            for slot in ob.material_slots:
+                m = slot.material
+                if m is not None and not m.use_shadeless and m.specular_roughness_bsdf == 0.0 \
+                        and m.specular_metallic_bsdf == 0.0:
+                    mats[m] = ob
+    if len(mats) < 3:
+        return []
+    return [Issue(
+        "legacy_materials", scene.name, 'LOW',
+        tip_("%d material(s) have BSDF roughness and metallic at 0") % len(mats),
+        tip_("Old materials never set them. The renderer limits very low roughness, so nothing breaks; "
+             "adjust them in the material if you want PBR reflections."),
+        sorted(set(mats.values()), key=lambda o: o.name))]
+
+
 def rule_shadow_culling(scene, objects):
     """Files opened without versioning and saved again keep Shadow Culling at 0."""
     gs = scene.game_settings
@@ -939,6 +971,8 @@ RULES = (
     rule_legacy_auto_static_batch,
     rule_legacy_capsule,
     rule_legacy_fixed_timestep,
+    rule_legacy_world,
+    rule_legacy_materials,
     rule_game_trace,
 )
 
@@ -1121,6 +1155,26 @@ class GAME_OT_scene_doctor_revert(Operator):
         return {'FINISHED'}
 
 
+class GAME_OT_scene_doctor_revert_all(Operator):
+    """Undo every applied fix"""
+    bl_idname = "game.scene_doctor_revert_all"
+    bl_label = "Revert All"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        done = 0
+        while _applied:
+            title, revert = _applied.pop()
+            try:
+                revert()
+                done += 1
+            except ReferenceError:
+                pass
+        self.report({'INFO'}, tip_("Reverted %d fix(es)") % done)
+        _run(context)
+        return {'FINISHED'}
+
+
 class GAME_OT_scene_doctor_ignore(Operator):
     """Hide this issue until Blender is restarted"""
     bl_idname = "game.scene_doctor_ignore"
@@ -1158,7 +1212,10 @@ class SCENE_PT_scene_doctor(Panel):
 
         if _applied:
             box = layout.box()
-            box.label(text="Applied fixes")
+            row = box.row(align=True)
+            row.label(text="Applied fixes")
+            if len(_applied) > 1:
+                row.operator("game.scene_doctor_revert_all", text="Revert All")
             for index, (title, _revert) in enumerate(_applied):
                 row = box.row(align=True)
                 row.label(text=title, translate=False, icon='FILE_TICK')
@@ -1214,21 +1271,30 @@ class GAME_OT_scene_doctor_legacy_notice(Operator):
 
     def draw(self, context):
         layout = self.layout
-        layout.label(text="This file has settings from an older version", icon='ERROR')
-        box = layout.box()
+        fixes = [i for i in _visible_issues() if i.rule in LEGACY_RULES]
+        if fixes:
+            layout.label(text="This file has settings from an older version", icon='ERROR')
+        box = layout.box() if fixes else layout
         notes = 0
         for issue in _visible_issues():
             if issue.rule in LEGACY_RULES:
                 box.label(text=issue.title, translate=False, icon=LEGACY_ICONS.get(issue.rule, 'DOT'))
             elif issue.rule in LEGACY_NOTES:
                 notes += 1
+        if _file_newer:
+            warn = layout.box()
+            warn.label(text="Saved by a newer engine version", icon='ERROR')
+            warn.label(text="Saving here may drop settings this version does not know.", icon='INFO')
         col = layout.column(align=True)
         col.scale_y = 0.8
-        col.label(text="OK updates these settings to the current defaults.", icon='FILE_REFRESH')
-        col.label(text="Esc keeps the file as it is.", icon='CANCEL')
-        col.label(text="Each change can be reverted in Scene Doctor.", icon='LOOP_BACK')
+        if fixes:
+            col.label(text="OK updates these settings to the current defaults.", icon='FILE_REFRESH')
+            col.label(text="Esc keeps the file as it is.", icon='CANCEL')
+            col.label(text="Each change can be reverted in Scene Doctor.", icon='LOOP_BACK')
+        else:
+            col.label(text="OK or Esc closes this notice. Nothing is changed.", icon='CANCEL')
         if notes:
-            col.label(text="%d more note(s) in Scene Doctor (not changed)." % notes, translate=False, icon='INFO')
+            col.label(text=tip_("%d more note(s) in Scene Doctor (not changed).") % notes, translate=False, icon='INFO')
 
     def execute(self, context):
         for issue in [i for i in _visible_issues() if i.rule in LEGACY_RULES and i.fix is not None]:
@@ -1240,11 +1306,12 @@ class GAME_OT_scene_doctor_legacy_notice(Operator):
 
 
 LEGACY_RULES = {"legacy_shadow_bias", "legacy_auto_static_batch"}
-LEGACY_NOTES = {"legacy_capsule", "legacy_fixed_timestep"}   # shown in Scene Doctor, never changed by OK
+LEGACY_NOTES = {"legacy_capsule", "legacy_fixed_timestep", "legacy_world", "legacy_materials"}   # shown in Scene Doctor, never changed by OK
 LEGACY_ICONS = {"legacy_shadow_bias": 'LAMP_SUN', "legacy_auto_static_batch": 'MOD_BUILD'}
 
 
 _notify_pending = False
+_file_newer = False   # saved by a newer AGE or by the original Range: saving here may drop unknown fields
 
 
 @persistent
@@ -1273,27 +1340,29 @@ def _file_is_legacy():
         rv = tuple(bpy.data.range_version)
     except AttributeError:
         return False
-    return rv < CURRENT_RANGE_VERSION or rv >= (1, 7, 0)
+    return rv != CURRENT_RANGE_VERSION
 
 
 @persistent
 def _load_post(*args):
-    global _issues, _notify_pending
+    global _issues, _notify_pending, _file_newer
+    _file_newer = False
     _notify_pending = False   # a notice still waiting belongs to the previous file
     if _notify_legacy in bpy.app.handlers.scene_update_post:
         bpy.app.handlers.scene_update_post.remove(_notify_legacy)
     if bpy.app.background or bpy.context.scene is None or not _file_is_legacy():
         return
     scene = bpy.context.scene
+    _file_newer = tuple(bpy.data.range_version) > CURRENT_RANGE_VERSION
     objects = _scene_objects(scene)
     found = []
     for rule in (rule_legacy_shadow_bias, rule_legacy_auto_static_batch, rule_legacy_capsule,
-                 rule_legacy_fixed_timestep):
+                 rule_legacy_fixed_timestep, rule_legacy_world, rule_legacy_materials):
         try:
             found.extend(rule(scene, objects))
         except Exception:
             pass
-    if any(i.rule in LEGACY_RULES for i in found):
+    if _file_newer or any(i.rule in LEGACY_RULES for i in found):
         _issues = found
         _notify_pending = True
         if _notify_legacy not in bpy.app.handlers.scene_update_post:
@@ -1318,6 +1387,7 @@ classes = (
     GAME_OT_scene_doctor_select,
     GAME_OT_scene_doctor_fix,
     GAME_OT_scene_doctor_revert,
+    GAME_OT_scene_doctor_revert_all,
     GAME_OT_scene_doctor_ignore,
     GAME_OT_scene_doctor_trace,
     GAME_OT_scene_doctor_trace_clear,

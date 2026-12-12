@@ -21,6 +21,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Conferido no editor invisível com `arquivo_upbge.blend` e `bsdf_sun.range`. Não exercitado: regra da cápsula e
   diálogo em janela visível com mouse.
 
+## 2026-12-11 - Scene Doctor: arquivo antigo, extras
+
+- Aviso de arquivo **mais novo** que o motor (ou da Range original): o diálogo avisa que salvar pode perder campos.
+- **Revert All** no painel Applied fixes do Scene Doctor.
+- Notas novas, só informativas e só em arquivo antigo: World com céu procedural antigo e 3 ou mais materiais com
+  rugosidade e metálico BSDF em 0.
+- Textos traduzidos (PT, ES, RU) em `translations_recent.py`.
+- `tools/testes_engine/teste_scene_doctor_legado.py`: confere `CURRENT_RANGE_VERSION` com `BKE_blender_version.h` e
+  roda as regras em background nos arquivos de `artifacts/testes/legado/` (10 de 10). O aviso de arquivo mais novo
+  não foi exercitado (não há arquivo de teste).
+
 ## 2026-12-11 - Névoa simples: cor ao vivo e Auto Color
 
 - A cor da névoa era gravada como constante no shader dos materiais com `MA_CONSTANT_MIST` (padrão), e mudá-la

@@ -641,6 +641,23 @@ TABLE = (
     # World > Mist
     ('Auto Color', 'Cor automática', 'Color automático', 'Автоцвет'),
     ('In game, the mist color follows the horizon color (until a script sets mistColor)', 'No jogo, a cor da névoa segue a cor do horizonte (até um script definir mistColor)', 'En el juego, el color de la niebla sigue el color del horizonte (hasta que un script defina mistColor)', 'В игре цвет тумана следует цвету горизонта (пока скрипт не задаст mistColor)'),
+    # Scene Doctor: aviso de arquivo antigo
+    ('This file has settings from an older version', 'Este arquivo tem configurações de uma versão antiga', 'Este archivo tiene ajustes de una versión antigua', 'В этом файле настройки старой версии'),
+    ('OK updates these settings to the current defaults.', 'OK atualiza estas configurações para os padrões atuais.', 'OK actualiza estos ajustes a los valores actuales.', 'OK обновит эти настройки до текущих значений.'),
+    ('Esc keeps the file as it is.', 'Esc mantém o arquivo como está.', 'Esc deja el archivo como está.', 'Esc оставит файл как есть.'),
+    ('Each change can be reverted in Scene Doctor.', 'Cada mudança pode ser revertida no Scene Doctor.', 'Cada cambio se puede revertir en Scene Doctor.', 'Каждое изменение можно отменить в Scene Doctor.'),
+    ('OK or Esc closes this notice. Nothing is changed.', 'OK ou Esc fecha este aviso. Nada é alterado.', 'OK o Esc cierra este aviso. No se cambia nada.', 'OK или Esc закрывает уведомление. Ничего не меняется.'),
+    ('%d more note(s) in Scene Doctor (not changed).', 'Mais %d nota(s) no Scene Doctor (sem alterar).', '%d nota(s) más en Scene Doctor (sin cambios).', 'Ещё %d заметок в Scene Doctor (без изменений).'),
+    ('Saved by a newer engine version', 'Salvo por uma versão mais nova da engine', 'Guardado por una versión más nueva del motor', 'Сохранено более новой версией движка'),
+    ('Saving here may drop settings this version does not know.', 'Salvar aqui pode perder configurações que esta versão não conhece.', 'Guardar aquí puede perder ajustes que esta versión no conoce.', 'Сохранение здесь может потерять настройки, неизвестные этой версии.'),
+    ('Revert All', 'Reverter tudo', 'Revertir todo', 'Отменить всё'),
+    ('Reverted %d fix(es)', '%d correção(ões) revertida(s)', '%d corrección(es) revertida(s)', 'Отменено исправлений: %d'),
+    ('%d lamp(s) use the old shadow bias (1.0)', '%d luz(es) usam o bias de sombra antigo (1.0)', '%d luz(ces) usan el bias de sombra antiguo (1.0)', 'Ламп со старым смещением тени (1.0): %d'),
+    ('Auto Static Batch is off with %d static object(s)', 'Auto Static Batch desligado com %d objeto(s) estático(s)', 'Auto Static Batch desactivado con %d objeto(s) estático(s)', 'Auto Static Batch выключен при %d статических объектах'),
+    ('%d capsule(s) use the legacy height', '%d cápsula(s) usam a altura antiga', '%d cápsula(s) usan la altura antigua', 'Капсул со старой высотой: %d'),
+    ('Fixed Timestep is off', 'Fixed Timestep desligado', 'Fixed Timestep desactivado', 'Fixed Timestep выключен'),
+    ('The World uses the old procedural sky', 'O World usa o céu procedural antigo', 'El World usa el cielo procedural antiguo', 'World использует старое процедурное небо'),
+    ('%d material(s) have BSDF roughness and metallic at 0', '%d material(is) com rugosidade e metálico BSDF em 0', '%d material(es) con rugosidad y metálico BSDF en 0', 'Материалов с шероховатостью и металличностью BSDF = 0: %d'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}
