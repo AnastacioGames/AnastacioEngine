@@ -1300,12 +1300,30 @@ class GAME_OT_scene_doctor_legacy_notice(Operator):
             col.label(text=tip_("%d more note(s) in Scene Doctor (not changed).") % notes, translate=False, icon='INFO')
 
     def execute(self, context):
-        for issue in [i for i in _visible_issues() if i.rule in LEGACY_RULES and i.fix is not None]:
-            revert = issue.fix()
-            if revert is not None:
-                _applied.append((issue.title, revert))
-        _run(context)
+        _apply_legacy_fixes(context)
         return {'FINISHED'}
+
+
+def _apply_legacy_fixes(context):
+    for issue in [i for i in _visible_issues() if i.rule in LEGACY_RULES and i.fix is not None]:
+        revert = issue.fix()
+        if revert is not None:
+            _applied.append((issue.title, revert))
+    _run(context)
+
+
+def _show_legacy_notice():
+    """The styled card (like the Tutorials window); the plain dialog if it cannot open."""
+    try:
+        import anastacio_card_legado
+        visible = _visible_issues()
+        anastacio_card_legado.abrir(
+            {"origem": _file_origin, "mais_novo": _file_newer,
+             "itens": [(i.title, i.detail) for i in visible if i.rule in LEGACY_RULES],
+             "notas": sum(1 for i in visible if i.rule in LEGACY_NOTES)},
+            lambda: _apply_legacy_fixes(bpy.context))
+    except Exception:
+        bpy.ops.game.scene_doctor_legacy_notice('INVOKE_DEFAULT')
 
 
 LEGACY_RULES = {"legacy_shadow_bias", "legacy_auto_static_batch"}
@@ -1329,7 +1347,7 @@ def _notify_legacy(*args):
     if _notify_legacy in bpy.app.handlers.scene_update_post:
         bpy.app.handlers.scene_update_post.remove(_notify_legacy)
     try:
-        bpy.ops.game.scene_doctor_legacy_notice('INVOKE_DEFAULT')
+        _show_legacy_notice()
     except RuntimeError:
         pass
 
