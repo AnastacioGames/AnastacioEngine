@@ -7,6 +7,7 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 
 ## Sumário
 
+- [Grama e partículas Hair da Range 1.8](#grama-e-partículas-hair-da-range-18-compatibilidade-provisória)
 - [IA para criadores de jogos (MCP)](#ia-para-criadores-de-jogos-mcp)
 - [Nodes GLSL por arquivo](#nodes-glsl-por-arquivo)
 - [Mind Map](#mind-map)
@@ -45,6 +46,30 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 - [Iluminação e gráficos](#iluminação-e-gráficos)
 - [Validações manuais pendentes](#validações-manuais-pendentes)
 - [Fora do escopo atual](#fora-do-escopo-atual)
+
+## Grama e partículas Hair da Range 1.8 (compatibilidade provisória)
+
+**Tentativa de compatibilidade**, válida até o código-fonte da Range 1.8 ser liberado. Foi levantada só pelo
+comportamento do programa e da demo (propriedades via Python e textos do executável, 2026-12-05); nomes, padrões e
+visual precisam ser conferidos com o fonte quando ele sair. Nada implementado ainda.
+
+A demo usa partículas **Hair** nativas no terreno, não o addon `Range_Particle_Emitter` (que a AGE já tem):
+duas com render Path + Grass Shader (textura do slot 0 da partícula, LOD 100–250) e duas com render Object
+(bambu e árvore, orientação X = -90°).
+
+Campos de `ParticleSettings` (DNA → Python): `grass_shader` → `use_grass_shader`; `grass_unlit` →
+`use_grass_lighting` (relação invertida presumida pelo nome, confirmar); `grass_lod_start`, `grass_lod_end` (0 = 100),
+`grass_preview_limit` (0 = todas) e `instance_orientation[3]`.
+
+Etapas:
+
+1. DNA/RNA com os mesmos nomes e painel no editor (rebuild completo).
+2. Hair com render Object no jogo, com instancing.
+3. Grass Shader próprio (não copiar o da Range), com LOD, iluminação opcional e vento do Foliage Shader.
+4. Preview na viewport com limite de instâncias.
+5. Alternativa para Web/Android e aviso em `platform_limits.py`.
+
+Até lá, não salvar por cima de arquivos da Range na AGE: campos desconhecidos tendem a se perder.
 
 ## IA para criadores de jogos (MCP)
 
@@ -137,6 +162,10 @@ luz do ambiente.
 - Pendente: conferir contatos/folgas e medir custo de fisica em um jogo com objetos elegiveis.
   As 30 cenas do RolimaRacer auditadas nao tiveram sugestoes; o arquivo permaneceu intacto.
 - Proxy de colisao e mudancas no `.cooked` continuam fora desta fase.
+
+- Aviso de arquivo antigo (Scene Doctor): pendente testar o aviso da cápsula legada, o aviso de arquivo mais
+  novo e o diálogo numa janela visível; atualizar `CURRENT_RANGE_VERSION` a cada versão nova (o teste
+  `teste_scene_doctor_legado.py` avisa se esquecer).
 
 ## Segunda revisão da frente 8
 
