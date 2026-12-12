@@ -1162,15 +1162,16 @@ class GAME_OT_scene_doctor_revert_all(Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        done = 0
+        done = lost = 0
         while _applied:
             title, revert = _applied.pop()
             try:
                 revert()
                 done += 1
             except ReferenceError:
-                pass
-        self.report({'INFO'}, tip_("Reverted %d fix(es)") % done)
+                lost += 1
+        self.report({'WARNING' if lost else 'INFO'},
+                    tip_("Reverted %d fix(es)") % done + (" (%d no longer exist)" % lost if lost else ""))
         _run(context)
         return {'FINISHED'}
 
@@ -1353,11 +1354,15 @@ def _load_post(*args):
     if bpy.app.background or bpy.context.scene is None or not _file_is_legacy():
         return
     scene = bpy.context.scene
-    _file_newer = tuple(bpy.data.range_version) > CURRENT_RANGE_VERSION
+    rv = tuple(bpy.data.range_version)
+    _file_newer = rv > CURRENT_RANGE_VERSION
+    migrate = not _file_newer or rv >= (1, 7, 0)   # a newer AGE has its own defaults: warn, never migrate
     objects = _scene_objects(scene)
     found = []
     for rule in (rule_legacy_shadow_bias, rule_legacy_auto_static_batch, rule_legacy_capsule,
                  rule_legacy_fixed_timestep, rule_legacy_world, rule_legacy_materials):
+        if not migrate:
+            break
         try:
             found.extend(rule(scene, objects))
         except Exception:

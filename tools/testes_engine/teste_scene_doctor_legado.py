@@ -57,7 +57,9 @@ def sondar(arquivo):
     print(r.stdout[-1500:], r.stderr[-800:])
     return None
 
-if not os.path.exists(EXE):
+if not os.path.isdir(DIR):
+    print("Arquivos de teste ausentes (artifacts/ não vai para o git): só a checagem de versão foi feita.")
+elif not os.path.exists(EXE):
     conferir(False, "AnastacioEngine.exe não encontrado em build/bin")
 else:
     a = sondar(os.path.join(DIR, "legado.blend"))
