@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Shape key com valor salvo também vale em objetos criados por addObject
+
+- A atualização inicial do deformer saiu do laço de conversão da cena e foi para `KX_GameObject::AddMeshUser`. Antes, um objeto criado por `addObject` (sem ação) aparecia na forma Basis.
+- Testado no Windows: carga da cena e `addObject` de um objeto em camada oculta, ambos com altura 1.25. Troca de malha não testada.
+
 ## 2026-12-13 - Shape key com valor salvo e sem action
 
 - `BL_BlenderDataConversion.cpp`: depois de `AddMeshUser`, objetos com `BL_ShapeDeformer` (e sem pai armature) rodam `Update()` uma vez, então o valor salvo do key vale mesmo sem action. Antes o objeto ficava na forma do Basis, porque só armatures entram em `m_animatedlist`. Não compilado localmente: validar no `linux-build` e no Windows.

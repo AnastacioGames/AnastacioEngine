@@ -3551,17 +3551,6 @@ void BL_ConvertBlenderObjects(struct Main *maggie,
 		// Init mesh users, mesh slots and deformers.
 		gameobj->AddMeshUser();
 
-		// A shape key object only enters the animated list when an action plays, so a key with a saved value
-		// and no action would stay on the Basis shape. Blend the saved values once here. An armature parent
-		// updates its children itself.
-		if (RAS_Deformer *deformer = gameobj->GetDeformer()) {
-			KX_GameObject *parent = gameobj->GetParent();
-			if (dynamic_cast<BL_ShapeDeformer *>(deformer) &&
-			    (!parent || parent->GetGameObjectType() != SCA_IObject::OBJ_ARMATURE)) {
-				deformer->Update();
-			}
-		}
-
 		// Add active armature for update.
 		if (gameobj->GetGameObjectType() == SCA_IObject::OBJ_ARMATURE) {
 			kxscene->AddAnimatedObject(gameobj);

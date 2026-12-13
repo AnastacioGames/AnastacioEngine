@@ -100,6 +100,7 @@
 #include "BL_BlenderDataConversion.h" // For BL_ConvertDeformer.
 #include "BL_ConvertObjectInfo.h"
 #include "BL_Converter.h"
+#include "BL_ShapeDeformer.h"
 #include "KX_KetsjiEngine.h"
 #include "BL_ActionManager.h"
 #include "BL_Action.h"
@@ -1403,6 +1404,17 @@ void KX_GameObject::AddMeshUser()
 
 		m_meshUser->SetMatrix(mt::mat4::FromAffineTransform(NodeGetWorldTransform()));
 		m_meshUser->SetFrontFace(!IsNegativeScaling());
+
+		// A shape key object only enters the animated list when an action plays, so a key with a saved value
+		// and no action would stay on the Basis shape. Blend the saved values once on each new deformer
+		// (scene load, addObject, mesh replacement). An armature parent updates its children itself.
+		BL_ShapeDeformer *shapeDeformer = dynamic_cast<BL_ShapeDeformer *>(deformer);
+		if (shapeDeformer && shapeDeformer->GetKey()) {
+			KX_GameObject *parent = GetParent();
+			if (!parent || parent->GetGameObjectType() != SCA_IObject::OBJ_ARMATURE) {
+				shapeDeformer->Update();
+			}
+		}
 	}
 }
 
