@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Referência Python conferida no runtime Linux
+
+- Runtime Linux 0.7.3 rodado no ambiente de nuvem; nomes reais comparados com os `.rst`: tudo que está documentado existe.
+- Confirmado no binário que `useLightFlash`, `flashStrength` e `flashDuration` não são acessíveis; `KX_GameObject.net` falta na doc.
+- Sete páginas `.rst` usam nomes antigos de classe. Ver [auditoria-api-docs.md](auditoria-api-docs.md).
+
 ## 2026-12-13 - Referência Python: classes menores
 
 - Documentadas as demais classes com `.rst` (`KX_WorldInfo`, `KX_2DFilter`, `KX_2DFilterManager`, `KX_FontObject`,

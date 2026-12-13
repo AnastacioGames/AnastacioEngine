@@ -27,6 +27,23 @@ Todas as outras classes com `.rst` também foram completadas (atuadores, sensore
 agora não aponta nenhum item em classe com `.rst`. Faltam só as 25 classes sem `.rst`. Falsos positivos descartados:
 `KX_LibLoadStatus.onProgress` e `KX_FontObject.dpi` estão comentados no C++.
 
+## Conferência no runtime Linux (0.7.3, 2026-12-13)
+
+Rodado o `AnastacioRuntime` Linux da release 0.7.3 (`--server`, Mesa por software, `libegl1`/`libgl1-mesa-dri` do apt)
+com `tools/autocomplete/despejar_api.py`, e comparados os nomes reais com os `.rst`:
+
+- **Todo atributo e método documentado existe no runtime**, nas classes que existem. Os 242 itens novos escritos
+  nesta rodada foram todos encontrados.
+- **`useLightFlash`, `flashStrength` e `flashDuration` não existem em Python** (confirmado no binário): estão só na
+  tabela interna de `KX_GameObject_Python.cpp`.
+- **`KX_GameObject.net` existe e não tem doc.** O script estático não o vê (getter por função livre).
+- **Páginas com nome antigo:** os `.rst` `KX_SCA_AddObjectActuator`, `KX_SCA_DynamicActuator`,
+  `KX_SCA_EndObjectActuator`, `KX_SCA_ReplaceMeshActuator`, `SCA_PythonKeyboard`, `SCA_PythonMouse` e `SCA_PythonJoystick`
+  descrevem classes que o runtime chama de `KX_AddObjectActuator`, `KX_DynamicActuator`, `KX_EndObjectActuator`,
+  `KX_ReplaceMeshActuator`, `KX_PythonKeyboard`, `KX_PythonMouse` e `KX_PythonJoystick`. `EXP_PropValue` e `SCA_IActuator`
+  também não existem como classe. Ainda não renomeei.
+- Isso prova que os nomes existem, não o comportamento descrito.
+
 ## Por que não preenchi as classes sem `.rst`
 
 Escrever a descrição de cada item sem rodar o motor seria chute, e a regra do skill `api-anastacio` é que
