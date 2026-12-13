@@ -980,6 +980,24 @@ base class --- :class:`SCA_IObject`
 
       :type: float
 
+   .. attribute:: useLightFlash
+
+      A point light flashes at the blast (one light shared by the whole scene).
+
+      :type: bool
+
+   .. attribute:: flashStrength
+
+      Strength of the flash, as a multiplier of the size preset (0 to 10). 0 means not set: the flash then uses the color and strength of the explosion style.
+
+      :type: float
+
+   .. attribute:: flashDuration
+
+      Duration of the flash, as a multiplier of the size preset (0.1 to 10).
+
+      :type: float
+
    .. attribute:: useGroundMark
 
       Paint the material of :attr:`groundMark` on the static surface under the blast.

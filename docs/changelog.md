@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — KX_GameObject: atributos do clarão de explosão (C++ não compilado)
+
+`useLightFlash`, `flashStrength` e `flashDuration` estavam na tabela `destruction_attributes` mas faltavam em `KX_GameObject::Attributes[]`, então não existiam em Python. Três linhas `EXP_PYATTRIBUTE_RW_DESTRUCTION` em `KX_GameObject_Python.cpp`, páginas e catálogo do autocompletar atualizados. Os nomes de erro de velocidade angular já tinham sido corrigidos antes (`f904c6a`). **Ainda não compilado**: precisa de build no Windows. Lote de C++ pendente de compilação: este item e o `primitive` do `KX_MeshBuilderSlot`; os testes estão em `docs/checklist-testes-windows.md`.
+
 ## 2026-12-13 — KX_MeshBuilderSlot.primitive devolve o número (C++ não compilado)
 
 `KX_MeshBuilderSlot.primitive` usava `PyBool_FromLong`, então devolvia False para triângulos e True para pontos e linhas, em vez de 0, 1 ou 2. Trocado por `PyLong_FromLong` em `KX_MeshBuilder.cpp`. A página e o catálogo do autocompletar agora dizem inteiro. O comentário `\file` de `KX_PythonJoystick.h` passou a usar o nome atual. **Mudança de C++ de uma linha, ainda não compilada**: precisa de build no Windows e de um teste `slot.primitive` num slot de pontos.

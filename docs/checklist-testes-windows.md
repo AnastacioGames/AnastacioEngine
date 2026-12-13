@@ -49,5 +49,6 @@ Mudança em `KX_GameObject_Python.cpp`: a mensagem de erro de `localAngularVeloc
 
 - Sete `.rst` usam nomes antigos de classe (`KX_SCA_AddObjectActuator` etc.); ver `docs/auditoria-api-docs.md`.
 - `KX_GameObject.net` existe e não está documentado.
-- `useLightFlash`, `flashStrength` e `flashDuration` só existem na tabela de destruição, não como atributos Python.
+- `obj.useLightFlash`, `obj.flashStrength` e `obj.flashDuration` (novos em `KX_GameObject::Attributes[]`): ler e gravar um valor, e ver o clarão numa explosão.
+- `slot.primitive` de um slot criado com `addSlot(material, 1)` deve devolver `1` (antes devolvia um booleano).
 - A cena de teste não tem física, veículo nem destruição; as velocidades, `KX_VehicleWrapper` e a destruição ativa não foram exercitadas.

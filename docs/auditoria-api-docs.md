@@ -16,6 +16,8 @@ Conferência estática (sem binário) entre `source/doc/python_api/rst/bge_types
 
 ## Atualização: classes já documentadas
 
+> Resolvido depois: `useLightFlash`, `flashStrength` e `flashDuration` foram adicionados a `KX_GameObject::Attributes[]` (C++ ainda não compilado).
+
 `KX_Camera` (48 itens), `KX_Scene` (16) e `KX_GameObject` (78) foram escritas a partir do C++ (limites, padrões,
 docstrings). Achado no C++: `useLightFlash`, `flashStrength` e `flashDuration` estão na tabela
 `destruction_attributes` de `KX_GameObject_Python.cpp`, mas faltam em `KX_GameObject::Attributes[]`, então não
