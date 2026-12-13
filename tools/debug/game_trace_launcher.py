@@ -509,6 +509,7 @@ class Launcher(tk.Tk):
             tmp = os.path.join(self.pasta_trace, 'tmp')
             os.makedirs(tmp, exist_ok=True)
             env['TEMP'] = env['TMP'] = tmp
+            env['RANGE_LOG_FILE'] = '1'
         if 'sector' in modulos:
             env['GAME_TRACE_RAIL'] = ';'.join((trilho['cena'], trilho['curva'], trilho['camera'],
                                                 '%g' % max(segundos, 1.0), 'reverse' if trilho['inverter'] else 'forward',

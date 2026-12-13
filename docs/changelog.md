@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Standalone Player imprime direto no console, como na Range (Windows)
+
+- O player só desvia `stdout`/`stderr` para `%TEMP%\range_runtime.log.txt` quando ninguém pode lê-los: duplo clique, saída
+  em `NUL` ou console escondido por lançador de jogo exportado. Pelo editor, terminal, arquivo ou pipe, imprime direto.
+- O player não esconde mais um console dividido com o editor ou o terminal.
+- `RANGE_LOG_FILE=1` força o arquivo (usado pelas ferramentas que o leem); o editor define `ANASTACIO_CONSOLE=1`.
+- Removidos `anastacio_player_log.py` e seu teste, que copiavam o log para o console.
+
 ## 2026-12-13 - Validação no Windows da branch de manutenção; correções de dois testes
 
 - Build no Windows passou. `check_windows.py`: os seis passos passam (o `testes` falhava por CRLF).

@@ -53,6 +53,7 @@ fi
 PY_SCENARIO="spawner"; [ "$SC" = car ] && PY_SCENARIO="car"
 export NET_PORT="${NET_PORT:-$((20000 + RANDOM % 20000))}" NET_SECONDS="$SECONDS_RUN" NET_SIM="$SIM" NET_SCENARIO="$PY_SCENARIO"
 cd "$ROOT/build/bin" || exit 1
+export RANGE_LOG_FILE=1
 TEMP="$(cygpath -w "$OUT/ts")" TMP="$(cygpath -w "$OUT/ts")" NET_ROLE=server timeout 120 ./AnastacioRuntime.exe "${SERVER_ARGS[@]}" -w 320 240 \
   -p "$HERE/net_engine_test.py" "$OUT/ts/scene.range" > "$OUT/ts/stdout.txt" 2>&1 &
 sleep 1

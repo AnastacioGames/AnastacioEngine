@@ -15,26 +15,25 @@ Cada passo imprime `PASSOU`, `FALHOU` ou `PULOU`. O código de saída é 1 se al
 
 | Passo | O que confere | Testado no Linux |
 |---|---|---|
-| `testes` | `tools/tests/test_player_log.py`: leitor do log com um player falso | sim |
 | `docs` | `tools/check_api_docs.py`: referência Python × tabelas C++ | sim |
 | `cascata` | `tools/check_cascata.py` | sim |
 | `traducoes` | `check_traducoes_editor.py` no editor: pt_BR, es e ru | sim |
 | `api_runtime` | `check_api_runtime.py` no runtime: limites, erros e tipos da API | sim |
-| `player_log` | **só Windows.** Roda o `AnastacioRuntime.exe` real duas vezes e confere que cada `print()` chega ao console do editor, que o fim aparece e que a segunda execução não mostra linhas da primeira | não (só verifica no Windows) |
+| `player_log` | Roda o `AnastacioRuntime.exe` com a saída capturada e confere que cada `print()` chega ao `stdout` | sim (Windows) |
 
 Resultado esperado no Linux 0.7.3: `traducoes` com 0 sem tradução nas tabelas novas; `api_runtime` com 0 divergências (as velocidades sem física são ignoradas pelo script).
 
-Se `player_log` falhar, copie a linha do relatório (ela traz linhas copiadas, `fim`, `vazou_outra` e o código de saída) e diga onde está o `range_runtime.log.txt`.
+Se `player_log` falhar, copie a linha do relatório (linhas recebidas e código de saída).
 
 ## 2. Manual: Standalone Player e console (só Windows)
 
 1. Abra o editor, `Window > Toggle System Console`.
 2. Numa cena com um script que faz `print("TESTE")`, escolha **Standalone Player** e aperte Start.
-3. Esperado no console do editor: cabeçalho `--- Standalone Player output (...) ---`, as linhas do jogo e, ao fechar o jogo, `--- Standalone Player closed (exit code 0) ---`.
-4. Repita sem fechar o editor: o segundo Start não deve repetir as linhas do primeiro.
+3. Esperado no console do editor: as linhas do jogo aparecem direto, na hora, como na Range.
+4. Abra o editor sem o console visível, aperte Start, feche o jogo e só então abra o console: o texto está lá.
 5. Teste com o botão de console ao lado do Start ligado: o painel dentro do jogo continua mostrando o `print()`.
 6. Teste com muito texto (um `print()` por frame por 30 s): o editor não deve travar.
-7. Se a pasta temporária for personalizada em Preferências > Arquivos, repita o passo 2. Se não sair nada, anote a pasta do `range_runtime.log.txt` (o leitor procura em `TEMP`, `TMP` e na pasta pai do tempdir do editor).
+7. Duplo clique no `AnastacioRuntime.exe` ou jogo exportado: o console não fica aberto e o log vai para `%TEMP%\range_runtime.log.txt`.
 8. Embedded Player: o `print()` continua saindo no console do sistema, como antes.
 
 ## 3. Manual: C++ ainda não compilado

@@ -154,6 +154,37 @@ extern char datatoc_roboto_medium_pfb[];
 const int kMinWindowWidth = 100;
 const int kMinWindowHeight = 100;
 
+#ifdef WIN32
+/* True when stdout/stderr already reach someone, so they must be left alone (as in Range Engine):
+ * a file or pipe given by the parent, or a console shared with it that can be read. Exported game
+ * launchers hide their console before starting the player: that case keeps the log file.
+ * RANGE_LOG_FILE forces the log file (test tools), ANASTACIO_CONSOLE is set by the editor, whose
+ * console may be hidden at the moment but can be shown later. */
+static bool useInheritedOutput(bool ownsConsole)
+{
+	if (getenv("RANGE_LOG_FILE")) {
+		return false;
+	}
+	HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+	const DWORD type = GetFileType(out);
+	if (type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE) {
+		return true;
+	}
+	DWORD mode;
+	if (ownsConsole || !GetConsoleMode(out, &mode)) {
+		return false;
+	}
+	if (getenv("ANASTACIO_CONSOLE")) {
+		return true;
+	}
+	/* Under Windows Terminal the console window is a hidden placeholder and hiding it does nothing. */
+	HWND window = GetConsoleWindow();
+	char className[64] = "";
+	GetClassNameA(window, className, sizeof(className));
+	return IsWindowVisible(window) || strcmp(className, "PseudoConsoleWindow") == 0;
+}
+#endif  /* WIN32 */
+
 static void mem_error_cb(const char *errorStr)
 {
 	fprintf(stderr, "%s", errorStr);
@@ -1099,14 +1130,14 @@ int main(int argc,
 	BKE_tempdir_init(nullptr);
 
 #ifdef WIN32
-	/* The Windows console is hidden shortly after startup (see the
-	 * system->toggleConsole(0) call below), so anything printed to
-	 * stdout/stderr after that point (including a crash backtrace written
-	 * by windowsExceptionHandler) is invisible unless the console happened
-	 * to be reopened with "-console". Mirror both streams to a persistent
-	 * log file in the temp dir so the run can always be inspected after
-	 * the fact, regardless of how the process exited. */
-	{
+	/* A console of our own (double click) is hidden shortly after startup, see the
+	 * system->toggleConsole(0) call below. */
+	DWORD consoleProcess[2];
+	const bool ownsConsole = (GetConsoleProcessList(consoleProcess, 2) == 1);
+
+	/* With no readable stdout, mirror both streams to a persistent log file in the temp dir so the
+	 * run can always be inspected after the fact, regardless of how the process exited. */
+	if (!useInheritedOutput(ownsConsole)) {
 		char logPath[FILE_MAX];
 		BLI_join_dirfile(logPath, sizeof(logPath), BKE_tempdir_base(), "range_runtime.log.txt");
 		freopen(logPath, "w", stdout);
@@ -1120,6 +1151,11 @@ int main(int argc,
 		setvbuf(stderr, nullptr, _IONBF, 0);
 		printf("AnastacioRuntime log started, writing to: %s\n", logPath);
 		fflush(stdout);
+	}
+	else {
+		/* Unbuffered, so pipes and files get each line even if the game crashes. */
+		setvbuf(stdout, nullptr, _IONBF, 0);
+		setvbuf(stderr, nullptr, _IONBF, 0);
 	}
 
 	/* Past this length, files of the embedded Python go over the Windows 260 character limit and
@@ -1712,7 +1748,8 @@ int main(int argc,
 						/* Setting options according to the blend file if not overriden in the command line */
 #ifdef WIN32
 #if !defined(DEBUG)
-						if (closeConsole) {
+						/* Never hide a console shared with the editor or a terminal. */
+						if (closeConsole && ownsConsole) {
 							system->toggleConsole(0); // Close a console window
 						}
 #endif // !defined(DEBUG)

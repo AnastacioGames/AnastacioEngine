@@ -37,7 +37,7 @@ def main():
     for item in report:
         work = logdir / item['demo']
         work.mkdir()
-        env = dict(os.environ, TEMP=str(work), TMP=str(work), RANGE_NO_CRASH_DIALOG='1')
+        env = dict(os.environ, TEMP=str(work), TMP=str(work), RANGE_NO_CRASH_DIALOG='1', RANGE_LOG_FILE='1')
         runtime = Path(item.pop('runtime_file'))
         try:
             player = subprocess.run([str(PLAYER), '-w', '640', '360', str(runtime)],

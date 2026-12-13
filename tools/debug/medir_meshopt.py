@@ -31,7 +31,7 @@ def rodar(modo, off):
     prof = PASTA / ('prof_%s_%d_%d.txt' % (modo, off, int(time.time() * 1000)))
     prof.unlink(missing_ok=True)
     log_inicio = tamanho_log()
-    env = {'RANGE_MESHOPT_LOG': '1', 'RANGE_PROFILE': str(prof)}
+    env = {'RANGE_LOG_FILE': '1', 'RANGE_MESHOPT_LOG': '1', 'RANGE_PROFILE': str(prof)}
     if off:
         env['RANGE_MESHOPT_OFF'] = '1'
     jogo = controle.abrir_jogo(cena, largura=1280, altura=720, env_extra=env)
