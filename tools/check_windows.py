@@ -98,6 +98,8 @@ def passo_player_log(a):
     rt = os.path.join(a.bin, "AnastacioRuntime" + EXE)
     if not (os.path.exists(editor) and os.path.exists(rt)):
         return marca("player: saida no console do editor", None, "faltam os executaveis em --bin")
+    if sys.platform != "win32" and not a.forcar:
+        return marca("player: saida no console do editor", None, "so vale no Windows: fora dele o player ja usa o stdout do editor")
     sys.path.insert(0, os.path.join(RAIZ, "source", "release", "scripts", "startup", "bl_operators"))
     import anastacio_player_log as P
     with tempfile.TemporaryDirectory() as d:

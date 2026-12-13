@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — check_windows.py: passo do player pula fora do Windows
+
+- O passo "player: saida no console do editor" só faz sentido no Windows (fora dele o player usa o stdout do editor e não há log para ler). No Linux ele dava FALHOU e o script saía com código 1; agora dá PULOU, a menos que se passe `--forcar`. Resto da bateria no build Linux novo: 5 passos PASSOU. `check_trabalho_repetido.py`: os mesmos 6 suspeitos já registrados.
+
 ## 2026-12-13 — Regressões e verificadores no build Linux novo (bf9529c)
 
 - Build do artefato `linux-build-bin` do branch, rodado no Linux (Xvfb). Sem regressão encontrada.
