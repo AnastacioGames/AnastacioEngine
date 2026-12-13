@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Manutenção: varredura de erros Python
+
+- pyflakes nos módulos `range_web`, addons Range/Anastacio e `startup/` (214 arquivos): um bug real, `setting.type` no
+  lugar de `settings.type` em `properties_grease_pencil_common.py` (NameError no painel de pincel com easing diferente
+  de LINEAR e BACK). Corrigido. O resto é ruído de anotações estilo 2.8 e variáveis locais sem uso.
+
 ## 2026-12-13 - Traduções: MeasureIt, Node Wrangler e importadores/exportadores
 
 - `range_web/translations_addons.py`: 413 textos em pt_BR, es e ru (MeasureIt, Node Wrangler, FBX, OBJ, X3D, SVG,

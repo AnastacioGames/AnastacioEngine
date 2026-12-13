@@ -294,7 +294,7 @@ class GreasePencilInterpolatePanel:
 
             if settings.type == 'BACK':
                 layout.prop(settings, "back")
-            elif setting.type == 'ELASTIC':
+            elif settings.type == 'ELASTIC':
                 sub = layout.column(align=True)
                 sub.prop(settings, "amplitude")
                 sub.prop(settings, "period")
