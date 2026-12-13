@@ -52,6 +52,11 @@ files=[os.path.join(dp,f) for base in ("startup","modules","addons") for dp,_,fs
        for f in fs if f.endswith(".py") and "translations_" not in f
        and (base=="startup" or os.path.relpath(dp,os.path.join(S,base)).split(os.sep)[0].lower().startswith(("range","anastacio"))
             or f.lower().startswith(("range","anastacio")))]
+# Argumentos depois do JSON: nomes de addons (pasta ou .py) para varrer no lugar do padrao.
+if len(sys.argv)>2:
+    files=[os.path.join(dp,f) for a in sys.argv[2:] for dp,_,fs in os.walk(os.path.join(S,"addons",a))
+           for f in fs if f.endswith(".py")] + [os.path.join(S,"addons",a) for a in sys.argv[2:]
+           if a.endswith(".py")]
 miss=collections.defaultdict(lambda: collections.defaultdict(list))
 for p in files:
     for ln,s in scan(p):

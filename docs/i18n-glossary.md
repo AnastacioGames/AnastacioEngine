@@ -46,7 +46,9 @@ Skinning, Pool, Buffer, Tick, FXAA, HDR, Vsync, nomes de algoritmos (Burley, PCF
 ## Lacunas por idioma
 
 Sem o editor, use `python tools/tests/web_profile/i18n_scan_static.py` (scan estático de `startup/` e addons
-Range/Anastacio; lacunas fechadas em 2026-12-13 em `translations_gaps.py`). Não há binário do Blender neste ambiente (Linux de nuvem), então `i18n_audit.py`, `i18n_scan_labels.py` e `i18n_scan_c.py` não foram
+Range/Anastacio; lacunas fechadas em 2026-12-13 em `translations_gaps.py`). Addons de terceiros: `translations_addons.py` (MeasureIt, Node Wrangler, importadores/exportadores); varra com `i18n_scan_static.py saida.json <addon> ...`.
+
+Não há binário do Blender neste ambiente (Linux de nuvem), então `i18n_audit.py`, `i18n_scan_labels.py` e `i18n_scan_c.py` não foram
 rodados. A medição abaixo é estática: entradas das três tabelas cuja tradução é igual ao inglês (com letras). Quase todas são
 nomes, códigos ou termos iguais; as lacunas reais de texto de interface eram as listadas na tabela acima.
 

@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Traduções: MeasureIt, Node Wrangler e importadores/exportadores
+
+- `range_web/translations_addons.py`: 413 textos em pt_BR, es e ru (MeasureIt, Node Wrangler, FBX, OBJ, X3D, SVG,
+  Images as Planes, After Effects, Nuke .chan, EDL). No FBX e no OBJ só faltava russo.
+- Ficam de fora nomes internos de propriedade (`glface`, `ox`...), propriedades internas do Lazy Connect e códigos
+  (PNG, XYZ, OpenGL). Nó de frame = moldura/marco/рамка.
+- `i18n_scan_static.py` aceita nomes de addons depois do JSON para varrer só esses addons.
+
 ## 2026-12-13 - Manutenção: ícones, trabalho repetido e índices de código
 
 - `check_ui_icons.py`: 0 ícones inválidos.
