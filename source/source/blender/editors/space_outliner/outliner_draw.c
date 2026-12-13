@@ -2097,6 +2097,12 @@ static void outliner_draw_tree_element(
 	}
 }
 
+/* elements joined by hierarchy lines: objects/IDs, ID groups and scene collections */
+static bool outliner_has_hierarchy_line(const TreeStoreElem *tselem)
+{
+	return ELEM(tselem->type, 0, TSE_ID_BASE, TSE_SCENE_COLLECTION);
+}
+
 static void outliner_draw_hierarchy(SpaceOops *soops, ListBase *lb, int startx, int *starty)
 {
 	TreeElement *te;
@@ -2111,7 +2117,7 @@ static void outliner_draw_hierarchy(SpaceOops *soops, ListBase *lb, int startx, 
 		tselem = TREESTORE(te);
 
 		/* horizontal line? */
-		if (tselem->type == 0 || tselem->type == TSE_ID_BASE)
+		if (outliner_has_hierarchy_line(tselem))
 			glRecti(startx, *starty, startx + UI_UNIT_X, *starty - 1);
 
 		*starty -= UI_UNIT_Y;
@@ -2124,14 +2130,14 @@ static void outliner_draw_hierarchy(SpaceOops *soops, ListBase *lb, int startx, 
 	te = lb->last;
 	if (te->parent) {
 		tselem = TREESTORE(te);
-		if (tselem->type == 0 || tselem->type == TSE_ID_BASE) {
+		if (outliner_has_hierarchy_line(tselem)) {
 
 			glRecti(startx, y1 + UI_UNIT_Y, startx + 1, y2);
 		}
 	}
 	else {
 		tselem = TREESTORE(te);
-		if (lb->first != lb->last && (tselem->type == 0 || tselem->type == TSE_ID_BASE)) {
+		if (lb->first != lb->last && outliner_has_hierarchy_line(tselem)) {
 			glRecti(startx, y1, startx + 1, y2);
 		}
 	}
