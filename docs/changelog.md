@@ -16,6 +16,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - `RANGE_LOG_FILE=1` força o arquivo (usado pelas ferramentas que o leem); o editor define `ANASTACIO_CONSOLE=1`.
 - Removidos `anastacio_player_log.py` e seu teste, que copiavam o log para o console.
 
+## 2026-12-13 - Shape key com valor salvo e sem action
+
+- Um objeto com shape key de valor salvo e sem action aparecia na forma Basis, porque só armaduras e objetos com action entram em `m_animatedlist`.
+- `KX_GameObject::AddMeshUser` roda `Update()` uma vez em cada deformer novo com shape key (sem pai armadura): vale na carga da cena, no `addObject` e no `replaceMesh`.
+- `criar_cena_shape_keys.py`: cubo `Fixo` (amarelo, key 0.5 sem action) e `veredito.fixo_altura_1_25`.
+- Testado no Windows: carga da cena, `addObject` e `replaceMesh`, todos com altura 1.25. Não testados: pai armadura e key com driver.
+
 ## 2026-12-13 - Validação no Windows da branch de manutenção; correções de dois testes
 
 - Build no Windows passou. `check_windows.py`: os seis passos passam (o `testes` falhava por CRLF).

@@ -206,8 +206,8 @@ cutscene; mais efeitos do gl-transitions (conferir a licença de cada arquivo) c
 
 ## Prioridade atual
 
-- Shape keys: objeto sem ação nem armadura ignora o valor salvo do key no jogo (não entra em `m_animatedlist`);
-  visto em 2026-12-13, sem correção.
+- Shape keys: valor salvo sem ação corrigido e testado no Windows em 2026-12-13. Falta testar objeto com pai armadura
+  e key controlada por driver.
 - Da validação de 2026-12-13 no Windows, falta a olho: console do Standalone Player ([checklist](checklist-testes-windows.md),
   seção 2) e painel do Save As Runtime.
 - **Windows: conferir com janela** o que entrou via Linux (FFmpeg 5+/OpenColorIO 2.x/ImGui): export de vídeo,
