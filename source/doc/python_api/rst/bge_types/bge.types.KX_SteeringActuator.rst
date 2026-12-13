@@ -74,7 +74,7 @@ base class --- :class:`SCA_IActuator`
 
    .. attribute:: facingMode
 
-      How the actuator turns the object, clamped to 0 .. 6. 0 uses the object's own Y axis; the other values face the velocity.
+      How the actuator faces the object, clamped to 0 .. 6: 0 no facing (the object's own Y axis), 1 track X, 2 track Y, 3 track Z, 4 track -X, 5 track -Y, 6 track -Z (the Facing option of the actuator).
 
       :type: int
 

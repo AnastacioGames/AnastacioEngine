@@ -17,6 +17,6 @@ base class --- :class:`SCA_ISensor`
 
    .. attribute:: mode
 
-      Which state of the actuator the sensor reports. Clamped to the actuator modes.
+      What the sensor reports: 0 is positive while the actuator is active, 1 gives a one tick positive pulse after the actuator finished its job.
 
       :type: int
