@@ -249,3 +249,9 @@ base class --- :class:`KX_GameObject`
    .. method:: updateShadow()
 
       Set the shadow to be updated next frame if the lamp uses a static shadow, see :data:`staticShadow`.
+
+   .. attribute:: autoShadowUpdate
+
+      The Auto Update option of Spot and Point lights. When True the shadow is redrawn only when the light, or an object inside its distance, changed, entered or left; objects with a deformer always count as moved. Off by default.
+
+      :type: boolean

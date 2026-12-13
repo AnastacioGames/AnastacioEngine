@@ -66,3 +66,9 @@ base class --- :class:`EXP_PyObjectPlus`
       Allow to update the bounding box if the mesh is modified.
 
       :type: boolean
+
+   .. attribute:: volume
+
+      Volume of the bounding box (read-only).
+
+      :type: float (read only)

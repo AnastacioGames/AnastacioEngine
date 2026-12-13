@@ -165,3 +165,7 @@ base class --- :class:`EXP_Value`
       :type epsilon: float
       :return: A BVH tree based on mesh geometry.
       :rtype: :class:`mathutils.bvhtree.BVHTree`
+
+   .. method:: destruct()
+
+      Frees the mesh: ownership goes back to the converter. Do not use the mesh afterwards.

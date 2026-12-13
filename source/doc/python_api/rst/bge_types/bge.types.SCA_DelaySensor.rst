@@ -40,3 +40,9 @@ base class --- :class:`SCA_ISensor`
       Number of times the actuator will repeat.
 
       :type: integer.
+
+   .. attribute:: useDelta
+
+      Count the delay in seconds of engine delta time instead of in logic frames.
+
+      :type: boolean

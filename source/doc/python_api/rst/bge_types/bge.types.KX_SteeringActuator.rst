@@ -71,3 +71,21 @@ base class --- :class:`SCA_IActuator`
       Path point list.
 
       :type: list of :class:`mathutils.Vector`
+
+   .. attribute:: facingMode
+
+      How the actuator turns the object, clamped to 0 .. 6. 0 uses the object's own Y axis; the other values face the velocity.
+
+      :type: int
+
+   .. attribute:: lockZVelocity
+
+      Keep the Z velocity unchanged.
+
+      :type: boolean
+
+   .. attribute:: steeringVec
+
+      The steering vector of the last update (read-only).
+
+      :type: :class:`mathutils.Vector` (read only)

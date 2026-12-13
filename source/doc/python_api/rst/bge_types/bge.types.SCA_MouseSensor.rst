@@ -40,3 +40,9 @@ base class --- :class:`SCA_ISensor`
       :type button: int
       :return: The state of the given key, can be one of :ref:`these constants<input-status>`
       :rtype: int
+
+   .. attribute:: holdTime
+
+      Seconds a mouse button must be held before the sensor fires. Range 0 .. 30.
+
+      :type: float

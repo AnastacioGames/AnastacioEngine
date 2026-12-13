@@ -46,3 +46,9 @@ base class --- :class:`EXP_PyObjectPlus`
       Method to multiply the distance to the camera.
 
       :type: float
+
+   .. attribute:: updatePhysics
+
+      Also update the physics shape when the level of detail changes. Starts from the object's Update Physics LOD option.
+
+      :type: boolean

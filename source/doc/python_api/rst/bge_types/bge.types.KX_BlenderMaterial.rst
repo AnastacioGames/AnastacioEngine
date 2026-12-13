@@ -221,3 +221,9 @@ base class --- :class:`EXP_PyObjectPlus`
          * :data:`~bgl.GL_SRC_ALPHA_SATURATE`
 
       :type dest: int
+
+   .. attribute:: passIndex
+
+      Material pass index, 0..32767, sent to the material shader (it starts as the material's index).
+
+      :type: int

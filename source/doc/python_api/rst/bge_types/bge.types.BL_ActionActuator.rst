@@ -67,3 +67,15 @@ base class --- :class:`SCA_IActuator`
       The name of the property that is set to the current frame number.
 
       :type: string
+
+   .. attribute:: layer
+
+      Action layer this actuator plays on, clamped to 0 .. MAX_ACTION_LAYERS - 1.
+
+      :type: int
+
+   .. attribute:: layerWeight
+
+      Weight of the layer, 0.0 .. 1.0.
+
+      :type: float

@@ -96,3 +96,9 @@ base class --- :class:`SCA_ILogicBrick`
       Reset sensor internal state, effect depends on the type of sensor and settings.
 
       The sensor is put in its initial state as if it was just activated.
+
+   .. attribute:: useDeltaTime
+
+      Count the pulse skips (frequency) with the engine delta time instead of the logic ticks.
+
+      :type: boolean

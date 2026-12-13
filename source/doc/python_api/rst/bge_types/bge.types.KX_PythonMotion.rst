@@ -76,3 +76,25 @@ base class --- :class:`EXP_PyObjectPlus`
 
       :return: ``True`` if there was a sensor reading to calibrate with, ``False`` otherwise.
       :rtype: boolean
+
+   .. attribute:: headOrientation
+
+      Head orientation read from the motion sensor, with the recenter yaw applied (read-only).
+
+      :type: :class:`mathutils.Matrix` (read only)
+
+   .. attribute:: smoothing
+
+      Seconds (time constant) used to smooth the head orientation. Range 0.0 .. 5.0.
+
+      :type: float
+
+   .. attribute:: recenterTime
+
+      Seconds the player must look more than 60 degrees down for the yaw to be recentered. 0 turns it off. Range 0.0 .. 10.0.
+
+      :type: float
+
+   .. method:: recenter()
+
+      Takes the current direction as the neutral yaw.

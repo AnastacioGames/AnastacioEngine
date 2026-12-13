@@ -14,3 +14,9 @@ base class --- :class:`SCA_ISensor`
       the name of the actuator that the sensor is monitoring.
 
       :type: string
+
+   .. attribute:: mode
+
+      Which state of the actuator the sensor reports. Clamped to the actuator modes.
+
+      :type: int

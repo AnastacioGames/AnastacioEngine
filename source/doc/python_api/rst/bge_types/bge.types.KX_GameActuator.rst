@@ -18,3 +18,15 @@ base class --- :class:`SCA_IActuator`
       The mode of this actuator. Can be on of :ref:`these constants <game-actuator>`
 
       :type: Int
+
+   .. attribute:: extensionName
+
+      Extension used by the Save Game and Load Game modes, at most 100 characters.
+
+      :type: string
+
+   .. attribute:: saveLocation
+
+      Location used by the Save Game and Load Game modes, at most 100 characters.
+
+      :type: string

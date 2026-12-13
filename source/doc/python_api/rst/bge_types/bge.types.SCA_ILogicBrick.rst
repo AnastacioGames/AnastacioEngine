@@ -24,3 +24,9 @@ base class --- :class:`EXP_Value`
       The name of this logic brick (read-only).
 
       :type: string
+
+   .. attribute:: fireCount
+
+      How many times this brick has fired (read-only).
+
+      :type: int (read only)

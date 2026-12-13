@@ -80,3 +80,21 @@ base class --- :class:`SCA_ISensor`
       * KX_RAY_AXIS_NEG_X
       * KX_RAY_AXIS_NEG_Y
       * KX_RAY_AXIS_NEG_Z
+
+   .. attribute:: gazeAngle
+
+      Gaze cone in radians (0 .. 1). With a cone above 0, when the central ray misses, the sensor picks the visible object with the smallest angle inside the cone, after confirming the line of sight.
+
+      :type: float
+
+   .. attribute:: gazeTime
+
+      Seconds the gaze must stay on the object for the sensor to fire. Range 0 .. 30.
+
+      :type: float
+
+   .. attribute:: gazeProgress
+
+      How far the gaze is, from 0.0 to 1.0 (read-only). 1.0 when :data:`gazeTime` is 0 and an object is hit.
+
+      :type: float (read only)
