@@ -2,7 +2,8 @@
 """Controle por IA: deixa uma IA (MCP "anastacio-criador") ver e editar o editor que você já abriu.
 
 Desligado por padrão. Você liga aqui, e começa em "só observar": a IA lê a cena e a tela, mas só altera
-depois que você clicar em "Liberar edição". Código Python livre continua só por ANASTACIO_CRIADOR_PY=1.
+depois que você clicar em "Liberar edição". Nas preferências dá para já começar liberado e permitir Python livre.
+Antes de alterar, o projeto salvo ganha uma cópia em <projeto>.backups/; "Desfazer IA" volta a última ação.
 """
 import bpy
 from bpy.app.handlers import persistent
@@ -16,6 +17,16 @@ bl_info = {
 }
 
 from . import nucleo_editor as nucleo, sessao  # noqa: E402
+
+
+def _preferencias():
+    addon = bpy.context.user_preferences.addons.get(__name__)
+    return addon.preferences if addon else None
+
+
+def _mudou_python(self, context):
+    if nucleo.CONFIG['ligado']:
+        nucleo.CONFIG['py'] = self.permitir_python
 
 
 def _quadro_novo():
@@ -35,13 +46,17 @@ class ANASTACIO_OT_ia_ligar(bpy.types.Operator):
             self.report({'INFO'}, 'Controle por IA desligado')
         else:
             try:
-                nucleo.ligar(sessao.sessao_usuario(), observar=True, dono='usuario')
+                prefs = _preferencias()
+                liberado = bool(prefs and prefs.comecar_liberado)
+                nucleo.ligar(sessao.sessao_usuario(), observar=not liberado, dono='usuario')
+                nucleo.CONFIG['py'] = bool(prefs and prefs.permitir_python)
                 nucleo.iniciar_modal()
             except Exception as erro:
                 nucleo.desligar()
                 self.report({'ERROR'}, str(erro))
                 return {'CANCELLED'}
-            self.report({'INFO'}, 'Controle por IA ligado (só observar). Porta %s' % nucleo.porta())
+            self.report({'INFO'}, 'Controle por IA ligado (%s). Porta %s'
+                        % ('só observar' if nucleo.CONFIG['observar'] else 'pode editar', nucleo.porta()))
         _quadro_novo()
         return {'FINISHED'}
 
@@ -71,6 +86,22 @@ class ANASTACIO_OT_ia_responder(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class ANASTACIO_OT_ia_desfazer(bpy.types.Operator):
+    bl_idname = 'wm.anastacio_ia_desfazer'
+    bl_label = 'Desfazer IA'
+    bl_description = ('Volta a última ação da IA. Se você mexeu no projeto depois dela, desfaz primeiro o seu. '
+                      'Não apaga arquivos que a IA tenha gravado')
+
+    def execute(self, context):
+        try:
+            bpy.ops.ed.undo()
+        except RuntimeError as erro:
+            self.report({'ERROR'}, 'Não deu para desfazer: %s' % erro)
+            return {'CANCELLED'}
+        _quadro_novo()
+        return {'FINISHED'}
+
+
 def _estado():
     if not nucleo.CONFIG['ligado']:
         return 'Desligado'
@@ -81,6 +112,12 @@ def _estado():
 
 class ANASTACIO_AP_controle_ia(bpy.types.AddonPreferences):
     bl_idname = __name__
+    comecar_liberado = bpy.props.BoolProperty(
+        name='Já começar liberado', default=False,
+        description='Ao ligar, a IA já pode editar, sem clicar em "Liberar"')
+    permitir_python = bpy.props.BoolProperty(
+        name='Permitir Python livre', default=False, update=_mudou_python,
+        description='A IA pode rodar qualquer código Python neste computador, inclusive apagar arquivos')
 
     def draw(self, context):
         col = self.layout.column()
@@ -92,7 +129,12 @@ class ANASTACIO_AP_controle_ia(bpy.types.AddonPreferences):
             row.operator('wm.anastacio_ia_liberar',
                          text='Voltar a só observar' if not nucleo.CONFIG['observar'] else 'Liberar edição')
         col.label('Arquivo de sessão: %s' % sessao.sessao_usuario())
-        col.label('Código Python livre da IA: só com ANASTACIO_CRIADOR_PY=1 no ambiente (não há botão).')
+        opcoes = col.box()
+        opcoes.prop(self, 'comecar_liberado')
+        opcoes.prop(self, 'permitir_python')
+        if self.permitir_python:
+            opcoes.label('A IA pode fazer no PC tudo o que o editor faz, inclusive apagar arquivos.', icon='ERROR')
+        opcoes.label('Para manter depois de fechar: Save User Settings.')
 
 
 def _cabecalho(self, context):
@@ -114,6 +156,8 @@ def _cabecalho(self, context):
     quem = nucleo.clientes_conectados()
     row.label('IA' + (' (' + ', '.join(quem) + ')' if quem else '') + ': ' + ('observando' if nucleo.CONFIG['observar'] else 'pode editar'), icon='RADIOBUT_ON')
     row.operator('wm.anastacio_ia_liberar', text='Liberar' if nucleo.CONFIG['observar'] else 'Travar')
+    if nucleo.CONFIG['desfazer']:
+        row.operator('wm.anastacio_ia_desfazer', text='Desfazer IA', icon='LOOP_BACK')
     row.operator('wm.anastacio_ia_ligar', text='Desligar')
 
 
@@ -142,6 +186,7 @@ def register():
     bpy.utils.register_class(ANASTACIO_OT_ia_ligar)
     bpy.utils.register_class(ANASTACIO_OT_ia_liberar)
     bpy.utils.register_class(ANASTACIO_OT_ia_responder)
+    bpy.utils.register_class(ANASTACIO_OT_ia_desfazer)
     bpy.utils.register_class(ANASTACIO_AP_controle_ia)
     bpy.types.INFO_HT_header.append(_cabecalho)
     bpy.app.handlers.load_post.append(_religar)
@@ -154,6 +199,7 @@ def unregister():
         bpy.app.handlers.load_post.remove(_religar)
     bpy.types.INFO_HT_header.remove(_cabecalho)
     bpy.utils.unregister_class(ANASTACIO_AP_controle_ia)
+    bpy.utils.unregister_class(ANASTACIO_OT_ia_desfazer)
     bpy.utils.unregister_class(ANASTACIO_OT_ia_responder)
     bpy.utils.unregister_class(ANASTACIO_OT_ia_liberar)
     bpy.utils.unregister_class(ANASTACIO_OT_ia_ligar)

@@ -6,7 +6,7 @@ Usado de dois jeitos: pelo servidor_editor.py (o MCP abre o editor com --python)
 
 Protocolo: uma linha JSON por pedido, com "token"; uma linha JSON por resposta.
 Segurança: só escuta em 127.0.0.1; `ler`/`definir` aceitam apenas caminhos bpy.* sem chamadas (caminhos.py);
-`py` exige ANASTACIO_CRIADOR_PY=1 no ambiente do editor; no modo "observar" só comandos de leitura passam.
+`py` exige ANASTACIO_CRIADOR_PY=1 no ambiente do editor (ou a opção do complemento); no modo "observar" só comandos de leitura passam.
 """
 import json, os, re, secrets, socket, sys, time, traceback
 import bpy
@@ -17,13 +17,13 @@ except ImportError:  # carregado como módulo solto (servidor_editor.py)
     import caminhos, sessao
 
 VERSAO = 2
-PY_LIBERADO = os.environ.get('ANASTACIO_CRIADOR_PY') == '1'
+PY_AMBIENTE = os.environ.get('ANASTACIO_CRIADOR_PY') == '1'
 LIMITE_OBJETOS = 500
 # Comandos que só leem (ou gravam cópia de segurança). O resto exige o modo "controle".
 SO_LEITURA = {'ping', 'cena', 'objeto', 'listar', 'descrever', 'ler', 'tela', 'backup', 'copia_para_jogo',
               'pedir_liberacao', 'resposta_pedido'}
 
-CONFIG = {'arquivo_sessao': None, 'observar': False, 'token': None, 'ligado': False, 'dono': 'mcp'}
+CONFIG = {'arquivo_sessao': None, 'observar': False, 'token': None, 'ligado': False, 'dono': 'mcp', 'py': False, 'desfazer': False}
 LIMITE_LINHA = 8 << 20  # bytes de um pedido sem quebra de linha
 TEMPO_ENVIO = 5.0       # s para entregar uma resposta antes de largar a conexão
 # Operadores que executam código: só com ANASTACIO_CRIADOR_PY=1, igual ao `py`.
@@ -42,6 +42,10 @@ OPS_GRAVAM_ARQUIVO = {'wm.save_as_mainfile', 'wm.save_mainfile', 'wm.save_homefi
                       'sound.mixdown', 'screen.screenshot', 'screen.screencast', 'object.bake_image',
                       'wm.alembic_export', 'wm.usd_export', 'text.save', 'text.save_as'}
 PREFIXOS_GRAVAM = ('export_', 'wm.save', 'image.save', 'wm.alembic', 'wm.usd', 'file.unpack')
+
+
+def py_liberado():
+    return PY_AMBIENTE or CONFIG['py']
 
 
 def grava_arquivo(nome):
@@ -205,7 +209,7 @@ def cmd_resposta_pedido(_p):
 
 
 def cmd_ping(_p):
-    return {'versao': VERSAO, 'arquivo': bpy.data.filepath, 'py_liberado': PY_LIBERADO,
+    return {'versao': VERSAO, 'arquivo': bpy.data.filepath, 'py_liberado': py_liberado(),
             'modo': 'observar' if CONFIG['observar'] else 'controle', 'pedido': pedido_atual(),
             'clientes': clientes_conectados()}
 
@@ -245,10 +249,12 @@ def cmd_op(p):
     if p['nome'] in OPS_TEXTO_ATIVO:
         raise PermissionError('%s edita o texto ativo do editor (pode ser um script do usuário). '
                               'Use script_gravar para criar ou trocar o conteúdo de um script pelo nome' % p['nome'])
-    if grava_arquivo(p['nome']) and not PY_LIBERADO:
+    if p['nome'].startswith('wm.anastacio_') and not py_liberado():
+        raise PermissionError('%s é um botão do usuário: a IA não o aciona' % p['nome'])
+    if grava_arquivo(p['nome']) and not py_liberado():
         raise PermissionError('%s grava arquivos em caminhos livres: só com ANASTACIO_CRIADOR_PY=1 '
                               '(para salvar o projeto use projeto_salvar)' % p['nome'])
-    if p['nome'] in OPS_DE_CODIGO and not PY_LIBERADO:
+    if p['nome'] in OPS_DE_CODIGO and not py_liberado():
         raise PermissionError('%s executa código ou mexe em preferências: só com ANASTACIO_CRIADOR_PY=1' % p['nome'])
     op = operador(p['nome'])
     if p['nome'] in CARREGAM_ARQUIVO:
@@ -307,15 +313,16 @@ def cmd_ler(p):
 
 
 def cmd_definir(p):
-    if not PY_LIBERADO and not p['caminho'].startswith(PREFIXOS_DEFINIR):
+    if not py_liberado() and not p['caminho'].startswith(PREFIXOS_DEFINIR):
         raise PermissionError('definir só aceita dados do projeto (bpy.data..., bpy.context.scene...); '
                               'outros caminhos exigem ANASTACIO_CRIADOR_PY=1')
     return texto(caminhos.definir(p['caminho'], p['valor'], bpy))
 
 
 def cmd_py(p):
-    if not PY_LIBERADO:
-        raise PermissionError('py está desligado: defina ANASTACIO_CRIADOR_PY=1 para o MCP liberar código livre')
+    if not py_liberado():
+        raise PermissionError('py está desligado: marque "Permitir Python livre" nas preferências do Controle por IA '
+                              'ou defina ANASTACIO_CRIADOR_PY=1')
     espaco = {'bpy': bpy, 'contexto': contexto, 'resultado': None}
     exec(p['codigo'], espaco)
     return texto(espaco['resultado'])
@@ -330,7 +337,63 @@ def cmd_backup(_p):
     os.makedirs(pasta, exist_ok=True)
     destino = os.path.join(pasta, time.strftime('%Y%m%d-%H%M%S') + os.path.splitext(atual)[1])
     bpy.ops.wm.save_as_mainfile(filepath=destino, copy=True)
+    BACKUP.update(arquivo=atual, hora=time.time())
     return {'backup': destino}
+
+
+BACKUP = {'arquivo': None, 'hora': 0.0}
+INTERVALO_PY = 60.0  # s: antes de rodar Python, a cópia não pode ser mais velha que isto
+# Alterações que não passam pela cópia de segurança nem viram passo de desfazer.
+SEM_PROTECAO = {'salvar', 'fechar'}
+# SUJO: o usuário mexeu (ou nada foi registrado) desde a última ação da IA; aí o "antes" precisa de um passo próprio.
+HISTORICO = {'sujo': True, 'arquivo': None}
+
+
+def backup_automatico(cmd):
+    atual = bpy.data.filepath
+    if not atual:
+        return
+    velho = cmd == 'py' and time.time() - BACKUP['hora'] > INTERVALO_PY
+    if BACKUP['arquivo'] != atual or velho:
+        cmd_backup({})  # se a cópia falhar, o erro impede a alteração
+
+
+AREAS_NEUTRAS = ('INFO', 'OUTLINER', 'PROPERTIES', 'VIEW_3D')
+
+
+def passo_desfazer(nome):
+    try:
+        # O tipo do passo vem da área do contexto: no Editor de Texto ele guardaria só o texto, não o projeto.
+        janela = bpy.context.window_manager.windows[0]
+        area = next(a for tipo in AREAS_NEUTRAS for a in janela.screen.areas if a.type == tipo)
+        bpy.ops.ed.undo_push({'window': janela, 'screen': janela.screen, 'scene': janela.screen.scene, 'area': area,
+                              'region': area.regions[0]}, message=nome)
+        return True
+    except Exception:  # desfazer global desligado ou modo sem histórico
+        return False
+
+
+def executar(pedido):
+    cmd = pedido['cmd']
+    funcao = COMANDOS[cmd]
+    if cmd in SO_LEITURA or cmd in SEM_PROTECAO:
+        return funcao(pedido)
+    backup_automatico(cmd)
+    # `evento` imita o usuário (o próprio editor registra o histórico); trocar de arquivo zera o histórico.
+    if cmd == 'evento' or (cmd == 'op' and (pedido.get('nome') in CARREGAM_ARQUIVO
+                                             or str(pedido.get('nome')).startswith('ed.'))):
+        HISTORICO['sujo'] = True
+        return funcao(pedido)
+    if HISTORICO['sujo'] or HISTORICO['arquivo'] != bpy.data.filepath:
+        passo_desfazer('Antes da IA')
+    try:
+        return funcao(pedido)
+    except TrocouEditor:
+        raise
+    finally:
+        if passo_desfazer('IA: ' + cmd):
+            HISTORICO.update(sujo=False, arquivo=bpy.data.filepath)
+            CONFIG['desfazer'] = True
 
 
 def cmd_copia_para_jogo(p):
@@ -380,7 +443,7 @@ def atender(linha):
         if CONFIG['observar'] and pedido['cmd'] not in SO_LEITURA:
             return {'ok': False, 'erro': 'o editor está no modo "só observar": peça ao usuário para clicar em '
                     '"Liberar edição" em Controle por IA (barra superior ou Preferências > Add-ons)'}
-        return {'ok': True, 'resultado': COMANDOS[pedido['cmd']](pedido)}
+        return {'ok': True, 'resultado': executar(pedido)}
     except TrocouEditor:
         return None
     except Exception as erro:
@@ -435,7 +498,8 @@ def desligar():
         ESTADO['escuta'] = None
     if CONFIG['arquivo_sessao']:
         sessao.apagar(CONFIG['arquivo_sessao'], so_se_pid=os.getpid())
-    CONFIG['ligado'] = False
+    CONFIG.update(ligado=False, py=False, desfazer=False)
+    HISTORICO['sujo'] = True
 
 
 def _largar(c=None):
@@ -516,6 +580,8 @@ class ANASTACIO_OT_servidor_criador(bpy.types.Operator):
         if not CONFIG['ligado']:
             context.window_manager.event_timer_remove(self._timer)
             return {'FINISHED'}
+        if evento.value == 'PRESS':
+            HISTORICO['sujo'] = True
         if evento.type == 'TIMER':
             try:
                 tique()

@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Controle por IA: começar liberado, Python livre, desfazer e cópia de segurança
+
+- Preferências do addon: **Já começar liberado** e **Permitir Python livre** (as duas desligadas por padrão). A
+  variável `ANASTACIO_CRIADOR_PY=1` continua valendo. No MCP, `editor_py` aceita a opção do editor aberto pelo usuário.
+- Botão **Desfazer IA** na barra superior: um clique por ação. Não apaga arquivos que a IA tenha gravado; em Edit
+  Mode vale o histórico do modo. O passo é gravado sempre por uma área neutra (no Editor de Texto ele se perdia).
+- Projeto salvo ganha cópia em `<projeto>.backups/` antes da primeira alteração e antes de Python (se a última tiver
+  mais de 60 s). Se a cópia falhar, a alteração é recusada.
+- A IA não aciona os botões `wm.anastacio_*` sem Python liberado.
+- Fonte em `AnastacioDocs/tools/criador`; testado com `teste_editor.py`, `teste_mcp.py` e `teste_lote.py`.
+
 ## 2026-12-13 - Standalone Player imprime direto no console, como na Range (Windows)
 
 - O player só desvia `stdout`/`stderr` para `%TEMP%\range_runtime.log.txt` quando ninguém pode lê-los: duplo clique, saída
