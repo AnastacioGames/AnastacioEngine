@@ -47,10 +47,14 @@ base class --- :class:`KX_GameObject`
 
    .. method:: GetActiveEffect()
 
+      Returns the type of the active effect.
+
       :return: the type of the active effect (0 when there is none).
       :rtype: integer
 
    .. method:: GetActiveEffectFilter()
+
+      Returns the type of the active filter.
 
       :return: the type of the active filter (0 when there is none).
       :rtype: integer
@@ -156,28 +160,98 @@ base class --- :class:`KX_GameObject`
       :type: boolean
 
    .. attribute:: reverb_density
-                  reverb_diffusion
-                  reverb_gain
-                  reverb_gain_hf
-                  reverb_decay_time
-                  reverb_decay_hf_ratio
-                  reverb_reflections_gain
-                  reverb_reflections_delay
-                  reverb_late_reverb_gain
-                  reverb_late_reverb_delay
-                  reverb_air_absorption_gain_hf
-                  reverb_room_rolloff_factor
-                  reverb_decay_limit_hf
 
-      Parameters of the reverb effect of the speaker (the usual reverb parameters of the audio library).
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_diffusion
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_gain
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_gain_hf
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_decay_time
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_decay_hf_ratio
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_reflections_gain
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_reflections_delay
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_late_reverb_gain
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_late_reverb_delay
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_air_absorption_gain_hf
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_room_rolloff_factor
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
+
+      :type: float
+
+   .. attribute:: reverb_decay_limit_hf
+
+      Parameter of the reverb effect of the speaker (the usual reverb parameter of the audio library).
 
       :type: float
 
    .. attribute:: filter_gain
-                  filter_gainlf
-                  filter_gainhf
 
-      Gain of the filter of the speaker: overall, low frequencies and high frequencies.
+      Overall gain of the filter of the speaker.
+
+      :type: float
+
+   .. attribute:: filter_gainlf
+
+      Gain of the filter of the speaker for low frequencies.
+
+      :type: float
+
+   .. attribute:: filter_gainhf
+
+      Gain of the filter of the speaker for high frequencies.
 
       :type: float
 

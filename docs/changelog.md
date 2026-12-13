@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — KX_Speaker: atributos de reverb e filtro um por um
+
+Os atributos `reverb_*` e `filter_gain*` estavam agrupados num só bloco `.. attribute::`. O gerador do catálogo do autocompletar só lê o primeiro nome do bloco, então 16 membros do `KX_Speaker` ficavam sem descrição. Cada um virou um bloco próprio, `GetActiveEffect` e `GetActiveEffectFilter` ganharam descrição, e o catálogo foi regenerado (só `KX_Speaker` mudou). Conferido contra o runtime Linux: toda a documentação das 17 páginas novas bate com os membros reais.
+
 ## 2026-12-13 — Referência Python: páginas das 17 classes que faltavam
 
 - Novas páginas em `source/doc/python_api/rst/bge_types/`, escritas a partir do C++: `KX_Speaker`, `KX_ParticleSystem`, `KX_MeshBuilder`, `KX_MeshBuilderSlot`, `KX_InputSystem`, `KX_InputTable`, `KX_AnimationEvent`, `KX_AnimationEventManager`, `EXP_ListWrapper`, `KX_ChangeColorActuator`, `KX_LightningActuator`, `KX_VoiceActuator`, `KX_VideoActuator`, `SCA_WaitActuator`, `KX_MicrophoneSensor`, `KX_MovementSensor` e `KX_VRHeadSensor`. O link de `bge.logic.inputSystem` para `KX_InputSystem` passa a apontar para uma página que existe.
