@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — Catálogo do autocompletar regenerado
+
+- `text_autocomplete_api.json` regenerado com `tools/autocomplete/gerar_api_autocomplete.py` (runtime Linux 0.7.3 + `.rst`): os membros de várias classes (`KX_GameObject`, `KX_Camera`, `KX_PythonMouse` etc.) ganharam tipo e descrição, e entraram `getDrawCalls`, `setDrawDebugger`, `transitionScene` e `setDepthPrepass`.
+- `ImageFFmpeg` e `VideoFFmpeg` foram mantidos do JSON anterior, porque o runtime Linux não os expõe. Ao regenerar no Windows, o gerador os inclui sozinho.
+
 ## 2026-12-13 - Referência Python: nomes de classe atuais e `obj.net`
 
 - Sete páginas `.rst` renomeadas para os nomes que o runtime usa: `KX_AddObjectActuator`, `KX_DynamicActuator`,
