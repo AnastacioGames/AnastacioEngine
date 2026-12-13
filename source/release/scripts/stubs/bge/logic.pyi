@@ -501,15 +501,15 @@ globalDict: dict
 inputSystem: KX_InputSystem
 """The input maps of the game, a bge.types.KX_InputSystem. They are loaded from the JSON files in the KeyMapping folder, next to the game file."""
 joysticks: list[Any]
-"""A list of attached bge.types.SCA_PythonJoystick. The list size is the maximum number of supported joysticks. If no joystick is available for a given slot, the slot is set to None."""
+"""A list of attached bge.types.KX_PythonJoystick. The list size is the maximum number of supported joysticks. If no joystick is available for a given slot, the slot is set to None."""
 keyboard: KX_PythonKeyboard
-"""The current keyboard wrapped in an bge.types.SCA_PythonKeyboard object."""
+"""The current keyboard wrapped in an bge.types.KX_PythonKeyboard object."""
 def loadGlobalDict() -> Any:
     """Loads bge.logic.globalDict from a file."""
 motion: KX_PythonMotion
 """Device motion sensors (gyroscope, accelerometer, tilt) wrapped in a bge.types.KX_PythonMotion object."""
 mouse: KX_PythonMouse
-"""The current mouse wrapped in an bge.types.SCA_PythonMouse object."""
+"""The current mouse wrapped in an bge.types.KX_PythonMouse object."""
 def preloadScene() -> Any:
     ...
 def restartGame() -> Any:

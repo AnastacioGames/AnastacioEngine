@@ -15,6 +15,8 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   (os links em `bge.logic.rst` foram atualizados).
 - Com o nome certo o `check_api_docs.py` passou a ver o que faltava: `KX_PythonMouse.deltaPosition` e `reCenter`,
   `KX_PythonJoystick.inputs`. Documentados. Na página do joystick, as entradas de vibração estavam fora da classe (recuo errado).
+- Sobras do nome antigo trocadas também no catálogo do autocompletar (`text_autocomplete_api.json`) e em `stubs/bge/logic.pyi`;
+  eram só textos de descrição de `logic.joysticks`, `logic.keyboard` e `logic.mouse`. O comentário `\file` de `KX_PythonJoystick.h` ainda cita o nome antigo (C++ não tocado).
 - `KX_GameObject.net` documentado (`id`, `replicated`, `owner`, `isOwner`, `call`, `predict`).
 
 ## 2026-12-13 - Checklist de testes para o Windows
