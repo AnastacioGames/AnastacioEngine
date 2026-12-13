@@ -136,7 +136,7 @@ base class --- :class:`KX_GameObject`
 
    .. attribute:: focusManualDistance
 
-      Focus distance in meters used by focus mode Manual and as fallback when there is no target. Minimum 0, default 10.
+      Focus distance in meters used by focus mode Manual and as fallback when there is no target. Minimum 0. It starts from the camera's own Focus Distance setting.
 
       :type: float
 
@@ -180,7 +180,7 @@ base class --- :class:`KX_GameObject`
 
       Where the target sits on screen, (0, 0) being the center; a negative Y puts the target lower. Each value in -0.5..0.5.
 
-      :type: :class:`mathutils.Vector` of 2 floats
+      :type: list of 2 floats
 
    .. attribute:: droneAmplitude
 

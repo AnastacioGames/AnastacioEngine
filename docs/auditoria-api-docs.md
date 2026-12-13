@@ -44,6 +44,21 @@ com `tools/autocomplete/despejar_api.py`, e comparados os nomes reais com os `.r
   também não existem como classe. Ainda não renomeei.
 - Isso prova que os nomes existem, não o comportamento descrito.
 
+## Conferência de comportamento no runtime Linux
+
+`tools/check_api_runtime.py` (rodado no runtime 0.7.3 com uma cena de uma câmera, uma luz e dois objetos):
+
+- **22 de 22 limites de `KX_Camera` batem** com a referência (valor fora da faixa é limitado ao máximo/mínimo escrito).
+- Os padrões escritos batem, exceto `focusManualDistance` (a struct do C++ diz 10, o arquivo traz 0.0): corrigido na doc.
+- `trackScreenOffset` devolve `list`, não `Vector`: corrigido na doc.
+- `KX_Scene`: `setQualityPreset("XYZ")` levanta `ValueError`, e as cinco funções de cutscene levantam `RuntimeError` sem cutscene convertida, como descrito.
+- `KX_GameObject`: atributos de destruição levantam `AttributeError` em objeto que não é destrutível/explosivo/deformável; `setSoftVolume(5.0)` e
+  `setCcdMotionThreshold(500.0)` levantam `TypeError`; `strikeLightning()` em objeto sem raios levanta `TypeError` (acrescentado na doc).
+- **Bug de mensagem corrigido em `KX_GameObject_Python.cpp`:** ler `angularVelocity`/`localAngularVelocity`/`worldAngularVelocity`
+  sem física dizia "localLinearVelocity"/"worldLinearVelocity" (cópia e cola em `MATHUTILS_VEC_CB_ANGVEL_*`). Troca de duas
+  strings, **não compilada** (só o Linux build do CI, em PR ou `workflow_dispatch`, confirma).
+- Não testado: vetores com física, destruição ativa, veículo e cutscene reais (a cena de teste não tem).
+
 ## Por que não preenchi as classes sem `.rst`
 
 Escrever a descrição de cada item sem rodar o motor seria chute, e a regra do skill `api-anastacio` é que

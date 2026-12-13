@@ -217,13 +217,13 @@ static int mathutils_kxgameob_vector_get(BaseMathObject *bmo, int subtype)
 		}
 		case MATHUTILS_VEC_CB_ANGVEL_LOCAL:
 		{
-			PYTHON_CHECK_PHYSICS_CONTROLLER(self, "localLinearVelocity", -1);
+			PYTHON_CHECK_PHYSICS_CONTROLLER(self, "localAngularVelocity", -1);
 			self->GetAngularVelocity(true).Pack(bmo->data);
 			break;
 		}
 		case MATHUTILS_VEC_CB_ANGVEL_GLOBAL:
 		{
-			PYTHON_CHECK_PHYSICS_CONTROLLER(self, "worldLinearVelocity", -1);
+			PYTHON_CHECK_PHYSICS_CONTROLLER(self, "worldAngularVelocity", -1);
 			self->GetAngularVelocity(false).Pack(bmo->data);
 			break;
 		}

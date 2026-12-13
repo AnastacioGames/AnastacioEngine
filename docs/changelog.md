@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Referência Python testada no runtime Linux
+
+- Novo `tools/check_api_runtime.py`: 22 de 22 limites de `KX_Camera` batem; corrigidos na doc `focusManualDistance`, `trackScreenOffset`
+  e os erros de velocidade e `strikeLightning`.
+- C++: a mensagem de erro de `angularVelocity` citava a velocidade linear; trocadas duas strings em `KX_GameObject_Python.cpp`.
+  Não compilado.
+
 ## 2026-12-13 - Traduções testadas no editor Linux
 
 - Novo `tools/check_traducoes_editor.py`. No editor Linux 0.7.3 com os módulos da branch: 0 textos sem tradução nas

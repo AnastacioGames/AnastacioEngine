@@ -491,13 +491,13 @@ base class --- :class:`SCA_IObject`
 
    .. attribute:: linearVelocity
 
-      Linear velocity. Legacy name: reading it gives the local velocity (as :data:`localLinearVelocity`) but setting it sets the world velocity (as :data:`worldLinearVelocity`). Prefer the explicit names.
+      Linear velocity. Legacy name: reading it gives the local velocity (as :data:`localLinearVelocity`) but setting it sets the world velocity (as :data:`worldLinearVelocity`). Prefer the explicit names. Raises AttributeError on an object without a physics controller.
 
       :type: :class:`mathutils.Vector`
 
    .. attribute:: angularVelocity
 
-      Angular velocity. Legacy name: reading it gives :data:`localAngularVelocity` but setting it sets :data:`worldAngularVelocity`. Prefer the explicit names.
+      Angular velocity. Legacy name: reading it gives :data:`localAngularVelocity` but setting it sets :data:`worldAngularVelocity`. Prefer the explicit names. Raises AttributeError on an object without a physics controller.
 
       :type: :class:`mathutils.Vector`
 
@@ -1823,7 +1823,7 @@ base class --- :class:`SCA_IObject`
 
    .. method:: strikeLightning(bolt=True)
 
-      A lightning strike now inside the area of this Empty (Object Data > Lightning).
+      A lightning strike now inside the area of this Empty (Object Data > Lightning). Raises TypeError when the object is not a lightning emitter.
 
       :arg bolt: False gives a flash in the cloud only
       :type bolt: boolean
