@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — Cena de teste de física, veículo e destruição
+
+Novo gerador `tools/debug/cenas/criar_cena_fisica_destruicao.py`: chão, torre de caixas, bomba com pavio e um veículo nativo com 4 rodas (Empties filhos do chassi, `is_vehicle`). O script do jogo grava `result_fisica_destruicao.json` com um `veredito`. No runtime Linux 0.7.3 deu tudo `true` (veículo andou mais de 5 m, bomba explodiu e empurrou a torre, atributos de destruição leem e gravam) e `useLightFlash`, `flashStrength` e `flashDuration` deram `ausente`, como esperado antes do build novo. A suíte `criar_cena_revisao_fisica.py` também foi rodada no Linux e se comportou como projetado (corpo removido gera `ReferenceError`, a junta segura o corpo e sem ela ele cai). Armadilhas aprendidas: corpo rígido sem `use_collision_bounds` vira esfera de raio 1 (o chassi fica boiando e as rodas não tocam o chão), e a engine recusa roda com colisão.
+
 ## 2026-12-13 — KX_GameObject: atributos do clarão de explosão (C++ não compilado)
 
 `useLightFlash`, `flashStrength` e `flashDuration` estavam na tabela `destruction_attributes` mas faltavam em `KX_GameObject::Attributes[]`, então não existiam em Python. Três linhas `EXP_PYATTRIBUTE_RW_DESTRUCTION` em `KX_GameObject_Python.cpp`, páginas e catálogo do autocompletar atualizados. Os nomes de erro de velocidade angular já tinham sido corrigidos antes (`f904c6a`). **Ainda não compilado**: precisa de build no Windows. Lote de C++ pendente de compilação: este item e o `primitive` do `KX_MeshBuilderSlot`; os testes estão em `docs/checklist-testes-windows.md`.

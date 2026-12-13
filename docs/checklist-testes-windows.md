@@ -45,6 +45,17 @@ Mudança em `KX_GameObject_Python.cpp`: a mensagem de erro de `localAngularVeloc
 2. Num objeto sem física, leia `obj.localAngularVelocity`. Esperado: `AttributeError` com `localAngularVelocity` na mensagem.
 3. Idem `worldAngularVelocity`.
 
+### Cena de física, veículo e destruição
+
+Gerador: `tools/debug/cenas/criar_cena_fisica_destruicao.py`. No Linux 0.7.3 todos os itens do `veredito` deram `true` e os três atributos do clarão deram `ausente`. Com o build novo (Windows) devem dar `ok`.
+
+```
+build\bin\AnastacioEngine.exe -b --factory-startup --python tools\debug\cenas\criar_cena_fisica_destruicao.py -- D:\temp\fd\cena.range
+build\bin\AnastacioRuntime.exe D:\temp\fd\cena.range
+```
+
+Abra `D:\temp\fd\result_fisica_destruicao.json`: `veredito` com tudo `true` e `flash_attrs` com `useLightFlash`, `flashStrength` e `flashDuration` = `ok`. Tem janela, então vale olhar também o clarão da bomba, que o teste não mede.
+
 ## 4. Pendências conhecidas (não são testes)
 
 - Sete `.rst` usam nomes antigos de classe (`KX_SCA_AddObjectActuator` etc.); ver `docs/auditoria-api-docs.md`.
