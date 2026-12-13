@@ -100,3 +100,16 @@ SCA_ILogicBrick ['fireCount']
 SCA_ISensor ['useDeltaTime']
 SCA_MouseSensor ['holdTime']
 ```
+
+## Atualização: todas as classes têm página
+
+As 17 classes que ainda não tinham `.rst` foram documentadas a partir do C++: `KX_Speaker`, `KX_ParticleSystem`,
+`KX_MeshBuilder`, `KX_MeshBuilderSlot`, `KX_InputSystem`, `KX_InputTable`, `KX_AnimationEvent`,
+`KX_AnimationEventManager`, `EXP_ListWrapper`, `KX_ChangeColorActuator`, `KX_LightningActuator`,
+`KX_VoiceActuator`, `KX_VideoActuator`, `SCA_WaitActuator`, `KX_MicrophoneSensor`, `KX_MovementSensor` e
+`KX_VRHeadSensor`. `EXP_BaseListValue` é a classe C++ que o runtime expõe como `EXP_ListValue` (já documentada) e
+`Texture` está em `bge.texture.rst`; o `check_api_docs.py` passou a reconhecer os dois casos. O script agora lê
+também vários nomes sob um mesmo `.. attribute::`.
+
+Achado no C++, não alterado: `KX_MeshBuilderSlot.primitive` devolve `PyBool_FromLong(tipo)`, ou seja, um booleano
+(False para triângulos, True para pontos e linhas) em vez do número do tipo. A página descreve o comportamento atual.

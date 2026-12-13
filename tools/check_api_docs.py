@@ -8,13 +8,22 @@ R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RST=R+"/source/doc/python_api/rst/bge_types"
 SRC=R+"/source/source/gameengine"
 doc={}; parent={}
-for f in glob.glob(RST+"/*.rst"):
-    cur=None
+# Texture e documentada no modulo bge.texture, nao em bge_types
+EXTRA={R+"/source/doc/python_api/rst/bge.texture.rst":{"Texture"}}
+for f in glob.glob(RST+"/*.rst")+list(EXTRA):
+    cur=None; cont=False
     for l in open(f,encoding="utf8",errors="ignore"):
         m=re.match(r"\.\. class:: (\w+)(?:\((\w+)\))?",l)
-        if m: cur=m.group(1); parent[cur]=m.group(2); doc.setdefault(cur,set()); continue
+        if m:
+            cur=m.group(1)
+            if f in EXTRA and cur not in EXTRA[f]: cur=None; continue
+            parent[cur]=m.group(2); doc.setdefault(cur,set()); continue
         m=re.match(r"\s+\.\. (?:attribute|data|method|classmethod|staticmethod):: (\w+)",l)
-        if m and cur: doc[cur].add(m.group(1))
+        if m and cur: doc[cur].add(m.group(1)); cont=True; continue
+        # nomes extras do mesmo bloco (sintaxe do Sphinx: um nome por linha, alinhados)
+        m=re.match(r"\s+(\w+)\s*$",l)
+        if m and cur and cont: doc[cur].add(m.group(1)); continue
+        cont=False
 # C++ : scan every file, find "Class::Attributes[]" / "Class::Methods[]" blocks
 cpp=collections.defaultdict(set)
 for dp,_,fs in os.walk(SRC):
@@ -32,6 +41,10 @@ for dp,_,fs in os.walk(SRC):
                 for n in re.findall(r'\{\s*"(\w+)"',b): cpp[c].add(n)
         # py get/set attribute defs via PyGetSetDef
         for m in re.finditer(r"(\w+)::(\w*[Gg]etset\w*|Attributes)\[\]",t): pass
+# nome da classe no C++ -> nome que o runtime expoe (tp_name)
+ALIAS={"EXP_BaseListValue":"EXP_ListValue","EXP_BaseListWrapper":"EXP_ListWrapper"}
+for a,b in ALIAS.items():
+    if a in cpp: cpp[b]|=cpp.pop(a)
 def chain(c):
     out=[];
     while c and c not in out: out.append(c); c=parent.get(c)

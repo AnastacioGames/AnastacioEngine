@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — Referência Python: páginas das 17 classes que faltavam
+
+- Novas páginas em `source/doc/python_api/rst/bge_types/`, escritas a partir do C++: `KX_Speaker`, `KX_ParticleSystem`, `KX_MeshBuilder`, `KX_MeshBuilderSlot`, `KX_InputSystem`, `KX_InputTable`, `KX_AnimationEvent`, `KX_AnimationEventManager`, `EXP_ListWrapper`, `KX_ChangeColorActuator`, `KX_LightningActuator`, `KX_VoiceActuator`, `KX_VideoActuator`, `SCA_WaitActuator`, `KX_MicrophoneSensor`, `KX_MovementSensor` e `KX_VRHeadSensor`. O link de `bge.logic.inputSystem` para `KX_InputSystem` passa a apontar para uma página que existe.
+- `tools/check_api_docs.py`: reconhece `EXP_BaseListValue`/`EXP_BaseListWrapper` como `EXP_ListValue`/`EXP_ListWrapper`, lê a classe `Texture` de `bge.texture.rst` e aceita vários nomes sob o mesmo `.. attribute::`. Resultado: nenhuma classe com tabela C++ sem página.
+- Sphinx rodado numa cópia da pasta `rst`: as páginas de `bge.types` geram HTML sem avisos novos (restam 6 avisos antigos de `KX_ObjectActuator`, por nomes `min`/`max` repetidos).
+- `text_autocomplete_api.json` regenerado de novo (as 17 classes ganharam tipos e descrições).
+- `KX_MeshBuilderSlot.primitive` devolve um booleano em vez do número do tipo (achado no C++, não corrigido; a página descreve o comportamento atual).
+
 ## 2026-12-13 — Catálogo do autocompletar regenerado
 
 - `text_autocomplete_api.json` regenerado com `tools/autocomplete/gerar_api_autocomplete.py` (runtime Linux 0.7.3 + `.rst`): os membros de várias classes (`KX_GameObject`, `KX_Camera`, `KX_PythonMouse` etc.) ganharam tipo e descrição, e entraram `getDrawCalls`, `setDrawDebugger`, `transitionScene` e `setDepthPrepass`.
