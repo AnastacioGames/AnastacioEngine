@@ -209,7 +209,7 @@ cutscene; mais efeitos do gl-transitions (conferir a licença de cada arquivo) c
 - Shape keys: objeto sem ação nem armadura ignora o valor salvo do key no jogo (não entra em `m_animatedlist`);
   visto em 2026-12-13, sem correção.
 - Da validação de 2026-12-13 no Windows, falta a olho: console do Standalone Player ([checklist](checklist-testes-windows.md),
-  seção 2), clarão da bomba e painel do Save As Runtime.
+  seção 2) e painel do Save As Runtime.
 - **Windows: conferir com janela** o que entrou via Linux (FFmpeg 5+/OpenColorIO 2.x/ImGui): export de vídeo,
   video texture, views do Color Management (Filmic etc.), menu ImGui no jogo (fonte e `imgui.ini` ao lado do
   executável) e bake de lightmap. Build e `ctest` 15/15 no Windows já passaram (2026-10-23 e 2026-10-24).
