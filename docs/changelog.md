@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — KX_MeshBuilderSlot.primitive devolve o número (C++ não compilado)
+
+`KX_MeshBuilderSlot.primitive` usava `PyBool_FromLong`, então devolvia False para triângulos e True para pontos e linhas, em vez de 0, 1 ou 2. Trocado por `PyLong_FromLong` em `KX_MeshBuilder.cpp`. A página e o catálogo do autocompletar agora dizem inteiro. O comentário `\file` de `KX_PythonJoystick.h` passou a usar o nome atual. **Mudança de C++ de uma linha, ainda não compilada**: precisa de build no Windows e de um teste `slot.primitive` num slot de pontos.
+
 ## 2026-12-13 — KX_Speaker: atributos de reverb e filtro um por um
 
 Os atributos `reverb_*` e `filter_gain*` estavam agrupados num só bloco `.. attribute::`. O gerador do catálogo do autocompletar só lê o primeiro nome do bloco, então 16 membros do `KX_Speaker` ficavam sem descrição. Cada um virou um bloco próprio, `GetActiveEffect` e `GetActiveEffectFilter` ganharam descrição, e o catálogo foi regenerado (só `KX_Speaker` mudou). Conferido contra o runtime Linux: toda a documentação das 17 páginas novas bate com os membros reais.

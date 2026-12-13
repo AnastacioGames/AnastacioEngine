@@ -221,7 +221,7 @@ PyObject *KX_MeshBuilderSlot::pyattr_get_colorCount(EXP_PyObjectPlus *self_v, co
 PyObject *KX_MeshBuilderSlot::pyattr_get_primitive(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
 {
 	KX_MeshBuilderSlot *self = static_cast<KX_MeshBuilderSlot *>(self_v);
-	return PyBool_FromLong(self->GetDisplayArray()->GetPrimitiveType());
+	return PyLong_FromLong(self->GetDisplayArray()->GetPrimitiveType());
 }
 
 PyObject *KX_MeshBuilderSlot::PyAddVertex(PyObject *args, PyObject *kwds)

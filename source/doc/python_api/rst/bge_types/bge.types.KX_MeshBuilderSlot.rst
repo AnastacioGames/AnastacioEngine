@@ -108,7 +108,7 @@ base class --- :class:`EXP_PyObjectPlus`
 
    .. attribute:: primitive
 
-      Primitive type of the slot (read-only). The values given to :meth:`KX_MeshBuilder.addSlot` are 0 (triangles), 1 (points) and 2 (lines). Note: this attribute currently returns a boolean (False for triangles, True for points and lines), not the number.
+      Primitive type of the slot (read-only). The values given to :meth:`KX_MeshBuilder.addSlot` are 0 (triangles), 1 (points) and 2 (lines).
 
-      :type: boolean
+      :type: integer
 

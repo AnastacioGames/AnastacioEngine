@@ -20,7 +20,7 @@
  * ***** END GPL LICENSE BLOCK *****
  */
 
-/** \file SCA_PythonJoystick.h
+/** \file KX_PythonJoystick.h
  *  \ingroup ketsji
  */
 
