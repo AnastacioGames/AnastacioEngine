@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Referência Python: KX_GameObject
+
+- `bge.types.KX_GameObject.rst`: 78 itens (destruição/deformação, soft body, veículo, takes, animações).
+- Achado: `useLightFlash`, `flashStrength` e `flashDuration` estão na tabela de destruição mas não em `Attributes[]`
+  (inacessíveis em Python); não corrigido, precisa de build. Ver [auditoria-api-docs.md](auditoria-api-docs.md).
+
 ## 2026-12-13 - Referência Python: KX_Camera e KX_Scene
 
 - `bge.types.KX_Camera.rst`: 48 itens (foco, rastreio, Camera FX, tremor), com limites e padrões lidos do C++.

@@ -489,6 +489,180 @@ base class --- :class:`SCA_IObject`
 
       :type: :class:`mathutils.Matrix`
 
+   .. attribute:: linearVelocity
+
+      Linear velocity. Legacy name: reading it gives the local velocity (as :data:`localLinearVelocity`) but setting it sets the world velocity (as :data:`worldLinearVelocity`). Prefer the explicit names.
+
+      :type: :class:`mathutils.Vector`
+
+   .. attribute:: angularVelocity
+
+      Angular velocity. Legacy name: reading it gives :data:`localAngularVelocity` but setting it sets :data:`worldAngularVelocity`. Prefer the explicit names.
+
+      :type: :class:`mathutils.Vector`
+
+   .. attribute:: activitycullingdistance
+
+      Distance used by the scene's activity culling for this object (read-only).
+
+      :type: float (read only)
+
+   .. attribute:: animationEventManager
+
+      The animation event manager of this object, or None when it has none (read-only).
+
+      :type: KX_AnimationEventManager or None (read only)
+
+   .. attribute:: anisotropicFriction
+
+      True when anisotropic friction is enabled on the physics controller. False when the object has no physics controller.
+
+      :type: boolean
+
+   .. attribute:: anisotropicFrictionCoefficients
+
+      Friction coefficients [x, y, z] used when :data:`anisotropicFriction` is on. Each value must be zero or above.
+
+      :type: :class:`mathutils.Vector`
+
+   .. attribute:: hiddenFromCamera
+
+      The camera this object is hidden from, or None.
+
+      :type: KX_Camera or None
+
+   .. attribute:: parentRecursive
+
+      The parent, its parent and so on up to the root (read-only).
+
+      :type: list of :class:`KX_GameObject` (read only)
+
+   .. attribute:: particles
+
+      The GPU particle system of this object, or None when it has none (read-only).
+
+      :type: KX_ParticleSystem or None (read only)
+
+   .. attribute:: particlesMix
+
+      The second (mix) particle system of this object, or None (read-only).
+
+      :type: KX_ParticleSystem or None (read only)
+
+   .. attribute:: passIndex
+
+      Object pass index, 0..32767, sent to the material shaders together with the object.
+
+      :type: int
+
+   .. attribute:: isDeformable
+
+      True if Physics > Deform is enabled on this object (read-only).
+
+      :type: boolean (read only)
+
+   .. attribute:: fragments
+
+      Name of the group of fragments created when the object breaks. Destruction panel: setting it on an object that is not destructible raises AttributeError.
+
+      :type: string or None
+
+   .. attribute:: burstSpeed
+
+      Speed in m/s at which fragments fly apart, 0..1000. Destruction panel: setting it on an object that is not destructible raises AttributeError.
+
+      :type: float
+
+   .. attribute:: debrisLifetime
+
+      Seconds the fragments stay, 0..3600. Destruction panel: setting it on an object that is not destructible raises AttributeError.
+
+      :type: float
+
+   .. attribute:: useBreakOnCollision
+
+      The object breaks when it is hit hard enough (see :data:`breakImpulse`). Destruction panel: setting it on an object that is not destructible raises AttributeError.
+
+      :type: boolean
+
+   .. attribute:: useInheritVelocity
+
+      Fragments inherit the velocity of the object. Destruction panel: setting it on an object that is not destructible raises AttributeError.
+
+      :type: boolean
+
+   .. attribute:: impactImpulse
+
+      Impulse that makes an explosive object explode on impact, 0..100000. Explosive panel: setting it on an object that is not explosive raises AttributeError.
+
+      :type: float
+
+   .. attribute:: useExplodeOnImpact
+
+      The explosive object explodes when hit with :data:`impactImpulse`. Explosive panel: setting it on an object that is not explosive raises AttributeError.
+
+      :type: boolean
+
+   .. attribute:: useChainReaction
+
+      The blast sets off other explosive objects. Explosive panel: setting it on an object that is not explosive raises AttributeError.
+
+      :type: boolean
+
+   .. attribute:: dentImpulse
+
+      Impulse that dents the object, 0..100000. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: float
+
+   .. attribute:: useDentOnCollision
+
+      The object dents when hit with :data:`dentImpulse`. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: boolean
+
+   .. attribute:: bendAxis
+
+      Axis the object bends around: 'X', 'Y' or 'Z'. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: string
+
+   .. attribute:: bendAngle
+
+      Bend angle in radians, 0..pi. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: float
+
+   .. attribute:: bendMaxAngle
+
+      Largest bend angle in radians, 0..pi. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: float
+
+   .. attribute:: decal
+
+      Object used as the decal stamped on dents. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: KX_GameObject or None
+
+   .. attribute:: decalSize
+
+      Size of the decal, 0.001..1000. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: float
+
+   .. attribute:: decalLife
+
+      Seconds a decal stays, 0..100000. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: float
+
+   .. attribute:: maxDecals
+
+      Maximum number of decals on the object, 1..1000. Deform panel: setting it on an object that is not deformable raises AttributeError.
+
+      :type: int
+
    .. attribute:: localLinearVelocity
 
       The object's local linear velocity. [x, y, z]
@@ -1567,3 +1741,338 @@ base class --- :class:`SCA_IObject`
       :type name: string
       :arg debug: the debug state, default to True is no value passed.
       :type debug: boolean
+
+   .. method:: lookAt(vect, axis=2, factor=1.0)
+
+      Aligns an axis of the object to a direction. A factor of 0 or less does nothing and a factor above 1 counts as 1.
+
+      :arg vect: direction to look at
+      :type vect: Vector
+      :arg axis: axis to align, 0 X, 1 Y, 2 Z
+      :type axis: int
+      :arg factor: how much of the way to turn, 0..1
+      :type factor: float
+
+   .. method:: getTurnTo(other)
+
+      Gets the local vector from this object to another point or object.
+
+      :arg other: target
+      :type other: Vector or KX_GameObject
+      :rtype: Vector
+
+   .. method:: getCurvePoints(world=True)
+
+      Samples the first spline of a curve object. Empty when the object is not a curve.
+
+      :arg world: world space, or local space when False
+      :type world: boolean
+      :rtype: list of Vectors
+
+   .. method:: suspendAnimations()
+
+      Suspends the actions of this object. Does nothing when it never played an action.
+
+   .. method:: resumeAnimations()
+
+      Resumes the actions suspended by :meth:`suspendAnimations`.
+
+   .. method:: setHalfAnimations(value)
+
+      Updates the animations of this object only every other frame.
+
+      :arg value: True to enable
+      :type value: boolean
+
+   .. method:: setActionLayerSpeed(layer, speed=0.0)
+
+      Changes the speed of an action layer.
+
+      :arg layer: layer index
+      :type layer: int
+      :arg speed: new speed
+      :type speed: float
+
+   .. method:: setActionLayerWeight(layer, layerWeight=0.0)
+
+      Changes the weight of an action layer.
+
+      :arg layer: layer index
+      :type layer: int
+      :arg layerWeight: new weight
+      :type layerWeight: float
+
+   .. method:: play_take(name)
+
+      Plays what a Rec Play take recorded of this object.
+
+      :arg name: name of the take, see :data:`KX_Scene.takes`
+      :type name: string
+      :rtype: boolean
+
+      :return: False if the take recorded nothing of this object
+
+   .. method:: is_playing_take()
+
+      True while a Rec Play take moves this object.
+      :rtype: boolean
+
+   .. method:: stop_take()
+
+      Stops the take of this object and gives it back to its logic and physics.
+
+   .. method:: strikeLightning(bolt=True)
+
+      A lightning strike now inside the area of this Empty (Object Data > Lightning).
+
+      :arg bolt: False gives a flash in the cloud only
+      :type bolt: boolean
+
+   .. method:: setCcdMotionThreshold(value)
+
+      Sets the continuous collision detection motion threshold.
+
+      :arg value: 0.0 .. 200.0
+      :type value: float
+
+   .. method:: setCcdSweptSphereRadius(value)
+
+      Sets the radius of the swept sphere used by continuous collision detection.
+
+      :arg value: 0.0 .. 200.0
+      :type value: float
+
+   .. method:: getVehicle()
+
+      The vehicle constraint of this object.
+      :rtype: KX_VehicleWrapper or None
+
+   .. method:: setVehicleMaxRPM(value)
+
+      Sets the maximum engine RPM of the vehicle preset.
+
+      :arg value: RPM
+      :type value: float
+
+   .. method:: getVehicleMaxRPM()
+
+      Maximum engine RPM.
+      :rtype: float
+
+   .. method:: setVehicleMaxTorque(value)
+
+      Sets the maximum engine torque of the vehicle preset.
+
+      :arg value: torque
+      :type value: float
+
+   .. method:: getVehicleMaxTorque()
+
+      Maximum engine torque.
+      :rtype: float
+
+   .. method:: setVehicleGearRatios(ratios)
+
+      Sets the gear ratios.
+
+      :arg ratios: finite numbers
+      :type ratios: list of float
+
+   .. method:: getVehicleGearRatios()
+
+      The gear ratios.
+      :rtype: tuple of float
+
+   .. method:: getVehicleGearboxType()
+
+      The gearbox type of the vehicle preset.
+      :rtype: int
+
+   .. method:: getVehicleSteeringWheel()
+
+      The steering wheel object, searched first among the children of this object.
+      :rtype: KX_GameObject or None
+
+   .. method:: setSoftVolume(value)
+
+      Soft body: volume.
+
+      :arg value: 0.0 .. 1.0
+      :type value: float
+
+   The soft body methods below write the Bullet soft body configuration of this object and do nothing without a physics controller.
+
+   .. method:: setSoftLinearStiffness(value)
+
+      Soft body: linear stiffness.
+
+      :arg value: float in 0.0 .. 1.0
+      :type value: float
+
+   .. method:: setSoftAngularStiffness(value)
+
+      Soft body: angular stiffness.
+
+      :arg value: float in 0.0 .. 1.0
+      :type value: float
+
+   .. method:: setSoftVsRigidHardness(value)
+
+      Soft body: hardness against rigid bodies (cluster only).
+
+      :arg value: float in 0.0 .. 1.0
+      :type value: float
+
+   .. method:: setSoftVsKineticHardness(value)
+
+      Soft body: hardness against kinematic bodies (cluster only).
+
+      :arg value: float in 0.0 .. 1.0
+      :type value: float
+
+   .. method:: setSoftVsSoftHardness(value)
+
+      Soft body: hardness against other soft bodies (cluster only).
+
+      :arg value: float in 0.0 .. 1.0
+      :type value: float
+
+   .. method:: setSoftVsRigidImpulseSplitCluster(value)
+
+      Soft body: impulse split against rigid bodies (cluster only).
+
+      :arg value: float in 0.0 .. 1.0
+      :type value: float
+
+   .. method:: setSoftVsKineticImpulseSplitCluster(value)
+
+      Soft body: impulse split against kinematic bodies (cluster only).
+
+      :arg value: float in 0.0 .. 1.0
+      :type value: float
+
+   .. method:: setSoftVsSoftImpulseSplitCluster(value)
+
+      Soft body: impulse split against soft bodies (cluster only).
+
+      :arg value: float in 0.0 .. 1.0
+      :type value: float
+
+   .. method:: setSoftDampingCoefficient(value)
+
+      Soft body: damping coefficient. Not range checked; Bullet expects 0.0 .. 1.0.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftDynamicFrictionCoefficient(value)
+
+      Soft body: dynamic friction coefficient. Not range checked; Bullet expects 0.0 .. 1.0.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftPoseMatchingCoefficient(value)
+
+      Soft body: pose matching coefficient. Not range checked; Bullet expects 0.0 .. 1.0.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftRigidContactsHardness(value)
+
+      Soft body: rigid contacts hardness. Not range checked; Bullet expects 0.0 .. 1.0.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftKineticContactsHardness(value)
+
+      Soft body: kinetic contacts hardness. Not range checked; Bullet expects 0.0 .. 1.0.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftContactsHardness(value)
+
+      Soft body: soft contacts hardness. Not range checked; Bullet expects 0.0 .. 1.0.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftAnchorsHardness(value)
+
+      Soft body: anchors hardness. Not range checked; Bullet expects 0.0 .. 1.0.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftVelocitiesCorrectionFactor(value)
+
+      Soft body: velocities correction factor (Baumgarte). The value is not range checked.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftDragCoefficient(value)
+
+      Soft body: drag coefficient (0 and above). The value is not range checked.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftLiftCoefficient(value)
+
+      Soft body: lift coefficient (0 and above). The value is not range checked.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftPressureCoefficient(value)
+
+      Soft body: pressure coefficient. The value is not range checked.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftVolumeConversationCoefficient(value)
+
+      Soft body: volume conversation coefficient (0 and above). The value is not range checked.
+
+      :arg value: float
+      :type value: float
+
+   .. method:: setSoftPoseMatching(value)
+
+      Soft body: enables pose (shape) matching.
+
+      :arg value: True to enable
+      :type value: boolean
+
+   .. method:: setSoftVelocitySolverIterations(value)
+
+      Soft body: number of iterations of the velocity solver. The value is not range checked.
+
+      :arg value: number of iterations
+      :type value: int
+
+   .. method:: setSoftPositionSolverIterations(value)
+
+      Soft body: number of iterations of the position solver. The value is not range checked.
+
+      :arg value: number of iterations
+      :type value: int
+
+   .. method:: setSoftDriftSolverIterations(value)
+
+      Soft body: number of iterations of the drift solver. The value is not range checked.
+
+      :arg value: number of iterations
+      :type value: int
+
+   .. method:: setSoftClusterSolverIterations(value)
+
+      Soft body: number of iterations of the cluster solver. The value is not range checked.
+
+      :arg value: number of iterations
+      :type value: int

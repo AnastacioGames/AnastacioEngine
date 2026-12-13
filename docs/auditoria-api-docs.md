@@ -14,7 +14,15 @@ Conferência estática (sem binário) entre `source/doc/python_api/rst/bge_types
   (`camera-fx.md`, `rec-play-api.md`, changelog) ou em lugar nenhum.
 - **Classes com tabela C++ e sem `.rst`:** ['EXP_BaseListValue', 'EXP_BaseListWrapper', 'KX_AddObjectActuator', 'KX_AnimationEvent', 'KX_AnimationEventManager', 'KX_ChangeColorActuator', 'KX_DynamicActuator', 'KX_InputSystem', 'KX_InputTable', 'KX_LightningActuator', 'KX_MeshBuilder', 'KX_MeshBuilderSlot', 'KX_MicrophoneSensor', 'KX_MovementSensor', 'KX_ParticleSystem', 'KX_PythonJoystick', 'KX_PythonKeyboard', 'KX_PythonMouse', 'KX_ReplaceMeshActuator', 'KX_Speaker', 'KX_VRHeadSensor', 'KX_VideoActuator', 'KX_VoiceActuator', 'SCA_WaitActuator', 'Texture']
 
-## Por que não preenchi
+## Atualização: classes já documentadas
+
+`KX_Camera` (48 itens), `KX_Scene` (16) e `KX_GameObject` (78) foram escritas a partir do C++ (limites, padrões,
+docstrings). Achado no C++: `useLightFlash`, `flashStrength` e `flashDuration` estão na tabela
+`destruction_attributes` de `KX_GameObject_Python.cpp`, mas faltam em `KX_GameObject::Attributes[]`, então não
+existem em Python. Corrigir exige uma linha por atributo e compilar no Windows; não alterei. Além disso,
+`linearVelocity`/`angularVelocity` leem o valor local e escrevem o valor de mundo (documentado como está).
+
+## Por que não preenchi o restante
 
 Escrever a descrição de cada item sem rodar o motor seria chute, e a regra do skill `api-anastacio` é que
 nome fora da referência "não existe" para quem consulta. Cada item precisa de tipo, unidade e padrão
