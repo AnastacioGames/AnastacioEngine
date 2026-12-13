@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — Regressões e verificadores no build Linux novo (bf9529c)
+
+- Build do artefato `linux-build-bin` do branch, rodado no Linux (Xvfb). Sem regressão encontrada.
+- Cenas: `criar_cena_replica_heranca` e `criar_cena_matriz_imediata` com `passed=True`; `revisao_gameobject_python` em modo `verify` com todas as chaves `True`; casos de LibLoad, colisão e animação rodaram sem erro. As cenas `revisao_gameobject`, `revisao_kx_scene`, colisão e animação só gravam dados (sem veredito automático); os valores foram lidos à mão.
+- `libload_controle` (carregamento assíncrono) não termina em 300 frames no Xvfb, igual no 0.7.3 antigo: limite do ambiente headless, não regressão. Conferir no Windows.
+- `check_api_runtime.py`: 22 OK, nenhuma divergência. `check_ui_icons.py`: 0 usos inválidos. `check_traducoes_editor.py`: 0 textos sem tradução em pt_BR, es e ru_RU (os textos "em inglês" dos add-ons são identificadores).
+
 ## 2026-12-13 — Docs: EXP_PropValue e SCA_IActuator
 
 - As páginas `EXP_PropValue` e `SCA_IActuator` já existiam, mas as classes não existem como tipo Python (a herança pula as duas). As páginas ficam, porque 30 outras as usam como base, e agora dizem isso e que `isinstance` não funciona com elas.
