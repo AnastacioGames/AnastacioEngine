@@ -693,6 +693,22 @@ base class --- :class:`SCA_IObject`
 
       :type: :class:`mathutils.Vector`
 
+   .. attribute:: net
+
+      The network side of this object (read-only). Each read returns a new small wrapper around the object,
+      defined in ``Range.network``. It has:
+
+      * ``id``: the network id, ``0`` when the object is not replicated.
+      * ``replicated``: ``True`` when ``id`` is not ``0``.
+      * ``owner``: the owner client id, or ``None`` (same as ``Range.network.owner(obj)``).
+      * ``isOwner``: ``True`` when this peer owns the object.
+      * ``call(name, *args)``: calls a registered RPC with this object as target (same as ``Range.network.call(name, *args, obj=obj)``).
+      * ``predict(fn)``: same as ``Range.network.predict(obj, fn)``.
+
+      Importing ``Range.network`` happens on each read, so keep the result in a variable inside loops.
+
+      :type: ObjectNet
+
    .. attribute:: timeOffset
 
       adjust the slowparent delay at runtime.

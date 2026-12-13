@@ -1,9 +1,9 @@
-SCA_PythonMouse(EXP_PyObjectPlus)
-=================================
+KX_PythonMouse(EXP_PyObjectPlus)
+================================
 
 base class --- :class:`EXP_PyObjectPlus`
 
-.. class:: SCA_PythonMouse(EXP_PyObjectPlus)
+.. class:: KX_PythonMouse(EXP_PyObjectPlus)
 
    The current mouse.
 
@@ -63,3 +63,15 @@ base class --- :class:`EXP_PyObjectPlus`
       The visibility of the mouse cursor.
 
       :type: boolean
+
+   .. attribute:: deltaPosition
+
+      How much the cursor moved since the last frame, normalized like :data:`position`. (read-only).
+
+      :type: tuple (x, y)
+
+   .. method:: reCenter()
+
+      Moves the cursor back to the center of the window.
+
+      :return: None

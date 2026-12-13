@@ -1,9 +1,9 @@
-KX_SCA_AddObjectActuator(SCA_IActuator)
-=======================================
+KX_AddObjectActuator(SCA_IActuator)
+===================================
 
 base class --- :class:`SCA_IActuator`
 
-.. class:: KX_SCA_AddObjectActuator(SCA_IActuator)
+.. class:: KX_AddObjectActuator(SCA_IActuator)
 
    Edit Object Actuator (in Add Object Mode)
 

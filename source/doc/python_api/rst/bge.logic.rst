@@ -76,10 +76,10 @@ See the actuator's reference for available methods
    * :class:`~bge.types.KX_NetworkMessageActuator`
    * :class:`~bge.types.KX_ObjectActuator`
    * :class:`~bge.types.KX_ParentActuator`
-   * :class:`~bge.types.KX_SCA_AddObjectActuator`
-   * :class:`~bge.types.KX_SCA_DynamicActuator`
-   * :class:`~bge.types.KX_SCA_EndObjectActuator`
-   * :class:`~bge.types.KX_SCA_ReplaceMeshActuator`
+   * :class:`~bge.types.KX_AddObjectActuator`
+   * :class:`~bge.types.KX_DynamicActuator`
+   * :class:`~bge.types.KX_EndObjectActuator`
+   * :class:`~bge.types.KX_ReplaceMeshActuator`
    * :class:`~bge.types.KX_SceneActuator`
    * :class:`~bge.types.KX_SoundActuator`
    * :class:`~bge.types.KX_StateActuator`
@@ -120,11 +120,11 @@ Variables
 
 .. data:: keyboard
 
-   The current keyboard wrapped in an :class:`~bge.types.SCA_PythonKeyboard` object.
+   The current keyboard wrapped in an :class:`~bge.types.KX_PythonKeyboard` object.
 
 .. data:: mouse
 
-   The current mouse wrapped in an :class:`~bge.types.SCA_PythonMouse` object.
+   The current mouse wrapped in an :class:`~bge.types.KX_PythonMouse` object.
 
 .. data:: motion
 
@@ -132,7 +132,7 @@ Variables
 
 .. data:: joysticks
 
-   A list of attached :class:`~bge.types.SCA_PythonJoystick`.
+   A list of attached :class:`~bge.types.KX_PythonJoystick`.
    The list size is the maximum number of supported joysticks.
    If no joystick is available for a given slot, the slot is set to None.
 
@@ -928,7 +928,7 @@ See :class:`bge.types.KX_ConstraintActuator.limit`
 Dynamic Actuator
 ----------------
 
-See :class:`bge.types.KX_SCA_DynamicActuator`
+See :class:`bge.types.KX_DynamicActuator`
 
 .. data:: KX_DYN_RESTORE_DYNAMICS
 .. data:: KX_DYN_DISABLE_DYNAMICS
@@ -1316,7 +1316,7 @@ Blender Material
 Input Status
 ------------
 
-See :class:`bge.types.SCA_PythonKeyboard`, :class:`bge.types.SCA_PythonMouse`, :class:`bge.types.SCA_MouseSensor`, :class:`bge.types.SCA_KeyboardSensor`
+See :class:`bge.types.KX_PythonKeyboard`, :class:`bge.types.KX_PythonMouse`, :class:`bge.types.SCA_MouseSensor`, :class:`bge.types.SCA_KeyboardSensor`
 
 .. data:: KX_INPUT_NONE
 .. data:: KX_INPUT_JUST_ACTIVATED

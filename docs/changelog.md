@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Referência Python: nomes de classe atuais e `obj.net`
+
+- Sete páginas `.rst` renomeadas para os nomes que o runtime usa: `KX_AddObjectActuator`, `KX_DynamicActuator`,
+  `KX_EndObjectActuator`, `KX_ReplaceMeshActuator`, `KX_PythonKeyboard`, `KX_PythonMouse` e `KX_PythonJoystick`
+  (os links em `bge.logic.rst` foram atualizados).
+- Com o nome certo o `check_api_docs.py` passou a ver o que faltava: `KX_PythonMouse.deltaPosition` e `reCenter`,
+  `KX_PythonJoystick.inputs`. Documentados. Na página do joystick, as entradas de vibração estavam fora da classe (recuo errado).
+- `KX_GameObject.net` documentado (`id`, `replicated`, `owner`, `isOwner`, `call`, `predict`).
+
 ## 2026-12-13 - Checklist de testes para o Windows
 
 - `tools/check_windows.py` roda os testes automáticos em sequência (leitor de log, docs × API, cascata, traduções no editor,

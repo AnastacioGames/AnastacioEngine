@@ -1,9 +1,9 @@
-SCA_PythonJoystick(EXP_PyObjectPlus)
-====================================
+KX_PythonJoystick(EXP_PyObjectPlus)
+===================================
 
 base class --- :class:`EXP_PyObjectPlus`
 
-.. class:: SCA_PythonJoystick(EXP_PyObjectPlus)
+.. class:: KX_PythonJoystick(EXP_PyObjectPlus)
 
    A Python interface to a joystick.
 
@@ -72,45 +72,51 @@ base class --- :class:`EXP_PyObjectPlus`
       The number of hats for the joystick at this index. (read-only).
 
       :type: integer
-      
+
+   .. attribute:: inputs
+
+      A dictionary with the input of each joystick event, keyed by event code (read-only).
+
+      :type: dictionary {int: :class:`SCA_InputEvent`, ...}
+
    .. method:: startVibration()
 
-   Starts the vibration.
+      Starts the vibration.
 
-   :return: None
+      :return: None
 
-.. method:: stopVibration()
+   .. method:: stopVibration()
 
-   Stops the vibration.
+      Stops the vibration.
 
-   :return: None
+      :return: None
 
-.. attribute:: strengthLeft
+   .. attribute:: strengthLeft
 
-   Strength of the Low frequency joystick's motor (placed at left position usually). Default: 0.4.
+      Strength of the Low frequency joystick's motor (placed at left position usually). Default: 0.4.
 
-   :type: float (0.0 to 1.0)
+      :type: float (0.0 to 1.0)
 
-.. attribute:: strengthRight
+   .. attribute:: strengthRight
 
-   Strength of the High frequency joystick's motor (placed at right position usually). Default: 0.4.
+      Strength of the High frequency joystick's motor (placed at right position usually). Default: 0.4.
 
-   :type: float (0.0 to 1.0)
+      :type: float (0.0 to 1.0)
 
-.. attribute:: duration
+   .. attribute:: duration
 
-   Duration of the vibration in milliseconds. Default: 500.
+      Duration of the vibration in milliseconds. Default: 500.
 
-   :type: integer (0 to infinite)
+      :type: integer (0 to infinite)
 
-.. attribute:: isVibrating
+   .. attribute:: isVibrating
 
-   Check status of joystick vibration
+      Check status of joystick vibration
 
-   :type: bool (true vibrating and false stopped)
+      :type: bool (true vibrating and false stopped)
 
-.. attribute:: hasVibration
+   .. attribute:: hasVibration
 
-   Check if the joystick supports vibration
+      Check if the joystick supports vibration
 
-   :type: bool (true supported and false not supported)
+      :type: bool (true supported and false not supported)

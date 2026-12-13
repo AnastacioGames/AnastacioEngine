@@ -1,9 +1,9 @@
-KX_SCA_DynamicActuator(SCA_IActuator)
-=====================================
+KX_DynamicActuator(SCA_IActuator)
+=================================
 
 base class --- :class:`SCA_IActuator`
 
-.. class:: KX_SCA_DynamicActuator(SCA_IActuator)
+.. class:: KX_DynamicActuator(SCA_IActuator)
 
    Dynamic Actuator.
 
