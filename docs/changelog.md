@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — linux-build: artefato do build para testar a branch
+
+Na execução manual (`workflow_dispatch`) o `linux-build.yml` agora empacota `build-linux-editor/bin` e o envia como artefato `linux-build-bin` (7 dias). O `linux-release.yml` não serve para testar a branch, porque faz checkout da tag da release. Push e pull request não geram o artefato.
+
 ## 2026-12-13 — Cena de teste de física, veículo e destruição
 
 Novo gerador `tools/debug/cenas/criar_cena_fisica_destruicao.py`: chão, torre de caixas, bomba com pavio e um veículo nativo com 4 rodas (Empties filhos do chassi, `is_vehicle`). O script do jogo grava `result_fisica_destruicao.json` com um `veredito`. No runtime Linux 0.7.3 deu tudo `true` (veículo andou mais de 5 m, bomba explodiu e empurrou a torre, atributos de destruição leem e gravam) e `useLightFlash`, `flashStrength` e `flashDuration` deram `ausente`, como esperado antes do build novo. A suíte `criar_cena_revisao_fisica.py` também foi rodada no Linux e se comportou como projetado (corpo removido gera `ReferenceError`, a junta segura o corpo e sem ela ele cai). Armadilhas aprendidas: corpo rígido sem `use_collision_bounds` vira esfera de raio 1 (o chassi fica boiando e as rodas não tocam o chão), e a engine recusa roda com colisão.

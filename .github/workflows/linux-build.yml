@@ -57,6 +57,18 @@ jobs:
           key: ccache-linux-${{ github.sha }}
       - name: Install
         run: cmake --install build-linux-editor
+      # Só na execução manual: guarda o resultado da instalação para testar o runtime Linux com a branch
+      # (o pacote de release é montado a partir da tag, não da branch).
+      - name: Pack install for testing
+        if: github.event_name == 'workflow_dispatch'
+        run: tar -C build-linux-editor -cJf build-linux-editor-bin.tar.xz bin
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: linux-build-bin
+          path: build-linux-editor-bin.tar.xz
+          retention-days: 7
+          if-no-files-found: error
       - name: Player smoke test
         run: test -x build-linux-editor/bin/AnastacioRuntime && test -x build-linux-editor/bin/AnastacioEngine
       # ctest here covers only the Python --background tests: net_tests need
