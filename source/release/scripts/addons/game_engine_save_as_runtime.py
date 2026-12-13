@@ -36,33 +36,6 @@ import shutil
 import tempfile
 
 
-def CopyPythonLibs(dst, overwrite_lib, report=print):
-    import platform
-
-    # use python module to find pytohn's libpath
-    src = os.path.dirname(platform.__file__)
-
-    # dst points to lib/, but src points to current python's library path, eg:
-    #  '/usr/lib/python3.2' vs '/usr/lib'
-    # append python's library dir name to destination, so only python's
-    # libraries would be copied
-    if os.name == 'posix':
-        dst = os.path.join(dst, os.path.basename(src))
-
-    if os.path.exists(src):
-        write = False
-        if os.path.exists(dst):
-            if overwrite_lib:
-                shutil.rmtree(dst)
-                write = True
-        else:
-            write = True
-        if write:
-            shutil.copytree(src, dst, ignore=lambda dir, contents: [i for i in contents if i == '__pycache__'])
-    else:
-        report({'WARNING'}, "Python not found in %r, skipping pythn copy" % src)
-
-
 def WriteAppleRuntime(player_path, output_path, copy_python, overwrite_lib):
     # Enforce the extension
     if not output_path.endswith('.app'):
@@ -349,11 +322,6 @@ class SaveAsRuntime(bpy.types.Operator):
             description="Copy bundle Python with the runtime",
             default=True,
             )
-    overwrite_lib: BoolProperty(
-            name="Overwrite 'lib' folder",
-            description="Overwrites the lib folder (if one exists) with the bundled Python lib folder",
-            default=False,
-            )
     copy_scripts: BoolProperty(
             name="Copy Scripts folder",
             description="Copy bundle Scripts folder with the runtime",
@@ -395,7 +363,7 @@ class SaveAsRuntime(bpy.types.Operator):
         success = WriteRuntime(self.player_path,
                      self.filepath,
                      self.copy_python,
-                     self.overwrite_lib,
+                     False,  # overwrite_lib: parametro mantido por compatibilidade, sem efeito (EXP-03)
                      self.copy_dlls,
                      self.copy_scripts,
                      self.copy_datafiles,

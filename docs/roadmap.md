@@ -169,7 +169,7 @@ luz do ambiente.
 
 ## Segunda revisão da frente 8
 
-- Definir comportamento efetivo de `overwrite_lib` no export nativo (EXP-03).
+- EXP-03 resolvido (2026-12-13): a opção "Overwrite 'lib' folder" era inerte e foi removida da interface do export; `WriteRuntime` mantém o parâmetro por compatibilidade.
 
 ## Revisão de KX_Scene
 

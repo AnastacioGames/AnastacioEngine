@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Export: remove a opção inerte "Overwrite 'lib' folder" (EXP-03)
+
+- `game_engine_save_as_runtime.py`: a opção não fazia nada (`CopyPythonLibs` não era chamada). Removidos o botão e a função morta. `WriteRuntime` mantém o parâmetro `overwrite_lib`, sem efeito, para não quebrar chamadores posicionais (testes). Não há texto novo de interface; não testado no Windows.
+
 ## 2026-12-13 - Cena de teste de shape keys (CV5/CV6)
 
 - Novo `tools/debug/cenas/criar_cena_shape_keys.py` e item no `docs/checklist-testes-windows.md`. No Linux headless a malha não é desenhada o bastante para ler a deformação (altura 1.0 sempre), então CV5 e CV6 seguem sem validação no runtime até rodar no Windows.
