@@ -1520,7 +1520,6 @@ class WM_OT_blenderplayer_start(Operator):
     def execute(self, context):
         import os
         import sys
-        import subprocess
 
         gs = context.scene.game_settings
 
@@ -1579,7 +1578,10 @@ class WM_OT_blenderplayer_start(Operator):
             wm.screencast_paused = True
 
         try:
-            subprocess.call(args, env=env)
+            # On Windows the player writes print() and the engine messages to range_runtime.log.txt
+            # and has no console of its own; this copies that log to the editor's console while it runs.
+            from . import anastacio_player_log
+            anastacio_player_log.run_player(args, env=env, session_dir=bpy.app.tempdir)
         except Exception as ex:
             self.report({'ERROR'}, "Failed to launch %r: %s" % (player_path, ex))
             return {'CANCELLED'}

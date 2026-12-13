@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Standalone Player: saída no console do editor (Windows)
+
+- Causa: no Windows o player manda `stdout`/`stderr` para `range_runtime.log.txt` (pasta temporária) e esconde o console
+  (`GPG_Ghost.cpp`). `print()` e as mensagens do motor não chegavam a console nenhum; o Embedded Player imprime no console do editor.
+- `wm.blenderplayer_start` passou a usar `bl_operators/anastacio_player_log.py`: enquanto o player roda, as linhas novas
+  do log são copiadas para o console do sistema do editor (Window > Toggle System Console), com cabeçalho e rodapé. Só no
+  Windows; em Linux e macOS o player já divide o stdout do editor. O log em arquivo continua existindo.
+- Testes: `tools/tests/test_player_log.py` (player falso, Linux) e o operador real no editor Linux com o ramo do Windows forçado.
+  **Não testado no Windows com o player de verdade.** Não mexe em C++.
+
 ## 2026-12-13 - Referência Python testada no runtime Linux
 
 - Novo `tools/check_api_runtime.py`: 22 de 22 limites de `KX_Camera` batem; corrigidos na doc `focusManualDistance`, `trackScreenOffset`
