@@ -63,3 +63,11 @@ Também foram corrigidos 74 textos de es/ru (hornear/bake, armature, concordânc
 
 Lacunas do catálogo do Blender 2.79 só medidas em runtime (último valor, 2026-09-24 no roadmap): pt_BR ~455, es ~511, ru ~1 124.
 **Não foram remedidas**; rodar `RangeEngine -b --python tools/tests/web_profile/i18n_audit.py -- <idioma>` no Windows/Linux com o editor.
+
+## Conferir no editor
+
+`AnastacioEngine -b --factory-startup --python tools/check_traducoes_editor.py` carrega `range_web`, passa cada texto de
+`translations_gaps.py` e `translations_addons.py` por `pgettext_iface` em pt_BR, es e ru_RU, e ativa os addons MeasureIt,
+Node Wrangler e importadores/exportadores para contar os textos de UI que continuam em inglês. Em 2.79 a tradução só vale
+com `use_international_fonts` ligado (o script liga). Sobras esperadas: identificadores internos (`gladvance`, `bl_idname`).
+Entradas que o script conta como "outra tradução válida" estão sombreadas por um catálogo anterior (o primeiro vence).

@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Traduções testadas no editor Linux
+
+- Novo `tools/check_traducoes_editor.py`. No editor Linux 0.7.3 com os módulos da branch: 0 textos sem tradução nas
+  tabelas novas (782 pt_BR, 823 es, 913 ru); 20, 16 e 10 estão sombreados por um catálogo anterior.
+- Nos addons ativados, 224 de 273 textos saem traduzidos em pt_BR; os outros são identificadores internos, mais `Macros` e `Node Wrangler`.
+- Sem janela: não foi conferido o aspecto dos painéis, só o texto que o editor devolve.
+
 ## 2026-12-13 - Referência Python conferida no runtime Linux
 
 - Runtime Linux 0.7.3 rodado no ambiente de nuvem; nomes reais comparados com os `.rst`: tudo que está documentado existe.
