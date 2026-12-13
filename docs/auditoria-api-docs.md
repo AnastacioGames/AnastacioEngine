@@ -22,7 +22,12 @@ docstrings). Achado no C++: `useLightFlash`, `flashStrength` e `flashDuration` e
 existem em Python. Corrigir exige uma linha por atributo e compilar no Windows; não alterei. Além disso,
 `linearVelocity`/`angularVelocity` leem o valor local e escrevem o valor de mundo (documentado como está).
 
-## Por que não preenchi o restante
+Todas as outras classes com `.rst` também foram completadas (atuadores, sensores, `KX_WorldInfo`,
+`KX_2DFilter`, `KX_2DFilterManager`, `KX_FontObject`, `KX_VehicleWrapper`, `BL_ArmatureObject` e as menores). O script
+agora não aponta nenhum item em classe com `.rst`. Faltam só as 25 classes sem `.rst`. Falsos positivos descartados:
+`KX_LibLoadStatus.onProgress` e `KX_FontObject.dpi` estão comentados no C++.
+
+## Por que não preenchi as classes sem `.rst`
 
 Escrever a descrição de cada item sem rodar o motor seria chute, e a regra do skill `api-anastacio` é que
 nome fora da referência "não existe" para quem consulta. Cada item precisa de tipo, unidade e padrão

@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Referência Python: classes menores
+
+- Documentadas as demais classes com `.rst` (`KX_WorldInfo`, `KX_2DFilter`, `KX_2DFilterManager`, `KX_FontObject`,
+  `KX_VehicleWrapper`, `BL_ArmatureObject`, atuadores, sensores e outras).
+- `tools/check_api_docs.py` passou a ignorar itens comentados no C++. Restam as 25 classes sem `.rst`.
+
 ## 2026-12-13 - Referência Python: KX_GameObject
 
 - `bge.types.KX_GameObject.rst`: 78 itens (destruição/deformação, soft body, veículo, takes, animações).

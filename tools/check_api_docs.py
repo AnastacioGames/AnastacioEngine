@@ -21,6 +21,7 @@ for dp,_,fs in os.walk(SRC):
     for fn in fs:
         if not fn.endswith((".cpp",".h")): continue
         t=open(os.path.join(dp,fn),encoding="utf8",errors="ignore").read()
+        t=re.sub(r"(?m)^\s*//.*$","",t); t=re.sub(r"/\*[^\n]*?\*/","",t)  # ignora itens comentados
         for m in re.finditer(r"(\w+)::(Attributes|Methods)\[\]\s*=\s*\{(.*?)\n\};",t,re.S):
             c=m.group(1); b=m.group(3)
             if m.group(2)=="Attributes":
