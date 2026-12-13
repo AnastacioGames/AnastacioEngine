@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Shape key com valor salvo e sem action
+
+- `BL_BlenderDataConversion.cpp`: depois de `AddMeshUser`, objetos com `BL_ShapeDeformer` (e sem pai armature) rodam `Update()` uma vez, então o valor salvo do key vale mesmo sem action. Antes o objeto ficava na forma do Basis, porque só armatures entram em `m_animatedlist`. Não compilado localmente: validar no `linux-build` e no Windows.
+- `criar_cena_shape_keys.py`: terceiro cubo (`Fixo`, amarelo, key 0.5 sem action) e `veredito.fixo_altura_1_25`.
+
 ## 2026-12-13 - Validação no Windows da branch de manutenção; correções de dois testes
 
 - Build no Windows passou. `check_windows.py`: os seis passos passam (o `testes` falhava por CRLF).

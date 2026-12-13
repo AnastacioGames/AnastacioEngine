@@ -206,8 +206,9 @@ cutscene; mais efeitos do gl-transitions (conferir a licença de cada arquivo) c
 
 ## Prioridade atual
 
-- Shape keys: objeto sem ação nem armadura ignora o valor salvo do key no jogo (não entra em `m_animatedlist`);
-  visto em 2026-12-13, sem correção.
+- Shape keys: objeto sem ação nem armadura ignorava o valor salvo do key (não entra em `m_animatedlist`). Corrigido em
+  2026-12-13 em `BL_BlenderDataConversion.cpp` (um `Update()` do deformer na conversão); falta rodar no Windows
+  (`veredito.fixo_altura_1_25`).
 - Da validação de 2026-12-13 no Windows, falta a olho: console do Standalone Player ([checklist](checklist-testes-windows.md),
   seção 2), clarão da bomba e painel do Save As Runtime.
 - **Windows: conferir com janela** o que entrou via Linux (FFmpeg 5+/OpenColorIO 2.x/ImGui): export de vídeo,

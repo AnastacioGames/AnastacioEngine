@@ -65,7 +65,7 @@ build\bin\AnastacioEngine.exe -b --factory-startup --python tools\debug\cenas\cr
 build\bin\AnastacioRuntime.exe D:\temp\sk\cena.range
 ```
 
-Abra `D:\temp\sk\result_shape_keys.json`: `veredito.anim_deforma` e `veredito.const_altura_1_25` devem ser `true`. O cubo vermelho (`Anim`) estica durante a ação; o azul (`Const`, ação parada em 0.5) fica 1,25 vez mais alto que o verde (`Ref`).
+Abra `D:\temp\sk\result_shape_keys.json`: `veredito.anim_deforma` e `veredito.const_altura_1_25` e `veredito.fixo_altura_1_25` devem ser `true`. O cubo amarelo (`Fixo`, key em 0.5 e sem ação) também fica 1,25 vez mais alto que o verde; isso exige o build com a correção de 2026-12-13. O cubo vermelho (`Anim`) estica durante a ação; o azul (`Const`, ação parada em 0.5) fica 1,25 vez mais alto que o verde (`Ref`).
 
 ## 4. Pendências conhecidas (não são testes)
 
