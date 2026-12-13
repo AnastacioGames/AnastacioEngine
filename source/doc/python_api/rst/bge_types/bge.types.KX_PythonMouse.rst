@@ -72,6 +72,6 @@ base class --- :class:`EXP_PyObjectPlus`
 
    .. method:: reCenter()
 
-      Moves the cursor back to the center of the window.
+      Moves the cursor back to the center of the window and resets the reference of :attr:`deltaPosition` to that center.
 
       :return: None
