@@ -84,7 +84,8 @@ class _Tail:
         else:
             cut = data.rfind(b"\n") + 1
             chunk, self.partial = data[:cut], data[cut:]
-        return chunk.decode("utf-8", "replace")
+        # The player writes CRLF on Windows; the console adds its own CR.
+        return chunk.decode("utf-8", "replace").replace("\r\n", "\n")
 
 
 def run_player(args, env=None, session_dir="", write=None, poll=0.1, force=False):

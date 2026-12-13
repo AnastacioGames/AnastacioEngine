@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Validação no Windows da branch de manutenção; correções de dois testes
+
+- Build no Windows passou. `check_windows.py`: os seis passos passam (o `testes` falhava por CRLF).
+- `anastacio_player_log.py`: converte CRLF em LF antes de escrever no console do editor.
+- `criar_cena_shape_keys.py` media com `getVertex`, que lê a malha original e não a cópia do deformer (altura sempre 1.0). Agora mede pelos screenshots. CV5: key animado deforma e ação com valor constante mostra a altura certa. CV6: key sem driver confirmado; key com driver não testado.
+- Cena de física, veículo e destruição: `veredito` todo `true`, atributos do clarão `ok`; o clarão em si ainda não foi conferido a olho.
+- `libload_controle` termina no Windows com limite maior que os 300 frames do teste (127-243 em `--server`, 775 com janela).
+- Export: `jogo_exportado` OK.
+
 ## 2026-12-13 - Export: remove a opção inerte "Overwrite 'lib' folder" (EXP-03)
 
 - `game_engine_save_as_runtime.py`: a opção não fazia nada (`CopyPythonLibs` não era chamada). Removidos o botão e a função morta. `WriteRuntime` mantém o parâmetro `overwrite_lib`, sem efeito, para não quebrar chamadores posicionais (testes). Não há texto novo de interface; não testado no Windows.

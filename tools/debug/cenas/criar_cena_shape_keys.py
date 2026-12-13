@@ -1,9 +1,12 @@
 # Cena de teste: shape keys no runtime (CV5 e CV6 de docs/auditoria-suspeitos.md).
 # Uso: AnastacioEngine -b --factory-startup --python criar_cena_shape_keys.py -- <saida.range>
 # Rodar: AnastacioRuntime <saida.range>  ->  result_shape_keys.json ao lado da cena (e fecha sozinho).
-# 'Anim' tem a acao ShapeAct (valor do key 'Up' de 0 a 1); 'Const' tem o key fixo em 0.5 e nenhuma acao.
-# Esperado em "veredito": anim_deforma (altura maxima sobe de ~1 a ~2) e const_altura_1_5 (altura fixa 1.5, sem remarcar a malha).
-# No Linux headless (Xvfb) a malha quase nao e desenhada e a altura fica 1.0: la o teste e inconclusivo; rode no Windows.
+# 'Anim' tem a acao ShapeAct (valor do key 'Up' de 0 a 1); 'Const' tem a acao ConstAct (key parado em 0.5);
+# 'Ref' (verde) nao tem shape key e da a escala.
+# Mede pelos screenshots: getVertex le a malha original, nao a copia que o deformer altera.
+# Esperado em "veredito": anim_deforma (Anim cresce entre os frames 8 e 22) e const_altura_1_25 (Const = 1.25 x Ref).
+# Precisa de janela com desenho: no Linux headless (Xvfb) o resultado e inconclusivo; rode no Windows.
+# Objeto sem acao ignora o valor salvo do key (nao entra na lista de animados) e nao e medido aqui.
 import sys
 import bpy
 
@@ -34,11 +37,21 @@ def cubo(nome, x, animado, cor):
         K.keyframe_insert('key_blocks["Up"].value', frame=30)
         K.animation_data.action.name = 'ShapeAct'
     else:
+        K = o.data.shape_keys
         k.value = 0.5
+        K.keyframe_insert('key_blocks["Up"].value', frame=1)
+        K.keyframe_insert('key_blocks["Up"].value', frame=30)
+        K.animation_data.action.name = 'ConstAct'
     return o
 
 cubo('Anim', -3, True, (1.0, 0.3, 0.3))
 cubo('Const', 3, False, (0.3, 0.3, 1.0))
+bpy.ops.mesh.primitive_cube_add(location=(0, 6, 0))
+ref = bpy.context.object
+ref.name = 'Ref'
+m = bpy.data.materials.new('Ref')
+m.diffuse_color = (0.3, 1.0, 0.3)
+ref.data.materials.append(m)
 bpy.ops.object.lamp_add(type='SUN', location=(0, 0, 8), rotation=(0.6, 0.2, 0.3))
 sc.world = bpy.data.worlds.new('w')
 sc.world.mist_settings.use_mist = False
@@ -49,26 +62,38 @@ sc.camera = cam
 t = bpy.data.texts.new('sk.py')
 t.write('''
 import bge, json
-ST = {"f": 0, "anim": [], "const": []}
-def altura(o):
-    m = o.meshes[0]
-    zs = [m.getVertex(s, i).z for s in range(m.numMaterials) for i in range(m.getVertexArrayLength(s))]
-    return max(zs) if zs else -1
+ST = {"f": 0}
+def alturas(path):
+    img = bge.texture.ImageFFmpeg(path)
+    img.scale = False
+    data = bytes(bge.texture.imageToArray(img, "RGBA"))
+    w, h = img.size
+    linhas = [set(), set(), set()]  # vermelho, verde, azul dominante
+    for y in range(h):
+        row = data[y * w * 4:(y + 1) * w * 4]
+        for x in range(0, w * 4, 16):
+            px = row[x:x + 3]
+            for c in range(3):
+                if px[c] > max(px[(c + 1) % 3], px[(c + 2) % 3]) + 25:
+                    linhas[c].add(y)
+    return [len(n) for n in linhas]
 def tick(cont):
     sc = bge.logic.getCurrentScene(); ST["f"] += 1; f = ST["f"]
     try:
         if f == 1:
-            sc.objects["Anim"].playAction("ShapeAct", 1, 30, play_mode=bge.logic.KX_ACTION_MODE_LOOP)
-        if f > 5:
-            ST["anim"].append(round(altura(sc.objects["Anim"]), 3)); ST["const"].append(round(altura(sc.objects["Const"]), 3))
+            for nome, acao in (("Anim", "ShapeAct"), ("Const", "ConstAct")):
+                sc.objects[nome].playAction(acao, 1, 30, play_mode=bge.logic.KX_ACTION_MODE_LOOP)
+        if f in (8, 22):
+            bge.render.makeScreenshot("SHOT%d.png" % f)
         if f == 90:
-            a, c = ST["anim"], ST["const"]
-            v = {"anim_deforma": max(a) - min(a) > 0.5, "const_altura_1_5": all(abs(x - 1.5) < 0.01 for x in c)}
-            open("RES", "w").write(json.dumps({"veredito": v, "anim": a, "const": c}))
+            (a8, r8, c8), (a22, r22, c22) = alturas("SHOT8.png"), alturas("SHOT22.png")
+            v = {"anim_deforma": a22 - a8 > 0.2 * r22,
+                 "const_altura_1_25": all(abs(c / r - 1.25) < 0.04 for c, r in ((c8, r8), (c22, r22)))}
+            open("RES", "w").write(json.dumps({"veredito": v, "px_anim_ref_const": {"8": [a8, r8, c8], "22": [a22, r22, c22]}}))
             bge.logic.endGame()
     except Exception as e:
         open("RES", "w").write(json.dumps({"erro": repr(e)})); bge.logic.endGame()
-'''.replace("RES", res))
+'''.replace("RES", res).replace("SHOT", out.rsplit('/', 1)[0] + '/shot_'))
 bpy.ops.logic.controller_add(type='PYTHON', object=cam.name)
 c = cam.game.controllers[-1]
 c.mode = 'MODULE'
