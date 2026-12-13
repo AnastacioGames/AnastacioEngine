@@ -26,6 +26,7 @@ for dp,_,fs in os.walk(SRC):
             c=m.group(1); b=m.group(3)
             if m.group(2)=="Attributes":
                 for n in re.findall(r'EXP_PYATTRIBUTE_\w+\(\s*"(\w+)"',b)+re.findall(r'PYATTRIBUTE\w*\(\s*"(\w+)"',b): cpp[c].add(n)
+                for n in re.findall(r"\{\s*\"(\w+)\"\s*,\s*EXP_PYATTRIBUTE_TYPE_",b): cpp[c].add(n)
             else:
                 for n in re.findall(r"EXP_PYMETHODTABLE\w*\(\s*\w+\s*,\s*(\w+)",b): cpp[c].add(n)
                 for n in re.findall(r'\{\s*"(\w+)"',b): cpp[c].add(n)
