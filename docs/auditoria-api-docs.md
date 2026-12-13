@@ -1,0 +1,57 @@
+# Auditoria: referência Python × bindings C++
+
+Conferência estática (sem binário) entre `source/doc/python_api/rst/bge_types/*.rst` e as tabelas
+`Attributes[]` / `Methods[]` do C++ em `source/source/gameengine`. Ferramenta: `python tools/check_api_docs.py`
+(2026-12-13).
+
+## Resultado
+
+- **Documentado e inexistente no C++: nada real.** Os avisos do script são falsos positivos:
+  `BL_ArmatureChannel` usa outra forma de tabela (`EXP_PYATTRIBUTE_*_RO` sobre `bPoseChannel`) e
+  `KX_PythonComponent` é Python puro (`args`, `start`, `update`, `dispose`).
+- **Existe no C++ e falta no `.rst`: 242 itens em 25 classes** (lista abaixo). São recursos novos da
+  Anastacio (câmera, soft body, veículo, cutscene, céu, filtros 2D) que só aparecem em outros docs
+  (`camera-fx.md`, `rec-play-api.md`, changelog) ou em lugar nenhum.
+- **Classes com tabela C++ e sem `.rst`:** ['EXP_BaseListValue', 'EXP_BaseListWrapper', 'KX_AddObjectActuator', 'KX_AnimationEvent', 'KX_AnimationEventManager', 'KX_ChangeColorActuator', 'KX_DynamicActuator', 'KX_InputSystem', 'KX_InputTable', 'KX_LightningActuator', 'KX_MeshBuilder', 'KX_MeshBuilderSlot', 'KX_MicrophoneSensor', 'KX_MovementSensor', 'KX_ParticleSystem', 'KX_PythonJoystick', 'KX_PythonKeyboard', 'KX_PythonMouse', 'KX_ReplaceMeshActuator', 'KX_Speaker', 'KX_VRHeadSensor', 'KX_VideoActuator', 'KX_VoiceActuator', 'SCA_WaitActuator', 'Texture']
+
+## Por que não preenchi
+
+Escrever a descrição de cada item sem rodar o motor seria chute, e a regra do skill `api-anastacio` é que
+nome fora da referência "não existe" para quem consulta. Cada item precisa de tipo, unidade e padrão
+conferidos no código. Fazer por classe, começando por `KX_Camera`, `KX_GameObject` e `KX_Scene`, que são as
+mais usadas.
+
+## Limites do script
+
+Só enxerga tabelas no formato `Classe::Attributes[] = {...};` e `Classe::Methods[]`. Atributos criados por
+`PyGetSetDef` ou em código Python não entram. Herança é seguida pela declaração `.. class:: X(Pai)`.
+
+## Itens no C++ sem documentação, por classe
+
+```
+BL_ActionActuator ['layer', 'layerWeight']
+BL_ArmatureObject ['clearBoneRotationOffset', 'setBoneRotationOffset']
+KX_2DFilter ['activeUniforms', 'compileLog', 'recompile', 'setUniform', 'sourceName', 'sourcePath']
+KX_2DFilterManager ['changeBloomValues', 'changeFxaaValues', 'changeGlobalIlluminationValues', 'changeGrainValues', 'changeLightScatterValues', 'changeSSAOValues', 'changeSSGIValues', 'changeSSRValues', 'changeTonemapValues', 'compositor', 'fxaaEdgeThreshold', 'fxaaEdgeThresholdMin', 'fxaaEnabled', 'fxaaSearchSteps', 'fxaaSubpix', 'grainEnabled', 'grainStrength', 'taaEnabled', 'taaSharpen', 'taaUpscale']
+KX_BlenderMaterial ['passIndex']
+KX_BoundingBox ['volume']
+KX_Camera ['cameraSpeed', 'catEyeStrength', 'chromaticStrength', 'directionalBlurMax', 'directionalBlurStrength', 'dofBlur', 'dofQuality', 'droneAmplitude', 'droneFrequency', 'fisheyeStrength', 'focusDistance', 'focusManualDistance', 'focusMode', 'focusObject', 'focusPosition', 'focusProperty', 'focusRange', 'focusScreenPosition', 'focusSmooth', 'focusTarget', 'focusValid', 'gazeDirection', 'shake', 'shakeAmplitude', 'shakeDecay', 'shakeFrequency', 'shakeTrauma', 'speedBlurMaxSpeed', 'speedBlurStrength', 'speedOverride', 'trackBank', 'trackDeadzone', 'trackLimit', 'trackMode', 'trackOrientation', 'trackScreenOffset', 'trackSpeed', 'useBlurProtect', 'useCatEye', 'useChromatic', 'useChromaticSpeed', 'useDirectionalBlur', 'useDof', 'useShakeRoll', 'useSpeedBlur', 'useTrackUpLock', 'useVignette', 'vignetteRadius', 'vignetteStrength']
+KX_FontObject ['atlas', 'characterCount', 'dpi', 'font', 'lines', 'page', 'pageCount', 'shadowColor', 'shadowOffset', 'textBox', 'translationKey', 'useLanguageFont', 'useShadows', 'visibleCharacters']
+KX_GameActuator ['extensionName', 'saveLocation']
+KX_GameObject ['activitycullingdistance', 'angularVelocity', 'animationEventManager', 'anisotropicFriction', 'anisotropicFrictionCoefficients', 'bendAngle', 'bendAxis', 'bendMaxAngle', 'burstSpeed', 'debrisLifetime', 'decal', 'decalLife', 'decalSize', 'dentImpulse', 'fragments', 'getCurvePoints', 'getTurnTo', 'getVehicle', 'getVehicleGearRatios', 'getVehicleGearboxType', 'getVehicleMaxRPM', 'getVehicleMaxTorque', 'getVehicleSteeringWheel', 'hiddenFromCamera', 'impactImpulse', 'isDeformable', 'is_playing_take', 'linearVelocity', 'lookAt', 'maxDecals', 'parentRecursive', 'particles', 'particlesMix', 'passIndex', 'play_take', 'resumeAnimations', 'setActionLayerSpeed', 'setActionLayerWeight', 'setCcdMotionThreshold', 'setCcdSweptSphereRadius', 'setHalfAnimations', 'setSoftAnchorsHardness', 'setSoftAngularStiffness', 'setSoftClusterSolverIterations', 'setSoftContactsHardness', 'setSoftDampingCoefficient', 'setSoftDragCoefficient', 'setSoftDriftSolverIterations', 'setSoftDynamicFrictionCoefficient', 'setSoftKineticContactsHardness', 'setSoftLiftCoefficient', 'setSoftLinearStiffness', 'setSoftPoseMatching', 'setSoftPoseMatchingCoefficient', 'setSoftPositionSolverIterations', 'setSoftPressureCoefficient', 'setSoftRigidContactsHardness', 'setSoftVelocitiesCorrectionFactor', 'setSoftVelocitySolverIterations', 'setSoftVolume', 'setSoftVolumeConversationCoefficient', 'setSoftVsKineticHardness', 'setSoftVsKineticImpulseSplitCluster', 'setSoftVsRigidHardness', 'setSoftVsRigidImpulseSplitCluster', 'setSoftVsSoftHardness', 'setSoftVsSoftImpulseSplitCluster', 'setVehicleGearRatios', 'setVehicleMaxRPM', 'setVehicleMaxTorque', 'stop_take', 'strikeLightning', 'suspendAnimations', 'useBreakOnCollision', 'useChainReaction', 'useDentOnCollision', 'useExplodeOnImpact', 'useInheritVelocity']
+KX_LibLoadStatus ['onProgress']
+KX_LightObject ['autoShadowUpdate']
+KX_LodManager ['updatePhysics']
+KX_Mesh ['destruct']
+KX_PythonMotion ['headOrientation', 'recenter', 'recenterTime', 'smoothing']
+KX_RaySensor ['gazeAngle', 'gazeProgress', 'gazeTime']
+KX_Scene ['convertObject', 'getQualityPreset', 'play_cutscene', 'play_take', 'release_cutscene_trigger', 'restart_cutscene', 'setQualityPreset', 'skip_cutscene', 'speakers', 'stop_cutscene', 'takes', 'thread_logic_1', 'unconvertedObjects', 'visible', 'worldSun']
+KX_SteeringActuator ['facingMode', 'lockZVelocity', 'steeringVec']
+KX_VehicleWrapper ['constraint_id', 'constraint_type', 'getCoordinateSystem', 'getCurrentSpeedKmh', 'getCurrentSpeedMps', 'getForwardVector', 'getWheelConfig', 'getWheelState', 'loadPreset', 'rebuildPreset', 'resetSuspension', 'savePreset', 'setCoordinateSystem', 'setSuspensionRestLength', 'setWheelIsDriveWheel', 'setWheelRadius']
+KX_WorldInfo ['atmosphereAltitude', 'atmosphereIntensity', 'atmosphereMieDensity', 'atmosphereMieDirection', 'atmosphereRayleighColor', 'atmosphereRayleighDensity', 'auroraColors', 'backgroundColor', 'getWeather', 'moonBrightness', 'moonSize', 'skyType', 'starStyle', 'sunSize', 'useSkyAurora', 'useSkyMoon', 'useSkyStars']
+SCA_ActuatorSensor ['mode']
+SCA_DelaySensor ['useDelta']
+SCA_ILogicBrick ['fireCount']
+SCA_ISensor ['useDeltaTime']
+SCA_MouseSensor ['holdTime']
+```

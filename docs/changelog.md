@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Manutenção: referência Python × C++
+
+- Novo `tools/check_api_docs.py` e relatório [auditoria-api-docs.md](auditoria-api-docs.md).
+- Nenhum nome documentado falta no C++. Faltam na referência 242 itens que existem no C++ (25 classes).
+- Só relatório e script; nenhuma descrição foi escrita sem conferir o código.
+
 ## 2026-12-13 - Manutenção: varredura de erros Python
 
 - pyflakes nos módulos `range_web`, addons Range/Anastacio e `startup/` (214 arquivos): um bug real, `setting.type` no
