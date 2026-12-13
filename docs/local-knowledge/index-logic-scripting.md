@@ -28,7 +28,7 @@
 | SCA_ExpressionController.cpp | 154 | `SCA_ExpressionController` |
 | SCA_ExpressionController.h | 63 | `SCA_ExpressionController` |
 | SCA_IActuator.cpp | 193 | `SCA_IActuator` |
-| SCA_IActuator.h | 183 | `SCA_IActuator` |
+| SCA_IActuator.h | 184 | `SCA_IActuator` |
 | SCA_IController.cpp | 283 | `SCA_IController` |
 | SCA_IController.h | 91 | `SCA_IController` |
 | SCA_IInputDevice.cpp | 191 | `SCA_IInputDevice` |
@@ -63,8 +63,8 @@
 | SCA_NORController.h | 48 | `SCA_NORController` |
 | SCA_ORController.cpp | 123 | `SCA_ORController` |
 | SCA_ORController.h | 49 | `SCA_ORController` |
-| SCA_PropertyActuator.cpp | 392 | `SCA_PropertyActuator` |
-| SCA_PropertyActuator.h | 102 | `SCA_PropertyActuator` |
+| SCA_PropertyActuator.cpp | 424 | `SCA_PropertyActuator` |
+| SCA_PropertyActuator.h | 103 | `SCA_PropertyActuator` |
 | SCA_PropertySensor.cpp | 379 | `SCA_PropertySensor` |
 | SCA_PropertySensor.h | 104 | `SCA_PropertySensor` |
 | SCA_PythonController.cpp | 511 | `SCA_PythonController` |
@@ -78,7 +78,7 @@
 | SCA_RuntimeProperty.h | 18 | `SCA_RuntimePropertyValue` |
 | SCA_TimeEventManager.cpp | 113 | `SCA_TimeEventManager` |
 | SCA_TimeEventManager.h | 56 | `SCA_TimeEventManager` |
-| SCA_VibrationActuator.cpp | 197 | `SCA_VibrationActuator` |
+| SCA_VibrationActuator.cpp | 215 | `SCA_VibrationActuator` |
 | SCA_VibrationActuator.h | 72 | `SCA_VibrationActuator` |
 | SCA_WaitActuator.cpp | 146 | `SCA_WaitActuator` |
 | SCA_WaitActuator.h | 60 | `SCA_WaitActuator` |
@@ -102,16 +102,16 @@
 | EXP_IdentifierExpr.h | 51 | `EXP_IdentifierExpr` |
 | EXP_IfExpr.h | 40 | `EXP_IfExpr` |
 | EXP_InputParser.h | 108 | `EXP_Parser` |
-| EXP_IntValue.h | 56 | `EXP_IntValue` |
+| EXP_IntValue.h | 60 | `EXP_IntValue` |
 | EXP_ListValue.h | 190 | `EXP_ListValue`, `const_iterator` |
 | EXP_ListWrapper.h | 76 | `EXP_ListWrapper` |
 | EXP_Operator1Expr.h | 39 | `EXP_Operator1Expr` |
 | EXP_Operator2Expr.h | 44 | `EXP_Operator2Expr` |
-| EXP_PyObjectPlus.h | 623 | `EXP_PyObjectPlus` |
+| EXP_PyObjectPlus.h | 630 | `EXP_PyObjectPlus` |
 | EXP_Python.h | 80 |  |
 | EXP_PythonCallBack.h | 55 |  |
 | EXP_StringValue.h | 56 | `EXP_StringValue` |
-| EXP_Value.h | 207 | `EXP_Value`, `EXP_PropValue` |
+| EXP_Value.h | 249 | `EXP_Value`, `PropertyEntry`, `EXP_PropValue` |
 
 ## source/source/gameengine/Expressions/intern
 
@@ -132,9 +132,9 @@
 | Operator1Expr.cpp | 54 | `EXP_Operator1Expr` |
 | Operator2Expr.cpp | 61 | `EXP_Operator2Expr` |
 | PyObjectPlus.cpp | 1290 | `EXP_PyObjectPlus` |
-| PythonCallBack.cpp | 205 |  |
+| PythonCallBack.cpp | 213 |  |
 | StringValue.cpp | 127 | `EXP_StringValue` |
-| Value.cpp | 415 | `EXP_Value` |
+| Value.cpp | 423 | `EXP_Value` |
 
 ## source/source/blender/python
 
@@ -174,14 +174,14 @@
 | bgl.h | 57 |  |
 | blf_py_api.c | 491 |  |
 | blf_py_api.h | 26 |  |
-| bpy_internal_import.c | 373 |  |
+| bpy_internal_import.c | 377 |  |
 | bpy_internal_import.h | 56 |  |
 | bpy_threads.c | 50 |  |
 | idprop_py_api.c **grande** | 1801 |  |
 | idprop_py_api.h | 77 |  |
 | imbuf_py_api.c | 467 |  |
 | imbuf_py_api.h | 28 |  |
-| py_capi_utils.c **grande** | 1540 |  |
+| py_capi_utils.c **grande** | 1542 |  |
 | py_capi_utils.h | 153 |  |
 | python_utildefines.h | 55 |  |
 
@@ -215,7 +215,7 @@
 | bpy_app_translations.h | 27 |  |
 | bpy_capi_utils.c | 145 |  |
 | bpy_capi_utils.h | 47 |  |
-| bpy_driver.c | 667 |  |
+| bpy_driver.c | 677 |  |
 | bpy_driver.h | 34 |  |
 | bpy_interface.c | 1034 |  |
 | bpy_interface_atexit.c | 91 |  |
@@ -232,18 +232,18 @@
 | bpy_path.h | 27 |  |
 | bpy_props.c **grande** | 3518 |  |
 | bpy_props.h | 44 |  |
-| bpy_rna.c **grande** | 8632 |  |
+| bpy_rna.c **grande** | 8701 |  |
 | bpy_rna.h | 225 |  |
 | bpy_rna_anim.c | 508 |  |
 | bpy_rna_anim.h | 34 |  |
 | bpy_rna_array.c | 953 |  |
-| bpy_rna_callback.c | 331 |  |
-| bpy_rna_callback.h | 35 |  |
+| bpy_rna_callback.c | 404 |  |
+| bpy_rna_callback.h | 37 |  |
 | bpy_rna_driver.c | 104 |  |
 | bpy_rna_driver.h | 33 |  |
 | bpy_rna_id_collection.c | 295 |  |
 | bpy_rna_id_collection.h | 26 |  |
-| bpy_rna_types_capi.c | 128 |  |
+| bpy_rna_types_capi.c | 131 |  |
 | bpy_rna_types_capi.h | 26 |  |
 | bpy_traceback.c | 181 |  |
 | bpy_traceback.h | 27 |  |
@@ -251,7 +251,7 @@
 | bpy_utils_previews.h | 26 |  |
 | bpy_utils_units.c | 333 |  |
 | bpy_utils_units.h | 26 |  |
-| gpu.c | 362 |  |
+| gpu.c | 370 |  |
 | gpu.h | 33 |  |
 | gpu_offscreen.c | 410 |  |
 | stubs.c | 40 |  |

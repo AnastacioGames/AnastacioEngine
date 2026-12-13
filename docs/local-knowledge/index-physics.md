@@ -7,30 +7,32 @@
 
 | arquivo | linhas | classes |
 |---|---:|---|
-| CcdConstraint.cpp | 207 | `CcdConstraint` |
-| CcdConstraint.h | 39 | `CcdConstraint` |
-| CcdCookedData.cpp | 510 |  |
-| CcdCookedData.h | 55 |  |
+| CcdCollisionDispatcher.cpp | 383 | `CcdCollisionDispatcher` |
+| CcdCollisionDispatcher.h | 86 | `CcdCollisionDispatcher`, `PairJob`, `ManifoldEvent` |
+| CcdConstraint.cpp | 238 | `CcdConstraint` |
+| CcdConstraint.h | 57 | `CcdConstraint`, `InvalidationCallback` |
+| CcdCookedData.cpp | 838 |  |
+| CcdCookedData.h | 57 |  |
 | CcdGraphicController.cpp | 134 | `CcdGraphicController` |
 | CcdGraphicController.h | 97 | `CcdGraphicController` |
 | CcdMathUtils.h | 54 |  |
-| CcdPhysicsController.cpp **grande** | 3274 | `CcdPhysicsController`, `CcdCharacter`, `CcdShapeConstructionInfo`, `DefaultMotionState`, `CleanPairCallback` |
-| CcdPhysicsController.h | 1016 | `CcdShapeConstructionInfo`, `UVco`, `CcdConstructionInfo`, `CcdCharacter`, `CleanPairCallback`, `CcdPhysicsController` |
-| CcdPhysicsEnvironment.cpp **grande** | 4068 | `CcdPhysicsEnvironment`, `CcdCollData`, `CcdOverlapFilterCallBack` |
-| CcdPhysicsEnvironment.h | 368 | `CcdPhysicsEnvironment`, `CollisionPair`, `CcdCollData` |
+| CcdPhysicsController.cpp **grande** | 3696 | `CcdPhysicsController`, `CcdCharacter`, `CcdShapeConstructionInfo`, `DefaultMotionState`, `CleanPairCallback` |
+| CcdPhysicsController.h | 1103 | `CcdShapeConstructionInfo`, `UVco`, `CcdConstructionInfo`, `CcdCharacter`, `CleanPairCallback`, `CcdPhysicsController` |
+| CcdPhysicsEnvironment.cpp **grande** | 4433 | `CcdPhysicsEnvironment`, `CcdCollData`, `CcdOverlapFilterCallBack` |
+| CcdPhysicsEnvironment.h | 401 | `CcdPhysicsEnvironment`, `CollisionPair`, `CcdCollData`, `Point` |
 
 ## source/source/gameengine/Physics/Common
 
 | arquivo | linhas | classes |
 |---|---:|---|
 | PHY_DynamicTypes.h | 106 | `PHY_ICollData`, `PHY_CollisionTestResult` |
-| PHY_ICharacter.h | 52 | `PHY_ICharacter` |
-| PHY_IConstraint.h | 25 | `PHY_IConstraint` |
+| PHY_ICharacter.h | 108 | `PHY_ICharacter` |
+| PHY_IConstraint.h | 29 | `PHY_IConstraint` |
 | PHY_IController.h | 56 | `PHY_IController` |
 | PHY_IGraphicController.h | 59 | `PHY_IGraphicController` |
 | PHY_IMotionState.h | 59 | `PHY_IMotionState` |
 | PHY_IPhysicsController.h | 214 | `PHY_IPhysicsController` |
-| PHY_IPhysicsEnvironment.h | 295 | `PHY_RayCastResult`, `PHY_IRayCastFilterCallback`, `PHY_IPhysicsEnvironment` |
+| PHY_IPhysicsEnvironment.h | 319 | `PHY_RayCastResult`, `PHY_IRayCastFilterCallback`, `PHY_GameField`, `PHY_IPhysicsEnvironment` |
 | PHY_IVehicle.h | 198 | `PHY_VehicleWheelConfig`, `PHY_VehicleWheelState`, `PHY_VehicleParameterCommand`, `PHY_IVehicle` |
 
 ## source/source/gameengine/Physics/Dummy

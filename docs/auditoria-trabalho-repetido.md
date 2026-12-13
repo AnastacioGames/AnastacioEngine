@@ -68,8 +68,11 @@ primeiro segundo (carregamento). Recolocando temporariamente o bug de `98f54d7f`
 ## Plano (camadas 1 e 2 feitas em 2026-10-17)
 
 Estado: regra no `AGENTS.md` e `tools/check_trabalho_repetido.py` feitos (`--selftest` acha o bug de
-`98f54d7f` na versão anterior do arquivo e não acha na atual). Varredura atual: 4 suspeitos, todos
-esperados (laços de culling sobre `m_renderlist` e `RAS_StorageVbo::UpdateSize`). Falta a camada 3 nos
+`98f54d7f` na versão anterior do arquivo e não acha na atual). Varredura de 2026-12-13: 6 suspeitos, todos
+esperados (laços de culling sobre `m_renderlist` e `RAS_StorageVbo::UpdateSize`; `KX_Scene::UpdateMotionRecord`
+só percorre `m_objectlist` na primeira chamada; `KX_Scene::UpdateCharacterPostureProperties` só roda com
+personagem que usa propriedade de postura e só grava quando o valor muda, custo de uma busca por objeto;
+virar lista própria se aparecer no Game Trace). Falta a camada 3 nos
 jogos reais com o usuário jogando: o launcher do Game Trace (**Game > Game Trace...**, módulo `work`): contadores por frame no trace e objetos que mais
 geram trabalho (`RANGE_AUDIT_TRANSFORMS`) no relatório.
 

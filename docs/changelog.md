@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Manutenção: ícones, trabalho repetido e índices de código
+
+- `check_ui_icons.py`: 0 ícones inválidos.
+- `check_trabalho_repetido.py`: 6 suspeitos, todos esperados (ver `docs/auditoria-trabalho-repetido.md`).
+- `docs/local-knowledge/index-*.md` regenerados com `build_code_index.py`.
+
 ## 2026-12-13 - Traduções: lacunas da UI própria da engine
 
 - Scan estático novo (`tools/tests/web_profile/i18n_scan_static.py`, roda sem o editor) sobre `startup/` e os addons
