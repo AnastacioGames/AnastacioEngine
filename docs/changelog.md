@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 — Docs: EXP_PropValue e SCA_IActuator
+
+- As páginas `EXP_PropValue` e `SCA_IActuator` já existiam, mas as classes não existem como tipo Python (a herança pula as duas). As páginas ficam, porque 30 outras as usam como base, e agora dizem isso e que `isinstance` não funciona com elas.
+
 ## 2026-12-13 — linux-build: artefato do build para testar a branch
 
 Na execução manual (`workflow_dispatch`) o `linux-build.yml` agora empacota `build-linux-editor/bin` e o envia como artefato `linux-build-bin` (7 dias). O `linux-release.yml` não serve para testar a branch, porque faz checkout da tag da release. Push e pull request não geram o artefato.

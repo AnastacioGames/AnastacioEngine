@@ -43,7 +43,8 @@ com `tools/autocomplete/despejar_api.py`, e comparados os nomes reais com os `.r
   `KX_SCA_EndObjectActuator`, `KX_SCA_ReplaceMeshActuator`, `SCA_PythonKeyboard`, `SCA_PythonMouse` e `SCA_PythonJoystick`
   descrevem classes que o runtime chama de `KX_AddObjectActuator`, `KX_DynamicActuator`, `KX_EndObjectActuator`,
   `KX_ReplaceMeshActuator`, `KX_PythonKeyboard`, `KX_PythonMouse` e `KX_PythonJoystick`. `EXP_PropValue` e `SCA_IActuator`
-  também não existem como classe. Ainda não renomeei.
+  também não existem como classe no Python (a herança pula essas duas). As páginas foram mantidas, porque
+  30 páginas as usam como base, e agora dizem isso explicitamente (2026-12-13).
 - Isso prova que os nomes existem, não o comportamento descrito.
 
 ## Conferência de comportamento no runtime Linux
