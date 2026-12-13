@@ -56,6 +56,17 @@ build\bin\AnastacioRuntime.exe D:\temp\fd\cena.range
 
 Abra `D:\temp\fd\result_fisica_destruicao.json`: `veredito` com tudo `true` e `flash_attrs` com `useLightFlash`, `flashStrength` e `flashDuration` = `ok`. Tem janela, então vale olhar também o clarão da bomba, que o teste não mede.
 
+### Cena de shape keys (CV5 e CV6)
+
+Gerador: `tools/debug/cenas/criar_cena_shape_keys.py`. No Linux headless (Xvfb) a malha quase não é desenhada e a altura fica 1.0, então lá o teste é inconclusivo; só vale no Windows.
+
+```
+build\bin\AnastacioEngine.exe -b --factory-startup --python tools\debug\cenas\criar_cena_shape_keys.py -- D:\temp\sk\cena.range
+build\bin\AnastacioRuntime.exe D:\temp\sk\cena.range
+```
+
+Abra `D:\temp\sk\result_shape_keys.json`: `veredito.anim_deforma` e `veredito.const_altura_1_5` devem ser `true`. O cubo vermelho (`Anim`) deve esticar para cima durante a ação, e o azul (`Const`, key fixo em 0.5) deve ficar parado.
+
 ## 4. Pendências conhecidas (não são testes)
 
 - Sete `.rst` usam nomes antigos de classe (`KX_SCA_AddObjectActuator` etc.); ver `docs/auditoria-api-docs.md`.

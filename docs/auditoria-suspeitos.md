@@ -48,8 +48,8 @@ Abertos (corrigidos, falta validação):
 |---|---|---|
 | CV3 | `Ketsji/KX_Scene.cpp:2192` `anim_needs_update`, `Converter/BL_ArmatureObject.cpp` `TickCullSkip` | **corrigido 2026-10-11** (decisão de design aprovada): armature 100% culled não faz pose + skinning todo frame; `TickCullSkip()` força update a cada 15 frames pulados e `ResetCullSkip()` zera após update real. Validado com `tools/debug/cenas/criar_cena_cv3_correcao.py` (pose congela em blocos de 15 frames, salta a cada 15). A transição culled→visível usa o ramo antigo, sem mudança. **Falta:** avaliação visual no jogo real (pose não trava nem suaviza errado ao reaparecer). |
 | CV4 | `Converter/BL_SkinDeformer.h:70` `PoseUpdated` | **corrigido 2026-10-09**: snapshot das matrizes da pose; pose igual não refaz skin (smoke `criar_cena_lote_auditoria.py`). **Falta:** visual. |
-| CV5 | `Ketsji/BL_Action.cpp:530` | corrigido (`SetLastFrameIfShapeChanged`): shape key constante não remarca a malha. **Falta:** validação no runtime. |
-| CV6 | `Converter/BL_ShapeDeformer.cpp:117-132` | corrigido (`m_useShapeDrivers`): key sem driver não avalia animdata. **Falta:** validação no runtime. |
+| CV5 | `Ketsji/BL_Action.cpp:530` | corrigido (`SetLastFrameIfShapeChanged`): shape key constante não remarca a malha. **Falta:** validação no runtime (Windows: `criar_cena_shape_keys.py`; no Linux headless é inconclusivo). |
+| CV6 | `Converter/BL_ShapeDeformer.cpp:117-132` | corrigido (`m_useShapeDrivers`): key sem driver não avalia animdata. **Falta:** validação no runtime (Windows: `criar_cena_shape_keys.py`; no Linux headless é inconclusivo). |
 
 ## Ketsji + SceneGraph
 

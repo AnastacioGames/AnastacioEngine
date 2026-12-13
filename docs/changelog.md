@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Cena de teste de shape keys (CV5/CV6)
+
+- Novo `tools/debug/cenas/criar_cena_shape_keys.py` e item no `docs/checklist-testes-windows.md`. No Linux headless a malha não é desenhada o bastante para ler a deformação (altura 1.0 sempre), então CV5 e CV6 seguem sem validação no runtime até rodar no Windows.
+
 ## 2026-12-13 — check_windows.py: passo do player pula fora do Windows
 
 - O passo "player: saida no console do editor" só faz sentido no Windows (fora dele o player usa o stdout do editor e não há log para ler). No Linux ele dava FALHOU e o script saía com código 1; agora dá PULOU, a menos que se passe `--forcar`. Resto da bateria no build Linux novo: 5 passos PASSOU. `check_trabalho_repetido.py`: os mesmos 6 suspeitos já registrados.
