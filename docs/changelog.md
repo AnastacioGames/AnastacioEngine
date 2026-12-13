@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Traduções: lacunas da UI própria da engine
+
+- Scan estático novo (`tools/tests/web_profile/i18n_scan_static.py`, roda sem o editor) sobre `startup/` e os addons
+  Range/Anastacio, conferindo `translations.py` e os `.po`. Achou ~510 textos sem pt_BR, ~530 sem es e ~570 sem ru.
+- Catálogo novo `translations_gaps.py` (registrado em `translations.py`): EasyEmit (Range Particle Emitter), Object
+  Pencil, processadores de input, Game Library, componentes, microfone/afinador, export (ícone, versão, nome),
+  impostor, grama, ragdoll, tutoriais, controle por IA (es/ru dos textos escritos em português) e ~45 entradas do
+  catálogo do Blender que faltavam em russo.
+- Depois: restam 76–100 por idioma, só nomes, códigos e identificadores (`PNG`, `GitHub`, `drawClonesOptimize`).
+  Addons de terceiros (~3 600 textos) ficaram fora. es/ru pedem revisão nativa; não conferido no editor.
+
 ## 2026-12-11 - Scene Doctor: aviso ao abrir arquivo antigo (todos os elementos)
 
 - Ao abrir um arquivo anterior à versão atual (UPBGE, Blender Game ou Range original), a engine mostra um diálogo
