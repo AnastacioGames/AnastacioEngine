@@ -36,14 +36,10 @@ com `tools/autocomplete/despejar_api.py`, e comparados os nomes reais com os `.r
 
 - **Todo atributo e método documentado existe no runtime**, nas classes que existem. Os 242 itens novos escritos
   nesta rodada foram todos encontrados.
-- **`useLightFlash`, `flashStrength` e `flashDuration` não existem em Python** (confirmado no binário): estão só na
-  tabela interna de `KX_GameObject_Python.cpp`.
-- **`KX_GameObject.net` existe e não tem doc.** O script estático não o vê (getter por função livre).
-- **Páginas com nome antigo:** os `.rst` `KX_SCA_AddObjectActuator`, `KX_SCA_DynamicActuator`,
-  `KX_SCA_EndObjectActuator`, `KX_SCA_ReplaceMeshActuator`, `SCA_PythonKeyboard`, `SCA_PythonMouse` e `SCA_PythonJoystick`
-  descrevem classes que o runtime chama de `KX_AddObjectActuator`, `KX_DynamicActuator`, `KX_EndObjectActuator`,
-  `KX_ReplaceMeshActuator`, `KX_PythonKeyboard`, `KX_PythonMouse` e `KX_PythonJoystick`. `EXP_PropValue` e `SCA_IActuator`
-  também não existem como classe no Python (a herança pula essas duas). As páginas foram mantidas, porque
+- **`useLightFlash`, `flashStrength` e `flashDuration`** não existiam no binário 0.7.3; o build novo (`bf9529c`) os expõe e a cena de física leu todos como `ok`.
+- **`KX_GameObject.net`** está documentado em `bge.types.KX_GameObject.rst`.
+- **Páginas com nome antigo (`KX_SCA_*`, `SCA_Python*`):** não existem mais em `bge_types`; as classes usam os nomes do runtime.
+- `EXP_PropValue` e `SCA_IActuator` não existem como classe no Python (a herança pula essas duas). As páginas foram mantidas, porque
   30 páginas as usam como base, e agora dizem isso explicitamente (2026-12-13).
 - Isso prova que os nomes existem, não o comportamento descrito.
 

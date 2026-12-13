@@ -69,8 +69,5 @@ Abra `D:\temp\sk\result_shape_keys.json`: `veredito.anim_deforma` e `veredito.co
 
 ## 4. Pendências conhecidas (não são testes)
 
-- Sete `.rst` usam nomes antigos de classe (`KX_SCA_AddObjectActuator` etc.); ver `docs/auditoria-api-docs.md`.
-- `KX_GameObject.net` existe e não está documentado.
 - `obj.useLightFlash`, `obj.flashStrength` e `obj.flashDuration` (novos em `KX_GameObject::Attributes[]`): ler e gravar um valor, e ver o clarão numa explosão.
 - `slot.primitive` de um slot criado com `addSlot(material, 1)` deve devolver `1` (antes devolvia um booleano).
-- A cena de teste não tem física, veículo nem destruição; as velocidades, `KX_VehicleWrapper` e a destruição ativa não foram exercitadas.
