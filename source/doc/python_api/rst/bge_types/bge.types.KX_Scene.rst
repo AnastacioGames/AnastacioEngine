@@ -158,6 +158,44 @@ base class --- :class:`EXP_PyObjectPlus`
 
       :type: :class:`KX_2DFilterManager`
 
+   .. attribute:: unconvertedObjects
+
+      Names of the objects of this scene that were left out at load by their Convert flag and can still be
+      created with :meth:`convertObject` (read-only).
+
+      :type: list of strings
+
+   .. attribute:: speakers
+
+      A list of the scene's speakers (read-only).
+
+      :type: :class:`EXP_ListValue` of speaker objects
+
+   .. attribute:: takes
+
+      Names of the Rec Play takes recorded in this scene (read-only). See :meth:`play_take`.
+
+      :type: list of strings
+
+   .. attribute:: worldSun
+
+      The light that acts as the World sun, or None when there is none (read-only).
+
+      :type: :class:`KX_LightObject` or None
+
+   .. attribute:: visible
+
+      When False the scene is not drawn. It keeps running its logic unless it is also suspended.
+
+      :type: boolean
+
+   .. attribute:: thread_logic_1
+
+      A list of callables run every logic frame, after the logic update and while the scene is not suspended.
+      The callbacks receive no argument.
+
+      :type: list
+
    .. attribute:: suspended
 
       True if the scene is suspended, (read-only).
@@ -290,3 +328,84 @@ base class --- :class:`EXP_PyObjectPlus`
    .. method:: drawObstacleSimulation()
 
       Draw debug visualization of obstacle simulation.
+
+   .. method:: convertObject(name, children=True)
+
+      Converts an object of this scene that was left out at load by its Convert flag, and its unconverted
+      children. The object lands in :data:`objects` when it is on an active layer, otherwise in
+      :data:`objectsInactive` (ready for :meth:`addObject`). An object that is already converted is returned as is.
+
+      :arg name: name of the object, see :data:`unconvertedObjects`
+      :type name: string
+      :arg children: also convert the unconverted children
+      :type children: boolean
+      :rtype: :class:`KX_GameObject`
+      :raises ValueError: when the object cannot be converted
+
+   .. method:: setQualityPreset(name)
+
+      Sets the global quality preset. Steps and samples (SSAO, SSGI, SSR, Light Scattering, clouds,
+      Volumetric Fog) change now; resolutions, shadows, DOF and sky apply on the next :meth:`restart` or load.
+
+      :arg name: one of 'CUSTOM', 'VERY_LOW', 'LOW', 'MEDIUM', 'HIGH', 'ULTRA' or 'AUTO'
+      :type name: string
+      :raises ValueError: when the name is not a preset
+
+   .. method:: getQualityPreset()
+
+      Returns the name of the global quality preset ('CUSTOM', 'VERY_LOW', ..., 'AUTO').
+
+      :rtype: string
+
+   .. method:: play_take(name)
+
+      Plays a Rec Play take on all its actors.
+
+      :arg name: name of the take, see :data:`takes`
+      :type name: string
+      :return: True when the take exists
+      :rtype: boolean
+
+   .. method:: play_cutscene(sequence=0)
+
+      Starts the converted native Cutscene sequence.
+
+      :arg sequence: index of the sequence
+      :type sequence: integer
+      :return: True on success
+      :rtype: boolean
+      :raises RuntimeError: when the scene has no converted Cutscene, or the sequence index is out of range
+
+   .. method:: stop_cutscene()
+
+      Stops the native Cutscene and removes the objects it spawned.
+
+      :raises RuntimeError: when the scene has no converted Cutscene
+
+   .. method:: skip_cutscene()
+
+      Jumps to the end of the playing Cutscene: dialogs, waits, camera paths and fades are dropped, the other
+      remaining events run (camera restore, unlock, scene change). Tab or the gamepad Start button do the same
+      unless ``range.logic.globalDict['cutscene_skip']`` is False.
+
+      :return: False when nothing was playing
+      :rtype: boolean
+      :raises RuntimeError: when the scene has no converted Cutscene
+
+   .. method:: restart_cutscene()
+
+      Restarts the active native Cutscene and removes the objects it spawned.
+
+      :raises RuntimeError: when the scene has no active converted Cutscene
+
+   .. method:: release_cutscene_trigger(name)
+
+      Releases a Cutscene Wait Trigger event that is waiting for ``name``. If the Cutscene is not waiting for it
+      yet, the trigger is kept and satisfies the next Wait Trigger with the same name. A message whose subject is
+      ``name`` does the same.
+
+      :arg name: name of the trigger
+      :type name: string
+      :return: True if the Cutscene was waiting for it now
+      :rtype: boolean
+      :raises RuntimeError: when the scene has no converted Cutscene

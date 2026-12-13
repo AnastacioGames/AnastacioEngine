@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Referência Python: KX_Camera e KX_Scene
+
+- `bge.types.KX_Camera.rst`: 48 itens (foco, rastreio, Camera FX, tremor), com limites e padrões lidos do C++.
+- `bge.types.KX_Scene.rst`: 16 itens (cutscene, qualidade, takes, `worldSun`, `visible`, `convertObject`).
+- `tools/check_api_docs.py` não aponta mais nada nas duas classes. Falta revisar `visible` e `thread_logic_1` no motor.
+
 ## 2026-12-13 - Manutenção: referência Python × C++
 
 - Novo `tools/check_api_docs.py` e relatório [auditoria-api-docs.md](auditoria-api-docs.md).
