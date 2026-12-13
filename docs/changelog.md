@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13 - Checklist de testes para o Windows
+
+- `tools/check_windows.py` roda os testes automáticos em sequência (leitor de log, docs × API, cascata, traduções no editor,
+  API no runtime e, só no Windows, o Standalone real com o leitor de log). Os passos sem Windows passam no Linux 0.7.3.
+- `docs/checklist-testes-windows.md` traz o comando, a parte manual do Standalone e o teste do C++ ainda não compilado.
+
 ## 2026-12-13 - Standalone Player: saída no console do editor (Windows)
 
 - Causa: no Windows o player manda `stdout`/`stderr` para `range_runtime.log.txt` (pasta temporária) e esconde o console
