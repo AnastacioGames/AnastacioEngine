@@ -43,6 +43,7 @@ void free_actuator(struct bActuator *act);
 void free_actuators(struct ListBase *lb);
 
 void free_sensor(struct bSensor *sens);
+extern void (*BKE_sca_brick_free_cb)(const void *brick);
 void free_sensors(struct ListBase *lb);
 struct bSensor *copy_sensor(struct bSensor *sens, const int flag);
 void copy_sensors(struct ListBase *lbn, const struct ListBase *lbo, const int flag);

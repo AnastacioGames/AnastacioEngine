@@ -60,6 +60,11 @@ static float rna_Controller_debug_intensity_get(PointerRNA *ptr)
 	return WM_logic_debug_intensity(ptr->data);
 }
 
+static int rna_Controller_debug_count_get(PointerRNA *ptr)
+{
+	return WM_logic_debug_count(ptr->data);
+}
+
 
 const EnumPropertyItem *rna_Controller_type_itemf(bContext *C, PointerRNA *UNUSED(ptr),
                                                   PropertyRNA *UNUSED(prop), bool *r_free)
@@ -227,6 +232,12 @@ void RNA_def_controller(BlenderRNA *brna)
 	RNA_def_property_float_funcs(prop, "rna_Controller_debug_intensity_get", NULL, NULL);
 	RNA_def_property_ui_text(prop, "Debug Intensity",
 	                         "How lit the brick is while the game runs in the editor (1 just fired, 0 off)");
+
+	prop = RNA_def_property(srna, "debug_count", PROP_INT, PROP_NONE);
+	RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+	RNA_def_property_range(prop, -1, INT_MAX);
+	RNA_def_property_int_funcs(prop, "rna_Controller_debug_count_get", NULL, NULL);
+	RNA_def_property_ui_text(prop, "Fire Count", "Times this brick fired in the last game run inside the editor (-1 = no game recorded)");
 
 	prop = RNA_def_property(srna, "name", PROP_STRING, PROP_NONE);
 	RNA_def_property_ui_text(prop, "Name", "");

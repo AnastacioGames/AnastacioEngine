@@ -155,6 +155,9 @@ static int ed_undo_step(bContext *C, int step, const char *undoname, ReportList 
 		}
 	}
 
+	/* Os bricks mudaram de endereço: a contagem de disparos não vale mais. */
+	WM_logic_debug_reset();
+
 	/* App-Handlers (post). */
 	{
 		Main *bmain = CTX_data_main(C);

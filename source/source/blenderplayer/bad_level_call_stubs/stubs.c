@@ -725,6 +725,8 @@ bool WM_logic_debug_wanted(void);
 void WM_logic_debug_pulses(void *const *bricks, int count);
 float WM_logic_debug_intensity(const void *brick);
 void WM_logic_debug_clear(void);
+void WM_logic_debug_reset(void);
+int WM_logic_debug_count(const void *brick);
 bool WM_game_embedded_draw_active(void);
 void wm_get_screensize(int *r_width, int *r_height);
 void wm_subwindow_close(struct wmWindow *win, int swinid);
@@ -757,6 +759,8 @@ bool WM_game_embedded_draw_active(void) RET_ZERO
 void WM_logic_debug_pulses(void *const *bricks, int count) RET_NONE
 float WM_logic_debug_intensity(const void *brick) RET_ZERO
 void WM_logic_debug_clear(void) RET_NONE
+void WM_logic_debug_reset(void) RET_NONE
+int WM_logic_debug_count(const void *brick) RET_ZERO
 void wm_get_screensize(int *r_width, int *r_height) RET_NONE
 void wm_subwindow_close(struct wmWindow *win, int swinid) RET_NONE
 void wm_subwindow_matrix_get(struct wmWindow *win, int swinid, float mat[4][4]) RET_NONE

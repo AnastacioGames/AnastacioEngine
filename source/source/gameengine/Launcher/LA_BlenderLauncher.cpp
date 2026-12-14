@@ -200,6 +200,10 @@ void LA_BlenderLauncher::InitEngine()
 		m_eventConsumer->SetFocusGate(true);
 		WM_game_live_ui_begin(m_ar);
 	}
+
+	// Contagem nova, ligada já no primeiro quadro (um Always sem pulso só dispara nele).
+	WM_logic_debug_reset();
+	LogicDebugCollect();
 }
 
 void LA_BlenderLauncher::ExitEngine()

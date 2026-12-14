@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Logic Tree: contagem de disparos (fase 1 do `fios-vivos-plan.md`)
+
+- Selo `×N` em cada nó com as vezes que disparou no último jogo (tecla P); nós e fios que nunca dispararam ficam
+  apagados. Botão Fire Count no cabeçalho; RNA `debug_count` nos bricks (-1 sem jogo registrado).
+- Brick apagado, outro arquivo e desfazer descartam a contagem. A coleta passa a valer desde o primeiro quadro.
+
 ## 2026-12-14 — Vistas em camadas: peso medido e cena explodida otimizada
 
 - Cena explodida: a geometria de cada objeto fica em display lists e só o objeto alterado é refeito. Custo por

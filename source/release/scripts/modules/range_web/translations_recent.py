@@ -703,6 +703,10 @@ TABLE = (
     ('Layers shift with the mouse, the front ones more (0 = off; Backdrop never moves)', 'As camadas se deslocam com o mouse, as da frente mais (0 = desligado; o Backdrop não se move)', 'Las capas se desplazan con el ratón, las del frente más (0 = desactivado; el Backdrop no se mueve)', 'Слои смещаются за мышью, передние сильнее (0 = выключено; Backdrop неподвижен)'),
     ('Layered Entrance', 'Entrada em camadas', 'Entrada por capas', 'Появление по слоям'),
     ('Layers slide in one after another when the screen appears', 'As camadas entram uma depois da outra quando a tela aparece', 'Las capas entran una tras otra cuando aparece la pantalla', 'Слои появляются один за другим при открытии экрана'),
+    # Fios de lógica: contagem
+    ('Fire Count', 'Contagem de disparos', 'Conteo de disparos', 'Счётчик срабатываний'),
+    ('Show how many times each node fired in the last run (P); dim the ones that never fired', 'Mostra quantas vezes cada nó disparou no último jogo (P); apaga os que nunca dispararam', 'Muestra cuántas veces se disparó cada nodo en la última partida (P); atenúa los que nunca se dispararon', 'Показывает, сколько раз сработал каждый узел в последнем запуске (P); несработавшие затемняются'),
+    ('Times this brick fired in the last game run inside the editor (-1 = no game recorded)', 'Vezes que este brick disparou no último jogo dentro do editor (-1 = nenhum jogo registrado)', 'Veces que este brick se disparó en la última partida dentro del editor (-1 = ninguna partida registrada)', 'Сколько раз сработал этот брик в последнем запуске в редакторе (-1 = запусков не было)'),
     # Cena explodida
     ('Scene Layers', 'Camadas da cena', 'Capas de la escena', 'Слои сцены'),
     ('Exploded Scene', 'Cena explodida', 'Escena desplegada', 'Разобранная сцена'),

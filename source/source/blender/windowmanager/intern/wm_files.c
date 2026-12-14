@@ -465,6 +465,7 @@ static void wm_file_read_post(bContext *C, const bool is_startup_file, const boo
 
 	ED_editors_init(C);
 	ED_view3d_shader_warmup_reset();
+	WM_logic_debug_reset();
 	DAG_on_visible_update(bmain, true);
 
 #ifdef WITH_PYTHON

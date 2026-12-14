@@ -47,8 +47,19 @@
 
 /* ******************* SENSORS ************************ */
 
+/* Avisa o editor que um brick deixou de existir: o endereço pode ser reaproveitado. */
+void (*BKE_sca_brick_free_cb)(const void *brick) = NULL;
+
+static void sca_brick_freed(const void *brick)
+{
+	if (BKE_sca_brick_free_cb) {
+		BKE_sca_brick_free_cb(brick);
+	}
+}
+
 void free_sensor(bSensor *sens)
 {
+	sca_brick_freed(sens);
 	if (sens->links) MEM_freeN(sens->links);
 	if (sens->data) MEM_freeN(sens->data);
 	MEM_freeN(sens);
@@ -241,6 +252,7 @@ void unlink_controllers(ListBase *lb)
 
 void free_controller(bController *cont)
 {
+	sca_brick_freed(cont);
 	if (cont->links) MEM_freeN(cont->links);
 
 	/* the controller itself */
@@ -352,6 +364,7 @@ void unlink_actuators(ListBase *lb)
 
 void free_actuator(bActuator *act)
 {
+	sca_brick_freed(act);
 	if (act->data) {
 		switch (act->type) {
 			case ACT_ACTION:

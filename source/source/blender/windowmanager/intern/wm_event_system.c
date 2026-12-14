@@ -29,6 +29,7 @@
 #include <string.h>
 
 #include "DNA_listBase.h"
+#include "DNA_object_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
 #include "DNA_scene_types.h"
@@ -52,6 +53,7 @@
 #include "BKE_global.h"
 #include "BKE_main.h"
 #include "BKE_report.h"
+#include "BKE_sca.h"
 #include "BKE_scene.h"
 #include "BKE_screen.h"
 
@@ -612,7 +614,16 @@ void WM_game_locked_ui_draw(bContext *C, ARegion *game_ar)
  *
  * O jogo informa a cada quadro os bricks do Blender (bSensor/bController/bActuator) que
  * dispararam; o Logic Editor acende esses bricks e os fios e apaga em LOGIC_DEBUG_FADE.
- * Os ponteiros só servem de chave e nunca são lidos aqui. */
+ * Os ponteiros só servem de chave e nunca são lidos aqui.
+ *
+ * Cada brick guarda também quantas vezes acendeu. A contagem fica depois de sair do jogo, até o
+ * próximo início, abrir outro arquivo ou desfazer. */
+
+typedef struct LogicDebugPulse {
+	double time;  /* último disparo; 0 = apagado */
+	int count;    /* vezes que acendeu neste jogo */
+	bool faded;   /* já redesenhado sem ele */
+} LogicDebugPulse;
 
 #define LOGIC_DEBUG_FADE 0.4
 /* Cada redesenho reconstrói o Logic Editor inteiro (ms por área): 10 por segundo bastam ao fade. */
@@ -625,6 +636,15 @@ static double g_logic_debug_last_redraw = 0.0;
 static double g_logic_debug_end_prev = 0.0;
 static double g_logic_debug_end_last = 0.0;
 static bool g_logic_debug_dirty = false;
+/* Um jogo já rodou com a coleta ligada: contagem 0 quer dizer "nunca disparou". */
+static bool g_logic_debug_ran = false;
+
+static void logic_debug_forget(const void *brick)
+{
+	if (g_logic_debug_pulses) {
+		BLI_ghash_remove(g_logic_debug_pulses, brick, NULL, MEM_freeN);
+	}
+}
 
 static bool logic_debug_tag_areas(bool tag)
 {
@@ -657,7 +677,12 @@ static bool logic_debug_tag_areas(bool tag)
 
 bool WM_logic_debug_wanted(void)
 {
-	return logic_debug_tag_areas(false);
+	const bool wanted = logic_debug_tag_areas(false);
+	if (wanted) {
+		g_logic_debug_ran = true;
+		BKE_sca_brick_free_cb = logic_debug_forget;
+	}
+	return wanted;
 }
 
 void WM_logic_debug_pulses(void *const *bricks, int count)
@@ -670,14 +695,16 @@ void WM_logic_debug_pulses(void *const *bricks, int count)
 	for (int i = 0; i < count; i++) {
 		void **val;
 		if (!BLI_ghash_ensure_p(g_logic_debug_pulses, bricks[i], &val)) {
-			*val = MEM_mallocN(sizeof(double), __func__);
+			*val = MEM_callocN(sizeof(LogicDebugPulse), __func__);
+		}
+		LogicDebugPulse *pulse = *val;
+		if (pulse->time == 0.0 || pulse->time < g_logic_debug_end_prev) {
+			/* Primeira vez, ou não disparou no quadro anterior: acendeu de novo. */
+			pulse->count++;
 			g_logic_debug_dirty = true;
 		}
-		else if (*(double *)*val < g_logic_debug_end_prev) {
-			/* Estava apagando e acendeu de novo. */
-			g_logic_debug_dirty = true;
-		}
-		*(double *)*val = now;
+		pulse->time = now;
+		pulse->faded = false;
 	}
 	if (count > 0) {
 		return;
@@ -694,31 +721,29 @@ void WM_logic_debug_pulses(void *const *bricks, int count)
 		return;
 	}
 
-	/* Tira os já apagados; um quadro a mais desenhado sem eles limpa o editor. Brick que dispara
+	/* Marca os já apagados; um quadro a mais desenhado sem eles limpa o editor. Brick que dispara
 	 * todo quadro (Always em pulso) fica aceso sem mudar: não pede redesenho. */
-	const void **stale = MEM_mallocN(sizeof(void *) * BLI_ghash_len(g_logic_debug_pulses), __func__);
-	int stale_len = 0;
+	bool stale = false;
 	bool fading = false;
 	GHashIterator gh_iter;
 	GHASH_ITER (gh_iter, g_logic_debug_pulses) {
-		const double age = now - *(double *)BLI_ghashIterator_getValue(&gh_iter);
+		LogicDebugPulse *pulse = BLI_ghashIterator_getValue(&gh_iter);
+		const double age = now - pulse->time;
 		if (age > LOGIC_DEBUG_FADE) {
-			stale[stale_len++] = BLI_ghashIterator_getKey(&gh_iter);
+			if (!pulse->faded) {
+				pulse->faded = true;
+				stale = true;
+			}
 		}
 		else if (now - age < frame_start) {  /* não disparou neste quadro: apagando */
 			fading = true;
 		}
 	}
-	if (!(g_logic_debug_dirty || fading || stale_len > 0)) {
-		MEM_freeN((void *)stale);
+	if (!(g_logic_debug_dirty || fading || stale)) {
 		return;
 	}
 	g_logic_debug_dirty = false;
 	g_logic_debug_last_redraw = now;
-	for (int i = 0; i < stale_len; i++) {
-		BLI_ghash_remove(g_logic_debug_pulses, stale[i], NULL, MEM_freeN);
-	}
-	MEM_freeN((void *)stale);
 	logic_debug_tag_areas(true);
 }
 
@@ -727,11 +752,11 @@ float WM_logic_debug_intensity(const void *brick)
 	if (g_logic_debug_pulses == NULL || brick == NULL) {
 		return 0.0f;
 	}
-	double *time = BLI_ghash_lookup(g_logic_debug_pulses, brick);
-	if (time == NULL) {
+	const LogicDebugPulse *pulse = BLI_ghash_lookup(g_logic_debug_pulses, brick);
+	if (pulse == NULL) {
 		return 0.0f;
 	}
-	const double age = PIL_check_seconds_timer() - *time;
+	const double age = PIL_check_seconds_timer() - pulse->time;
 	if (age >= LOGIC_DEBUG_FADE) {
 		return 0.0f;
 	}
@@ -740,9 +765,34 @@ float WM_logic_debug_intensity(const void *brick)
 	return 1.0f - t * t;
 }
 
+int WM_logic_debug_count(const void *brick)
+{
+	if (!g_logic_debug_ran) {
+		return -1;
+	}
+	if (g_logic_debug_pulses == NULL || brick == NULL) {
+		return 0;
+	}
+	const LogicDebugPulse *pulse = BLI_ghash_lookup(g_logic_debug_pulses, brick);
+	return pulse ? pulse->count : 0;
+}
+
+/* Fim do jogo: apaga as luzes e mantém as contagens. */
 void WM_logic_debug_clear(void)
 {
 	g_game_locked_drawing = false;
+	if (g_logic_debug_pulses) {
+		GHashIterator gh_iter;
+		GHASH_ITER (gh_iter, g_logic_debug_pulses) {
+			((LogicDebugPulse *)BLI_ghashIterator_getValue(&gh_iter))->time = 0.0;
+		}
+		logic_debug_tag_areas(true);
+	}
+}
+
+void WM_logic_debug_reset(void)
+{
+	g_logic_debug_ran = false;
 	if (g_logic_debug_pulses) {
 		BLI_ghash_free(g_logic_debug_pulses, NULL, MEM_freeN);
 		g_logic_debug_pulses = NULL;

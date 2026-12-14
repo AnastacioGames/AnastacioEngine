@@ -34,6 +34,9 @@ class LogicTree(NodeTree):
     bl_icon = "LOGIC"
     range_experimental = True  # cabeçalho do Node Editor mostra (Experimental)
 
+    show_fire_count = BoolProperty(
+        name="Fire Count", default=True,
+        description="Show how many times each node fired in the last run (P); dim the ones that never fired")
     show_highlight_active = BoolProperty(
         name="Highlight Active", default=True,
         description="While the game runs, light up the nodes and links that are firing")
@@ -1101,19 +1104,22 @@ def apply_trace(path=None):
 LIVE_COLOR = (1.0, 0.72, 0.18)  # a mesma do Logic Editor
 
 
-def _live_intensity(tree):
-    """{nome do nó: brilho 0..1} dos bricks que a árvore gerou e que dispararam agora."""
+def _brick_values(tree, attr, combine):
+    """{nome do nó: valor} a partir de um atributo dos bricks que a árvore gerou."""
     out = {}
     for ob in bpy.data.objects:
         if ob.logic_tree != tree:
             continue
         game = ob.game
+        mine = {}  # um nó de ação gera controller e actuator: dentro do objeto vale o maior
         for key, node_name in _record(ob).get("nodes", {}).items():
             kind, _sep, name = key.partition(":")
             brick = getattr(game, kind + "s").get(name)
-            v = brick.debug_intensity if brick is not None else 0.0
-            if v > out.get(node_name, 0.0):
-                out[node_name] = v
+            v = getattr(brick, attr) if brick is not None else 0
+            if v > mine.get(node_name, 0):
+                mine[node_name] = v
+        for node_name, v in mine.items():
+            out[node_name] = combine(out.get(node_name, 0), v)
     if not out:
         return out
     # portas e reroutes não viram brick (entram na expressão do controller): acendem
@@ -1122,15 +1128,92 @@ def _live_intensity(tree):
     for _pass in range(len(middle)):
         changed = False
         for n in middle:
-            up = max([0.0] + [out.get(l.from_node.name, 0.0) for s in n.inputs for l in s.links])
-            down = max([0.0] + [out.get(l.to_node.name, 0.0) for s in n.outputs for l in s.links])
+            up = max([0] + [out.get(l.from_node.name, 0) for s in n.inputs for l in s.links])
+            down = max([0] + [out.get(l.to_node.name, 0) for s in n.outputs for l in s.links])
             v = min(up, down)
-            if v > out.get(n.name, 0.0):
+            if v > out.get(n.name, 0):
                 out[n.name] = v
                 changed = True
         if not changed:
             break
     return out
+
+
+def _live_intensity(tree):
+    """Brilho 0..1 de cada nó que disparou agora."""
+    return _brick_values(tree, "debug_intensity", max)
+
+
+def _fire_counts(tree):
+    """Quantas vezes cada nó disparou no último jogo. Objetos com a mesma árvore somam."""
+    return _brick_values(tree, "debug_count", lambda a, b: a + b)
+
+
+def _game_recorded(tree):
+    """Há contagem de um jogo, mesmo que nada desta árvore tenha disparado."""
+    for ob in bpy.data.objects:
+        if ob.logic_tree == tree:
+            for brick in ob.game.controllers:
+                return brick.debug_count >= 0
+    return False
+
+
+def _wire_points(a, b, link, ra, rb, dpi):
+    """t (0..1) -> ponto do fio, na mesma curva do editor."""
+    x0, y0 = ra[2], _socket_y(a, ra, link.from_socket, dpi)
+    x1, y1 = rb[0], _socket_y(b, rb, link.to_socket, dpi)
+    # mesma curva do editor (node_link_bezier_handles)
+    curving = bpy.context.user_preferences.themes[0].node_editor.noodle_curving
+    d = curving * 0.1 * abs(x1 - x0)
+
+    def point(t):
+        u = 1.0 - t
+        return (u * u * u * x0 + 3 * u * u * t * (x0 + d) + 3 * u * t * t * (x1 - d) + t * t * t * x1,
+                u * u * u * y0 + 3 * u * u * t * y0 + 3 * u * t * t * y1 + t * t * t * y1)
+    return point
+
+
+def _draw_counts(tree, dpi):
+    """Selo com a contagem em cada nó; o que nunca disparou fica apagado, com os fios dele."""
+    import bgl
+    import blf
+    if not _game_recorded(tree):  # nada rodou ainda: não apagar a árvore inteira
+        return
+    counts = _fire_counts(tree)
+    nodes = [n for n in tree.nodes if isinstance(n, (BrickNode, GateNode)) and not n.hide]
+    never = {n.name for n in nodes if not counts.get(n.name) and not n.mute}
+    bgl.glEnable(bgl.GL_BLEND)
+    bgl.glLineWidth(4.0)
+    bgl.glColor4f(0.12, 0.12, 0.12, 0.6)
+    for link in tree.links:
+        a, b = link.from_node, link.to_node
+        if (a.name in never or b.name in never) and not (a.hide or b.hide):
+            point = _wire_points(a, b, link, _node_rect(a, dpi), _node_rect(b, dpi), dpi)
+            bgl.glBegin(bgl.GL_LINE_STRIP)
+            for i in range(25):
+                bgl.glVertex2f(*point(i / 24.0))
+            bgl.glEnd()
+    bgl.glLineWidth(1.0)
+    for node in nodes:
+        x0, y0, x1, y1 = _node_rect(node, dpi)
+        if node.name in never:
+            bgl.glEnable(bgl.GL_BLEND)
+            bgl.glColor4f(0.1, 0.1, 0.1, 0.55)
+            bgl.glRectf(x0, y0, x1, y1)
+        n = counts.get(node.name)
+        if not n or not isinstance(node, BrickNode):
+            continue
+        text = "\u00d7%d" % n
+        # em coordenadas da árvore o texto acompanha o zoom do nó
+        blf.size(0, int(11 * dpi), 72)
+        w = blf.dimensions(0, text)[0] + 10.0 * dpi
+        bgl.glEnable(bgl.GL_BLEND)
+        bgl.glColor4f(LIVE_COLOR[0], LIVE_COLOR[1], LIVE_COLOR[2], 0.95)
+        bgl.glRectf(x1 - w, y1 + 2.0 * dpi, x1, y1 + 18.0 * dpi)
+        bgl.glColor4f(0.08, 0.06, 0.02, 1.0)
+        blf.position(0, x1 - w + 5.0 * dpi, y1 + 6.0 * dpi, 0)
+        blf.draw(0, text)
+    bgl.glDisable(bgl.GL_BLEND)
 
 
 def _node_rect(node, dpi):
@@ -1162,13 +1245,17 @@ def _draw_live():
     context = bpy.context
     space = context.space_data
     tree = getattr(space, "edit_tree", None)
-    if tree is None or tree.bl_idname != TREE_ID or not tree.show_highlight_active:
+    if tree is None or tree.bl_idname != TREE_ID:
+        return
+    system = context.user_preferences.system
+    dpi = system.pixel_size * system.dpi / 72.0
+    if tree.show_fire_count:
+        _draw_counts(tree, dpi)
+    if not tree.show_highlight_active:
         return
     lit = _live_intensity(tree)
     if not any(v > 0.0 for v in lit.values()):
         return
-    system = context.user_preferences.system
-    dpi = system.pixel_size * system.dpi / 72.0
     import time
     phase = (time.perf_counter() * 1.5) % 1.0
     rects = {}
@@ -1182,15 +1269,7 @@ def _draw_live():
             continue
         ra = rects.setdefault(a.name, _node_rect(a, dpi))
         rb = rects.setdefault(b.name, _node_rect(b, dpi))
-        x0, y0 = ra[2], _socket_y(a, ra, link.from_socket, dpi)
-        x1, y1 = rb[0], _socket_y(b, rb, link.to_socket, dpi)
-        d = max(abs(x1 - x0) * 0.5, 30.0 * dpi)
-
-        def point(t):
-            u = 1.0 - t
-            return (u * u * u * x0 + 3 * u * u * t * (x0 + d) + 3 * u * t * t * (x1 - d) + t * t * t * x1,
-                    u * u * u * y0 + 3 * u * u * t * y0 + 3 * u * t * t * y1 + t * t * t * y1)
-
+        point = _wire_points(a, b, link, ra, rb, dpi)
         pts = [point(i / 24.0) for i in range(25)]
         # igual ao Logic Editor: brilho largo, fio aceso e o pulso correndo para a ação
         for width, alpha in ((7.0, 0.25), (2.5, 1.0)):
@@ -1426,6 +1505,7 @@ def _node_header(self, context):
     tree = getattr(context.space_data, "edit_tree", None)
     if tree is not None:
         self.layout.prop(tree, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
+        self.layout.prop(tree, "show_fire_count", text="Fire Count")
         self.layout.prop(tree, "show_layers", toggle=True, icon='RENDERLAYERS')
         if tree.show_layers:
             self.layout.prop(tree, "layers_direction", text="")
