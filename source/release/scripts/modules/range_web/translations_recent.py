@@ -698,6 +698,24 @@ TABLE = (
     ('Turn the stack freely with the middle mouse button over the view', 'Gire a pilha à vontade com o botão do meio do mouse sobre a vista', 'Gire la pila libremente con el botón central del ratón sobre la vista', 'Свободно вращайте стопку средней кнопкой мыши над видом'),
     ('Move Layer', 'Mover camada', 'Mover capa', 'Переместить слой'),
     ('Highlight Layer', 'Destacar camada', 'Resaltar capa', 'Подсветить слой'),
+    # Cena explodida
+    ('Scene Layers', 'Camadas da cena', 'Capas de la escena', 'Слои сцены'),
+    ('Exploded Scene', 'Cena explodida', 'Escena desplegada', 'Разобранная сцена'),
+    ('Draw collision, occluders, probes, LOD and lamps on separate sheets, without moving objects', 'Desenha colisão, occluders, probes, LOD e luzes em folhas separadas, sem mover os objetos', 'Dibuja colisión, occluders, sondas, LOD y luces en hojas separadas, sin mover los objetos', 'Показывает коллизии, окклюдеры, пробы, LOD и лампы на отдельных листах, не перемещая объекты'),
+    ('Separation', 'Separação', 'Separación', 'Разнесение'),
+    ('Sheets above the scene', 'Folhas acima da cena', 'Hojas sobre la escena', 'Листы над сценой'),
+    ('Sheets beside the scene, along X', 'Folhas ao lado da cena, no eixo X', 'Hojas junto a la escena, en el eje X', 'Листы рядом со сценой, вдоль оси X'),
+    ('Distance between the sheets', 'Distância entre as folhas', 'Distancia entre las hojas', 'Расстояние между листами'),
+    ('Only Selected', 'Só os selecionados', 'Solo seleccionados', 'Только выделенные'),
+    ('Draw only the selected objects on the sheets', 'Desenha nas folhas só os objetos selecionados', 'Dibuja en las hojas solo los objetos seleccionados', 'Рисовать на листах только выделенные объекты'),
+    ('Sheets', 'Folhas', 'Hojas', 'Листы'),
+    ('Isolate Sheet', 'Isolar folha', 'Aislar hoja', 'Изолировать лист'),
+    ('Show only this sheet (click again to show them all)', 'Mostra só esta folha (clique de novo para mostrar todas)', 'Muestra solo esta hoja (haga clic otra vez para mostrarlas todas)', 'Показывать только этот лист (щёлкните ещё раз, чтобы показать все)'),
+    ('Collision', 'Colisão', 'Colisión', 'Коллизии'),
+    ('Occluders', 'Occluders', 'Occluders', 'Окклюдеры'),
+    ('Probes', 'Probes', 'Sondas', 'Пробы'),
+    ('LOD / Impostors', 'LOD / Impostores', 'LOD / Impostores', 'LOD / Импосторы'),
+    ('Lamps', 'Luzes', 'Luces', 'Лампы'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}

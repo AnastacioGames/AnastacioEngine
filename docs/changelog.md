@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — 3D View: cena explodida por sistema (fase 2 do `camadas-plan.md`)
+
+- Botão no cabeçalho da 3D View (desligado por padrão): folhas Collision, Occluders, Probes, LOD/Impostors e
+  Lamps acima ou ao lado da cena, sem mover objetos (`startup/range_scene_layers.py`).
+- Colisão desenhada como o jogo monta: esfera na origem com o raio do objeto; caixa, cilindro, cone e cápsula
+  no centro da malha.
+- Limites: convex hull mostra as arestas da malha; ignora Collider Object; malha acima de 3000 arestas vira
+  caixa; até 600 objetos. Sem medição de desempenho em cena grande; menu não testado por clique.
+
 ## 2026-12-14 — Layers View do UI Tree em 3D (fase 1 do `camadas-plan.md`)
 
 - Separação **3D**: botão do meio sobre a vista gira a pilha; X volta à frente.

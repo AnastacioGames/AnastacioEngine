@@ -96,6 +96,10 @@ class VIEW3D_HT_header(Header):
         layout.template_header_3D()
         # Opções dos gizmos da viewport (Navigate, botões no cabeçalho) ficam sempre no cabeçalho.
         layout.popover(panel="VIEW3D_PT_gizmo", icon='DOWNARROW_HLT', text="")
+        # Cena explodida por sistema (range_scene_layers.py): liga/desliga e opções.
+        row = layout.row(align=True)
+        row.prop(context.window_manager, "scene_layers", text="", icon='RENDERLAYERS')
+        row.popover(panel="VIEW3D_PT_scene_layers", icon='DOWNARROW_HLT', text="")
         # Cada grupo da barra flutuante vai para o cabeçalho sozinho: jogo (Cook/Play/...) e ferramentas.
         game_in_header = view.show_game_controls_in_header
         tool_in_header = view.show_tool_controls_in_header
