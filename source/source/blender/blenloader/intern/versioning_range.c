@@ -44,6 +44,7 @@
 #include "BLI_string.h"
 #include "DNA_material_types.h"
 #include "DNA_mesh_types.h"
+#include "DNA_node_types.h"
 #include "DNA_object_force_types.h"
 #include "DNA_object_types.h"
 #include "DNA_property_types.h"
@@ -89,8 +90,51 @@ static ARegion *do_versions_find_region_or_null(ListBase *regionbase, int region
   return NULL;
 }
 
+/* The Mapping node keeps Location, Rotation and Scale in input sockets; older files keep them in a
+ * TexMapping in node->storage. The missing sockets tell an old node apart, whatever the file version. */
+static void do_versions_mapping_node(bNodeTree *ntree)
+{
+  LISTBASE_FOREACH (bNode *, node, &ntree->nodes) {
+    if (node->type != SH_NODE_MAPPING || node->storage == NULL) {
+      continue;
+    }
+    bool converted = false;
+    LISTBASE_FOREACH (bNodeSocket *, sock, &node->inputs) {
+      converted |= STREQ(sock->identifier, "Location");
+    }
+    if (converted) {
+      continue;
+    }
+
+    const TexMapping *map = node->storage;
+    const char *names[3] = {"Location", "Rotation", "Scale"};
+    const int subtypes[3] = {PROP_TRANSLATION, PROP_EULER, PROP_XYZ};
+    const float *values[3] = {map->loc, map->rot, map->size};
+    for (int i = 0; i < 3; i++) {
+      bNodeSocket *sock = nodeAddStaticSocket(
+          ntree, node, SOCK_IN, SOCK_VECTOR, subtypes[i], names[i], names[i]);
+      copy_v3_v3(((bNodeSocketValueVector *)sock->default_value)->value, values[i]);
+    }
+    node->custom1 = map->type;
+    if (map->flag & (TEXMAP_CLIP_MIN | TEXMAP_CLIP_MAX)) {
+      printf("Warning: Mapping node \"%s\": Min/Max clipping is not supported anymore.\n", node->name);
+    }
+    if (map->projx != PROJ_X || map->projy != PROJ_Y || map->projz != PROJ_Z) {
+      printf("Warning: Mapping node \"%s\": axis projection is not supported anymore.\n", node->name);
+    }
+    MEM_freeN(node->storage);
+    node->storage = NULL;
+  }
+}
+
 void blo_do_versions_range(FileData *fd, Library *lib, Main *main)
 {
+  FOREACH_NODETREE_BEGIN(main, ntree, id) {
+    if (ntree->type == NTREE_SHADER) {
+      do_versions_mapping_node(ntree);
+    }
+  } FOREACH_NODETREE_END;
+
   // printf("Range: open file from version : %i, subversion : %i\n", main->rangeversionfile,
   // main->rangesubversionfile);
   if (!MAIN_VERSION_RANGE_ATLEAST(main, 1, 0, 0)) {

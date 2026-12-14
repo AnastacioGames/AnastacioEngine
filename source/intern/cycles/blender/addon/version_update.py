@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import bpy
 import math
+from mathutils import Euler
 
 from bpy.app.handlers import persistent
 
@@ -139,10 +140,9 @@ def mapping_node_order_flip(node):
     Flip euler order of mapping shader node
     """
     if node.bl_idname == 'ShaderNodeMapping':
-        rot = node.rotation.copy()
-        rot.order = 'ZYX'
-        quat = rot.to_quaternion()
-        node.rotation = quat.to_euler('XYZ')
+        socket = node.inputs['Rotation']
+        rot = Euler(socket.default_value, 'ZYX')
+        socket.default_value = rot.to_quaternion().to_euler('XYZ')
 
 
 def vector_curve_node_remap(node):

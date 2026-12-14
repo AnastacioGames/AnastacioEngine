@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13: nó Mapping de arquivos antigos mantém os valores
+
+- Arquivos com o nó Mapping antigo perdiam Location, Rotation e Scale ao abrir (voltavam ao padrão) e o addon do Cycles
+  falhava com `no attribute 'rotation'`. `versioning_range.c` agora copia os valores para as entradas do nó.
+- Não convertidos: Min/Max e troca de eixos (só aviso no console) e animação das antigas propriedades do nó.
+- Arquivo já salvo sem a conversão não recupera os valores; é preciso o arquivo antigo.
+
 ## 2026-12-13: bibliotecas perdidas religadas e relatório de compatibilidade
 
 - Biblioteca linkada cujo caminho não existe (`C:\...`, `G:\...`) é procurada pelo nome na pasta do arquivo principal
