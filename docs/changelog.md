@@ -10,7 +10,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 ## 2026-12-14 — Logic Tree: miniaturas 3D das receitas; selos das barras suavizados
 
-- As seis receitas trocaram os desenhos chapados por cenas 3D com a mesma câmera, luz e paleta
+- As seis receitas e os presets de interface (menu e HUD) trocaram os desenhos chapados por cenas 3D com a mesma câmera, luz e paleta
   (`tools/debug/gerar_miniaturas_logica.py`).
 - Os selos das abas e da barra flutuante têm cantos suavizados (`UI_draw_roundbox_smooth`).
 

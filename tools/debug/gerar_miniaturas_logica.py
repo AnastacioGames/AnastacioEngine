@@ -1,16 +1,17 @@
-"""Miniaturas 3D das receitas da Logic Tree (mesma câmera, luz e paleta).
+"""Miniaturas 3D das receitas da Logic Tree e da UI Tree (mesma câmera, luz e paleta).
 
 Uso:
   build/bin/AnastacioEngine.exe -b --factory-startup -P tools/debug/gerar_miniaturas_logica.py -- <pasta>
   python tools/debug/gerar_miniaturas_logica.py <pasta>
 O primeiro comando renderiza com Cycles (fundo transparente); o segundo põe o fundo e grava em
-source/release/scripts/startup/node_effects/logic_<id>.png (256x256).
+source/release/scripts/startup/node_effects/<arvore>_<id>.png (256x256).
 """
 import math
 import os
 import sys
 
-NOMES = ("walk", "jump", "collect", "health", "door", "platform")
+NOMES = ("logic_walk", "logic_jump", "logic_collect", "logic_health", "logic_door", "logic_platform",
+         "ui_menu", "ui_hud")
 
 try:
     import bpy
@@ -119,7 +120,7 @@ def texto(txt, pos, tam, m, rot=(0, 0, 0)):
     cu.align_x = "CENTER"
     cu.align_y = "CENTER"
     cu.extrude = 0.012
-    cu.offset = 0.008
+    cu.offset = 0.003
     o = bpy.data.objects.new("t", cu)
     bpy.context.scene.objects.link(o)
     o.location = pos
@@ -280,6 +281,52 @@ def cena_platform(p):
         seta(p, 1.65 * s, s)
 
 
+# telas de interface: painel em pé, de frente para a câmera; (u, z) no painel, camada acima da face
+def peca(p, m, u, z, larg, alt, camada=0, bevel=0.05):
+    caixa(tela(u, -0.18 + 0.03 * camada, z), (larg, 0.08, alt), p[m], bevel, rz=math.pi / 4)
+
+
+def disco(p, m, u, z, raio, camada=0):
+    cilindro(tela(u, -0.15 + 0.03 * camada, z), raio, 0.1, p[m], (math.pi / 2, 0, math.pi / 4))
+
+
+def letreiro(p, m, txt, u, z, tam, camada=2):
+    texto(txt, tela(u, -0.13 + 0.03 * camada, z), tam, p[m], rot=(math.pi / 2, 0, math.pi / 4))
+
+
+def painel(p, larg, alt, z):
+    ilha(p, (3.2, 3.2))
+    caixa(tela(0, -0.34, z), (larg, 0.24, alt), p["claro"], 0.1, rz=math.pi / 4)
+
+
+def cena_menu(p):
+    painel(p, 2.5, 2.9, 1.6)
+    peca(p, "rosto", 0, 1.6, 2.28, 2.68, 0, 0.04)
+    letreiro(p, "ouro", "MY GAME", 0, 2.62, 0.43)
+    for i, (txt, m) in enumerate((("Play", "azul"), ("Options", "base"), ("Quit", "base"))):
+        z = 1.93 - 0.6 * i
+        peca(p, m, 0, z, 1.75, 0.46, 2, 0.12)
+        letreiro(p, "claro", txt, 0, z + 0.045, 0.36, 4)
+
+
+def cena_hud(p):
+    painel(p, 3.5, 2.5, 1.45)
+    peca(p, "azul", 0, 1.45, 3.28, 2.28, 0, 0.04)
+    peca(p, "verde", 0, 0.66, 3.2, 0.62, 1, 0.03)
+    peca(p, "rosto", -0.82, 2.3, 1.36, 0.28, 2, 0.1)
+    peca(p, "vermelho", -1.02, 2.3, 0.9, 0.2, 3, 0.07)
+    for u in (1.18, 1.4):
+        peca(p, "claro", u, 2.28, 0.12, 0.34, 2, 0.04)
+    disco(p, "claro", 1.02, 0.96, 0.52, 2)
+    disco(p, "rosto", 1.02, 0.96, 0.45, 3)
+    disco(p, "heroi", 1.02, 0.96, 0.11, 5)
+    disco(p, "vermelho", 1.22, 1.15, 0.07, 5)
+    for u, txt in ((-1.22, "A"), (-0.62, "B")):
+        disco(p, "claro", u, 0.72, 0.25, 3)
+        letreiro(p, "texto", txt, u, 0.815, 0.34, 5)
+    heroi(p, tela(-0.05, 0.02, 0.62), 0.62)
+
+
 def renderizar(pasta):
     for nome in NOMES:
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -323,8 +370,11 @@ def renderizar(pasta):
             o.rotation_euler = rot
             sc.objects.link(o)
 
-        globals()["cena_" + nome](paleta())
-        sc.render.filepath = os.path.join(pasta, "logic_%s.png" % nome)
+        globals()["cena_" + nome.split("_", 1)[1]](paleta())
+        if nome.startswith("ui_"):  # telas maiores para o texto ser lido na faixa
+            cam.ortho_scale = 4.7
+            c.location.z += 0.4
+        sc.render.filepath = os.path.join(pasta, nome + ".png")
         bpy.ops.render.render(write_still=True)
 
 
@@ -340,7 +390,7 @@ def compor(pasta):
     fundo = np.array((58, 66, 92)) * (1 - r) + np.array((24, 27, 40)) * r
     fundo = Image.fromarray(fundo.astype(np.uint8)).convert("RGBA")
     for nome in NOMES:
-        im = Image.open(os.path.join(pasta, "logic_%s.png" % nome)).convert("RGBA")
+        im = Image.open(os.path.join(pasta, nome + ".png")).convert("RGBA")
         sombra = Image.new("RGBA", (n, n), (8, 9, 16, 0))
         a = im.getchannel("A").point(lambda v: v * 0.45)
         desloc = Image.new("L", (n, n), 0)
@@ -348,7 +398,7 @@ def compor(pasta):
         sombra.putalpha(desloc.filter(ImageFilter.GaussianBlur(14)))
         out = Image.alpha_composite(Image.alpha_composite(fundo, sombra), im)
         out.convert("RGB").resize((256, 256), Image.LANCZOS).save(
-            os.path.join(saida, "logic_%s.png" % nome))
+            os.path.join(saida, nome + ".png"))
 
 
 if __name__ == "__main__":
