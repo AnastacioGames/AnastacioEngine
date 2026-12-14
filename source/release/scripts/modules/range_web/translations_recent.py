@@ -707,6 +707,15 @@ TABLE = (
     ('Fire Count', 'Contagem de disparos', 'Conteo de disparos', 'Счётчик срабатываний'),
     ('Show how many times each node fired in the last run (P); dim the ones that never fired', 'Mostra quantas vezes cada nó disparou no último jogo (P); apaga os que nunca dispararam', 'Muestra cuántas veces se disparó cada nodo en la última partida (P); atenúa los que nunca se dispararon', 'Показывает, сколько раз сработал каждый узел в последнем запуске (P); несработавшие затемняются'),
     ('Times this brick fired in the last game run inside the editor (-1 = no game recorded)', 'Vezes que este brick disparou no último jogo dentro do editor (-1 = nenhum jogo registrado)', 'Veces que este brick se disparó en la última partida dentro del editor (-1 = ninguna partida registrada)', 'Сколько раз сработал этот брик в последнем запуске в редакторе (-1 = запусков не было)'),
+    # Fios de lógica: gravador
+    ('Timeline', 'Linha do tempo', 'Línea de tiempo', 'Шкала времени'),
+    ('After playing (P), a bar at the bottom replays the last 60 seconds of fires', 'Depois de jogar (P), uma barra no rodapé repete os disparos dos últimos 60 segundos', 'Después de jugar (P), una barra inferior repite los disparos de los últimos 60 segundos', 'После игры (P) полоса внизу повторяет срабатывания за последние 60 секунд'),
+    ('Fire Timeline', 'Linha do tempo dos disparos', 'Línea de tiempo de disparos', 'Шкала срабатываний'),
+    ('Play, drag or step through the fires recorded in the last game run', 'Toca, arrasta ou pula pelos disparos gravados do último jogo', 'Reproduce, arrastra o salta por los disparos grabados en la última partida', 'Воспроизведение, перемотка и переход по срабатываниям последнего запуска'),
+    ('Fire History', 'Histórico de disparos', 'Historial de disparos', 'История срабатываний'),
+    ('Start and end, in seconds since the game started, of each time the brick was lit (last 60 s)', 'Início e fim, em segundos desde o começo do jogo, de cada vez que o brick acendeu (últimos 60 s)', 'Inicio y fin, en segundos desde el comienzo de la partida, de cada vez que el brick se encendió (últimos 60 s)', 'Начало и конец (в секундах от старта игры) каждого включения брика (последние 60 с)'),
+    ('Logic Record Time', 'Duração da gravação da lógica', 'Duración de la grabación de lógica', 'Длительность записи логики'),
+    ('Length in seconds of the last recorded game run', 'Duração em segundos do último jogo gravado', 'Duración en segundos de la última partida grabada', 'Длительность последнего записанного запуска в секундах'),
     # Fios de lógica: rastro
     ('Trail', 'Rastro', 'Rastro', 'След'),
     ('With Highlight Active, wires used a moment ago keep a fading glow and light beads', 'Com o Highlight Active, os fios usados há pouco guardam um brilho que some e contas de luz', 'Con Highlight Active, los cables usados hace poco conservan un brillo que se apaga y cuentas de luz', 'При Highlight Active недавно использованные связи сохраняют угасающее свечение и бегущие огоньки'),

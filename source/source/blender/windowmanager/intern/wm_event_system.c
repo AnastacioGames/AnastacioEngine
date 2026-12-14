@@ -623,7 +623,24 @@ typedef struct LogicDebugPulse {
 	double time;  /* último disparo; 0 = apagado */
 	int count;    /* vezes que acendeu neste jogo */
 	bool faded;   /* já redesenhado sem ele */
+	unsigned int uid;   /* identifica o brick no gravador: ponteiro reusado não herda a gravação */
+	unsigned int event; /* sequência do intervalo aberto no gravador */
 } LogicDebugPulse;
+
+/* Gravador: um intervalo (aceso de start a end, em segundos desde o início do jogo) por acendida,
+ * num buffer circular. A linha do tempo mostra os últimos LOGIC_DEBUG_RECORD segundos. */
+typedef struct LogicDebugEvent {
+	unsigned int uid;
+	float start, end;
+} LogicDebugEvent;
+
+#define LOGIC_DEBUG_RECORD 60.0
+#define LOGIC_DEBUG_EVENTS 32768
+
+static LogicDebugEvent *g_logic_debug_events = NULL;
+static unsigned int g_logic_debug_event_total = 0;
+static unsigned int g_logic_debug_uid = 0;
+static double g_logic_debug_start = 0.0;
 
 #define LOGIC_DEBUG_FADE 0.4
 /* Cada redesenho reconstrói o Logic Editor inteiro (ms por área): 10 por segundo bastam ao fade. */
@@ -692,17 +709,34 @@ void WM_logic_debug_pulses(void *const *bricks, int count)
 	if (count > 0 && g_logic_debug_pulses == NULL) {
 		g_logic_debug_pulses = BLI_ghash_ptr_new(__func__);
 	}
+	if (count > 0 && g_logic_debug_events == NULL) {
+		g_logic_debug_events = MEM_callocN(sizeof(*g_logic_debug_events) * LOGIC_DEBUG_EVENTS, __func__);
+	}
 	for (int i = 0; i < count; i++) {
 		void **val;
 		if (!BLI_ghash_ensure_p(g_logic_debug_pulses, bricks[i], &val)) {
 			*val = MEM_callocN(sizeof(LogicDebugPulse), __func__);
 		}
 		LogicDebugPulse *pulse = *val;
-		if (pulse->time == 0.0 || pulse->time < g_logic_debug_end_prev) {
-			/* Primeira vez, ou não disparou no quadro anterior: acendeu de novo. */
+		const float when = (float)(now - g_logic_debug_start);
+		/* Primeira vez, ou não disparou no quadro anterior: acendeu de novo. */
+		const bool rising = pulse->time == 0.0 || pulse->time < g_logic_debug_end_prev;
+		if (rising) {
 			pulse->count++;
 			g_logic_debug_dirty = true;
 		}
+		if (pulse->uid == 0) {
+			pulse->uid = ++g_logic_debug_uid;
+		}
+		LogicDebugEvent *event = &g_logic_debug_events[pulse->event % LOGIC_DEBUG_EVENTS];
+		/* Aceso há muito tempo: o intervalo aberto pode já ter saído do buffer. */
+		if (rising || g_logic_debug_event_total - pulse->event > LOGIC_DEBUG_EVENTS || event->uid != pulse->uid) {
+			pulse->event = g_logic_debug_event_total++;
+			event = &g_logic_debug_events[pulse->event % LOGIC_DEBUG_EVENTS];
+			event->uid = pulse->uid;
+			event->start = when;
+		}
+		event->end = when;
 		pulse->time = now;
 		pulse->faded = false;
 	}
@@ -777,6 +811,39 @@ int WM_logic_debug_count(const void *brick)
 	return pulse ? pulse->count : 0;
 }
 
+/* Intervalos gravados do brick, em pares (início, fim) do mais antigo ao mais novo. Devolve quantos
+ * floats; r_values NULL só conta. */
+int WM_logic_debug_history(const void *brick, float *r_values)
+{
+	if (g_logic_debug_pulses == NULL || g_logic_debug_events == NULL || brick == NULL) {
+		return 0;
+	}
+	const LogicDebugPulse *pulse = BLI_ghash_lookup(g_logic_debug_pulses, brick);
+	if (pulse == NULL) {
+		return 0;
+	}
+	const float oldest = (float)(g_logic_debug_end_last - g_logic_debug_start - LOGIC_DEBUG_RECORD);
+	const unsigned int total = g_logic_debug_event_total;
+	int len = 0;
+	for (unsigned int i = total > LOGIC_DEBUG_EVENTS ? total - LOGIC_DEBUG_EVENTS : 0; i < total; i++) {
+		const LogicDebugEvent *event = &g_logic_debug_events[i % LOGIC_DEBUG_EVENTS];
+		if (event->uid == pulse->uid && event->end >= oldest) {
+			if (r_values) {
+				r_values[len] = event->start;
+				r_values[len + 1] = event->end;
+			}
+			len += 2;
+		}
+	}
+	return len;
+}
+
+/* Duração do último jogo gravado, em segundos (0 sem gravação). */
+float WM_logic_debug_record_time(void)
+{
+	return g_logic_debug_ran ? (float)MAX2(0.0, g_logic_debug_end_last - g_logic_debug_start) : 0.0f;
+}
+
 /* Fim do jogo: apaga as luzes e mantém as contagens. */
 void WM_logic_debug_clear(void)
 {
@@ -793,6 +860,9 @@ void WM_logic_debug_clear(void)
 void WM_logic_debug_reset(void)
 {
 	g_logic_debug_ran = false;
+	g_logic_debug_start = PIL_check_seconds_timer();
+	g_logic_debug_event_total = 0;
+	MEM_SAFE_FREE(g_logic_debug_events);
 	if (g_logic_debug_pulses) {
 		BLI_ghash_free(g_logic_debug_pulses, NULL, MEM_freeN);
 		g_logic_debug_pulses = NULL;

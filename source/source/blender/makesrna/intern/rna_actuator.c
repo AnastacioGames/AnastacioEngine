@@ -109,6 +109,17 @@ static int rna_Actuator_debug_count_get(PointerRNA *ptr)
 	return WM_logic_debug_count(ptr->data);
 }
 
+static int rna_Actuator_debug_history_get_length(PointerRNA *ptr, int length[RNA_MAX_ARRAY_DIMENSION])
+{
+	length[0] = WM_logic_debug_history(ptr->data, NULL);
+	return length[0];
+}
+
+static void rna_Actuator_debug_history_get(PointerRNA *ptr, float *values)
+{
+	WM_logic_debug_history(ptr->data, values);
+}
+
 
 static StructRNA *rna_Actuator_refine(struct PointerRNA *ptr)
 {
@@ -668,6 +679,15 @@ static void rna_def_actuator(BlenderRNA *brna)
 	RNA_def_property_range(prop, -1, INT_MAX);
 	RNA_def_property_int_funcs(prop, "rna_Actuator_debug_count_get", NULL, NULL);
 	RNA_def_property_ui_text(prop, "Fire Count", "Times this brick fired in the last game run inside the editor (-1 = no game recorded)");
+
+	prop = RNA_def_property(srna, "debug_history", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_flag(prop, PROP_DYNAMIC);
+	RNA_def_property_multi_array(prop, 1, NULL);
+	RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+	RNA_def_property_dynamic_array_funcs(prop, "rna_Actuator_debug_history_get_length");
+	RNA_def_property_float_funcs(prop, "rna_Actuator_debug_history_get", NULL, NULL);
+	RNA_def_property_ui_text(prop, "Fire History",
+	                         "Start and end, in seconds since the game started, of each time the brick was lit (last 60 s)");
 
 	prop = RNA_def_property(srna, "name", PROP_STRING, PROP_NONE);
 	RNA_def_property_ui_text(prop, "Name", "");

@@ -289,6 +289,8 @@ float       WM_logic_debug_intensity(const void *brick);
 void        WM_logic_debug_clear(void);
 void        WM_logic_debug_reset(void);
 int         WM_logic_debug_count(const void *brick);
+int         WM_logic_debug_history(const void *brick, float *r_values);
+float       WM_logic_debug_record_time(void);
 bool        WM_operator_poll_context(struct bContext *C, struct wmOperatorType *ot, short context);
 int         WM_operator_call_ex(struct bContext *C, struct wmOperator *op, const bool store);
 int			WM_operator_call		(struct bContext *C, struct wmOperator *op);

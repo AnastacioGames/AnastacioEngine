@@ -12,6 +12,9 @@ import json
 import re
 import unicodedata
 
+import bisect
+import math
+import time
 import bpy
 from bpy.app.translations import pgettext_tip as tip_
 import nodeitems_utils
@@ -37,6 +40,10 @@ class LogicTree(NodeTree):
     show_trail = BoolProperty(
         name="Trail", default=True,
         description="With Highlight Active, wires used a moment ago keep a fading glow and light beads")
+    show_timeline = BoolProperty(
+        name="Timeline", default=False,
+        description="After playing (P), a bar at the bottom replays the last 60 seconds of fires",
+        update=lambda self, context: _redraw_node_editors(context))
     show_fire_count = BoolProperty(
         name="Fire Count", default=True,
         description="Show how many times each node fired in the last run (P); dim the ones that never fired")
@@ -1127,19 +1134,27 @@ def _brick_values(tree, attr, combine):
         return out
     # portas e reroutes não viram brick (entram na expressão do controller): acendem
     # quando algo antes e algo depois delas acendeu, para o caminho não se partir
-    middle = [n for n in tree.nodes if not isinstance(n, BrickNode) and n.bl_idname != "NodeFrame"]
-    for _pass in range(len(middle)):
-        changed = False
-        for n in middle:
-            up = max([0] + [out.get(l.from_node.name, 0) for s in n.inputs for l in s.links])
-            down = max([0] + [out.get(l.to_node.name, 0) for s in n.outputs for l in s.links])
-            v = min(up, down)
-            if v > out.get(n.name, 0):
-                out[n.name] = v
-                changed = True
-        if not changed:
-            break
+    middle = _middle_nodes(tree)
+    up, down = dict(out), dict(out)
+    for side, sockets, other in ((up, "inputs", "from_node"), (down, "outputs", "to_node")):
+        for _pass in range(len(middle)):
+            changed = False
+            for n in middle:
+                v = max([0] + [side.get(getattr(l, other).name, 0) for k in getattr(n, sockets) for l in k.links])
+                if v > side.get(n.name, 0):
+                    side[n.name] = v
+                    changed = True
+            if not changed:
+                break
+    for n in middle:
+        v = min(up.get(n.name, 0), down.get(n.name, 0))
+        if v > 0:
+            out[n.name] = v
     return out
+
+
+def _middle_nodes(tree):
+    return [n for n in tree.nodes if not isinstance(n, BrickNode) and n.bl_idname != "NodeFrame"]
 
 
 def _live_intensity(tree):
@@ -1254,6 +1269,7 @@ _trail_game = False  # jogo embutido rodando
 @bpy.app.handlers.persistent
 def _trail_game_start(_scene):
     global _trail_game
+    _record_clear()
     _trails.clear()
     _trail_game = True
 
@@ -1268,6 +1284,7 @@ def _trail_game_stop(_scene):
 def _trail_file_load(_scene):
     _trail_game_stop(_scene)
     _trails.clear()
+    _record_clear()
 
 
 _TRAIL_HANDLERS = (("game_pre", _trail_game_start), ("game_post", _trail_game_stop),
@@ -1305,6 +1322,314 @@ def _trail(tree, lit, now):
     return out
 
 
+# ---------------------------------------------------------------- gravador (linha do tempo)
+
+RECORD_TIME = 60.0   # segundos que a linha do tempo mostra
+REPLAY_SPEED = 0.25  # tocar em câmera lenta
+FADE_TIME = 0.4      # o mesmo apagar do jogo
+_histories = {}      # nome da árvore: (contagens, gravação)
+_playheads = {}      # nome da árvore: instante mostrado (ausente = fim)
+_playing = set()     # árvores tocando
+
+
+def _record_clear():
+    _histories.clear()
+    _playheads.clear()
+    _playing.clear()
+
+
+def _union(intervals):
+    out = []
+    for start, end in sorted(intervals):
+        if out and start <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], end)
+        else:
+            out.append([start, end])
+    return out
+
+
+def _common(a, b):
+    out, i, j = [], 0, 0
+    while i < len(a) and j < len(b):
+        start, end = max(a[i][0], b[j][0]), min(a[i][1], b[j][1])
+        if start <= end:
+            out.append([start, end])
+        if a[i][1] < b[j][1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def _history(tree):
+    """({nó: [[início, fim], ...]}, começo, fim) do último jogo, ou None sem gravação."""
+    counts = _fire_counts(tree)
+    # ligações na chave: religar um nó muda o caminho sem mudar as contagens
+    key = counts, sorted((l.from_node.name, l.to_node.name) for l in tree.links)
+    cached = _histories.get(tree.name)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    raw = {}
+    for ob in bpy.data.objects:
+        if ob.logic_tree != tree:
+            continue
+        for key, node_name in _record(ob).get("nodes", {}).items():
+            kind, _sep, name = key.partition(":")
+            brick = getattr(ob.game, kind + "s").get(name)
+            if brick is None:
+                continue
+            values = tuple(brick.debug_history)
+            raw.setdefault(node_name, []).extend(zip(values[0::2], values[1::2]))
+    nodes = {name: _union(v) for name, v in raw.items() if v}
+    data = None
+    if nodes:
+        # até o fim do jogo, mesmo que nada tenha disparado nos últimos segundos
+        end = max([bpy.context.window_manager.logic_debug_time] + [v[-1][1] for v in nodes.values()])
+        middle = _middle_nodes(tree)
+        sides = []
+        for sockets, other in (("inputs", "from_node"), ("outputs", "to_node")):
+            side = dict(nodes)
+            for _pass in range(len(middle)):
+                for n in middle:
+                    v = _union(i for k in getattr(n, sockets) for l in k.links
+                               for i in side.get(getattr(l, other).name, ()))
+                    if v:
+                        side[n.name] = v
+            sides.append(side)
+        for n in middle:
+            v = _common(sides[0].get(n.name, []), sides[1].get(n.name, []))
+            if v:
+                nodes[n.name] = v
+        data = nodes, max(0.0, end - RECORD_TIME), end
+    _histories[tree.name] = key, data
+    return data
+
+
+def _replay_data(tree):
+    """A gravação, quando a linha do tempo está na tela."""
+    if _trail_game or not (tree.show_timeline and tree.show_highlight_active):
+        return None
+    return _history(tree)
+
+
+def _playhead(tree, data):
+    return min(max(_playheads.get(tree.name, data[2]), data[1]), data[2])
+
+
+def _replay(data, t):
+    """(brilho, rastro) no instante t, nos formatos do realce ao vivo."""
+    lit, trail = {}, {}
+    for name, intervals in data[0].items():
+        i = bisect.bisect_right(intervals, [t, float("inf")])
+        if not i:
+            continue
+        end = intervals[i - 1][1]
+        age = max(0.0, t - end)
+        if age < FADE_TIME:
+            lit[name] = 1.0 - (age / FADE_TIME) ** 2
+        heat = 1.0 - age / TRAIL_TIME
+        if heat > 0.0:
+            recent = sum(1 for k in intervals[max(0, i - TRAIL_BEADS):i] if t - k[0] < TRAIL_TIME)
+            trail[name] = heat, recent
+    return lit, trail
+
+
+def _fire_step(tree, data, t, direction):
+    """Instante do disparo anterior (-1) ou próximo (+1) do nó ativo, ou de qualquer nó."""
+    node = tree.nodes.active
+    if node is not None and node.name in data[0]:
+        starts = [i[0] for i in data[0][node.name]]
+    elif node is not None and node.select:
+        starts = []  # nó escolhido que não disparou: não pula pelos outros
+    else:
+        starts = sorted(i[0] for v in data[0].values() for i in v)
+    found = [s for s in starts if data[1] <= s and (s - t) * direction > 0.001]
+    if not found:
+        return t
+    return min(found) if direction > 0 else max(found)
+
+
+def _timeline_layout(region):
+    """Retângulos (x0, y0, x1, y1) da barra, dos três botões e da régua, em pixels."""
+    system = bpy.context.user_preferences.system
+    u = system.pixel_size * system.dpi / 72.0
+    y0, y1 = 4.0 * u, 30.0 * u
+    x0, x1 = 12.0 * u, region.width - 12.0 * u
+    buttons = [(x0 + (4 + 24 * i) * u, y0 + 3 * u, x0 + (24 + 24 * i) * u, y1 - 3 * u) for i in range(3)]
+    ruler = (buttons[-1][2] + 10 * u, y0 + 5 * u, x1 - 92 * u, y1 - 5 * u)
+    if ruler[2] - ruler[0] < 40 * u:  # área estreita: sem barra, os cliques vão para os nós
+        return None
+    return (x0, y0, x1, y1), buttons, ruler, u
+
+
+def _draw_timeline():
+    context = bpy.context
+    tree = getattr(context.space_data, "edit_tree", None)
+    if tree is None or tree.bl_idname != TREE_ID:
+        return
+    data = _replay_data(tree)
+    if data is None:
+        return
+    import bgl
+    import blf
+    layout = _timeline_layout(context.region)
+    if layout is None:
+        return
+    panel, buttons, ruler, u = layout
+    nodes, first, end = data
+    t = _playhead(tree, data)
+    span = max(end - first, 0.001)
+
+    def px(when):
+        return ruler[0] + (ruler[2] - ruler[0]) * min(max((when - first) / span, 0.0), 1.0)
+
+    def quad(x0, y0, x1, y1, color):
+        bgl.glColor4f(*color)
+        bgl.glRectf(x0, y0, x1, y1)
+
+    def triangle(cx, cy, direction):
+        bgl.glBegin(bgl.GL_TRIANGLES)
+        for p in ((cx - 4 * u * direction, cy - 5 * u), (cx + 4 * u * direction, cy),
+                  (cx - 4 * u * direction, cy + 5 * u)):
+            bgl.glVertex2f(*p)
+        bgl.glEnd()
+
+    bgl.glEnable(bgl.GL_BLEND)
+    quad(panel[0], panel[1], panel[2], panel[3], (0.1, 0.1, 0.1, 0.85))
+    for i, (x0, y0, x1, y1) in enumerate(buttons):
+        quad(x0, y0, x1, y1, (0.28, 0.28, 0.28, 0.9))
+        cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        bgl.glColor4f(0.9, 0.9, 0.9, 1.0)
+        if i == 0 and tree.name in _playing:  # pausa
+            quad(cx - 4 * u, cy - 5 * u, cx - 1 * u, cy + 5 * u, (0.9, 0.9, 0.9, 1.0))
+            quad(cx + 1 * u, cy - 5 * u, cx + 4 * u, cy + 5 * u, (0.9, 0.9, 0.9, 1.0))
+        elif i == 0:
+            triangle(cx, cy, 1)
+        else:  # anterior e próximo: triângulo com barra
+            direction = -1 if i == 1 else 1
+            triangle(cx - 1.5 * u * direction, cy, direction)
+            quad(cx + 3 * u * direction, cy - 5 * u, cx + 5 * u * direction, cy + 5 * u, (0.9, 0.9, 0.9, 1.0))
+    quad(ruler[0], ruler[1], ruler[2], ruler[3], (0.2, 0.2, 0.2, 1.0))
+    step = 10.0 if span > 20.0 else (5.0 if span > 8.0 else 1.0)
+    mark = math.ceil(first / step) * step
+    while mark < end:
+        quad(px(mark), ruler[1], px(mark) + u, ruler[3], (0.4, 0.4, 0.4, 1.0))
+        mark += step
+    active = tree.nodes.active
+    selected = nodes.get(active.name, []) if active is not None else []
+    # todos os disparos em cima, fracos; os do nó ativo na régua inteira
+    mid = ruler[1] + (ruler[3] - ruler[1]) * 0.55
+    seen = set()
+    for intervals in nodes.values():
+        for start, stop in intervals:
+            if stop < first:
+                continue
+            x = int(px(start))
+            key = (x, int(px(stop)))
+            if key not in seen:
+                seen.add(key)
+                quad(x, mid, max(px(stop), x + u), ruler[3], LIVE_COLOR + (0.45,))
+    for start, stop in selected:
+        if stop >= first:
+            quad(px(start), ruler[1], max(px(stop), px(start) + 2 * u), mid, LIVE_COLOR + (1.0,))
+    quad(px(t) - u, panel[1] + u, px(t) + u, panel[3] - u, (1.0, 1.0, 1.0, 1.0))
+    bgl.glColor4f(0.9, 0.9, 0.9, 1.0)
+    blf.size(0, int(11 * u), 72)
+    blf.position(0, ruler[2] + 8 * u, ruler[1] + 4 * u, 0)
+    blf.draw(0, "%.1f / %.1f s" % (t - first, end - first))
+    bgl.glDisable(bgl.GL_BLEND)
+    bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
+
+
+class RANGE_OT_logic_tree_timeline(Operator):
+    """Play, drag or step through the fires recorded in the last game run"""
+    bl_idname = "node.range_logic_timeline"
+    bl_label = "Fire Timeline"
+    bl_options = {"INTERNAL"}
+
+    _timer = None
+
+    def invoke(self, context, event):
+        tree = getattr(context.space_data, "edit_tree", None)
+        region = context.region
+        if tree is None or tree.bl_idname != TREE_ID or region is None:
+            return {"PASS_THROUGH"}
+        data = _replay_data(tree)
+        layout = _timeline_layout(region)
+        if data is None or layout is None:
+            return {"PASS_THROUGH"}
+        panel, buttons, ruler, u = layout
+        x, y = event.mouse_region_x, event.mouse_region_y
+        if not (panel[0] <= x <= panel[2] and panel[1] <= y <= panel[3]):
+            return {"PASS_THROUGH"}
+        t = _playhead(tree, data)
+        self.tree = tree.name
+        part = next((i for i, r in enumerate(buttons) if r[0] <= x <= r[2]), None)
+        if part == 0:
+            if tree.name in _playing:
+                _playing.discard(tree.name)
+                context.area.tag_redraw()
+                return {"FINISHED"}
+            _playheads[tree.name] = data[1] if t >= data[2] - 0.001 else t
+            _playing.add(tree.name)
+            self.drag = False
+            self.last = time.perf_counter()
+            self._timer = context.window_manager.event_timer_add(1.0 / 30.0, context.window)
+        else:
+            _playing.discard(tree.name)
+            if part is not None:
+                _playheads[tree.name] = _fire_step(tree, data, t, -1 if part == 1 else 1)
+                context.area.tag_redraw()
+                return {"FINISHED"}
+            if not ruler[0] - 6 * u <= x <= ruler[2] + 6 * u:
+                return {"CANCELLED"}  # clique na barra não chega aos nós
+            self.drag = True
+            self._seek(context, data, ruler, x)
+        context.window_manager.modal_handler_add(self)
+        return {"RUNNING_MODAL"}
+
+    def _seek(self, context, data, ruler, x):
+        f = min(max((x - ruler[0]) / (ruler[2] - ruler[0]), 0.0), 1.0)
+        _playheads[self.tree] = data[1] + f * (data[2] - data[1])
+        context.area.tag_redraw()
+
+    def modal(self, context, event):
+        tree = bpy.data.node_groups.get(self.tree)
+        data = _replay_data(tree) if tree is not None else None
+        if data is None or context.area is None:
+            return self._stop(context)
+        if self.drag:
+            if event.type == "MOUSEMOVE":
+                layout = _timeline_layout(context.region)
+                if layout is not None:
+                    self._seek(context, data, layout[2], event.mouse_region_x)
+            elif event.type in {"LEFTMOUSE", "ESC", "RIGHTMOUSE"}:
+                return {"FINISHED"}
+            return {"RUNNING_MODAL"}
+        if self.tree not in _playing:
+            return self._stop(context)
+        if event.type == "TIMER":
+            now = time.perf_counter()
+            t = _playheads.get(self.tree, data[2]) + (now - self.last) * REPLAY_SPEED
+            self.last = now
+            _playheads[self.tree] = min(t, data[2])
+            _redraw_node_editors(context)
+            if t >= data[2]:
+                return self._stop(context)
+        return {"PASS_THROUGH"}
+
+    def _stop(self, context):
+        _playing.discard(self.tree)
+        self.cancel(context)
+        _redraw_node_editors(context)
+        return {"FINISHED"}
+
+    def cancel(self, context):
+        if self._timer is not None:
+            context.window_manager.event_timer_remove(self._timer)
+            self._timer = None
+
+
 def _draw_live():
     import bgl
     context = bpy.context
@@ -1317,10 +1642,14 @@ def _draw_live():
     if tree.show_fire_count:
         _draw_counts(tree, dpi)
     lit = _live_intensity(tree)
-    import time
     now = time.perf_counter()
     # acompanha mesmo desligado: ao religar, o que passou não vira "recente"
     trail = _trail(tree, lit, now)
+    data = _replay_data(tree)
+    if data is not None:  # a linha do tempo manda no que está aceso
+        at = _playhead(tree, data)
+        lit, trail = _replay(data, at)
+        now = at  # as contas andam junto com o tempo gravado
     if not tree.show_highlight_active:
         return
     if not tree.show_trail:
@@ -1525,6 +1854,9 @@ def _draw_layers():
         range_layers_view.clear(region)
         return
     lit = _live_intensity(tree) if tree.show_highlight_active else {}
+    data = _replay_data(tree)
+    if data is not None:
+        lit = _replay(data, _playhead(tree, data))[0]
     sheets = [(iface(name), lambda i=i: _draw_sheet([n for n in nodes.values() if n[0] == i], lit))
               for i, name in enumerate(_SHEETS)]
     placed = range_layers_view.draw(region, tree, iface("Layers: %s") % tree.name, size, sheets)
@@ -1586,6 +1918,9 @@ def _node_header(self, context):
         row = self.layout.row()
         row.active = tree.show_highlight_active
         row.prop(tree, "show_trail", text="Trail")
+        row = self.layout.row()
+        row.active = tree.show_highlight_active
+        row.prop(tree, "show_timeline", text="Timeline", toggle=True, icon='TIME')
         self.layout.prop(tree, "show_fire_count", text="Fire Count")
         self.layout.prop(tree, "show_layers", toggle=True, icon='RENDERLAYERS')
         if tree.show_layers:
@@ -1597,6 +1932,7 @@ def _node_header(self, context):
 
 _live_handle = None
 _layers_handle = None
+_timeline_handle = None
 _keymaps = []
 
 
@@ -2267,7 +2603,7 @@ CLASSES = (LogicTree, PulseSocket) + TRIGGER_NODES + GATE_NODES + ACTION_NODES +
     RANGE_OT_logic_tree_compile, RANGE_OT_logic_tree_new, RANGE_OT_logic_tree_recipe,
     RANGE_OT_logic_tree_clear_highlight, RANGE_OT_logic_tree_import, NODE_PT_range_logic_tree,
     RANGE_OT_logic_goto_set_state, RANGE_MT_logic_state_frames,
-    RANGE_OT_logic_tree_layers_drag)
+    RANGE_OT_logic_tree_layers_drag, RANGE_OT_logic_tree_timeline)
 
 
 def register():
@@ -2286,16 +2622,18 @@ def register():
     nodeitems_utils.register_node_categories("RANGE_LOGIC_TREE", CATEGORIES)
     bpy.types.LOGIC_HT_header.append(_logic_header)
     bpy.types.NODE_HT_header.append(_node_header)
-    global _live_handle, _layers_handle
+    global _live_handle, _layers_handle, _timeline_handle
     for name, fn in _TRAIL_HANDLERS:
         getattr(bpy.app.handlers, name).append(fn)
     _live_handle = bpy.types.SpaceNodeEditor.draw_handler_add(_draw_live, (), 'WINDOW', 'POST_VIEW')
     _layers_handle = bpy.types.SpaceNodeEditor.draw_handler_add(_draw_layers, (), 'WINDOW', 'POST_PIXEL')
+    _timeline_handle = bpy.types.SpaceNodeEditor.draw_handler_add(_draw_timeline, (), 'WINDOW', 'POST_PIXEL')
     keyconfig = bpy.context.window_manager.keyconfigs.addon
     if keyconfig is not None:  # sem janela (--background) não há keymap
         keymap = keyconfig.keymaps.new(name="Node Editor", space_type="NODE_EDITOR")
-        item = keymap.keymap_items.new(RANGE_OT_logic_tree_layers_drag.bl_idname, "LEFTMOUSE", "PRESS", any=True)
-        _keymaps.append((keymap, item))
+        for op in (RANGE_OT_logic_tree_layers_drag, RANGE_OT_logic_tree_timeline):
+            item = keymap.keymap_items.new(op.bl_idname, "LEFTMOUSE", "PRESS", any=True)
+            _keymaps.append((keymap, item))
     for handlers in (bpy.app.handlers.game_pre, bpy.app.handlers.save_pre):
         if _auto_compile not in handlers:
             handlers.append(_auto_compile)
@@ -2317,7 +2655,10 @@ def unregister():
     for handlers in (bpy.app.handlers.game_pre, bpy.app.handlers.save_pre):
         if _auto_compile in handlers:
             handlers.remove(_auto_compile)
-    global _live_handle, _layers_handle
+    global _live_handle, _layers_handle, _timeline_handle
+    if _timeline_handle is not None:
+        bpy.types.SpaceNodeEditor.draw_handler_remove(_timeline_handle, 'WINDOW')
+        _timeline_handle = None
     while _keymaps:
         keymap, item = _keymaps.pop()
         keymap.keymap_items.remove(item)

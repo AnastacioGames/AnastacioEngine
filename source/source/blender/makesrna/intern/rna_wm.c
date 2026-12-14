@@ -466,6 +466,11 @@ const EnumPropertyItem rna_enum_wm_report_items[] = {
 
 #include "BKE_idprop.h"
 
+static float rna_WindowManager_logic_debug_time_get(PointerRNA *UNUSED(ptr))
+{
+	return WM_logic_debug_record_time();
+}
+
 #include "MEM_guardedalloc.h"
 
 static wmOperator *rna_OperatorProperties_find_operator(PointerRNA *ptr)
@@ -2050,6 +2055,11 @@ static void rna_def_windowmanager(BlenderRNA *brna)
 	                       "Window manager data-block defining open windows and other user interface data");
 	RNA_def_struct_clear_flag(srna, STRUCT_ID_REFCOUNT);
 	RNA_def_struct_sdna(srna, "wmWindowManager");
+
+	prop = RNA_def_property(srna, "logic_debug_time", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+	RNA_def_property_float_funcs(prop, "rna_WindowManager_logic_debug_time_get", NULL, NULL);
+	RNA_def_property_ui_text(prop, "Logic Record Time", "Length in seconds of the last recorded game run");
 
 	prop = RNA_def_property(srna, "operators", PROP_COLLECTION, PROP_NONE);
 	RNA_def_property_struct_type(prop, "Operator");

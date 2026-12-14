@@ -1,6 +1,6 @@
 # Fios de lógica vivos: plano
 
-Estado: fase 1 implementada e testada no editor, aceita. Fase 2 (rastro) aceita. Fase 3 aberta.
+Estado: fase 1 implementada e testada no editor, aceita. Fase 2 (rastro) aceita. Fase 3 (gravador) aceita.
 
 ## O que já existe
 

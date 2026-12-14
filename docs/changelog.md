@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Logic Tree: gravador com linha do tempo (fase 3 do `fios-vivos-plan.md`)
+
+- Botão Timeline no cabeçalho: depois do jogo (P), uma barra no rodapé repete os últimos 60 s. Tocar em câmera
+  lenta (0,25×), arrastar o cursor e disparo anterior/próximo do nó ativo; fios, rastro e vista em camadas seguem o
+  cursor.
+- Motor: buffer circular de 32768 intervalos (aceso de/até) em `wm_event_system.c`; RNA `debug_history` nos bricks
+  e `WindowManager.logic_debug_time`. Portas seguidas (porta → porta) passam a acender também ao vivo.
+
 ## 2026-12-14 — Node Editor: visual da barra flutuante de abas
 
 - Barra em cápsula com sombra; cada ícone num selo da cor da categoria (Triggers azul, Logic âmbar, Actions verde,
