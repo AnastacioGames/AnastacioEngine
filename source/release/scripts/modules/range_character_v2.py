@@ -7,6 +7,7 @@ ou refeitas. Cada etapa abre o checkpoint anterior e grava o seu (NN_<etapa>.ran
 import math
 import os
 
+import bmesh
 import bpy
 
 from mathutils import Matrix, Vector
@@ -2518,7 +2519,7 @@ def enable_gpu_skinning(arm):
     return out
 
 
-FACE_SOFT_STEPS = 3   # passadas de média nas normais do rosto (10 quase não muda mais)
+FACE_SOFT_STEPS = 6   # passadas de média nas normais do rosto (10 quase não muda mais)
 
 
 def soften_head_normals(o, steps=FACE_SOFT_STEPS):
@@ -2554,6 +2555,31 @@ def soften_head_normals(o, steps=FACE_SOFT_STEPS):
     me.normals_split_custom_set_from_vertices(out)
 
 
+def smooth_jaw(o, arm, passes=12):
+    """Alisa os calombos da linha do maxilar (pele com peso do Head). Taubin (um passo encolhe, o outro devolve):
+    a média simples afundava o queixo e serrilhava o contorno."""
+    head = arm.data.bones.get(HEAD_BONE)
+    gi = o.vertex_groups.find(HEAD_BONE)
+    if not head or gi < 0 or o.data.shape_keys:   # o bmesh mexeria só na base das shape keys
+        return
+    hz = (arm.matrix_world * head.head_local).z
+    other = {i for i, m in enumerate(o.data.materials) if m and ("hair" in m.name.lower() or "lash" in m.name.lower())}
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    deform = bm.verts.layers.deform.active
+    vs = [v for v in bm.verts if v[deform].get(gi, 0.0) > 0.3 and v.link_faces and not v.is_boundary
+          and all(f.material_index not in other for f in v.link_faces)
+          and -0.04 < (o.matrix_world * v.co).z - hz < 0.06]
+    for _ in range(passes):
+        for k in (0.5, -0.53):
+            moved = [(v, v.co.lerp(sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges), k))
+                     for v in vs]
+            for v, co in moved:
+                v.co = co
+    bm.to_mesh(o.data)
+    bm.free()
+
+
 def clear_custom_normals(arm, keep=()):
     """Tira as normais customizadas das malhas deformadas: o skinning na CPU as recalculava, o da GPU usa as
     gravadas e o rosto aparecia manchado em volta da boca. `keep` são os LODs: sem as normais eles ficam facetados."""
@@ -2563,6 +2589,7 @@ def clear_custom_normals(arm, keep=()):
             continue
         if any(m.type == 'ARMATURE' and m.object == arm for m in o.modifiers):
             bpy.ops.mesh.customdata_custom_splitnormals_clear({'object': o})
+            smooth_jaw(o, arm)
             soften_head_normals(o)
             out.append(o.name)
     return out
