@@ -2518,6 +2518,56 @@ def enable_gpu_skinning(arm):
     return out
 
 
+FACE_SOFT_STEPS = 3   # passadas de média nas normais do rosto (10 quase não muda mais)
+
+
+def soften_head_normals(o, steps=FACE_SOFT_STEPS):
+    """Média das normais da pele da cabeça com as vizinhas, na proporção do peso do Head: as órbitas do corpo
+    reduzido davam sombras duras em volta dos olhos. Cabelo e cílios ficam como estão."""
+    me = o.data
+    head = {g.index for g in o.vertex_groups if g.name == HEAD_BONE}
+    other = {i for i, m in enumerate(me.materials) if m and ("hair" in m.name.lower() or "lash" in m.name.lower())}
+    skin = {vi for p in me.polygons if p.material_index not in other for vi in p.vertices}
+    # por posição: os vértices repetidos das costuras recebem a mesma normal
+    key = [tuple(round(c, 4) for c in v.co) for v in me.vertices]
+    n = {}
+    for v in me.vertices:
+        if v.index in skin:
+            n[key[v.index]] = n.get(key[v.index], Vector()) + v.normal
+    near = {k: set() for k in n}
+    for e in me.edges:
+        a, b = (key[i] for i in e.vertices)
+        if a in n and b in n and a != b:
+            near[a].add(b)
+            near[b].add(a)
+    n = {k: x.normalized() for k, x in n.items()}
+    for _ in range(steps):
+        n = {k: (x + sum((n[j] for j in near[k]), Vector())).normalized() for k, x in n.items()}
+    out = []
+    for v in me.vertices:
+        normal = v.normal.copy()
+        if v.index in skin:
+            w = min(1.0, sum(e.weight for e in v.groups if e.group in head))
+            normal = normal.lerp(n[key[v.index]], w).normalized()
+        out.append(tuple(normal))
+    me.use_auto_smooth = True
+    me.normals_split_custom_set_from_vertices(out)
+
+
+def clear_custom_normals(arm, keep=()):
+    """Tira as normais customizadas das malhas deformadas: o skinning na CPU as recalculava, o da GPU usa as
+    gravadas e o rosto aparecia manchado em volta da boca. `keep` são os LODs: sem as normais eles ficam facetados."""
+    out = []
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or o.data in [k.data for k in keep] or not o.data.has_custom_normals:
+            continue
+        if any(m.type == 'ARMATURE' and m.object == arm for m in o.modifiers):
+            bpy.ops.mesh.customdata_custom_splitnormals_clear({'object': o})
+            soften_head_normals(o)
+            out.append(o.name)
+    return out
+
+
 def finish_pilot_v2(arm, body, head, name, game_root, out_dir, ragdoll=True, report=print, head_in_body=True):
     """Etapa 9: o piloto no formato que o RolimaRacer carrega por LibLoad (como autorig.finish_pilot):
     ragdoll, propriedades e componente na armature, Cabeca com camera_hide_fp, Empty Group<Nome> com is_pilot
@@ -2648,6 +2698,8 @@ def finish_pilot_v2(arm, body, head, name, game_root, out_dir, ragdoll=True, rep
             im.unpack(method='USE_ORIGINAL')
     info["pescoco"] = neck_gradient(arm, report)
     info["gpu_skinning"] = enable_gpu_skinning(arm)
+    if head is None:   # com a cabeça à parte as normais fecham a emenda (match_seam_normals)
+        info["normais_limpas"] = clear_custom_normals(arm, extra)
     autorig.hide_for_libload(scene)
     path = os.path.join(out_dir, group_name + ".range")
     os.makedirs(out_dir, exist_ok=True)
