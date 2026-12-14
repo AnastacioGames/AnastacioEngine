@@ -153,6 +153,8 @@ if(EMSCRIPTEN)
 		# -fexceptions (extern/audaspace/CMakeLists.txt) para que o catch dos bindings Python funcione.
 		"-fexceptions"
 		"--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/web_idbfs_prerun.js"
+		# Answers the GL binding queries from a cache: each one stalls Firefox.
+		"--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/web_gl_state_cache.js"
 	)
 
 	# Regenera RangeRuntime.manifest.json a cada link: um manifesto velho (hashes dos

@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Web: consultas de estado GL travavam o Firefox
+
+- Cada quadro fazia 62 `getParameter` (buffer de índices do VAO pela emulação GL do Emscripten, framebuffer e
+  draw buffers pelos nossos `EM_JS`). No Firefox cada um espera o processo da GPU: cerca de 7,5 ms por quadro.
+- `blenderplayer/web_gl_state_cache.js` (`--pre-js`) acompanha esses estados e responde sem consultar o navegador.
+- Medido com o Ping Pong do musikai no Firefox 165 Hz sem janela: p99 do quadro de 12,4 para 2,4 ms; imagem igual no
+  Edge. Falta Firefox no Linux, cenas com sombra colorida, filtros 2D e probes, e a resposta do musikai.
+
 ## 2026-12-14 — Web: microtravadas e ritmo por taxa de tela (relato do musikai, 0.7.x)
 
 - Desde `04c238491` a Web não espera dentro do quadro, mas o filtro de desenho de `UpdateSleepTime` continuava
