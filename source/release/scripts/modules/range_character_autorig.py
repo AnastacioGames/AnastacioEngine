@@ -1139,7 +1139,8 @@ def _lanczos_png(source, destination, size):
             bpy.data.images.remove(out)
 
 
-def render_card(arm, meshes, path, game_root=None, size=CARD_SIZE, photo_path=None, report=print):
+def render_card(arm, meshes, path, game_root=None, size=CARD_SIZE, photo_path=None, report=print,
+                angle_deg=20, pose=None, elevation_deg=0, fixed=None):
     """Retratos em cena isolada: nao altera pose, materiais, world ou render do piloto."""
     import bpy
     import os
@@ -1176,7 +1177,9 @@ def render_card(arm, meshes, path, game_root=None, size=CARD_SIZE, photo_path=No
         return pts
 
     def aim(target, angle):
-        cam.location = Vector(target) + Vector((10*math.sin(angle), 10*math.cos(angle), 0))
+        flat = 10*math.cos(math.radians(elevation_deg))
+        cam.location = Vector(target) + Vector((flat*math.sin(angle), flat*math.cos(angle),
+                                                10*math.sin(math.radians(elevation_deg))))
         cam.rotation_euler = (Vector(target)-cam.location).to_track_quat('-Z', 'Y').to_euler()
 
     def render(destination, final_size, factor):
@@ -1246,12 +1249,12 @@ def render_card(arm, meshes, path, game_root=None, size=CARD_SIZE, photo_path=No
                                 normal.colorspace_settings.name = 'Non-Color'
                 ob.data.materials[i] = materials[mat]
             copies.append(ob)
-        if not _pose_from_game(pose_arm, game_root):
+        if not _pose_from_game(pose_arm, game_root, pose or CARD_POSE):
             _pose_arms_down(pose_arm)
         scene.update()
         pts = points()
         zmin, zmax = min(p.z for p in pts), max(p.z for p in pts)
-        angle = math.radians(20)
+        angle = math.radians(angle_deg)
         right = Vector((-math.cos(angle), math.sin(angle), 0))
         xs = [p.dot(right) for p in pts]
         center = right * ((min(xs)+max(xs))/2)
@@ -1260,6 +1263,11 @@ def render_card(arm, meshes, path, game_root=None, size=CARD_SIZE, photo_path=No
         blocks.append((bpy.data.cameras, data))
         data.type = 'ORTHO'
         data.ortho_scale = max(zmax-zmin, (max(xs)-min(xs))*size[1]/size[0]) * 1.12
+        if fixed:
+            # sprites: mesmo enquadramento em todos os frames (escala e centro fixos)
+            origin = pose_arm.matrix_world.translation
+            center = Vector((origin.x, origin.y, fixed['zc']))
+            data.ortho_scale = fixed['scale']
         cam = link(bpy.data.objects.new('CardCamera', data))
         scene.camera = cam
         aim(center, angle)
@@ -1267,9 +1275,18 @@ def render_card(arm, meshes, path, game_root=None, size=CARD_SIZE, photo_path=No
         blocks.append((bpy.data.worlds, world))
         scene.world = world
         target = (center.x, center.y, zmax * 0.8)
-        light('CardKey', 'SUN', 0.85, (-3, 5, zmax+3), target)
-        light('CardFill', 'HEMI', 0.35, (3, 4, zmax), target)
-        light('CardRim', 'SUN', 0.45, (2, -4, zmax+2), target)
+        # luzes acompanham a camera: toda vista (frente, lado, costas) fica com a mesma iluminacao
+        turn = Matrix.Rotation(math.radians(20-angle_deg), 3, 'Z')
+
+        def lit(position):
+            v = turn * Vector(position)
+            return (v.x, v.y, position[2])
+        light('CardKey', 'SUN', 0.85, lit((-3, 5, zmax+3)), target)
+        light('CardFill', 'HEMI', 0.35, lit((3, 4, zmax)), target)
+        light('CardRim', 'SUN', 0.45, lit((2, -4, zmax+2)), target)
+        if angle_deg != 20:
+            # vistas de sprite (lado/costas): luz suave vinda da camera evita lateral escura
+            light('CardCam', 'SUN', 0.45, (cam.location.x, cam.location.y, zmax*0.9), target)
         r = scene.render
         r.engine = 'BLENDER_RENDER'
         r.resolution_percentage = 100

@@ -1074,6 +1074,8 @@ def follow_skin_weights(body, changed, others, dist=CLOTH_FOLLOW_DIST, k=6):
     # pele mudada na etapa 4 ou com peso do Head/Neck (o head_look gira os dois)
     hn = {g.index for g in body.vertex_groups if g.name in (HEAD_BONE, NECK_BONE)}
     src = set(changed) | {v.index for v in body.data.vertices if any(e.group in hn and e.weight > 0.0 for e in v.groups)}
+    if not src:
+        return {}
     tree = kdtree.KDTree(len(src))
     for i in src:
         tree.insert(bw * body.data.vertices[i].co, i)
@@ -1093,7 +1095,10 @@ def follow_skin_weights(body, changed, others, dist=CLOTH_FOLLOW_DIST, k=6):
                 w = 1.0 / max(d, 0.002)
                 tot += w
                 for e in body.data.vertices[j].groups:
-                    acc[names[e.group]] = acc.get(names[e.group], 0.0) + w * e.weight
+                    # roupa nunca gira 100 % com a cabeça: o peso do Head vira Neck (a gola alta pegava o queixo e
+                    # girava inteira, ficava torta)
+                    g = NECK_BONE if names[e.group] == HEAD_BONE else names[e.group]
+                    acc[g] = acc.get(g, 0.0) + w * e.weight
             t = 1.0 if hits[0][2] <= dist else 1.0 - _smooth((hits[0][2] - dist) / dist)
             old = {o.vertex_groups[e.group].name: e.weight for e in v.groups}
             mix = {g: t * acc.get(g, 0.0) / tot + (1.0 - t) * old.get(g, 0.0) for g in set(acc) | set(old)}
@@ -2399,6 +2404,120 @@ def _skin_slots(ob):
 
 # -- Etapa 9: fechar o piloto ----------------------------------------------------------------------------
 
+NECK_KEEP_BONE = "mixamorig:Spine2"   # recebe o que sai da cabeça/pescoço abaixo do degradê
+NECK_RADIUS = 0.085                     # m: largura do degradê em volta do eixo (pilotos com 1,672 m)
+NECK_COLLAR_TOP = 1.5                   # acima do topo do Neck (em comprimentos do osso) ainda tira gola/capuz...
+NECK_COLLAR_GROW = 0.12                 # ...com o raio crescendo isto (m) por comprimento até o tamanho da cabeça
+
+
+def neck_gradient(arm, report=print):
+    """Pescoço em degradê pelo próprio osso Neck: na base 0 % de cabeça, no topo 100 %, crescendo em linha reta.
+    Fora do pescoço (ombro, peito, braço: mais longe do eixo que NECK_RADIUS, ou abaixo da base) a cabeça e o pescoço
+    não pesam nada; o que sai vai para o Spine2. Acima do topo fica como está (cabeça, cabelo).
+    O Head é filho do Neck, então o Head sozinho já segue o giro do Neck (head_look) e o da Camera_LR.
+    Corrige o ombro que girava com a cabeça enquanto o braço ficava (2026-11-18)."""
+    mw = arm.matrix_world
+    nb = arm.data.bones[NECK_BONE]
+    a, b = mw * nb.head_local, mw * nb.tail_local
+    axis = b - a
+    L = axis.length
+    axis.normalize()
+    fwd = Vector((0.0, 1.0, 0.0))    # frente dos pilotos no arquivo (rosto para +Y)
+    out = {}
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not any(m.type == 'ARMATURE' and m.object == arm for m in o.modifiers):
+            continue
+        names = {g.index: g.name for g in o.vertex_groups}
+        get = o.vertex_groups.get
+        gh = get(HEAD_BONE) or o.vertex_groups.new(HEAD_BONE)
+        gk = get(NECK_KEEP_BONE) or o.vertex_groups.new(NECK_KEEP_BONE)
+        hn = {g.index for g in o.vertex_groups if g.name in (HEAD_BONE, NECK_BONE)}
+        ow = o.matrix_world
+        # cabelo (rabo de cavalo cai abaixo do pescoço e longe do eixo) fica como está: segue a cabeça
+        hair = {i for i, m in enumerate(o.data.materials) if m and "hair" in m.name.lower()}
+        hair_v = {vi for p in o.data.polygons if p.material_index in hair for vi in p.vertices}
+        pts = []
+        for v in o.data.vertices:
+            p = ow * v.co - a
+            t = p.dot(axis) / L
+            r = (p - axis * p.dot(axis)).length
+            pts.append((t, r))
+        R = NECK_RADIUS
+        n = 0
+        for v, (t, r) in zip(o.data.vertices, pts):
+            if t >= NECK_COLLAR_TOP or v.index in hair_v:
+                continue
+            old = {e.group: e.weight for e in v.groups if e.weight > 0.0}
+            had = sum(w for g, w in old.items() if g in hn)
+            if had <= 0.0:
+                continue
+            p = ow * v.co - a
+            frente = (p - axis * p.dot(axis)).dot(fwd)
+            if t > 0.0 and had >= 0.95 and frente > 0.7 * r:
+                continue   # queixo/mandíbula: na frente e já 100 % cabeça (desce abaixo do topo do pescoço)
+            if t >= 1.0 and r <= R + (t - 1.0) * NECK_COLLAR_GROW:
+                continue   # cabeça (nuca, lados do rosto) fica como está; acima do pescoço só sai gola/capuz
+            want = 0.0 if (t <= 0.0 or r > R) else min(t, 1.0)
+            # no pescoço só peito e cabeça: nada de ombro/braço (o braço não pode puxar o pescoço nem o contrário)
+            others = {g: w for g, w in old.items() if g not in hn
+                      and not (want > 0.0 and ("Shoulder" in names[g] or "Arm" in names[g]))}
+            for g in old:
+                if g not in hn and g not in others:
+                    o.vertex_groups[g].remove([v.index])
+            for g in hn:
+                if g in old:
+                    o.vertex_groups[g].remove([v.index])
+            tot_o = sum(others.values())
+            rest = 1.0 - want
+            if tot_o > 0.0:
+                for g, w in others.items():
+                    o.vertex_groups[g].add([v.index], rest * w / tot_o, 'REPLACE')
+            elif rest > 0.0:
+                gk.add([v.index], rest, 'REPLACE')
+            if want > 0.0:
+                gh.add([v.index], want, 'REPLACE')
+            n += 1
+        out[o.name] = (n, round(R, 3))
+    report("pescoço em degradê (vértices, raio m): %s" % out)
+    return out
+
+
+GPU_SKIN_MAX_GROUPS = 64   # BL_SkinDeformer: acima disso cai para CPU
+GPU_SKIN_BONES = 4         # o shader usa os 4 ossos mais fortes por vértice
+
+
+def enable_gpu_skinning(arm):
+    """Armature em BGE_GPU, materiais das malhas deformadas com use_gpu_skinning e pesos limitados a 4 ossos por
+    vértice e normalizados (o shader descarta o resto; sem normalizar, a malha encolheria onde havia 5+ ossos)."""
+    arm.data.deform_method = 'BGE_GPU'
+    bones = {b.name for b in arm.data.bones if b.use_deform}
+    out = {}
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not any(m.type == 'ARMATURE' and m.object == arm for m in o.modifiers):
+            continue
+        # grupos que não são ossos de deformação (máscaras, auxiliares) ficam como estão
+        deform = {g.index for g in o.vertex_groups if g.name in bones}
+        for v in o.data.vertices:
+            # só índices e números: cada remove() realoca os pesos do vértice e invalida os elementos de v.groups
+            weights = [(e.group, e.weight) for e in v.groups if e.group in deform]
+            gs = sorted((t for t in weights if t[1] > 0.0), key=lambda t: -t[1])
+            keep = gs[:GPU_SKIN_BONES]
+            tot = sum(w for _, w in keep)
+            kept = {g for g, _ in keep}
+            for g, _ in weights:
+                if g not in kept:
+                    o.vertex_groups[g].remove([v.index])
+            for g, w in keep:
+                o.vertex_groups[g].add([v.index], w / tot, 'REPLACE')
+        for m in o.data.materials:
+            if m:
+                m.use_gpu_skinning = True
+        out[o.name] = len(o.vertex_groups)
+        if len(o.vertex_groups) > GPU_SKIN_MAX_GROUPS:
+            out[o.name] = "%d grupos: fica na CPU" % len(o.vertex_groups)
+    return out
+
+
 def finish_pilot_v2(arm, body, head, name, game_root, out_dir, ragdoll=True, report=print, head_in_body=True):
     """Etapa 9: o piloto no formato que o RolimaRacer carrega por LibLoad (como autorig.finish_pilot):
     ragdoll, propriedades e componente na armature, Cabeca com camera_hide_fp, Empty Group<Nome> com is_pilot
@@ -2470,7 +2589,9 @@ def finish_pilot_v2(arm, body, head, name, game_root, out_dir, ragdoll=True, rep
     for im in bpy.data.images:
         # o piloto leva as próprias texturas (como os do gerador antigo): copia e aponta para textures/
         src = bpy.path.abspath(im.filepath) if im.filepath else ""
-        if not im.packed_file and src and os.path.isfile(src):
+        # (também as empacotadas com arquivo: o FBX do Mixamo embute o PNG e o caminho aponta para 00_original,
+        # fora da pasta do piloto; no jogo o caminho quebrava e o cabelo ficava rosa)
+        if src and os.path.isfile(src):
             dst = os.path.join(tex_dir, os.path.basename(src))
             if os.path.abspath(src) != os.path.abspath(dst):
                 shutil.copyfile(src, dst)
@@ -2525,6 +2646,8 @@ def finish_pilot_v2(arm, body, head, name, game_root, out_dir, ragdoll=True, rep
         # empacotadas (não têm arquivo)
         if im.packed_file and im.filepath and os.path.isfile(bpy.path.abspath(im.filepath)):
             im.unpack(method='USE_ORIGINAL')
+    info["pescoco"] = neck_gradient(arm, report)
+    info["gpu_skinning"] = enable_gpu_skinning(arm)
     autorig.hide_for_libload(scene)
     path = os.path.join(out_dir, group_name + ".range")
     os.makedirs(out_dir, exist_ok=True)
