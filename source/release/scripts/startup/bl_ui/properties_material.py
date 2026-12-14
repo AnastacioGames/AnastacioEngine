@@ -281,10 +281,14 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
 
         box = layout.box()
         box.label(text="Layered Materials:")
-        col = box.column(align=True)
-        col.operator("material.recipe_mask_blend", icon='GROUP_VCOL')
-
-        col.operator("material.recipe_wet_patches")
+        row = box.row(align=True)
+        for op, thumb, name in (("material.recipe_mask_blend", "material_mask_blend", "Blend by Mask"),
+                                ("material.recipe_wet_patches", "material_wet_patches", "Wet Patches")):
+            cell = row.column(align=True)
+            icon = preview_icon(thumb)
+            if icon:
+                cell.operator_preview(op, icon_value=icon, scale=3.5)
+            cell.operator(op, text=name)
 
         if not mat or RECIPE_KEY not in mat:
             return

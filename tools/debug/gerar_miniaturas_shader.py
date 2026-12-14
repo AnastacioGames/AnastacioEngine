@@ -18,7 +18,7 @@ OUT = os.path.join(ROOT, "source", "release", "scripts", "startup", "node_effect
 NAMES = ("FUR", "GRASS", "TOON_RIM", "TOON_OUTLINE", "DISSOLVE", "WATER_WAVES", "WIND_LEAVES",
          "TRIPLANAR", "HOLOGRAM")
 MATERIALS = ("MAT_PLASTIC", "MAT_METAL", "MAT_GOLD", "MAT_RUBBER", "MAT_WOOD", "MAT_GLASS",
-             "MAT_EMISSIVE", "MAT_REFLECTIVE")
+             "MAT_EMISSIVE", "MAT_REFLECTIVE", "MAT_MASK_BLEND", "MAT_WET_PATCHES")
 # background (top, bottom), sRGB
 BACK = {"default": ((58, 66, 88), (20, 23, 33)),
         "GRASS": ((150, 196, 240), (222, 236, 250)),
@@ -227,6 +227,110 @@ SUBJECTS = {"FUR": subject_fur, "GRASS": subject_grass, "TOON_RIM": subject_toon
             "WATER_WAVES": subject_water, "WIND_LEAVES": subject_wind,
             "TRIPLANAR": subject_triplanar, "HOLOGRAM": subject_hologram}
 
+def image(name, size, pixel):
+    img = bpy.data.images.new(name, size, size, alpha=True)
+    px = []
+    for y in range(size):
+        for x in range(size):
+            px += list(pixel(x / size, y / size)) + [1.0]
+    img.pixels = px
+    img.pack(as_png=True)
+    return img
+
+
+def layered_ball():
+    """A sphere with its own UV (seam at the back), for masks painted from the 3D point."""
+    ball = sphere(material("base", (0.8, 0.8, 0.8)), 1.1)
+    bpy.context.scene.objects.active = ball
+    me = ball.data
+    me.uv_textures.new()
+    for poly in me.polygons:
+        us = []
+        for i in poly.loop_indices:
+            co = me.vertices[me.loops[i].vertex_index].co
+            us.append(math.atan2(co.x, -co.y) / math.tau + 0.5)
+        for u, i in zip(us, poly.loop_indices):
+            co = me.vertices[me.loops[i].vertex_index].co
+            if max(us) - u > 0.5:
+                u += 1.0
+            me.uv_layers[0].data[i].uv = (u, math.asin(max(-1.0, min(1.0, co.z / co.length))) / math.pi + 0.5)
+    return ball
+
+
+def surface_point(u, v):
+    a, b = (u - 0.5) * math.tau, (v - 0.5) * math.pi
+    return Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)))
+
+
+def smooth(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def subject_mask_blend():
+    """Grass, rock, sand and snow mixed by the painted mask."""
+    from bl_operators.anastacio_material_recipes import LAYERS, MASK, find_node, node_image
+    layered_ball()
+    bpy.ops.material.recipe_mask_blend(tiling=3.0, mask_size=64)
+    mat = bpy.context.scene.objects.active.active_material
+
+    def grain(base, amount, freq, cracks=False):
+        def pixel(u, v):
+            # four shifted copies blended: the texture tiles without seams
+            k = 1.0
+            for du, wu in ((0, 1 - u), (1, u)):
+                for dv, wv in ((0, 1 - v), (1, v)):
+                    p = Vector((u - du, v - dv, 0.37)) * freq * 4.0
+                    n = noise.noise(p) + 0.6 * noise.noise(p * 3.1)
+                    crack = cracks and abs(noise.noise(p * 0.8)) < 0.05
+                    k += wu * wv * (amount * n * 1.3 - (0.5 if crack else 0.0))
+            return [max(0.0, min(1.0, c * k)) for c in base]
+        return pixel
+
+    # layer 0 = no paint, then the red, green and blue channels of the mask
+    for i, args in enumerate((((0.24, 0.52, 0.12), 0.7, 4.0), ((0.42, 0.40, 0.39), 0.6, 2.2, True),
+                              ((0.86, 0.66, 0.32), 0.25, 9.0), ((0.92, 0.95, 1.0), 0.08, 2.0))):
+        find_node(mat, LAYERS[i]).image = image("layer%d" % i, 256, grain(*args))
+
+    def paint(u, v):
+        p = surface_point(u, v)
+        n = 0.22 * noise.noise(p * 3.0) + 0.1 * noise.noise(p * 9.0)
+        rock = smooth(-0.04, 0.06, p.x + n - 0.12)
+        sand = smooth(-0.04, 0.06, -p.z + n - 0.3)
+        snow = smooth(-0.04, 0.06, p.z + n - 0.52)
+        return (rock, sand, snow)
+
+    mask = node_image(find_node(mat, MASK))
+    mask.scale(256, 256)
+    px = []
+    for y in range(256):
+        for x in range(256):
+            px += list(paint(x / 256, y / 256)) + [1.0]
+    mask.pixels = px
+    mask.pack(as_png=True)
+
+
+def subject_wet_patches():
+    """Dry asphalt with puddles that catch the light."""
+    from bl_operators.anastacio_material_recipes import WET_MASK, find_node, node_image
+    layered_ball()
+    bpy.ops.material.recipe_wet_patches(tiling=3.0, mask_size=64)
+    mat = bpy.context.scene.objects.active.active_material
+    mask = node_image(find_node(mat, WET_MASK))
+    mask.scale(256, 256)
+    puddles = ((Vector((0.3, -0.72, 0.5)).normalized(), 0.5), (Vector((-0.55, -0.75, -0.2)).normalized(), 0.38),
+               (Vector((0.35, -0.7, -0.55)).normalized(), 0.3))
+    px = []
+    for y in range(256):
+        for x in range(256):
+            p = surface_point(x / 256, y / 256)
+            n = 0.2 * noise.noise(p * 3.5) + 0.06 * noise.noise(p * 11.0)
+            k = max(smooth(-0.02, 0.02, r - (p - c).length + n) for c, r in puddles)
+            px += [k, k, k, 1.0]
+    mask.pixels = px
+    mask.pack(as_png=True)
+
+
 def subject_material(key):
     """A shader ball with the ready-made material; glass gets a striped bar behind it."""
     preset = key[4:]
@@ -371,7 +475,11 @@ def build(key, folder):
         sun((0.45, -0.55, 0.7), (1.0, 0.94, 0.84), 1.5)
         sun((-0.8, -0.4, 0.15), (0.55, 0.68, 1.0), 0.6)
         sun((-0.3, 0.8, 0.5), (0.85, 0.9, 1.0), 1.2)
-        if key in SUBJECTS:
+        if key == "MAT_MASK_BLEND":
+            subject_mask_blend()
+        elif key == "MAT_WET_PATCHES":
+            subject_wet_patches()
+        elif key in SUBJECTS:
             SUBJECTS[key]()
         else:
             subject_material(key)

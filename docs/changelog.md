@@ -13,6 +13,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Barra única arredondada, com sombra e contorno, no lugar das caixas soltas, e selo colorido atrás do ícone de
   cada botão (`UI_block_draw_bar_background`, `UI_block_icon_chips_draw`).
 
+## 2026-12-14 — Quick Material: amostras nos materiais em camadas
+
+- **Blend by Mask** e **Wet Patches** aparecem como amostra e nome, como os materiais prontos.
+
 ## 2026-12-14 — UI Tree: peças do HUD na faixa de presets
 
 - A aba **HUD** da faixa mostra, além do HUD pronto, as sete peças (Progress Bar, Label, Gauge, Minimap, Dialogue
