@@ -6,6 +6,7 @@ escala.
 """
 
 import math
+import os
 
 STATES = ("NORMAL", "HOVER", "PRESSED")
 
@@ -58,6 +59,46 @@ def _rounded_polygon(bgl, mode, x, y, w, h, r, steps=8):
     bgl.glEnd()
 
 
+_FONTS = {}
+_MISSING = set()
+
+
+def font_id(blf, path):
+    """Fonte blf do arquivo TTF/OTF do nó (carregada uma vez); 0 = a da engine,
+    usada também quando o campo está vazio ou o arquivo não abre."""
+    if not path:
+        return 0
+    try:
+        import Range
+        full = Range.logic.expandPath(path)
+    except (ImportError, AttributeError):
+        import bpy
+        full = bpy.path.abspath(path)
+    fid = _FONTS.get(full)
+    if fid is None:
+        if not os.path.isfile(full):
+            # Sem cache: a fonte passa a valer assim que o arquivo aparecer.
+            if full not in _MISSING:
+                _MISSING.add(full)
+                print("[UI] font not found: %r" % path)
+            return 0
+        fid = blf.load(full)
+        if fid < 0:
+            print("[UI] font did not load: %r" % path)
+            fid = 0
+        _FONTS[full] = fid
+    return fid
+
+
+# Entre widgets com o mesmo Layer: fundo primeiro, o que se clica por cima.
+_DRAW_RANK = {"PANEL": 0, "IMAGE": 1, "MINIMAP": 1, "DIALOGUE": 3, "TOGGLE": 4, "SLIDER": 4, "BUTTON": 5}
+
+
+def draw_order(kind, layer=0, backdrop=False):
+    """Chave de ordem de desenho: maior = mais na frente. Backdrop é sempre o fundo."""
+    return (0 if backdrop else 1, 0 if backdrop else layer, _DRAW_RANK.get(kind, 2))
+
+
 def state_target(style, state):
     """Cor e escala que o botão busca em cada estado."""
     if state == "PRESSED":
@@ -106,8 +147,9 @@ def draw_button(bgl, blf, style, text, x, y, w, h, state="NORMAL", color=None, s
     if not text:
         return
     size = max(6, int(h * style["text_size"]))
-    blf.size(0, size, 72)
-    tw = blf.dimensions(0, text)[0]
+    fid = font_id(blf, style.get("font"))
+    blf.size(fid, size, 72)
+    tw = blf.dimensions(fid, text)[0]
     pad = max(radius, h * 0.2)
     align = style["align"]
     if align == "LEFT":
@@ -117,8 +159,8 @@ def draw_button(bgl, blf, style, text, x, y, w, h, state="NORMAL", color=None, s
     else:
         tx = x + (w - tw) / 2
     _color(bgl, style["text_color"])
-    blf.position(0, tx, y + (h - size * 0.7) / 2, 0)
-    blf.draw(0, text)
+    blf.position(fid, tx, y + (h - size * 0.7) / 2, 0)
+    blf.draw(fid, text)
 
 
 # -- HUD ----------------------------------------------------------------------
@@ -179,8 +221,9 @@ def draw_bar(bgl, data, frac, x, y, w, h):
 
 def draw_label(bgl, blf, data, text, x, y, w, h):
     size = max(6, int(h * data["text_size"]))
-    blf.size(0, size, 72)
-    tw = blf.dimensions(0, text)[0]
+    fid = font_id(blf, data.get("font"))
+    blf.size(fid, size, 72)
+    tw = blf.dimensions(fid, text)[0]
     if data["align"] == "LEFT":
         tx = x
     elif data["align"] == "RIGHT":
@@ -192,11 +235,11 @@ def draw_label(bgl, blf, data, text, x, y, w, h):
     if data["shadow"]:
         off = max(1, size // 14)
         _color(bgl, (0.0, 0.0, 0.0, 0.8 * data["color"][3]))
-        blf.position(0, tx + off, ty - off, 0)
-        blf.draw(0, text)
+        blf.position(fid, tx + off, ty - off, 0)
+        blf.draw(fid, text)
     _color(bgl, data["color"])
-    blf.position(0, tx, ty, 0)
-    blf.draw(0, text)
+    blf.position(fid, tx, ty, 0)
+    blf.draw(fid, text)
 
 
 def _text(bgl, blf, text, color, size, x, y, w, h, align="CENTER", shadow=False):
@@ -225,11 +268,13 @@ def _blend(bgl):
     bgl.glBlendFunc(bgl.GL_SRC_ALPHA, bgl.GL_ONE_MINUS_SRC_ALPHA)
 
 
-def draw_panel(bgl, data, x, y, w, h):
+def draw_panel(bgl, data, x, y, w, h, bindcode=0):
     radius = data["radius"] * min(w, h) * 0.5
     _blend(bgl)
     _color(bgl, data["color"])
     _rounded_polygon(bgl, bgl.GL_TRIANGLE_FAN, x, y, w, h, radius)
+    if bindcode:
+        draw_image(bgl, data, bindcode, x, y, w, h)
     border = data["border"] * min(w, h)
     if border > 0.0:
         bgl.glLineWidth(max(1.0, border))
@@ -245,11 +290,29 @@ def draw_image(bgl, data, bindcode, x, y, w, h):
         _color(bgl, (1.0, 0.0, 1.0, 0.5))
         _rounded_polygon(bgl, bgl.GL_LINE_LOOP, x, y, w, h, 0.0)
         return
+    u0, v0, u1, v1 = 0.0, 0.0, 1.0, 1.0
+    fit = data.get("fit", "STRETCH")
+    iw, ih = data.get("size", (0, 0))
+    if fit != "STRETCH" and iw > 0 and ih > 0 and w > 0 and h > 0:
+        image_aspect, box_aspect = iw / ih, w / h
+        if fit == "CONTAIN":
+            if image_aspect > box_aspect:
+                nh = w / image_aspect
+                y, h = y + (h - nh) * 0.5, nh
+            else:
+                nw = h * image_aspect
+                x, w = x + (w - nw) * 0.5, nw
+        elif image_aspect > box_aspect:
+            cut = (1.0 - box_aspect / image_aspect) * 0.5
+            u0, u1 = cut, 1.0 - cut
+        else:
+            cut = (1.0 - image_aspect / box_aspect) * 0.5
+            v0, v1 = cut, 1.0 - cut
     bgl.glEnable(bgl.GL_TEXTURE_2D)
     bgl.glBindTexture(bgl.GL_TEXTURE_2D, bindcode)
     _color(bgl, data["tint"])
     bgl.glBegin(bgl.GL_QUADS)
-    for u, v, px, py in ((0, 0, x, y), (1, 0, x + w, y), (1, 1, x + w, y + h), (0, 1, x, y + h)):
+    for u, v, px, py in ((u0, v0, x, y), (u1, v0, x + w, y), (u1, v1, x + w, y + h), (u0, v1, x, y + h)):
         bgl.glTexCoord2f(u, v)
         bgl.glVertex2f(px, py)
     bgl.glEnd()
@@ -661,7 +724,7 @@ def draw_widget(bgl, blf, data, values, x, y, w, h, bindcode=0, hover=False, mar
     elif kind == "LABEL":
         draw_label(bgl, blf, data, format_label(data["format"], values), x, y, w, h)
     elif kind == "PANEL":
-        draw_panel(bgl, data, x, y, w, h)
+        draw_panel(bgl, data, x, y, w, h, bindcode)
     elif kind == "IMAGE":
         draw_image(bgl, data, bindcode, x, y, w, h)
     elif kind == "MINIMAP":

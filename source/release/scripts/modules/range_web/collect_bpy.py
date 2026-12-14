@@ -127,6 +127,17 @@ def collect_assets():
             continue
         assets.append((ASSET_FONT, _abs(font.filepath), {"datablock": "Font:" + font.name,
                                                           "chain": "Fonte > " + font.name}))
+    # UI Tree: o jogo lê o TTF do disco, então ele vai no pacote mesmo que o
+    # .blend também tenha uma cópia empacotada.
+    ui_fonts = {}
+    for tree in bpy.data.node_groups:
+        if tree.bl_idname == "RangeUITree":
+            for node in tree.nodes:
+                path = getattr(node, "font", "")
+                if path:
+                    ui_fonts.setdefault(_abs(path), "UI Tree > %s > %s" % (tree.name, node.name))
+    for path, chain in sorted(ui_fonts.items()):
+        assets.append((ASSET_FONT, path, {"datablock": "NodeTree:" + chain.split(" > ")[1], "chain": chain}))
     for lib in bpy.data.libraries:
         assets.append((ASSET_LIBRARY, _abs(lib.filepath), {"datablock": "Library:" + lib.name,
                                                             "chain": "Biblioteca > " + lib.name}))

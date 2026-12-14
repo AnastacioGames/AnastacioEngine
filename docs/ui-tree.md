@@ -54,6 +54,24 @@ Jogar esconde o menu e liga o HUD; Som e Volume mandam no volume geral do jogo.
 - **Estados**: Enabled If / Selected If (propriedade bool).
 - **Âncora**: em Keep Aspect, cada widget segue um dos 9 pontos (painel UI Tree).
 
+## Ordem de desenho (Layer)
+
+Cada widget tem um número **Layer** (painel UI Tree, caixa **Widget**). Número maior fica na frente; negativo vai
+para trás. Com o mesmo número vale a ordem automática: painéis, imagens, outros widgets, caixas de diálogo,
+controles e botões. Tudo começa em 0, então telas antigas não mudam. Widgets com Layer diferente de 0 mostram o
+número na prévia.
+
+**Layers View** (mesmo painel) abre no canto do editor a tela separada em folhas em perspectiva, atualizada em
+tempo real; a folha de baixo à direita é a da frente e o widget selecionado fica contornado. Arraste pelo título para
+mover e puxe o triângulo do canto superior esquerdo (ou use **View Size**) para mudar o tamanho.
+
+**Layer List** mostra no próprio painel N os widgets da tela, da frente para o fundo, para selecionar e trocar o
+número.
+
+- Entre botões e controles sobrepostos, só o da frente recebe o mouse.
+- Painel, imagem e texto na frente de um botão cobrem o desenho, mas **não** bloqueiam o clique.
+- A Image marcada como **Backdrop** fica sempre atrás.
+
 ## Controle pelo jogo
 
 - Propriedade `ui_screen` do dono do script: nome da tela; `""` esconde o menu.

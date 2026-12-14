@@ -136,8 +136,6 @@ class Dialogue:
         return range_ui_draw.page_length(self.pages[self.page]) if self.pages else 0
 
 
-# Fundo primeiro: Panel e Image ficam atrás do resto.
-_DRAW_ORDER = {"PANEL": 0, "IMAGE": 1, "MINIMAP": 1}
 _hex_colors = {}
 
 
@@ -204,7 +202,8 @@ class Screen:
         self.sounds = data.get("sounds", {})
         self.camera = data.get("camera", "")
         self.buttons = [Button(b) for b in data["buttons"]]
-        widgets = sorted(data.get("widgets", ()), key=lambda w: _DRAW_ORDER.get(w["kind"], 2))
+        widgets = sorted(data.get("widgets", ()), key=lambda w: range_ui_draw.draw_order(
+            w["kind"], w.get("layer", 0), w.get("backdrop")))
         self.controls = [Control(w) for w in widgets if w["kind"] in ("TOGGLE", "SLIDER")]
         self.dialogues = [Dialogue(w) for w in widgets if w["kind"] == "DIALOGUE"]
         self.widgets = [w for w in widgets if w["kind"] not in ("TOGGLE", "SLIDER", "DIALOGUE")]
@@ -212,6 +211,14 @@ class Screen:
         # para a navegação por teclado.
         self.focusables = sorted(self.buttons + self.controls,
                                  key=lambda e: (round(e.data["rect"][1], 3), e.data["rect"][0]))
+        # Ordem de desenho (o último fica na frente); a navegação não muda.
+        items = [(range_ui_draw.draw_order(w["kind"], w.get("layer", 0), w.get("backdrop")), w)
+                 for w in self.widgets]
+        items += [(range_ui_draw.draw_order(e.data["kind"], e.data.get("layer", 0)), e)
+                  for e in self.dialogues + self.controls]
+        items += [(range_ui_draw.draw_order("BUTTON", b.data.get("layer", 0)), b) for b in self.buttons]
+        items.sort(key=lambda item: item[0])
+        self.items = [item[1] for item in items]
 
     def reset(self):
         for element in self.focusables + self.dialogues:
@@ -311,6 +318,14 @@ class UIRuntime:
             return
         self.update_screen(screen)
 
+    def element_at(self, screen, px, py, width, height):
+        """Botão ou controle da frente sob o ponto, ou None."""
+        for element in reversed(screen.items):
+            if (isinstance(element, (Button, Control)) and element.enabled(self.owner)
+                    and element.contains(screen, px, py, width, height)):
+                return element
+        return None
+
     def update_screen(self, screen, hud=False):
         current = self.screen
         mx, my = logic.mouse.position  # 0-1, y a partir do topo
@@ -323,6 +338,14 @@ class UIRuntime:
         lmb = logic.mouse.inputs[events.LEFTMOUSE]
         nav_press, nav_release = (False, False) if hud else self.navigate(screen)
 
+        # Botões/controles sobrepostos: só o da frente recebe o mouse.
+        top = self.element_at(screen, px, py, width, height)
+        if hud:
+            # HUD desenhado depois fica na frente dos anteriores.
+            later = self.huds[self.huds.index(screen) + 1:]
+            if any(not h.camera and self.element_at(h, px, py, width, height) for h in later):
+                top = None
+
         for element in list(screen.focusables):
             if not element.enabled(self.owner):
                 if element.hover:
@@ -333,7 +356,7 @@ class UIRuntime:
                 inside = element is self.focus
                 just_pressed, just_released = inside and nav_press, nav_release
             else:
-                inside = element.contains(screen, px, py, width, height)
+                inside = element is top
                 just_pressed, just_released = lmb.activated, lmb.released
             if inside and not element.hover:
                 self.fire(element, "On Enter", screen)
@@ -760,19 +783,17 @@ class UIRuntime:
             return None
         return left, bottom, right - left, top - bottom
 
-    def draw_widgets(self, bgl, blf, screen, width, height):
-        for data in screen.widgets:
-            x, y, w, h = screen.place(data, width, height)
-            kind = data["kind"]
-            bindcode = self.texture(data["path"]) if kind in ("IMAGE", "MINIMAP") and data["path"] else 0
-            markers = self.minimap_markers(data) if kind == "MINIMAP" else None
-            if data.get("key"):
-                data = dict(data, format=_translated(data["key"], data["format"]))
-            range_ui_draw.draw_widget(bgl, blf, data, self.widget_values(data),
-                                      x, y, w, h, bindcode=bindcode, markers=markers)
-        for dialogue in screen.dialogues:
-            if dialogue.visible:
-                self.draw_dialogue(bgl, blf, screen, dialogue, width, height)
+    def draw_widget(self, bgl, blf, screen, data, width, height):
+        x, y, w, h = screen.place(data, width, height)
+        if data.get("backdrop"):
+            x, y, w, h = 0, 0, width, height
+        kind = data["kind"]
+        bindcode = self.texture(data["path"]) if kind in ("IMAGE", "MINIMAP", "PANEL") and data.get("path") else 0
+        markers = self.minimap_markers(data) if kind == "MINIMAP" else None
+        if data.get("key"):
+            data = dict(data, format=_translated(data["key"], data["format"]))
+        range_ui_draw.draw_widget(bgl, blf, data, self.widget_values(data),
+                                  x, y, w, h, bindcode=bindcode, markers=markers)
 
     def draw_dialogue(self, bgl, blf, screen, dialogue, width, height):
         data = dialogue.data
@@ -790,21 +811,26 @@ class UIRuntime:
                                     int(dialogue.shown), x, y, w, h, blink)
 
     def draw_screen(self, bgl, blf, screen, width, height, dt, animate):
-        self.draw_widgets(bgl, blf, screen, width, height)
-        for control in screen.controls:
-            data = control.data
-            x, y, w, h = screen.place(data, width, height)
-            range_ui_draw.draw_widget(bgl, blf, data, self.widget_values(data), x, y, w, h,
-                                      hover=control.hover or self.dragging is control)
-        for button in screen.buttons:
-            data = button.data
-            x, y, w, h = screen.place(data, width, height)
-            if animate:
-                button.animate(dt, self.owner)
-            image = data["style"].get("image")
-            range_ui_draw.draw_button(bgl, blf, data["style"], _translated(data.get("key"), data["text"]),
-                                      x, y, w, h, button.state(self.owner), button.color, button.scale,
-                                      bindcode=self.texture(image) if image else 0)
+        for item in screen.items:
+            if isinstance(item, Button):
+                data = item.data
+                x, y, w, h = screen.place(data, width, height)
+                if animate:
+                    item.animate(dt, self.owner)
+                image = data["style"].get("image")
+                range_ui_draw.draw_button(bgl, blf, data["style"], _translated(data.get("key"), data["text"]),
+                                          x, y, w, h, item.state(self.owner), item.color, item.scale,
+                                          bindcode=self.texture(image) if image else 0)
+            elif isinstance(item, Control):
+                data = item.data
+                x, y, w, h = screen.place(data, width, height)
+                range_ui_draw.draw_widget(bgl, blf, data, self.widget_values(data), x, y, w, h,
+                                          hover=item.hover or self.dragging is item)
+            elif isinstance(item, Dialogue):
+                if item.visible:
+                    self.draw_dialogue(bgl, blf, screen, item, width, height)
+            else:
+                self.draw_widget(bgl, blf, screen, item, width, height)
 
     def draw(self):
         hud = self.huds if self.owner.get("ui_hud", True) else []

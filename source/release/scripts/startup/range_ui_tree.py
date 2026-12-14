@@ -11,7 +11,7 @@ import bpy
 import nodeitems_utils
 from mathutils import Vector
 from bpy.props import (BoolProperty, EnumProperty, FloatProperty,
-                       FloatVectorProperty, StringProperty)
+                       FloatVectorProperty, IntProperty, StringProperty)
 from bpy.types import Node, NodeSocket, NodeTree, Operator, Panel
 from nodeitems_utils import NodeCategory, NodeItem
 
@@ -32,6 +32,24 @@ class UITree(NodeTree):
         description="State shown on the selected buttons in the editor",
         items=(("NORMAL", "Normal", ""), ("HOVER", "Hover", ""), ("PRESSED", "Pressed", "")),
         update=lambda self, context: _redraw_node_editors(context))
+    show_layers = BoolProperty(
+        name="Layers View", default=False,
+        description="Show the screen as stacked sheets in perspective, the front one being drawn over the others",
+        update=lambda self, context: _redraw_node_editors(context))
+
+
+    show_layer_list = BoolProperty(
+        name="Layer List", default=False,
+        description="List the widgets of the screen here, the front one first, to pick them and change their layer")
+    layers_size = IntProperty(
+        name="View Size", default=100, min=40, max=200, subtype="PERCENTAGE",
+        description="Size of the Layers View (or drag its top-left corner)",
+        update=lambda self, context: _redraw_node_editors(context))
+    expand_list = BoolProperty(name="Layers", default=True, description="Show or hide the layer list")
+    expand_widget = BoolProperty(name="Widget", default=True, description="Show or hide the widget options")
+    # Deslocamento a partir do canto inferior direito, em pixels.
+    layers_x = IntProperty(default=0, min=0)
+    layers_y = IntProperty(default=0, min=0)
 
 
 def _redraw_node_editors(context):
@@ -91,6 +109,11 @@ class UIWidgetNode(UINode):
         description="Window point the widget follows when the Screen keeps its aspect",
         items=[(a, a.replace("_", " ").title(), "") for a in ANCHORS])
 
+    layer = IntProperty(
+        name="Layer", default=0, soft_min=-10, soft_max=10,
+        description="Higher numbers are drawn in front, negative ones go behind. "
+                    "With the same number the automatic order applies: panels, images, other widgets, buttons")
+
     def init(self, context):
         self.width = 200
         self.hide = True
@@ -127,6 +150,9 @@ class UIButtonNode(UIWidgetNode, Node):
     border_color = _color("Border Color", (1.0, 1.0, 1.0, 0.8))
     text_size = FloatProperty(name="Text Size", default=0.45, min=0.1, max=1.0,
                               description="Text size, as a fraction of the height")
+    font = StringProperty(
+        name="Font", subtype="FILE_PATH",
+        description="TTF/OTF file (empty = engine font). In the game it is read from the file: use a relative path (//) and ship it with the game")
     align = EnumProperty(name="Align", default="CENTER", items=(
         ("LEFT", "Left", ""), ("CENTER", "Center", ""), ("RIGHT", "Right", "")))
     shadow = BoolProperty(name="Shadow", default=False)
@@ -165,6 +191,7 @@ class UIButtonNode(UIWidgetNode, Node):
             for prop in ("color", "hover_color", "press_color"):
                 col.prop(self, prop)
         col.prop(self, "text_color")
+        layout.prop(self, "font")
         layout.prop(self, "radius", slider=True)
         row = layout.row(align=True)
         row.prop(self, "border")
@@ -196,7 +223,7 @@ class UIButtonNode(UIWidgetNode, Node):
             "press": tuple(press), "text_color": tuple(self.text_color),
             "radius": self.radius, "border": self.border,
             "border_color": tuple(self.border_color), "text_size": self.text_size,
-            "align": self.align, "shadow": self.shadow,
+            "align": self.align, "shadow": self.shadow, "font": self.font,
             "disabled": tuple(disabled),
             "hover_scale": self.hover_scale, "press_scale": self.press_scale,
             "anim_time": self.anim_time,
@@ -276,6 +303,9 @@ class UILabelNode(UIHudNode, Node):
     translation_key = StringProperty(name="Translation Key", description=KEY_HELP)
     text_color = _color("Color", (1.0, 1.0, 1.0, 1.0))
     text_size = FloatProperty(name="Text Size", default=0.8, min=0.1, max=1.0)
+    font = StringProperty(
+        name="Font", subtype="FILE_PATH",
+        description="TTF/OTF file (empty = engine font). In the game it is read from the file: use a relative path (//) and ship it with the game")
     align = EnumProperty(name="Align", default="LEFT", items=(
         ("LEFT", "Left", ""), ("CENTER", "Center", ""), ("RIGHT", "Right", "")))
     shadow = BoolProperty(name="Shadow", default=True)
@@ -285,6 +315,7 @@ class UILabelNode(UIHudNode, Node):
         layout.prop(self, "text_format")
         layout.prop(self, "translation_key")
         self.draw_size(layout)
+        layout.prop(self, "font")
         layout.prop(self, "text_color")
         layout.prop(self, "text_size", slider=True)
         layout.row().prop(self, "align", expand=True)
@@ -294,10 +325,17 @@ class UILabelNode(UIHudNode, Node):
         return {
             "kind": "LABEL", "format": self.text_format, "key": self.translation_key, "color": tuple(self.text_color),
             "text_size": self.text_size, "align": self.align, "shadow": self.shadow,
+            "font": self.font,
         }
 
     def preview_values(self):
         return {}
+
+
+_FIT_ITEMS = (
+    ("STRETCH", "Stretch", "Fills the rectangle, deforming the image"),
+    ("CONTAIN", "Contain", "Whole image visible, keeps the proportion"),
+    ("COVER", "Cover", "Fills the rectangle keeping the proportion (crops the excess)"))
 
 
 class UIPanelNode(UIHudNode, Node):
@@ -310,6 +348,9 @@ class UIPanelNode(UIHudNode, Node):
     border = FloatProperty(name="Border", default=0.0, min=0.0, max=0.1,
                            description="Border thickness, as a fraction of the shorter side")
     border_color = _color("Border Color", (1.0, 1.0, 1.0, 0.5))
+    image_name = StringProperty(name="Image", update=_keep_image, description="Drawn over the color (frame, texture). In the game it is read from the file: use a relative path (//)")
+    image_tint = _color("Image Tint", (1.0, 1.0, 1.0, 1.0))
+    fit = EnumProperty(name="Fit", default="STRETCH", items=_FIT_ITEMS)
 
     def init(self, context):
         UIWidgetNode.init(self, context)
@@ -325,10 +366,19 @@ class UIPanelNode(UIHudNode, Node):
         row = layout.row(align=True)
         row.prop(self, "border")
         row.prop(self, "border_color", text="")
+        layout.prop_search(self, "image_name", bpy.data, "images")
+        layout.prop(self, "image_tint")
+        layout.row().prop(self, "fit", expand=True)
+
+    def image(self):
+        return bpy.data.images.get(self.image_name) if self.image_name else None
 
     def widget(self):
+        image = self.image()
         return {"kind": "PANEL", "color": tuple(self.color), "radius": self.radius,
-                "border": self.border, "border_color": tuple(self.border_color)}
+                "border": self.border, "border_color": tuple(self.border_color),
+                "path": image.filepath if image else "", "tint": tuple(self.image_tint),
+                "fit": self.fit, "size": tuple(image.size) if image else (0, 0)}
 
     def preview_values(self):
         return {}
@@ -342,6 +392,9 @@ class UIImageNode(UIHudNode, Node):
 
     image_name = StringProperty(name="Image", update=_keep_image)
     tint = _color("Tint", (1.0, 1.0, 1.0, 1.0))
+    fit = EnumProperty(name="Fit", default="STRETCH", items=_FIT_ITEMS)
+    backdrop = BoolProperty(name="Backdrop", default=False,
+                            description="Fills the whole window and is drawn behind everything else on the screen")
 
     def init(self, context):
         UIWidgetNode.init(self, context)
@@ -354,6 +407,8 @@ class UIImageNode(UIHudNode, Node):
         layout.prop_search(self, "image_name", bpy.data, "images")
         self.draw_size(layout)
         layout.prop(self, "tint")
+        layout.row().prop(self, "fit", expand=True)
+        layout.prop(self, "backdrop")
         layout.operator(RANGE_OT_ui_tree_image_aspect.bl_idname, icon="IMAGE_COL")
 
     def image(self):
@@ -362,7 +417,8 @@ class UIImageNode(UIHudNode, Node):
     def widget(self):
         image = self.image()
         return {"kind": "IMAGE", "path": image.filepath if image else "",
-                "tint": tuple(self.tint)}
+                "tint": tuple(self.tint), "fit": self.fit, "backdrop": self.backdrop,
+                "size": tuple(image.size) if image else (0, 0)}
 
     def preview_values(self):
         return {}
@@ -1014,6 +1070,7 @@ def bake_tree(tree, scene):
                 data["rect"] = rect
                 data["object"] = node.object_name
                 data["anchor"] = node.anchor
+                data["layer"] = node.layer
                 if isinstance(node, (UIControlNode, UIDialogueNode)):
                     data["events"] = {s.name: _actions_for(s) for s in node.outputs if s.is_linked}
                 widgets.append(data)
@@ -1025,6 +1082,7 @@ def bake_tree(tree, scene):
                 "text": node.text,
                 "key": node.translation_key,
                 "rect": rect,
+                "layer": node.layer,
                 "style": node.style(),
                 "anchor": node.anchor,
                 "enabled_prop": node.enabled_prop,
@@ -1112,7 +1170,7 @@ class RANGE_OT_ui_tree_image_aspect(Operator):
 
     def execute(self, context):
         node = context.active_node
-        image = node.image() if isinstance(node, (UIImageNode, UIMinimapNode, UIButtonNode)) else None
+        image = node.image() if isinstance(node, (UIImageNode, UIMinimapNode, UIButtonNode, UIPanelNode)) else None
         if image is None or not image.size[0]:
             return {'CANCELLED'}
         node.button_height = node.width * image.size[1] / image.size[0]
@@ -1727,6 +1785,22 @@ def _draw_backdrops():
             bgl.glDisable(bgl.GL_TEXTURE_2D)
 
 
+def _draw_order(node):
+    """A mesma ordem do jogo para um nó de widget (os de ação não são desenhados)."""
+    import range_ui_draw
+    if isinstance(node, UIPanelNode):
+        kind = "PANEL"
+    elif isinstance(node, (UIImageNode, UIMinimapNode)):
+        kind = "IMAGE"
+    elif isinstance(node, UIControlNode):
+        kind = "SLIDER"
+    elif isinstance(node, UIDialogueNode):
+        kind = "DIALOGUE"
+    else:
+        kind = "BUTTON" if node.bl_idname == UIButtonNode.bl_idname else ""
+    return range_ui_draw.draw_order(kind, getattr(node, "layer", 0), getattr(node, "backdrop", False))
+
+
 def _draw_previews():
     import bgl
     import blf
@@ -1734,10 +1808,8 @@ def _draw_previews():
     tree = getattr(bpy.context.space_data, "edit_tree", None)
     if tree is None or tree.bl_idname != UITree.bl_idname:
         return
-    # Fundo primeiro (Panel, Image, Minimap), como no jogo: a ordem de criação
-    # dos nós não decide quem fica por cima.
-    nodes = sorted(tree.nodes, key=lambda n: 0 if isinstance(n, UIPanelNode) else
-                   1 if isinstance(n, (UIImageNode, UIMinimapNode)) else 2)
+    # Na ordem do jogo: a de criação dos nós não decide quem fica por cima.
+    nodes = sorted(tree.nodes, key=_draw_order)
     for node in nodes:
         is_hud = isinstance(node, UIHudNode)
         if not is_hud and node.bl_idname != UIButtonNode.bl_idname:
@@ -1749,7 +1821,7 @@ def _draw_previews():
         if is_hud:
             # Prévia com valor de exemplo (barra em 70%, propriedades = 0).
             bindcode = 0
-            if isinstance(node, (UIImageNode, UIMinimapNode)):
+            if isinstance(node, (UIImageNode, UIMinimapNode, UIPanelNode)):
                 image = node.image()
                 if image is not None and not image.gl_load():
                     bindcode = image.bindcode[0]
@@ -1765,12 +1837,262 @@ def _draw_previews():
             bindcode = image.bindcode[0] if image is not None and not image.gl_load() else 0
             range_ui_draw.draw_button(bgl, blf, node.style(), node.translation_key or node.text,
                                       x, y, w, h, state, bindcode=bindcode)
+        if node.layer:
+            # Número à vista só em quem saiu do automático.
+            blf.size(0, int(11 * scale), 72)
+            text = "Layer %d" % node.layer
+            tw = blf.dimensions(0, text)[0]
+            bgl.glColor4f(0.0, 0.0, 0.0, 0.75)
+            bgl.glRectf(x + w - tw - 8 * scale, y, x + w, y + 15 * scale)
+            bgl.glColor4f(1.0, 0.8, 0.3, 1.0)
+            blf.position(0, x + w - tw - 4 * scale, y + 4 * scale, 0)
+            blf.draw(0, text)
         if node.select:
             bgl.glColor4f(1.0, 0.6, 0.2, 1.0)
             bgl.glBegin(bgl.GL_LINE_LOOP)
             for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
                 bgl.glVertex2f(px, py)
             bgl.glEnd()
+
+
+_SHEET_NAMES = {0: "Panels", 1: "Images", 2: "Widgets", 3: "Dialogues", 4: "Controls", 5: "Buttons"}
+
+
+# Retângulo desenhado em cada região (esquerda, baixo, largura, altura), para o mouse.
+_layers_rects = {}
+_GRIP = 16.0
+_TITLE = 24.0
+
+
+def _layer_screen(tree):
+    """Tela mostrada: a ativa (ou a do widget ativo), senão a primeira."""
+    active = tree.nodes.active
+    if active is not None and not _is_screen(active):
+        active = active.parent
+    screens = [n for n in tree.nodes if _is_screen(n)]
+    return active if active in screens else (screens[0] if screens else None)
+
+
+def _layer_sheets(tree, frame):
+    """{chave de ordem: [nós]} dos widgets da tela."""
+    sheets = {}
+    for node in tree.nodes:
+        if node.parent == frame and (isinstance(node, UIHudNode) or node.bl_idname == UIButtonNode.bl_idname):
+            sheets.setdefault(_draw_order(node), []).append(node)
+    return sheets
+
+
+def _sheet_name(key):
+    return "Backdrop" if key[0] == 0 else "Layer %d: %s" % (key[1], _SHEET_NAMES[key[2]])
+
+
+class RANGE_OT_ui_tree_layers_drag(Operator):
+    """Move a Layers View pelo título ou muda o tamanho pelo canto"""
+    bl_idname = "node.range_ui_layers_drag"
+    bl_label = "Move Layers View"
+    bl_options = {"INTERNAL"}
+
+    def invoke(self, context, event):
+        tree = getattr(context.space_data, "edit_tree", None)
+        region = context.region
+        if tree is None or tree.bl_idname != UITree.bl_idname or not tree.show_layers or region is None:
+            return {"PASS_THROUGH"}
+        rect = _layers_rects.get(region.as_pointer())
+        if rect is None:
+            return {"PASS_THROUGH"}
+        left, bottom, w, h = rect
+        mx, my = event.mouse_region_x, event.mouse_region_y
+        if not (left <= mx <= left + w and bottom <= my <= bottom + h):
+            return {"PASS_THROUGH"}
+        if my < bottom + h - _TITLE:
+            return {"CANCELLED"}  # clique na vista não chega aos nós
+        self.resize = mx <= left + _GRIP * 1.5
+        self.start = (event.mouse_x, event.mouse_y)
+        # Só as folhas escalam; rótulos (130) e margens (12 de cada lado) são fixos.
+        self.origin = (region.width - 10 - w - left, bottom - 10, tree.layers_size, max(1.0, w - 154.0))
+        context.window_manager.modal_handler_add(self)
+        return {"RUNNING_MODAL"}
+
+    def modal(self, context, event):
+        tree = context.space_data.edit_tree
+        x, y, size, width = self.origin
+        dx, dy = event.mouse_x - self.start[0], event.mouse_y - self.start[1]
+        if event.type == "MOUSEMOVE":
+            if self.resize:
+                # A borda direita fica parada: puxar para a esquerda aumenta.
+                tree.layers_size = int(size * max(0.2, (width - dx) / width))
+            else:
+                tree.layers_x = int(max(0, x - dx))
+                tree.layers_y = int(max(0, y + dy))
+            context.area.tag_redraw()
+        elif event.type in {"LEFTMOUSE", "ESC", "RIGHTMOUSE"}:
+            return {"FINISHED"}
+        return {"RUNNING_MODAL"}
+
+
+class RANGE_OT_ui_tree_layers_select(Operator):
+    """Seleciona este widget"""
+    bl_idname = "node.range_ui_layers_select"
+    bl_label = "Select Widget"
+    bl_options = {"INTERNAL"}
+
+    name = StringProperty()
+
+    def execute(self, context):
+        tree = context.space_data.edit_tree
+        node = tree.nodes.get(self.name)
+        if node is None:
+            return {"CANCELLED"}
+        for other in tree.nodes:
+            other.select = other == node
+        tree.nodes.active = node
+        context.area.tag_redraw()
+        return {"FINISHED"}
+
+
+def _foldout(box, tree, prop, text):
+    """Cabeçalho com a setinha; devolve se o conteúdo está aberto."""
+    opened = getattr(tree, prop)
+    row = box.row()
+    row.alignment = "LEFT"
+    row.prop(tree, prop, text=text, icon="TRIA_DOWN" if opened else "TRIA_RIGHT", emboss=False)
+    return opened
+
+
+def _draw_layer_list(layout, tree):
+    frame = _layer_screen(tree)
+    if frame is None:
+        return
+    sheets = _layer_sheets(tree, frame)
+    box = layout.box()
+    if not _foldout(box, tree, "expand_list", "Layers (front on top)"):
+        return
+    for key in sorted(sheets, reverse=True):
+        col = box.column(align=True)
+        col.label(_sheet_name(key))
+        for node in reversed(sheets[key]):
+            text = getattr(node, "text", "") or getattr(node, "text_format", "") or node.name
+            row = col.row(align=True)
+            row.operator(RANGE_OT_ui_tree_layers_select.bl_idname, text=text,
+                         icon="RADIOBUT_ON" if node.select else "RADIOBUT_OFF").name = node.name
+            if key[0]:  # Backdrop não tem camada
+                sub_row = row.row(align=True)
+                sub_row.scale_x = 0.5
+                sub_row.prop(node, "layer", text="")
+
+
+def _draw_layers_view():
+    """Janelinha no canto do Node Editor: a tela separada em folhas em
+    perspectiva, na ordem do jogo (a de baixo à direita é a da frente)."""
+    context = bpy.context
+    tree = getattr(context.space_data, "edit_tree", None)
+    _layers_rects.pop(context.region.as_pointer(), None)
+    if tree is None or tree.bl_idname != UITree.bl_idname or not tree.show_layers:
+        return
+    frame = _layer_screen(tree)
+    if frame is None:
+        return
+    sheets = _layer_sheets(tree, frame)
+    if not sheets:
+        return
+    import bgl
+    import blf
+    import range_ui_draw
+    fx, fy, fw, fh = _canvas(frame, context.scene)
+    keys = sorted(sheets)  # do fundo para a frente
+    n = len(keys)
+    # Folha inclinada: (u, v) da tela -> (u * KX, v * KY + u * SKEW).
+    KX, KY, SKEW = 0.75, 0.9, 0.2
+    step_x, step_y = fw * 0.22, fh * 0.28
+    total_w = fw * KX + step_x * (n - 1)
+    total_h = fh * KY + fw * SKEW + step_y * (n - 1)
+    region = context.region
+    pad, label_w = 12.0, 130.0
+    # 100% = até metade da largura e 60% da altura; nunca maior que o editor.
+    scale = min((region.width * 0.5 - label_w) / total_w, (region.height * 0.6) / total_h) * tree.layers_size / 100.0
+    scale = min(scale, (region.width - 20 - label_w - pad * 2) / total_w,
+                (region.height - 20 - pad * 2 - 20) / total_h)
+    if scale <= 0.0:
+        return
+    box_w, box_h = total_w * scale + label_w + pad * 2, total_h * scale + pad * 2 + 20
+    left = max(0.0, region.width - box_w - 10 - tree.layers_x)
+    bottom = max(0.0, min(10.0 + tree.layers_y, region.height - box_h))
+    _layers_rects[region.as_pointer()] = (left, bottom, box_w, box_h)
+    bgl.glEnable(bgl.GL_BLEND)
+    bgl.glBlendFunc(bgl.GL_SRC_ALPHA, bgl.GL_ONE_MINUS_SRC_ALPHA)
+    bgl.glColor4f(0.08, 0.08, 0.09, 0.92)
+    bgl.glRectf(left, bottom, left + box_w, bottom + box_h)
+    bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
+    blf.size(0, 12, 72)
+    blf.position(0, left + pad + _GRIP, bottom + box_h - 18, 0)
+    blf.draw(0, "Layers: %s  (lower right = front)" % (frame.label or frame.name))
+    # Canto de redimensionar.
+    top = bottom + box_h
+    bgl.glBegin(bgl.GL_TRIANGLES)
+    bgl.glVertex2f(left + 3, top - 3)
+    bgl.glVertex2f(left + 3 + _GRIP, top - 3)
+    bgl.glVertex2f(left + 3, top - 3 - _GRIP)
+    bgl.glEnd()
+    range_ui_draw.set_alpha(1.0)
+    for i, key in enumerate(keys):
+        ox = left + pad + step_x * i * scale
+        oy = bottom + pad + step_y * (n - 1 - i) * scale
+        a, b, d = KX * scale, SKEW * scale, KY * scale
+        matrix = bgl.Buffer(bgl.GL_FLOAT, 16, [a, b, 0, 0, 0, d, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1])
+        bgl.glPushMatrix()
+        try:
+            bgl.glMultMatrixf(matrix)
+            bgl.glEnable(bgl.GL_BLEND)
+            bgl.glColor4f(0.35, 0.6, 0.9, 0.10)
+            bgl.glRectf(0.0, 0.0, fw, fh)
+            bgl.glColor4f(0.45, 0.7, 1.0, 0.8)
+            _outline(bgl, 0.0, 0.0, fw, fh)
+            for node in sheets[key]:
+                nx, ny = _abs_location(node)
+                x, w, h = nx - fx, node.width, node.button_height
+                y = fh - (fy - ny) - h
+                if key[0] == 0:  # Backdrop
+                    x, y, w, h = 0.0, 0.0, fw, fh
+                image = node.image() if hasattr(node, "image") else None
+                bindcode = image.bindcode[0] if image is not None and not image.gl_load() else 0
+                if isinstance(node, UIHudNode):
+                    data = node.widget()
+                    if data.get("key"):
+                        data["format"] = data["key"]
+                    markers = node.preview_markers() if isinstance(node, UIMinimapNode) else None
+                    range_ui_draw.draw_widget(bgl, blf, data, node.preview_values(),
+                                              x, y, w, h, bindcode=bindcode, markers=markers)
+                else:
+                    range_ui_draw.draw_button(bgl, blf, node.style(), node.translation_key or node.text,
+                                              x, y, w, h, "NORMAL", bindcode=bindcode)
+                if node.select:
+                    bgl.glColor4f(1.0, 0.6, 0.2, 1.0)
+                    _outline(bgl, x, y, w, h)
+        finally:
+            bgl.glPopMatrix()
+        # Nome da folha, ligado ao canto direito dela.
+        name = _sheet_name(key)
+        ex, ey = ox + fw * a, oy + fw * b + fh * d * 0.5
+        tx = left + box_w - label_w
+        bgl.glEnable(bgl.GL_BLEND)
+        bgl.glColor4f(0.45, 0.7, 1.0, 0.6)
+        bgl.glBegin(bgl.GL_LINES)
+        bgl.glVertex2f(ex, ey)
+        bgl.glVertex2f(tx - 4, ey)
+        bgl.glEnd()
+        bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
+        blf.size(0, 11, 72)
+        blf.position(0, tx, ey - 4, 0)
+        blf.draw(0, name)
+    bgl.glDisable(bgl.GL_BLEND)
+    bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
+
+
+def _outline(bgl, x, y, w, h):
+    bgl.glBegin(bgl.GL_LINE_LOOP)
+    for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
+        bgl.glVertex2f(px, py)
+    bgl.glEnd()
 
 
 def _draw_editor():
@@ -1877,14 +2199,14 @@ def _draw_viewport_hud():
             fx, fy, fw, fh = _canvas(frame, scene)
             children = [n for n in tree.nodes if n.parent == frame and
                         (isinstance(n, UIHudNode) or n.bl_idname == UIButtonNode.bl_idname)]
-            # Fundo primeiro (Panel, Image, Minimap), como no jogo.
-            children.sort(key=lambda n: 0 if isinstance(n, UIPanelNode) else
-                          1 if isinstance(n, (UIImageNode, UIMinimapNode)) else 2)
+            children.sort(key=_draw_order)
             for node in children:
                 nx, ny = _abs_location(node)
                 rect = ((nx - fx) / fw, (fy - ny) / fh, node.width / fw, node.button_height / fh)
                 x, y, w, h = range_ui_draw.place(rect, frame.ui_scale_mode, (fw, fh),
                                                  node.anchor, width, height)
+                if getattr(node, "backdrop", False):
+                    x, y, w, h = 0.0, 0.0, width, height
                 image = node.image() if hasattr(node, "image") else None
                 bindcode = image.bindcode[0] if image is not None and not image.gl_load() else 0
                 if isinstance(node, UIHudNode):
@@ -1928,6 +2250,14 @@ class UITreePanel:
         row.operator(RANGE_OT_ui_tree_template.bl_idname, text="HUD", icon="ZOOMIN").kind = "HUD"
         layout.operator(RANGE_OT_ui_tree_setup_logic.bl_idname, icon="LOGIC")
         layout.row().prop(context.space_data.edit_tree, "preview_state", expand=True)
+        tree = context.space_data.edit_tree
+        row = layout.row(align=True)
+        row.prop(tree, "show_layers", toggle=True, icon="RENDERLAYERS")
+        row.prop(tree, "show_layer_list", toggle=True, icon="COLLAPSEMENU")
+        if tree.show_layers:
+            layout.prop(tree, "layers_size", slider=True)
+        if tree.show_layer_list:
+            _draw_layer_list(layout, tree)
         frame = _active_frame(context)
         if frame is not None:
             box = layout.box()
@@ -1945,19 +2275,24 @@ class UITreePanel:
         node = context.active_node
         if isinstance(node, UIWidgetNode) and node.select:
             box = layout.box()
-            box.label("Widget: %s" % node.bl_label)
-            box.label("Anchor:")
-            col = box.column(align=True)
-            for i in range(0, 9, 3):
-                row = col.row(align=True)
-                for anchor in ANCHORS[i:i + 3]:
-                    # TL, T, TR, L, C, R, BL, B, BR
-                    row.prop_enum(node, "anchor", anchor,
-                                  text="".join(part[0] for part in anchor.split("_")))
-            if isinstance(node, UIButtonNode):
-                box.prop(node, "enabled_prop")
-                box.prop(node, "selected_prop")
-                box.prop(node, "disabled_color")
+            if _foldout(box, context.space_data.edit_tree, "expand_widget", "Widget: %s" % node.bl_label):
+                if getattr(node, "backdrop", False):
+                    box.label("Backdrop: always behind")
+                else:
+                    box.prop(node, "layer")
+                    box.label("Higher number = in front")
+                box.label("Anchor:")
+                col = box.column(align=True)
+                for i in range(0, 9, 3):
+                    row = col.row(align=True)
+                    for anchor in ANCHORS[i:i + 3]:
+                        # TL, T, TR, L, C, R, BL, B, BR
+                        row.prop_enum(node, "anchor", anchor,
+                                      text="".join(part[0] for part in anchor.split("_")))
+                if isinstance(node, UIButtonNode):
+                    box.prop(node, "enabled_prop")
+                    box.prop(node, "selected_prop")
+                    box.prop(node, "disabled_color")
         layout.label("Game: Always (pulse) + Python")
         layout.label("Module: range_ui_runtime.main")
         layout.label("Menu: ui_screen property")
@@ -2014,11 +2349,13 @@ CLASSES = (UITree, UIEventSocket, UIButtonNode) + HUD_NODES + ACTION_NODES + (
     RANGE_OT_ui_tree_minimap_bake_image, RANGE_OT_add_minimap, OBJECT_PT_range_minimap,
     RANGE_OT_ui_tree_capture,
     RANGE_OT_ui_tree_template, RANGE_OT_ui_tree_setup_logic,
+    RANGE_OT_ui_tree_layers_drag, RANGE_OT_ui_tree_layers_select,
     NODE_PT_range_ui_tree,
     NODE_PT_range_ui_tree_tools)
 
 _draw_handles = []
 _view3d_handles = []
+_keymaps = []
 
 
 def register():
@@ -2061,6 +2398,12 @@ def register():
     bpy.types.INFO_MT_add.append(_draw_add_minimap)
     space = bpy.types.SpaceNodeEditor
     _draw_handles.append(space.draw_handler_add(_draw_editor, (), "WINDOW", "PRE_VIEW"))
+    _draw_handles.append(space.draw_handler_add(_draw_layers_view, (), "WINDOW", "POST_PIXEL"))
+    keyconfig = bpy.context.window_manager.keyconfigs.addon
+    if keyconfig is not None:  # sem janela (--background) não há keymap
+        keymap = keyconfig.keymaps.new(name="Node Editor", space_type="NODE_EDITOR")
+        item = keymap.keymap_items.new(RANGE_OT_ui_tree_layers_drag.bl_idname, "LEFTMOUSE", "PRESS", any=True)
+        _keymaps.append((keymap, item))
     bpy.types.Scene.range_ui_preview = BoolProperty(
         name="UI Tree HUD", default=False, update=_tag_view3d,
         description="Show the UI Tree HUD screens in the 3D View, as the game draws them")
@@ -2075,6 +2418,9 @@ def unregister():
     for handlers in (bpy.app.handlers.game_pre, bpy.app.handlers.save_pre):
         if _auto_bake in handlers:
             handlers.remove(_auto_bake)
+    while _keymaps:
+        keymap, item = _keymaps.pop()
+        keymap.keymap_items.remove(item)
     while _draw_handles:
         bpy.types.SpaceNodeEditor.draw_handler_remove(_draw_handles.pop(), "WINDOW")
     while _view3d_handles:

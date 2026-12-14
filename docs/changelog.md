@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14: Layer e Layers View na UI Tree
+
+- Sugestão de Skorge Games. Campo `Layer` em todo widget (`range_ui_draw.draw_order`, a mesma chave no jogo, na
+  prévia do Node Editor e no HUD da 3D View). `Screen.items` passa a ser a lista única de desenho; botões e
+  controles sobrepostos entregam o mouse só ao da frente. Bake antigo sem `layer` vale 0.
+- **Layers View**: folhas em perspectiva no canto do Node Editor, em tempo real, arrastável e redimensionável; **Layer List** no painel N.
+
 ## 2026-12-13: crash ao sair de cena com texto bitmap replicado
 
 - `RemoveScene` apagava as malhas antes dos objetos; a réplica com texto bitmap liberava a própria malha já apagada
@@ -225,6 +232,13 @@ Os atributos `reverb_*` e `filter_gain*` estavam agrupados num só bloco `.. att
   catálogo do Blender que faltavam em russo.
 - Depois: restam 76–100 por idioma, só nomes, códigos e identificadores (`PNG`, `GitHub`, `drawClonesOptimize`).
   Addons de terceiros (~3 600 textos) ficaram fora. es/ru pedem revisão nativa; não conferido no editor.
+
+## 2026-12-12: fonte TTF/OTF nos nós Label e Button da UI Tree
+
+- Campo **Font** nos dois nós (vazio = fonte da engine), na prévia do editor e no jogo. O jogo lê o arquivo do disco:
+  usar caminho relativo (`//`) e levar o TTF junto. O coletor Web inclui essas fontes no pacote.
+- Arquivo ausente ou inválido cai na fonte da engine. O BLF aceita no máximo 16 fontes carregadas.
+- Testado no runtime (Windows). Falta avaliar a prévia no editor e o export Web/Android.
 
 ## 2026-12-11 - Scene Doctor: aviso ao abrir arquivo antigo (todos os elementos)
 
