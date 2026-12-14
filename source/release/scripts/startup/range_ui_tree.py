@@ -38,6 +38,13 @@ class UITree(NodeTree):
         update=lambda self, context: _redraw_node_editors(context))
 
 
+    layers_direction = EnumProperty(
+        name="Separation", default="DIAGONAL",
+        description="How the sheets of the Layers View are spread apart",
+        items=(("DIAGONAL", "Diagonal", "Each sheet a step to the right and below"),
+               ("HORIZONTAL", "Horizontal", "Side by side, the front one on the right"),
+               ("VERTICAL", "Vertical", "One above the other, the front one at the bottom")),
+        update=lambda self, context: _redraw_node_editors(context))
     show_layer_list = BoolProperty(
         name="Layer List", default=False,
         description="List the widgets of the screen here, the front one first, to pick them and change their layer")
@@ -1858,12 +1865,6 @@ def _draw_previews():
 _SHEET_NAMES = {0: "Panels", 1: "Images", 2: "Widgets", 3: "Dialogues", 4: "Controls", 5: "Buttons"}
 
 
-# Retângulo desenhado em cada região (esquerda, baixo, largura, altura), para o mouse.
-_layers_rects = {}
-_GRIP = 16.0
-_TITLE = 24.0
-
-
 def _layer_screen(tree):
     """Tela mostrada: a ativa (ou a do widget ativo), senão a primeira."""
     active = tree.nodes.active
@@ -1897,33 +1898,27 @@ class RANGE_OT_ui_tree_layers_drag(Operator):
         region = context.region
         if tree is None or tree.bl_idname != UITree.bl_idname or not tree.show_layers or region is None:
             return {"PASS_THROUGH"}
-        rect = _layers_rects.get(region.as_pointer())
-        if rect is None:
+        import range_layers_view
+        part = range_layers_view.hit(region, event.mouse_region_x, event.mouse_region_y)
+        if part is None:
             return {"PASS_THROUGH"}
-        left, bottom, w, h = rect
-        mx, my = event.mouse_region_x, event.mouse_region_y
-        if not (left <= mx <= left + w and bottom <= my <= bottom + h):
-            return {"PASS_THROUGH"}
-        if my < bottom + h - _TITLE:
+        if part == "BODY":
             return {"CANCELLED"}  # clique na vista não chega aos nós
-        self.resize = mx <= left + _GRIP * 1.5
+        self.resize = part == "GRIP"
+        self.tree = tree.name
         self.start = (event.mouse_x, event.mouse_y)
-        # Só as folhas escalam; rótulos (130) e margens (12 de cada lado) são fixos.
-        self.origin = (region.width - 10 - w - left, bottom - 10, tree.layers_size, max(1.0, w - 154.0))
+        self.origin = range_layers_view.drag_start(region, tree)
         context.window_manager.modal_handler_add(self)
         return {"RUNNING_MODAL"}
 
     def modal(self, context, event):
-        tree = context.space_data.edit_tree
-        x, y, size, width = self.origin
+        import range_layers_view
+        tree = getattr(context.space_data, "edit_tree", None)
+        if tree is None or tree.name != self.tree:  # trocaram de árvore no meio do arraste
+            return {"CANCELLED"}
         dx, dy = event.mouse_x - self.start[0], event.mouse_y - self.start[1]
         if event.type == "MOUSEMOVE":
-            if self.resize:
-                # A borda direita fica parada: puxar para a esquerda aumenta.
-                tree.layers_size = int(size * max(0.2, (width - dx) / width))
-            else:
-                tree.layers_x = int(max(0, x - dx))
-                tree.layers_y = int(max(0, y + dy))
+            range_layers_view.drag_move(tree, self.origin, self.resize, dx, dy)
             context.area.tag_redraw()
         elif event.type in {"LEFTMOUSE", "ESC", "RIGHTMOUSE"}:
             return {"FINISHED"}
@@ -1981,13 +1976,46 @@ def _draw_layer_list(layout, tree):
                 sub_row.prop(node, "layer", text="")
 
 
+def _draw_sheet(frame, scene, key, nodes):
+    """Os widgets de uma folha, nas coordenadas da tela."""
+    import bgl
+    import blf
+    import range_layers_view
+    import range_ui_draw
+    fx, fy, fw, fh = _canvas(frame, scene)
+    for node in nodes:
+        nx, ny = _abs_location(node)
+        x, w, h = nx - fx, node.width, node.button_height
+        y = fh - (fy - ny) - h
+        if key[0] == 0:  # Backdrop
+            x, y, w, h = 0.0, 0.0, fw, fh
+        image = node.image() if hasattr(node, "image") else None
+        bindcode = image.bindcode[0] if image is not None and not image.gl_load() else 0
+        if isinstance(node, UIHudNode):
+            data = node.widget()
+            if data.get("key"):
+                data["format"] = data["key"]
+            markers = node.preview_markers() if isinstance(node, UIMinimapNode) else None
+            range_ui_draw.draw_widget(bgl, blf, data, node.preview_values(),
+                                      x, y, w, h, bindcode=bindcode, markers=markers)
+        else:
+            range_ui_draw.draw_button(bgl, blf, node.style(), node.translation_key or node.text,
+                                      x, y, w, h, "NORMAL", bindcode=bindcode)
+        if node.select:
+            bgl.glColor4f(1.0, 0.6, 0.2, 1.0)
+            range_layers_view.outline(bgl, x, y, w, h)
+
+
 def _draw_layers_view():
     """Janelinha no canto do Node Editor: a tela separada em folhas em
-    perspectiva, na ordem do jogo (a de baixo à direita é a da frente)."""
+    perspectiva, na ordem do jogo (a da frente por último)."""
+    import range_layers_view
     context = bpy.context
     tree = getattr(context.space_data, "edit_tree", None)
-    _layers_rects.pop(context.region.as_pointer(), None)
-    if tree is None or tree.bl_idname != UITree.bl_idname or not tree.show_layers:
+    if tree is None or tree.bl_idname != UITree.bl_idname:
+        return  # a vista de outra árvore (Logic Tree) usa o mesmo retângulo
+    range_layers_view.clear(context.region)
+    if not tree.show_layers:
         return
     frame = _layer_screen(tree)
     if frame is None:
@@ -1995,104 +2023,14 @@ def _draw_layers_view():
     sheets = _layer_sheets(tree, frame)
     if not sheets:
         return
-    import bgl
-    import blf
     import range_ui_draw
-    fx, fy, fw, fh = _canvas(frame, context.scene)
-    keys = sorted(sheets)  # do fundo para a frente
-    n = len(keys)
-    # Folha inclinada: (u, v) da tela -> (u * KX, v * KY + u * SKEW).
-    KX, KY, SKEW = 0.75, 0.9, 0.2
-    step_x, step_y = fw * 0.22, fh * 0.28
-    total_w = fw * KX + step_x * (n - 1)
-    total_h = fh * KY + fw * SKEW + step_y * (n - 1)
-    region = context.region
-    pad, label_w = 12.0, 130.0
-    # 100% = até metade da largura e 60% da altura; nunca maior que o editor.
-    scale = min((region.width * 0.5 - label_w) / total_w, (region.height * 0.6) / total_h) * tree.layers_size / 100.0
-    scale = min(scale, (region.width - 20 - label_w - pad * 2) / total_w,
-                (region.height - 20 - pad * 2 - 20) / total_h)
-    if scale <= 0.0:
-        return
-    box_w, box_h = total_w * scale + label_w + pad * 2, total_h * scale + pad * 2 + 20
-    left = max(0.0, region.width - box_w - 10 - tree.layers_x)
-    bottom = max(0.0, min(10.0 + tree.layers_y, region.height - box_h))
-    _layers_rects[region.as_pointer()] = (left, bottom, box_w, box_h)
-    bgl.glEnable(bgl.GL_BLEND)
-    bgl.glBlendFunc(bgl.GL_SRC_ALPHA, bgl.GL_ONE_MINUS_SRC_ALPHA)
-    bgl.glColor4f(0.08, 0.08, 0.09, 0.92)
-    bgl.glRectf(left, bottom, left + box_w, bottom + box_h)
-    bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
-    blf.size(0, 12, 72)
-    blf.position(0, left + pad + _GRIP, bottom + box_h - 18, 0)
-    blf.draw(0, "Layers: %s  (lower right = front)" % (frame.label or frame.name))
-    # Canto de redimensionar.
-    top = bottom + box_h
-    bgl.glBegin(bgl.GL_TRIANGLES)
-    bgl.glVertex2f(left + 3, top - 3)
-    bgl.glVertex2f(left + 3 + _GRIP, top - 3)
-    bgl.glVertex2f(left + 3, top - 3 - _GRIP)
-    bgl.glEnd()
     range_ui_draw.set_alpha(1.0)
-    for i, key in enumerate(keys):
-        ox = left + pad + step_x * i * scale
-        oy = bottom + pad + step_y * (n - 1 - i) * scale
-        a, b, d = KX * scale, SKEW * scale, KY * scale
-        matrix = bgl.Buffer(bgl.GL_FLOAT, 16, [a, b, 0, 0, 0, d, 0, 0, 0, 0, 1, 0, ox, oy, 0, 1])
-        bgl.glPushMatrix()
-        try:
-            bgl.glMultMatrixf(matrix)
-            bgl.glEnable(bgl.GL_BLEND)
-            bgl.glColor4f(0.35, 0.6, 0.9, 0.10)
-            bgl.glRectf(0.0, 0.0, fw, fh)
-            bgl.glColor4f(0.45, 0.7, 1.0, 0.8)
-            _outline(bgl, 0.0, 0.0, fw, fh)
-            for node in sheets[key]:
-                nx, ny = _abs_location(node)
-                x, w, h = nx - fx, node.width, node.button_height
-                y = fh - (fy - ny) - h
-                if key[0] == 0:  # Backdrop
-                    x, y, w, h = 0.0, 0.0, fw, fh
-                image = node.image() if hasattr(node, "image") else None
-                bindcode = image.bindcode[0] if image is not None and not image.gl_load() else 0
-                if isinstance(node, UIHudNode):
-                    data = node.widget()
-                    if data.get("key"):
-                        data["format"] = data["key"]
-                    markers = node.preview_markers() if isinstance(node, UIMinimapNode) else None
-                    range_ui_draw.draw_widget(bgl, blf, data, node.preview_values(),
-                                              x, y, w, h, bindcode=bindcode, markers=markers)
-                else:
-                    range_ui_draw.draw_button(bgl, blf, node.style(), node.translation_key or node.text,
-                                              x, y, w, h, "NORMAL", bindcode=bindcode)
-                if node.select:
-                    bgl.glColor4f(1.0, 0.6, 0.2, 1.0)
-                    _outline(bgl, x, y, w, h)
-        finally:
-            bgl.glPopMatrix()
-        # Nome da folha, ligado ao canto direito dela.
-        name = _sheet_name(key)
-        ex, ey = ox + fw * a, oy + fw * b + fh * d * 0.5
-        tx = left + box_w - label_w
-        bgl.glEnable(bgl.GL_BLEND)
-        bgl.glColor4f(0.45, 0.7, 1.0, 0.6)
-        bgl.glBegin(bgl.GL_LINES)
-        bgl.glVertex2f(ex, ey)
-        bgl.glVertex2f(tx - 4, ey)
-        bgl.glEnd()
-        bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
-        blf.size(0, 11, 72)
-        blf.position(0, tx, ey - 4, 0)
-        blf.draw(0, name)
-    bgl.glDisable(bgl.GL_BLEND)
-    bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
-
-
-def _outline(bgl, x, y, w, h):
-    bgl.glBegin(bgl.GL_LINE_LOOP)
-    for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
-        bgl.glVertex2f(px, py)
-    bgl.glEnd()
+    fx, fy, fw, fh = _canvas(frame, context.scene)
+    range_layers_view.draw(
+        context.region, tree, "Layers: %s" % (frame.label or frame.name), (fw, fh),
+        [(_sheet_name(key),
+          lambda key=key: _draw_sheet(frame, context.scene, key, sheets[key]))
+         for key in sorted(sheets)])
 
 
 def _draw_editor():
@@ -2255,6 +2193,7 @@ class UITreePanel:
         row.prop(tree, "show_layers", toggle=True, icon="RENDERLAYERS")
         row.prop(tree, "show_layer_list", toggle=True, icon="COLLAPSEMENU")
         if tree.show_layers:
+            layout.row().prop(tree, "layers_direction", expand=True)
             layout.prop(tree, "layers_size", slider=True)
         if tree.show_layer_list:
             _draw_layer_list(layout, tree)

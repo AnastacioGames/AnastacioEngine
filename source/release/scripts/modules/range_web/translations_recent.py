@@ -679,6 +679,21 @@ TABLE = (
     ('Objects that use them may show up without texture or invisible.', 'Os objetos que usam isso podem aparecer sem textura ou invisíveis.', 'Los objetos que los usan pueden aparecer sin textura o invisibles.', 'Объекты, которые их используют, могут быть без текстуры или невидимыми.'),
     ('Converted automatically from %s', 'Convertido automaticamente de %s', 'Convertido automáticamente desde %s', 'Автоматически преобразовано из %s'),
     ("Mouse wheel and movement sensors, sky flags, shadow filters; scripts can keep 'import bge'.", "Sensores de roda e movimento do mouse, opções do céu, filtros de sombra; os scripts podem manter 'import bge'.", "Sensores de rueda y movimiento del ratón, opciones del cielo, filtros de sombra; los scripts pueden mantener 'import bge'.", "Датчики колеса и движения мыши, флаги неба, фильтры теней; в скриптах можно оставить 'import bge'."),
+    # Logic Tree em camadas
+    ('Diagonal', '', '', 'Диагональ'),
+    ('Layers View', 'Vista em camadas', 'Vista en capas', 'Вид по слоям'),
+    ('Show Sensors, Controllers and Actuators as stacked sheets in perspective, with the wires crossing them', 'Mostra Sensors, Controllers e Actuators como folhas empilhadas em perspectiva, com os fios atravessando', 'Muestra Sensors, Controllers y Actuators como hojas apiladas en perspectiva, con los cables atravesándolas', 'Показывать Sensors, Controllers и Actuators как листы в перспективе, со связями между ними'),
+    ('How the sheets of the Layers View are spread apart', 'Como as folhas da vista em camadas se separam', 'Cómo se separan las hojas de la vista en capas', 'Как разнесены листы в виде по слоям'),
+    ('Each sheet a step to the right and below', 'Cada folha um passo à direita e abaixo', 'Cada hoja un paso a la derecha y abajo', 'Каждый лист со сдвигом вправо и вниз'),
+    ('Side by side, the front one on the right', 'Lado a lado, a da frente à direita', 'Una al lado de otra, la del frente a la derecha', 'Рядом, передний справа'),
+    ('One above the other, the front one at the bottom', 'Uma em cima da outra, a da frente embaixo', 'Una encima de otra, la del frente abajo', 'Друг над другом, передний снизу'),
+    ('View Size', 'Tamanho da vista', 'Tamaño de la vista', 'Размер вида'),
+    ('Size of the Layers View (or drag its top-left corner)', 'Tamanho da vista em camadas (ou arraste o canto superior esquerdo)', 'Tamaño de la vista en capas (o arrastre la esquina superior izquierda)', 'Размер вида по слоям (или потяните левый верхний угол)'),
+    ('Move Layers View', 'Mover a vista em camadas', 'Mover la vista en capas', 'Переместить вид по слоям'),
+    ('Layers: %s', 'Camadas: %s', 'Capas: %s', 'Слои: %s'),
+    ('Sensors', 'Sensores', 'Sensores', 'Сенсоры'),
+    ('Controllers', 'Controladores', 'Controladores', 'Контроллеры'),
+    ('Actuators', 'Atuadores', 'Actuadores', 'Актуаторы'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}
