@@ -37,6 +37,30 @@ class LogicTree(NodeTree):
     show_highlight_active = BoolProperty(
         name="Highlight Active", default=True,
         description="While the game runs, light up the nodes and links that are firing")
+    show_layers = BoolProperty(
+        name="Layers View", default=False,
+        description="Show Sensors, Controllers and Actuators as stacked sheets in perspective, with the wires crossing them",
+        update=lambda self, context: _redraw_node_editors(context))
+    layers_direction = EnumProperty(
+        name="Separation", default="DIAGONAL",
+        description="How the sheets of the Layers View are spread apart",
+        items=(("DIAGONAL", "Diagonal", "Each sheet a step to the right and below"),
+               ("HORIZONTAL", "Horizontal", "Side by side, the front one on the right"),
+               ("VERTICAL", "Vertical", "One above the other, the front one at the bottom")),
+        update=lambda self, context: _redraw_node_editors(context))
+    layers_size = IntProperty(
+        name="View Size", default=100, min=40, max=200, subtype="PERCENTAGE",
+        description="Size of the Layers View (or drag its top-left corner)",
+        update=lambda self, context: _redraw_node_editors(context))
+    # Deslocamento a partir do canto inferior direito, em pixels.
+    layers_x = IntProperty(default=0, min=0)
+    layers_y = IntProperty(default=0, min=0)
+
+
+def _redraw_node_editors(context):
+    for area in context.screen.areas if context.screen else ():
+        if area.type == "NODE_EDITOR":
+            area.tag_redraw()
 
 
 class PulseSocket(NodeSocket):
@@ -1202,6 +1226,197 @@ def _draw_live():
     bgl.glDisable(bgl.GL_BLEND)
 
 
+# ---------------------------------------------------------------- vista em camadas
+
+_SHEETS = ("Sensors", "Controllers", "Actuators")
+_SHEET_COLORS = (TRIGGER_COLOR, GATE_COLOR, ACTION_COLOR)
+
+
+def _sheet_of(node):
+    """0 Sensors, 1 Controllers (portas, Run Python e reroutes), 2 Actuators, None fora."""
+    if isinstance(node, BrickNode):
+        return {"sensor": 0, "controller": 1}.get(node.kind, 2)
+    if isinstance(node, GateNode) or node.bl_idname == "NodeReroute":
+        return 1
+    return None
+
+
+def _layers_geometry(tree, dpi):
+    """((largura, altura) da folha, {nome: (folha, nó, retângulo na folha, retângulo na árvore)}).
+
+    As três folhas dividem a altura da árvore; a largura é a da coluna mais larga, cada uma
+    centrada, para as folhas não ficarem quase vazias."""
+    found = []
+    for node in tree.nodes:
+        sheet = _sheet_of(node)
+        if sheet is None:
+            continue
+        x0, y0, x1, y1 = _node_rect(node, dpi)
+        if node.bl_idname != "NodeReroute":  # ainda não desenhado: dimensions vem zerado
+            if x1 <= x0:
+                x1 = x0 + node.width * dpi
+            if y1 <= y0:
+                y0 = y1 - 100.0 * dpi
+        found.append((sheet, node, (x0, y0, x1, y1)))
+    if not found:
+        return None, {}
+    pad = 40.0 * dpi
+    spans = {}
+    for sheet, _node, r in found:
+        lo, hi = spans.get(sheet, (r[0], r[2]))
+        spans[sheet] = min(lo, r[0]), max(hi, r[2])
+    width = max(hi - lo for lo, hi in spans.values()) + pad * 2
+    bottom = min(r[1] for _s, _n, r in found)
+    height = max(r[3] for _s, _n, r in found) - bottom + pad * 2
+    nodes = {}
+    for sheet, node, r in found:
+        lo, hi = spans[sheet]
+        dx, dy = (width - (hi - lo)) * 0.5 - lo, pad - bottom
+        nodes[node.name] = sheet, node, (r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy), r
+    return (width, height), nodes
+
+
+def _draw_sheet(items, lit):
+    """Caixas dos nós de uma folha, nas coordenadas dela."""
+    import bgl
+    for sheet, node, (x0, y0, x1, y1), _r in items:
+        v = lit.get(node.name, 0.0)
+        color = ERROR_COLOR if isinstance(node, BrickNode) and node.error() else _SHEET_COLORS[sheet]
+        bgl.glColor4f(color[0], color[1], color[2], 0.35 if node.mute else 0.9)
+        bgl.glRectf(x0, y0, x1, y1)
+        if v > 0.0:
+            bgl.glColor4f(LIVE_COLOR[0], LIVE_COLOR[1], LIVE_COLOR[2], 0.6 * v)
+            bgl.glRectf(x0, y0, x1, y1)
+            bgl.glLineWidth(3.0)
+            bgl.glColor4f(LIVE_COLOR[0], LIVE_COLOR[1], LIVE_COLOR[2], v)
+        else:
+            bgl.glColor4f(0.8, 0.85, 0.9, 0.5)
+        bgl.glBegin(bgl.GL_LINE_LOOP)
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            bgl.glVertex2f(x, y)
+        bgl.glEnd()
+        bgl.glLineWidth(1.0)
+
+
+def _draw_layer_wires(tree, nodes, placed, lit, dpi):
+    """Fios de uma folha à outra, em coordenadas da tela."""
+    import bgl
+    import range_layers_view
+    bgl.glEnable(bgl.GL_BLEND)
+    bgl.glEnable(bgl.GL_LINE_SMOOTH)
+    for link in tree.links:
+        a, b = nodes.get(link.from_node.name), nodes.get(link.to_node.name)
+        if a is None or b is None or not link.is_valid:
+            continue
+        ends = []
+        for (sheet, node, local, r), socket in ((a, link.from_socket), (b, link.to_socket)):
+            if node.bl_idname == "NodeReroute":
+                u, v = local[0], local[1]
+            else:
+                u = local[2] if socket.is_output else local[0]
+                v = _socket_y(node, r, socket, dpi) + local[1] - r[1]
+                v = max(local[1], min(local[3], v))
+            ends.append(range_layers_view.sheet_point(placed[sheet], u, v))
+        glow = min(lit.get(link.from_node.name, 0.0), lit.get(link.to_node.name, 0.0))
+        bgl.glLineWidth(2.5 if glow > 0.0 else 1.0)
+        if glow > 0.0:
+            bgl.glColor4f(LIVE_COLOR[0], LIVE_COLOR[1], LIVE_COLOR[2], max(0.35, glow))
+        else:
+            bgl.glColor4f(0.75, 0.75, 0.75, 0.6)
+        bgl.glBegin(bgl.GL_LINES)
+        for p in ends:
+            bgl.glVertex2f(*p)
+        bgl.glEnd()
+    bgl.glLineWidth(1.0)
+    bgl.glDisable(bgl.GL_LINE_SMOOTH)
+
+
+def _draw_layer_labels(nodes, placed):
+    """Nomes dos nós, de pé e em tamanho fixo, onde a caixa na tela comporta."""
+    import bgl
+    import blf
+    import range_layers_view
+    blf.size(0, 10, 72)
+    bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
+    for sheet, node, (x0, y0, x1, y1), _r in nodes.values():
+        if node.bl_idname == "NodeReroute":
+            continue
+        px, py = range_layers_view.sheet_point(placed[sheet], x0, y1)
+        width = (x1 - x0) * placed[sheet][2] - 4.0
+        if (y1 - y0) * placed[sheet][4] < 11.0:
+            continue
+        text = node.label or node.bl_label
+        while text and blf.dimensions(0, text)[0] > width:
+            text = text[:-1]
+        if len(text) > 1:
+            blf.position(0, px + 2.0, py - 10.0, 0)
+            blf.draw(0, text)
+
+
+def _draw_layers():
+    context = bpy.context
+    tree = getattr(context.space_data, "edit_tree", None)
+    if tree is None or tree.bl_idname != TREE_ID or not tree.show_layers:
+        return
+    import bgl
+    import range_layers_view
+    region = context.region
+    system = context.user_preferences.system
+    dpi = system.pixel_size * system.dpi / 72.0
+    size, nodes = _layers_geometry(tree, dpi)
+    if not nodes:
+        range_layers_view.clear(region)
+        return
+    lit = _live_intensity(tree) if tree.show_highlight_active else {}
+    sheets = [(iface(name), lambda i=i: _draw_sheet([n for n in nodes.values() if n[0] == i], lit))
+              for i, name in enumerate(_SHEETS)]
+    placed = range_layers_view.draw(region, tree, iface("Layers: %s") % tree.name, size, sheets)
+    if placed is None:
+        return
+    _draw_layer_wires(tree, nodes, placed, lit, dpi)
+    _draw_layer_labels(nodes, placed)
+    bgl.glDisable(bgl.GL_BLEND)
+    bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
+
+
+class RANGE_OT_logic_tree_layers_drag(Operator):
+    """Move a Layers View pelo título ou muda o tamanho pelo canto"""
+    bl_idname = "node.range_logic_layers_drag"
+    bl_label = "Move Layers View"
+    bl_options = {"INTERNAL"}
+
+    def invoke(self, context, event):
+        tree = getattr(context.space_data, "edit_tree", None)
+        region = context.region
+        if tree is None or tree.bl_idname != TREE_ID or not tree.show_layers or region is None:
+            return {"PASS_THROUGH"}
+        import range_layers_view
+        part = range_layers_view.hit(region, event.mouse_region_x, event.mouse_region_y)
+        if part is None:
+            return {"PASS_THROUGH"}
+        if part == "BODY":
+            return {"CANCELLED"}  # clique na vista não chega aos nós
+        self.resize = part == "GRIP"
+        self.tree = tree.name
+        self.start = (event.mouse_x, event.mouse_y)
+        self.origin = range_layers_view.drag_start(region, tree)
+        context.window_manager.modal_handler_add(self)
+        return {"RUNNING_MODAL"}
+
+    def modal(self, context, event):
+        import range_layers_view
+        tree = getattr(context.space_data, "edit_tree", None)
+        if tree is None or tree.name != self.tree:  # trocaram de árvore no meio do arraste
+            return {"CANCELLED"}
+        dx, dy = event.mouse_x - self.start[0], event.mouse_y - self.start[1]
+        if event.type == "MOUSEMOVE":
+            range_layers_view.drag_move(tree, self.origin, self.resize, dx, dy)
+            context.area.tag_redraw()
+        elif event.type in {"LEFTMOUSE", "ESC", "RIGHTMOUSE"}:
+            return {"FINISHED"}
+        return {"RUNNING_MODAL"}
+
+
 def _node_header(self, context):
     if context.space_data.tree_type != TREE_ID:
         return
@@ -1211,9 +1426,17 @@ def _node_header(self, context):
     tree = getattr(context.space_data, "edit_tree", None)
     if tree is not None:
         self.layout.prop(tree, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
+        self.layout.prop(tree, "show_layers", toggle=True, icon='RENDERLAYERS')
+        if tree.show_layers:
+            self.layout.prop(tree, "layers_direction", text="")
+            row = self.layout.row()
+            row.scale_x = 0.8
+            row.prop(tree, "layers_size", slider=True)
 
 
 _live_handle = None
+_layers_handle = None
+_keymaps = []
 
 
 @bpy.app.handlers.persistent
@@ -1882,7 +2105,8 @@ class RANGE_MT_logic_state_frames(bpy.types.Menu):
 CLASSES = (LogicTree, PulseSocket) + TRIGGER_NODES + GATE_NODES + ACTION_NODES + (
     RANGE_OT_logic_tree_compile, RANGE_OT_logic_tree_new, RANGE_OT_logic_tree_recipe,
     RANGE_OT_logic_tree_clear_highlight, RANGE_OT_logic_tree_import, NODE_PT_range_logic_tree,
-    RANGE_OT_logic_goto_set_state, RANGE_MT_logic_state_frames)
+    RANGE_OT_logic_goto_set_state, RANGE_MT_logic_state_frames,
+    RANGE_OT_logic_tree_layers_drag)
 
 
 def register():
@@ -1901,8 +2125,14 @@ def register():
     nodeitems_utils.register_node_categories("RANGE_LOGIC_TREE", CATEGORIES)
     bpy.types.LOGIC_HT_header.append(_logic_header)
     bpy.types.NODE_HT_header.append(_node_header)
-    global _live_handle
+    global _live_handle, _layers_handle
     _live_handle = bpy.types.SpaceNodeEditor.draw_handler_add(_draw_live, (), 'WINDOW', 'POST_VIEW')
+    _layers_handle = bpy.types.SpaceNodeEditor.draw_handler_add(_draw_layers, (), 'WINDOW', 'POST_PIXEL')
+    keyconfig = bpy.context.window_manager.keyconfigs.addon
+    if keyconfig is not None:  # sem janela (--background) não há keymap
+        keymap = keyconfig.keymaps.new(name="Node Editor", space_type="NODE_EDITOR")
+        item = keymap.keymap_items.new(RANGE_OT_logic_tree_layers_drag.bl_idname, "LEFTMOUSE", "PRESS", any=True)
+        _keymaps.append((keymap, item))
     for handlers in (bpy.app.handlers.game_pre, bpy.app.handlers.save_pre):
         if _auto_compile not in handlers:
             handlers.append(_auto_compile)
@@ -1920,7 +2150,13 @@ def unregister():
     for handlers in (bpy.app.handlers.game_pre, bpy.app.handlers.save_pre):
         if _auto_compile in handlers:
             handlers.remove(_auto_compile)
-    global _live_handle
+    global _live_handle, _layers_handle
+    while _keymaps:
+        keymap, item = _keymaps.pop()
+        keymap.keymap_items.remove(item)
+    if _layers_handle is not None:
+        bpy.types.SpaceNodeEditor.draw_handler_remove(_layers_handle, 'WINDOW')
+        _layers_handle = None
     if _live_handle is not None:
         bpy.types.SpaceNodeEditor.draw_handler_remove(_live_handle, 'WINDOW')
         _live_handle = None
