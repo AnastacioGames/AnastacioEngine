@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-13 (`HEAD` `4b6a0dc4`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-14 (`HEAD` `d373d56e`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -158,18 +158,18 @@ trecho inteiro, não só um método.
 
 ---
 
-## `Ketsji/KX_KetsjiEngine.cpp` (1.930 linhas)
+## `Ketsji/KX_KetsjiEngine.cpp` (1.955 linhas)
 
 Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `KX_RenderPipeline.cpp` (abaixo).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
-| Construção e serviços | `KX_KetsjiEngine` 197, `SetCanvas` 338, `SetRasterizer` 344, `SetConverter` 432, `StartEngine` 464, `StopEngine` 1377 |
-| Frame | `BeginFrame` 522, `EndFrame` 551, `UpdateDynamicResolution` 649, **`NextFrame`** 782 (lógica, física, animação), `Render` 1206 |
-| Tempo e espera | `ServerSleep` 1032, `SleepUnderRate` 921, `UpdateSleepTime` 1103, `ClockTiming` 1426, `FrameTiming` 1462, `AdvanceStepTime` 1475 |
-| Animação e sombra | `UpdateAnimations` 1363, `IsStaticShadowSettled` 1372 |
-| Cenas | `AddScene` 1420, `ConvertAndAddScene` 1522, `PreloadScene` 1527, `RemoveScene` 1532, `ReplaceScene` 1547, `SuspendScene` 1564, `ResumeScene` 1569 |
-| Taxas e flags | `SetTicRate` 1595, `SetUseFixedTimestep` 1688, `SetShadowCulling` 1725, `SetDynamicResolution` 1730 |
+| Construção e serviços | `KX_KetsjiEngine` 197, `SetCanvas` 338, `SetRasterizer` 344, `SetConverter` 432, `StartEngine` 464, `StopEngine` 1391 |
+| Frame | `BeginFrame` 522, `EndFrame` 551, `UpdateDynamicResolution` 649, **`NextFrame`** 782 (lógica, física, animação), `Render` 1220 |
+| Tempo e espera | `ServerSleep` 1036, `SleepUnderRate` 921, `UpdateSleepTime` 1107, `ClockTiming` 1440, `FrameTiming` 1476, `AdvanceStepTime` 1489 |
+| Animação e sombra | `UpdateAnimations` 1377, `IsStaticShadowSettled` 1386 |
+| Cenas | `AddScene` 1434, `ConvertAndAddScene` 1536, `PreloadScene` 1541, `RemoveScene` 1546, `ReplaceScene` 1561, `SuspendScene` 1578, `ResumeScene` 1583 |
+| Taxas e flags | `SetTicRate` 1609, `SetUseFixedTimestep` 1702, `SetShadowCulling` 1750, `SetDynamicResolution` 1755 |
 
 ## `Ketsji/KX_RenderPipeline.cpp` (1.529 linhas)
 
@@ -180,7 +180,7 @@ Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `
 | Câmeras e visibilidade | `GetCameraRenderData` 884, `GetRenderData` 930, `GetVisibleMeshes` 1028, `RenderCamera` 1044 |
 | Pós-render | `PostRenderScene` 1256 (2D filters, offscreen final) |
 
-## `Converter/BL_Converter.cpp` (2.393 linhas)
+## `Converter/BL_Converter.cpp` (2.397 linhas)
 
 Conversão de cenas e LibLoad (síncrono e assíncrono). A conversão objeto a objeto fica em
 `BL_BlenderDataConversion.cpp` (acima).
@@ -189,6 +189,6 @@ Conversão de cenas e LibLoad (síncrono e assíncrono). A conversão objeto a o
 |---|---|
 | Cena | `ConvertScene` 781, `CompileSceneShaders` 832, `ConvertScene` 1043, `PostConvertScene` 1150, `RemoveScene` 1197 |
 | Objetos sob demanda | `FindOrConvertMainObject` 280, `FindSceneObject` 382, `ConvertSceneObject` 394, `FreeUnconvertedData` 558 |
-| LibLoad | `LinkBlendFileMemory` 1598, `LinkBlendFilePath` 1606, **`LinkBlendFile`** 1635, `FreeBlendFileData` 1802, `FreeBlendFile` 1934 |
-| Merge e assíncrono | `StepMerge` 1318, `StepReloads` 1445, `ProcessScheduledLibraries` 1486, `FinalizeAsyncLoads` 1527, `AsyncConvertTask` 1558, `MergeSceneData` 2126, `MergeScene` 2140 |
-| Shaders e malhas | `ReloadShaders` 2174, `ConvertMeshSpecial` 2285 |
+| LibLoad | `LinkBlendFileMemory` 1602, `LinkBlendFilePath` 1610, **`LinkBlendFile`** 1639, `FreeBlendFileData` 1806, `FreeBlendFile` 1938 |
+| Merge e assíncrono | `StepMerge` 1322, `StepReloads` 1449, `ProcessScheduledLibraries` 1490, `FinalizeAsyncLoads` 1531, `AsyncConvertTask` 1562, `MergeSceneData` 2130, `MergeScene` 2144 |
+| Shaders e malhas | `ReloadShaders` 2178, `ConvertMeshSpecial` 2289 |
