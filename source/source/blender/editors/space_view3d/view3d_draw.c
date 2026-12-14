@@ -5674,6 +5674,45 @@ static void view3d_draw_floating_debug_controls(const bContext *C, ARegion *ar, 
 	UI_block_draw(C, block);
 }
 
+/* Cor do selo atrás do ícone de cada botão dos HUDs; NULL (nome do objeto) fica sem selo. */
+static const float *view3d_hud_chip_color(int icon)
+{
+	static const float blue[3] = {0.22f, 0.48f, 0.82f};
+	static const float green[3] = {0.22f, 0.60f, 0.38f};
+	static const float purple[3] = {0.54f, 0.36f, 0.76f};
+	static const float gray[3] = {0.42f, 0.47f, 0.55f};
+	static const float teal[3] = {0.12f, 0.58f, 0.62f};
+	static const float orange[3] = {0.86f, 0.55f, 0.14f};
+	static const float pink[3] = {0.76f, 0.32f, 0.52f};
+
+	switch (icon) {
+		case ICON_CAMERA_DATA: return blue;
+		case ICON_RESTRICT_VIEW_OFF: return green;
+		case ICON_SEQUENCE: return purple;
+		case ICON_SETTINGS: return gray;
+		case ICON_SCREEN_BACK: return teal;
+		case ICON_LAMP_DATA: return orange;
+		case ICON_MATCUBE: return purple;
+		case ICON_EMPTY_DATA: return blue;
+		case ICON_SOUND: return pink;
+		case ICON_FORCE_LENNARDJONES: return orange;
+		default: return NULL;
+	}
+}
+
+/* Fecha e desenha um HUD: barra única arredondada, botões e selos coloridos. */
+static void view3d_hud_end(const bContext *C, ARegion *ar, uiBlock *block)
+{
+	unsigned char col[4];
+
+	UI_block_end(C, block);
+	copy_v4_v4_uchar(col, (unsigned char *)UI_GetTheme()->tui.wcol_menu_back.inner);
+	col[3] = 225;
+	UI_block_draw_bar_background(block, col, 0.22f * U.widget_unit, 0.4f * U.widget_unit);
+	UI_block_draw(C, block);
+	UI_block_icon_chips_draw(ar, block, view3d_hud_chip_color);
+}
+
 /* Barra de ajustes da câmera no topo da viewport, só olhando por uma câmera. Cada botão
  * abre um popover (VIEW3D_PT_camera_hud_*, em space_view3d.py). Liga/desliga em
  * Overlay > Camera HUD (show_camera_hud). */
@@ -5726,16 +5765,7 @@ static void view3d_draw_camera_hud(const bContext *C, ARegion *ar, View3D *v3d)
 	if (center_x > x) {
 		UI_block_translate(block, center_x - x, 0);
 	}
-	UI_block_end(C, block);
-	{
-		bTheme *btheme = UI_GetTheme();
-		unsigned char col[4];
-
-		copy_v4_v4_uchar(col, (unsigned char *)btheme->tui.wcol_tool.inner);
-		col[3] = 255;
-		UI_block_draw_group_backgrounds(block, col, 0.2f * U.widget_unit);
-	}
-	UI_block_draw(C, block);
+	view3d_hud_end(C, ar, block);
 }
 
 /* Barra de ajustes da luz no topo da viewport, quando o objeto ativo é uma luz. Mesmo esquema
@@ -5805,16 +5835,7 @@ static void view3d_draw_light_hud(const bContext *C, ARegion *ar, View3D *v3d)
 	if (center_x > x) {
 		UI_block_translate(block, center_x - x, 0);
 	}
-	UI_block_end(C, block);
-	{
-		bTheme *btheme = UI_GetTheme();
-		unsigned char col[4];
-
-		copy_v4_v4_uchar(col, (unsigned char *)btheme->tui.wcol_tool.inner);
-		col[3] = 255;
-		UI_block_draw_group_backgrounds(block, col, 0.2f * U.widget_unit);
-	}
-	UI_block_draw(C, block);
+	view3d_hud_end(C, ar, block);
 }
 
 void view3d_main_region_draw(const bContext *C, ARegion *ar)

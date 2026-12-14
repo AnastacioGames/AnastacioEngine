@@ -480,6 +480,32 @@ void UI_draw_roundbox_smooth(float minx, float miny, float maxx, float maxy, flo
 	glDisable(GL_BLEND);
 }
 
+static void ui_but_icon_chip_draw(const ARegion *ar, uiBlock *block, const uiBut *but, const float col[3])
+{
+	rctf rect;
+	ui_block_to_window_rctf(ar, block, &rect, &but->rect);
+	BLI_rctf_translate(&rect, -ar->winrct.xmin, -ar->winrct.ymin);
+
+	/* same place as widget_draw_icon() */
+	const float aspect = block->aspect / UI_DPI_FAC;
+	const float size = min_ff(ICON_DEFAULT_HEIGHT / aspect, BLI_rctf_size_y(&rect));
+	const float x = (float)(int)(rect.xmin + 4.0f / aspect + 0.1f);
+	const float y = (float)(int)(BLI_rctf_cent_y(&rect) - 0.5f * size + 0.1f);
+	const float grow = min_ff(2.0f * UI_DPI_FAC, 0.5f * (BLI_rctf_size_y(&rect) - size));
+
+	/* the selected tab is already colored: a dark chip keeps the icon readable on it */
+	float chip[4] = {0.0f, 0.0f, 0.0f, 0.35f};
+	if (!(but->flag & UI_SELECT)) {
+		copy_v3_v3(chip, col);
+		chip[3] = 0.95f;
+	}
+	UI_draw_roundbox_smooth(x - grow, y - grow, x + size + grow, y + size + grow,
+	                        0.3f * U.widget_unit, chip);
+	glEnable(GL_BLEND);
+	UI_icon_draw_aspect(x, y, but->icon + but->iconadd, ICON_DEFAULT_HEIGHT / size, 1.0f, NULL);
+	glDisable(GL_BLEND);
+}
+
 void UI_region_enum_chips_draw(const bContext *C, const ARegion *ar, const char *propname,
                                const float *(*color)(const char *identifier))
 {
@@ -493,31 +519,50 @@ void UI_region_enum_chips_draw(const bContext *C, const ARegion *ar, const char 
 			{
 				continue;
 			}
-			rctf rect;
-			ui_block_to_window_rctf(ar, block, &rect, &but->rect);
-			BLI_rctf_translate(&rect, -ar->winrct.xmin, -ar->winrct.ymin);
-
-			/* same place as widget_draw_icon() */
-			const float aspect = block->aspect / UI_DPI_FAC;
-			const float size = min_ff(ICON_DEFAULT_HEIGHT / aspect, BLI_rctf_size_y(&rect));
-			const float x = (float)(int)(rect.xmin + 4.0f / aspect + 0.1f);
-			const float y = (float)(int)(BLI_rctf_cent_y(&rect) - 0.5f * size + 0.1f);
-			const float grow = min_ff(2.0f * UI_DPI_FAC, 0.5f * (BLI_rctf_size_y(&rect) - size));
-			const float *col = color(identifier);
-
-			/* the selected tab is already colored: a dark chip keeps the icon readable on it */
-			float chip[4] = {0.0f, 0.0f, 0.0f, 0.35f};
-			if (!(but->flag & UI_SELECT)) {
-				copy_v3_v3(chip, col);
-				chip[3] = 0.95f;
-			}
-			UI_draw_roundbox_smooth(x - grow, y - grow, x + size + grow, y + size + grow,
-			                        0.3f * U.widget_unit, chip);
-			glEnable(GL_BLEND);
-			UI_icon_draw_aspect(x, y, but->icon + but->iconadd, ICON_DEFAULT_HEIGHT / size, 1.0f, NULL);
-			glDisable(GL_BLEND);
+			ui_but_icon_chip_draw(ar, block, but, color(identifier));
 		}
 	}
+}
+
+void UI_block_icon_chips_draw(const ARegion *ar, uiBlock *block, const float *(*color)(int icon))
+{
+	for (uiBut *but = block->buttons.first; but; but = but->next) {
+		if ((but->flag & UI_HAS_ICON) && (but->drawflag & UI_BUT_ICON_LEFT)) {
+			const float *col = color(but->icon);
+			if (col) {
+				ui_but_icon_chip_draw(ar, block, but, col);
+			}
+		}
+	}
+}
+
+void UI_block_draw_bar_background(const uiBlock *block, const unsigned char col[4], float pad, float radius)
+{
+	const uiBut *but = block->buttons.first;
+	if (but == NULL) {
+		return;
+	}
+	rctf bar = but->rect;
+	for (but = but->next; but; but = but->next) {
+		BLI_rctf_union(&bar, &but->rect);
+	}
+	bar.xmin -= pad;
+	bar.xmax += pad;
+	bar.ymin -= pad;
+	bar.ymax += pad;
+
+	glEnable(GL_BLEND);
+	UI_draw_roundbox_corner_set(UI_CNR_ALL);
+	/* soft shadow, then the bar and a faint light outline */
+	glColor4f(0.0f, 0.0f, 0.0f, 0.25f);
+	UI_draw_roundbox_gl_mode(GL_POLYGON, bar.xmin - 1.0f, bar.ymin - 3.0f, bar.xmax + 1.0f, bar.ymax - 1.0f, radius);
+	glEnable(GL_BLEND);
+	glColor4ubv(col);
+	UI_draw_roundbox_gl_mode(GL_POLYGON, bar.xmin, bar.ymin, bar.xmax, bar.ymax, radius);
+	glEnable(GL_BLEND);
+	glColor4f(1.0f, 1.0f, 1.0f, 0.12f);
+	UI_draw_roundbox_gl_mode(GL_LINE_LOOP, bar.xmin, bar.ymin, bar.xmax, bar.ymax, radius);
+	glDisable(GL_BLEND);
 }
 
 void UI_block_translate(uiBlock *block, int x, int y)

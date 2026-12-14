@@ -593,6 +593,10 @@ void    UI_draw_roundbox_smooth(float minx, float miny, float maxx, float maxy, 
 /* Colored chip behind the icon of each button of an expanded enum property (call after the region is drawn). */
 void    UI_region_enum_chips_draw(const struct bContext *C, const struct ARegion *ar, const char *propname,
                                   const float *(*color)(const char *identifier));
+/* Single rounded bar behind all buttons of a floating block (call before UI_block_draw). */
+void    UI_block_draw_bar_background(const uiBlock *block, const unsigned char col[4], float pad, float radius);
+/* Colored chip behind button icons; color returns NULL for no chip (call after UI_block_draw). */
+void    UI_block_icon_chips_draw(const struct ARegion *ar, uiBlock *block, const float *(*color)(int icon));
 void    UI_block_draw_group_backgrounds(uiBlock *block, const unsigned char col[4], float radius);
 
 int     UI_but_return_value_get(uiBut *but);
