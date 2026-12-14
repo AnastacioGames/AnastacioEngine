@@ -76,6 +76,7 @@ extern "C" {
 #include "RAS_MeshUser.h" // TAA motion: previous object matrices
 
 #include "KX_EngineProfiler.h"
+#include "KX_FrameXray.h"
 
 #include <chrono>
 #include <memory>
@@ -201,6 +202,7 @@ struct EarlyCloudsData {
 	bool particles; // GPU particles / blasts are drawn after the buckets, also over the sky
 	bool drawSky; // the sky waited for the solid objects: draw it first
 	bool clouds;
+	bool xray; // Frame X-ray sheet of the solid image
 };
 
 namespace {
@@ -273,7 +275,7 @@ static void KX_DrawSky(RAS_Rasterizer *rasty, KX_Scene *scene, bool behindGeomet
 	}
 }
 
-static void KX_EarlyCloudsHook(RAS_Rasterizer *rasty, RAS_OffScreen *offScreen, bool hasAlpha, void *data)
+static void KX_EarlySkyAndClouds(RAS_Rasterizer *rasty, RAS_OffScreen *offScreen, bool hasAlpha, void *data)
 {
 	EarlyCloudsData *clouds = static_cast<EarlyCloudsData *>(data);
 	if (clouds->drawSky) {
@@ -307,6 +309,29 @@ static void KX_EarlyCloudsHook(RAS_Rasterizer *rasty, RAS_OffScreen *offScreen, 
 	KX_FillCloudsParams(pass, clouds->scene, (float)KX_GetActiveEngine()->GetFrameTime());
 	const float sunPos[2] = {0.5f, 0.0f}; // not used by the clouds shader
 	filterManager->RenderCloudsBeforeAlpha(rasty, clouds->canvas, offScreen, sunPos);
+}
+
+/* Frame X-ray sheet of an off screen, leaving the one that was bound. */
+static void KX_CaptureXray(KX_FrameXray::Stage stage, RAS_OffScreen *source)
+{
+	RAS_OffScreen *previous = RAS_OffScreen::GetLastOffScreen();
+	source->Bind();
+	KX_FrameXray::Capture(stage, source->GetWidth(), source->GetHeight());
+	if (previous && previous != source) {
+		previous->Bind();
+	}
+}
+
+/* BeforeAlphaHook of the buckets: the passes above, then the Frame X-ray sheet of the solid image. */
+static void KX_EarlyCloudsHook(RAS_Rasterizer *rasty, RAS_OffScreen *offScreen, bool hasAlpha, void *data)
+{
+	EarlyCloudsData *clouds = static_cast<EarlyCloudsData *>(data);
+	if (clouds->drawSky || clouds->clouds) {
+		KX_EarlySkyAndClouds(rasty, offScreen, hasAlpha, data);
+	}
+	if (clouds->xray && offScreen) {
+		KX_FrameXray::Capture(KX_FrameXray::STAGE_SOLID, offScreen->GetWidth(), offScreen->GetHeight());
+	}
 }
 
 static void KX_FillVolumetricFog(BuildInFilters *params, KX_Scene *scene, const World *world, float time,
@@ -572,6 +597,7 @@ void KX_RenderPipeline::Render()
 		KX_EngineProfiler::BeginGpuFrame();
 		KX_EngineProfiler::Sections prof;
 		m_engine->BeginFrame();
+		KX_FrameXray::BeginFrame();
 
 		// Advance once before visiting any scene/light so the entire frame sees the same
 		// startup state.
@@ -711,6 +737,10 @@ void KX_RenderPipeline::Render()
 				}
 				m_earlyCloudsAllowed = false;
 
+				if (KX_FrameXray::g_enabled && isfirstscene) {
+					KX_CaptureXray(KX_FrameXray::STAGE_CAMERAS, offScreen);
+				}
+
 				RANGE_PROFILE_MARK_GPU(prof, "render.cameras");
 
 				/* Choose final render off screen target. If the current off screen is using multisamples we
@@ -743,6 +773,11 @@ void KX_RenderPipeline::Render()
 				offScreen = PostRenderScene(scene, offScreen, canvas->GetOffScreen(target));
 				frameData.m_ofsType = offScreen->GetType();
 				upscaled = (sceneFilters && !renderData.m_renderPerEye) ? sceneFilters->GetUpscaledOutput() : nullptr;
+				if (KX_FrameXray::g_enabled && isfirstscene) {
+					/* The Python post draw callbacks of this scene are already in the image. */
+					RAS_OffScreen *filtered = upscaled ? upscaled : offScreen;
+					KX_CaptureXray(KX_FrameXray::STAGE_FILTERS, filtered);
+				}
 				if (upscaled && !islastscene) {
 					// Overlay scenes follow: copy the upscaled image into a window size scene buffer.
 					if (!m_taauSceneOfs || (int)m_taauSceneOfs->GetWidth() != canvas->GetWidth() ||
@@ -807,6 +842,7 @@ void KX_RenderPipeline::Render()
 		}
 		// Over the finished frame (every scene, bars included), before the debug overlays.
 		m_engine->GetSceneTransition()->Draw(rasterizer, canvas);
+		KX_FrameXray::Capture(KX_FrameXray::STAGE_FINAL, width, height, true);
 		RANGE_PROFILE_MARK_GPU(prof, "render.present");
 	}
 
@@ -1181,7 +1217,8 @@ void KX_RenderPipeline::RenderCamera(KX_Scene *scene, const KX_CameraRenderData&
 		                               !scene->GetGpuParticleObjects().empty() || scene->HasParticleBlasts()};
 		earlyClouds.drawSky = deferSky;
 		earlyClouds.clouds = m_earlyCloudsAllowed && isFirstScene;
-		if (earlyClouds.clouds || deferSky) {
+		earlyClouds.xray = KX_FrameXray::g_enabled && isFirstScene;
+		if (earlyClouds.clouds || deferSky || earlyClouds.xray) {
 			RAS_BucketManager::BeforeAlphaHook = KX_EarlyCloudsHook;
 			RAS_BucketManager::BeforeAlphaData = &earlyClouds;
 		}

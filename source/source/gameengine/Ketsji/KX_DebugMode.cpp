@@ -36,6 +36,7 @@
 #include "RAS_DrawDebugger.h"
 #include <algorithm>
 #include "KX_EngineProfiler.h"
+#include "KX_FrameXray.h"
 #include "BLT_lang.h"
 #include "KX_Globals.h"
 #include "KX_KetsjiEngine.h"
@@ -117,6 +118,7 @@ KX_DebugMode::~KX_DebugMode()
 {
 	// Born off in the next game run (the profiler state is static).
 	KX_EngineProfiler::g_panel = false;
+	KX_FrameXray::Release();
 };
 
 /* The panels keep raw object pointers between frames; game logic may have ended the object. */
@@ -335,6 +337,12 @@ void KX_DebugMode::RenderRecordOverlay()
     }
   }
   ImGui::End();
+}
+
+void KX_DebugMode::RenderFrameXray()
+{
+	DebugFontScope debugFont(std::round(DEBUG_FONT_SIZE * m_profileSize));
+	KX_FrameXray::DrawPanel(ProfilerLanguage(), m_profileSize);
 }
 
 /* Its own window, opened inside the DebugProperties one. */
@@ -686,6 +694,11 @@ void KX_DebugMode::RenderDebugProperties()
       ImGui::Checkbox(FrameTimeText(FT_TITLE), &KX_EngineProfiler::g_panel);
       if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("%s", ProfilerTip(PROF_TIP_PANEL));
+      }
+      if (KX_FrameXray::Supported()) {
+        static const char *const xrayLabel[4] = {"Frame X-ray", "Raio-X do frame", "Rayos X del fotograma",
+                                                 "Рентген кадра"};
+        ImGui::Checkbox(xrayLabel[ProfilerLanguage()], &KX_FrameXray::g_enabled);
       }
 
       // Engine profiler (docs/engine-profiling.md): named CPU/GPU stages written to a file.

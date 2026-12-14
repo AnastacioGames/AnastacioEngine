@@ -112,6 +112,7 @@ set(SRC
 	KX_DestructionManager.cpp
 	KX_DebugMode.cpp
 	KX_EngineProfiler.cpp
+	KX_FrameXray.cpp
 	KX_WeakGpu.cpp
 	KX_EmptyObject.cpp
 	KX_FontObject.cpp
@@ -247,6 +248,7 @@ set(SRC
 	KX_DestructionManager.h
 	KX_DebugMode.h
 	KX_EngineProfiler.h
+	KX_FrameXray.h
 	KX_WeakGpu.h
 	KX_EmptyObject.h
 	KX_FontObject.h

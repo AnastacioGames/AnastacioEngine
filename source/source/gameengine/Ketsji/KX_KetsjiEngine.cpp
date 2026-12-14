@@ -65,6 +65,7 @@ extern "C" {
 
 #include "BKE_motion_record.h"
 #include "KX_EngineProfiler.h"
+#include "KX_FrameXray.h"
 
 #include "EXP_ListValue.h"
 #include "EXP_IntValue.h"
@@ -599,6 +600,9 @@ void KX_KetsjiEngine::EndFrame()
 			}
 			if (KX_EngineProfiler::g_panel) {
 				m_debugMode->RenderFrameTimes();
+			}
+			if (KX_FrameXray::g_enabled) {
+				m_debugMode->RenderFrameXray();
 			}
 			if ((m_flags & SHOW_DEBUG_MODE)) {
 				m_debugMode->RenderImguiDebugMode();

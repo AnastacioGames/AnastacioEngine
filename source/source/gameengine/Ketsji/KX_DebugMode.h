@@ -124,6 +124,8 @@ class KX_DebugMode
 
   /// CPU/GPU times of the render stages (KX_EngineProfiler::g_panel).
   void RenderFrameTimes();
+  /// Images of the frame at successive points (KX_FrameXray::g_enabled).
+  void RenderFrameXray();
 
  private:
   /// Variables, They are saved with Custom Save/Load.

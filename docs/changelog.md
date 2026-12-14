@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Raio-X do frame (fase 5 do `camadas-plan.md`)
+
+- Caixa **Frame X-ray** no overlay de debug (Profile), desligada por padrão: folhas com sólidos e céu, câmeras,
+  filtros e scripts e quadro final (`Ketsji/KX_FrameXray.cpp`). Vertical ou horizontal; clique isola.
+- Só desktop e só a primeira cena nas três primeiras folhas. Com várias câmeras ou estéreo por olho aparece a
+  última; o motion blur entra depois da folha final. Sem as partes 5b (mais marcas) e 5d (desligar etapa).
+- Testado em janela invisível com e sem MSAA 4x, sem erro de GL. Falta TAAU, várias cenas e FPS desligado.
+
 ## 2026-12-14 — UI com profundidade no jogo (fase 4 do `camadas-plan.md`)
 
 - Por Screen, no UI Tree: **Depth** (as camadas acompanham o mouse) e **Layered Entrance**. Desligados por padrão;
