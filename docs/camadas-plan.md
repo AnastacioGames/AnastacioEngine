@@ -3,7 +3,7 @@
 Abrir em folhas o que o motor monta escondido, no editor e no jogo. Base: a **Layers View** do UI Tree
 (`range_ui_tree.py`, `_draw_layers_view`), com separação Diagonal, Horizontal ou Vertical.
 
-Estado em 2026-12-14: fases 0, 0b, 1, 2 e 3 feitas e aceitas; próxima, a 4 (UI com profundidade).
+Estado em 2026-12-14: fases 0, 0b, 1, 2, 3 e 4 feitas e aceitas; próxima, a 5 (raio-X do frame).
 
 ## Regras para os cinco
 

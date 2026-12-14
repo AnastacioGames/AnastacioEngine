@@ -698,6 +698,11 @@ TABLE = (
     ('Turn the stack freely with the middle mouse button over the view', 'Gire a pilha à vontade com o botão do meio do mouse sobre a vista', 'Gire la pila libremente con el botón central del ratón sobre la vista', 'Свободно вращайте стопку средней кнопкой мыши над видом'),
     ('Move Layer', 'Mover camada', 'Mover capa', 'Переместить слой'),
     ('Highlight Layer', 'Destacar camada', 'Resaltar capa', 'Подсветить слой'),
+    # UI com profundidade
+    ('Depth', 'Profundidade', 'Profundidad', 'Глубина'),
+    ('Layers shift with the mouse, the front ones more (0 = off; Backdrop never moves)', 'As camadas se deslocam com o mouse, as da frente mais (0 = desligado; o Backdrop não se move)', 'Las capas se desplazan con el ratón, las del frente más (0 = desactivado; el Backdrop no se mueve)', 'Слои смещаются за мышью, передние сильнее (0 = выключено; Backdrop неподвижен)'),
+    ('Layered Entrance', 'Entrada em camadas', 'Entrada por capas', 'Появление по слоям'),
+    ('Layers slide in one after another when the screen appears', 'As camadas entram uma depois da outra quando a tela aparece', 'Las capas entran una tras otra cuando aparece la pantalla', 'Слои появляются один за другим при открытии экрана'),
     # Cena explodida
     ('Scene Layers', 'Camadas da cena', 'Capas de la escena', 'Слои сцены'),
     ('Exploded Scene', 'Cena explodida', 'Escena desplegada', 'Разобранная сцена'),

@@ -39,6 +39,11 @@ from Range import events, logic
 # Instâncias ativas (uma por dono do script); a API do módulo usa a primeira.
 _instances = []
 
+# Profundidade (Screen > Depth): deslocamento da folha da frente, em fração da altura da tela,
+# com o mouse na borda. Entrada em camadas: atraso entre folhas, duração e subida de cada uma.
+DEPTH_SHIFT = 0.03
+ENTER_STAGGER, ENTER_TIME, ENTER_RISE = 0.06, 0.35, 0.08
+
 
 class Element:
     """Botão ou controle clicável: retângulo normalizado (x, y do topo)."""
@@ -201,6 +206,10 @@ class Screen:
         self.fade = data.get("fade", 0.0)
         self.sounds = data.get("sounds", {})
         self.camera = data.get("camera", "")
+        self.depth = data.get("depth", 0.0)
+        self.enter = data.get("enter", False)
+        self.shift = (0.0, 0.0)  # -1..1: segue o mouse, suavizado no desenho
+        self.since = 0.0  # segundos desde que a tela apareceu
         self.buttons = [Button(b) for b in data["buttons"]]
         widgets = sorted(data.get("widgets", ()), key=lambda w: range_ui_draw.draw_order(
             w["kind"], w.get("layer", 0), w.get("backdrop")))
@@ -219,14 +228,35 @@ class Screen:
         items += [(range_ui_draw.draw_order("BUTTON", b.data.get("layer", 0)), b) for b in self.buttons]
         items.sort(key=lambda item: item[0])
         self.items = [item[1] for item in items]
+        # Folha de cada elemento, a mesma ordem da Layers View: 0 = Backdrop (parado), 1 = a da frente.
+        keys = sorted({key for key, item in items if key[0]})
+        self.levels = {id(item.data if isinstance(item, (Element, Dialogue)) else item):
+                       (keys.index(key) + 1.0) / len(keys) for key, item in items if key[0]}
 
     def reset(self):
         for element in self.focusables + self.dialogues:
             element.reset()
 
+    def entered(self, data):
+        """0..1: quanto este elemento já entrou."""
+        if not self.enter:
+            return 1.0
+        delay = ENTER_STAGGER * len(self.levels) * self.levels.get(id(data), 0.0)
+        left = 1.0 - min(1.0, max(0.0, (self.since - delay) / ENTER_TIME))
+        return 1.0 - left * left * left
+
     def place(self, data, width, height):
-        return range_ui_draw.place(data["rect"], self.mode, self.design,
-                                   data.get("anchor", "CENTER"), width, height)
+        """Retângulo na tela, já com a profundidade e a entrada: vale para desenho, hover e clique."""
+        x, y, w, h = range_ui_draw.place(data["rect"], self.mode, self.design,
+                                         data.get("anchor", "CENTER"), width, height)
+        level = self.levels.get(id(data), 0.0)
+        if level:
+            step = self.depth * DEPTH_SHIFT * height * level
+            x += self.shift[0] * step
+            y += self.shift[1] * step
+            if self.enter:
+                y -= (1.0 - self.entered(data)) * ENTER_RISE * height
+        return x, y, w, h
 
 
 class UIRuntime:
@@ -284,6 +314,7 @@ class UIRuntime:
         self.owner["ui_screen"] = name
         screen = self.screen
         if screen is not None:
+            screen.since = 0.0
             self.alpha = 0.0 if screen.fade > 0.0 else 1.0
             if self.leaving is screen:
                 self.leaving = None
@@ -810,8 +841,22 @@ class UIRuntime:
         range_ui_draw.draw_dialogue(bgl, blf, data, speaker, dialogue.pages[dialogue.page],
                                     int(dialogue.shown), x, y, w, h, blink)
 
-    def draw_screen(self, bgl, blf, screen, width, height, dt, animate):
+    def draw_screen(self, bgl, blf, screen, width, height, dt, animate, alpha=1.0, origin=(0, 0)):
+        if animate:
+            screen.since += dt
+            if screen.depth > 0.0:
+                # Mouse medido dentro da área da tela (o viewport da câmera no split screen).
+                mx, my = logic.mouse.position
+                u = (mx * Range.render.getWindowWidth() - origin[0]) / width
+                v = ((1.0 - my) * Range.render.getWindowHeight() - origin[1]) / height
+                target = tuple(max(-1.0, min(1.0, c * 2.0 - 1.0)) for c in (u, v))
+                k = min(1.0, dt * 8.0)
+                screen.shift = tuple(s + (t - s) * k for s, t in zip(screen.shift, target))
+        range_ui_draw.set_alpha(alpha)  # a tela anterior pode ter parado no meio da entrada
         for item in screen.items:
+            if screen.enter:
+                data = item.data if isinstance(item, (Element, Dialogue)) else item
+                range_ui_draw.set_alpha(alpha * screen.entered(data))
             if isinstance(item, Button):
                 data = item.data
                 x, y, w, h = screen.place(data, width, height)
@@ -877,7 +922,7 @@ class UIRuntime:
             bgl.glScissor(left, bottom, w, h)
             bgl.glPushMatrix()
             bgl.glTranslatef(left, bottom, 0.0)
-            self.draw_screen(bgl, blf, hud_screen, w, h, dt, True)
+            self.draw_screen(bgl, blf, hud_screen, w, h, dt, True, origin=(left, bottom))
             bgl.glPopMatrix()
             bgl.glDisable(bgl.GL_SCISSOR_TEST)
         if self.leaving is not None:
@@ -886,12 +931,12 @@ class UIRuntime:
                 self.leaving = None
             else:
                 range_ui_draw.set_alpha(self.leave_alpha)
-                self.draw_screen(bgl, blf, self.leaving, width, height, dt, False)
+                self.draw_screen(bgl, blf, self.leaving, width, height, dt, False, self.leave_alpha)
         if screen is not None:
             if self.alpha < 1.0:
                 self.alpha = min(1.0, self.alpha + dt / screen.fade) if screen.fade > 0.0 else 1.0
             range_ui_draw.set_alpha(self.alpha)
-            self.draw_screen(bgl, blf, screen, width, height, dt, True)
+            self.draw_screen(bgl, blf, screen, width, height, dt, True, self.alpha)
         range_ui_draw.set_alpha(1.0)
         bgl.glEnable(bgl.GL_DEPTH_TEST)
         bgl.glMatrixMode(bgl.GL_PROJECTION)

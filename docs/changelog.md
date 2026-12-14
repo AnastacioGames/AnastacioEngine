@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — UI com profundidade no jogo (fase 4 do `camadas-plan.md`)
+
+- Por Screen, no UI Tree: **Depth** (as camadas acompanham o mouse) e **Layered Entrance**. Desligados por padrão;
+  o Backdrop não se move. Desenho, hover, clique e slider usam a mesma posição (`Screen.place`).
+- Testado em janela invisível (paralaxe, hover, clique e entrada). Falta: slider, HUD, split screen, controle,
+  Web e Android. Giroscópio é etapa separada.
+
 ## 2026-12-14 — 3D View: cena explodida por sistema (fase 2 do `camadas-plan.md`)
 
 - Botão no cabeçalho da 3D View (desligado por padrão): folhas Collision, Occluders, Probes, LOD/Impostors e

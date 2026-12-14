@@ -1102,6 +1102,7 @@ def bake_tree(tree, scene):
         screens.append({"name": frame.label or frame.name, "location": (fx, fy),
                         "hud": frame.ui_hud, "buttons": buttons, "widgets": widgets,
                         "fade": frame.ui_fade, "scale_mode": frame.ui_scale_mode,
+                        "depth": frame.ui_depth, "enter": frame.ui_enter,
                         "design": (fw, fh), "camera": frame.ui_camera if frame.ui_hud else "",
                         "sounds": {"hover": frame.ui_hover_sound, "click": frame.ui_click_sound}})
     # A tela inicial é a Screen mais acima e à esquerda no editor.
@@ -2369,6 +2370,8 @@ class UITreePanel:
             if frame.ui_hud:
                 box.prop_search(frame, "ui_camera", context.scene, "objects", text="Camera")
             box.prop(frame, "ui_scale_mode", text="")
+            box.prop(frame, "ui_depth", slider=True)
+            box.prop(frame, "ui_enter")
             if not frame.ui_hud:
                 box.prop(frame, "ui_fade")
                 box.prop(frame, "ui_hover_sound", text="Hover")
@@ -2478,6 +2481,11 @@ def register():
         description="How the screen adapts to a window with another aspect",
         items=(("STRETCH", "Stretch", "Stretches with the window (relative positions)"),
                ("KEEP", "Keep Aspect", "Keeps the aspect; each widget follows its anchor")))
+    bpy.types.NodeFrame.ui_depth = FloatProperty(
+        name="Depth", default=0.0, min=0.0, max=1.0, subtype="FACTOR",
+        description="Layers shift with the mouse, the front ones more (0 = off; Backdrop never moves)")
+    bpy.types.NodeFrame.ui_enter = BoolProperty(
+        name="Layered Entrance", description="Layers slide in one after another when the screen appears")
     bpy.types.NodeFrame.ui_fade = FloatProperty(
         name="Fade", default=0.15, min=0.0, max=3.0,
         description="Fade time when showing/hiding this screen, in seconds")
@@ -2542,6 +2550,8 @@ def unregister():
     del bpy.types.NodeFrame.ui_screen
     del bpy.types.NodeFrame.ui_hud
     del bpy.types.NodeFrame.ui_fade
+    del bpy.types.NodeFrame.ui_depth
+    del bpy.types.NodeFrame.ui_enter
     del bpy.types.NodeFrame.ui_scale_mode
     del bpy.types.NodeFrame.ui_camera
     del bpy.types.NodeFrame.ui_hover_sound
