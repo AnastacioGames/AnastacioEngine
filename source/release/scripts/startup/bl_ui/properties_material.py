@@ -258,7 +258,7 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
 
     def draw(self, context):
         from bl_operators.anastacio_material_recipes import (
-            LAYERS, LAYER_LABELS, MASK, MAPPING, PRESETS, RECIPE_KEY, find_node, get_tiling, node_image)
+            LAYERS, LAYER_LABELS, MASK, MAPPING, MATCAPS, PRESETS, RECIPE_KEY, find_node, get_tiling, node_image)
         from bl_operators.node_effects import preview_icon
 
         layout = self.layout
@@ -278,6 +278,18 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
                 cell.operator_preview("material.recipe_preset", icon_value=icon, scale=3.5,
                                       description=preset[1]).preset = preset[0]
             cell.operator("material.recipe_preset", text=preset[1].split(" (")[0]).preset = preset[0]
+
+        box = layout.box()
+        box.label(text="Matcap (no lights needed):")
+        flow = box.column_flow(columns=max(2, context.region.width // 90), align=True)
+        for name, label in MATCAPS:
+            cell = flow.column(align=True)
+            icon = preview_icon("matcap_" + name)
+            if icon:
+                cell.operator_preview("material.recipe_matcap", icon_value=icon, scale=3.5,
+                                      description=label).preset = name
+            cell.operator("material.recipe_matcap", text=label).preset = name
+        box.operator("material.recipe_matcap_image", text="Use My Image...", icon='IMAGE_DATA')
 
         box = layout.box()
         box.label(text="Layered Materials:")

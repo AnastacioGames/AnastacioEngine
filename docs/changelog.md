@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Quick Material: Matcap
+
+- Oito matcaps próprias (geradas por `tools/debug/gerar_matcaps.py`) e **Use My Image...**, nos lados Classic e PBR;
+  a imagem vai empacotada no arquivo. Classic usa a coordenada **Normal** do slot (o nó Geometry muda de espaço
+  em cena com nós PBR).
+
 ## 2026-12-14 — 3D View: barras flutuantes (câmera, luz e empty) com visual novo
 
 - Barra única arredondada, com sombra e contorno, no lugar das caixas soltas, e selo colorido atrás do ícone de

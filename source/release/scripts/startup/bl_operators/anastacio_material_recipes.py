@@ -18,6 +18,18 @@ LAYER_LABELS = ("Base (black)", "Red", "Green", "Blue")
 MASK = "AE_mask"
 MAPPING = "AE_mapping"
 WET_MASK = "AE_wet_mask"
+MATCAP = "AE_matcap"
+MATCAP_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "node_effects"))
+MATCAPS = (
+    ("chrome", "Chrome"),
+    ("gold", "Gold"),
+    ("car_paint", "Car Paint"),
+    ("black_gloss", "Black Gloss"),
+    ("clay", "Clay"),
+    ("jade", "Jade"),
+    ("pearl", "Pearl"),
+    ("toon", "Toon"),
+)
 
 # Sufixos comuns dos pacotes de textura (Poly Haven, ambientCG, Substance, Quixel...).
 MAP_WORDS = (
@@ -368,7 +380,9 @@ class TreeBuilder:
         if base is None:
             base = bpy.data.materials.new(mat.name + " Base")
             base["ae_generated"] = True
-        elif self.side:
+        elif base.get("ae_generated"):
+            # base reaproveitado: nada do preset anterior (slots, shadeless da matcap) sobra
+            base.use_shadeless = False
             for i, slot in enumerate(base.texture_slots):
                 if slot is not None:
                     base.texture_slots.clear(i)
@@ -1064,6 +1078,127 @@ class MATERIAL_OT_recipe_preset(Operator):
         return {'FINISHED'}
 
 
+def build_matcap(mat, image, side, convert=False):
+    """Matcap: a normal vista pela câmera escolhe o ponto da imagem. Sem luz da cena.
+    Com convert, só o lado pedido é refeito e o outro fica."""
+    pbr = side == 'PBR'
+    b = TreeBuilder(mat, side if convert else None)
+    if pbr:
+        geo = b.add("ShaderNodeNewGeometry", -800, 0)
+        vt = b.add("ShaderNodeVectorTransform", -600, 0, label="Normal (camera)")
+        vt.vector_type = 'NORMAL'
+        vt.convert_from = 'WORLD'
+        vt.convert_to = 'CAMERA'
+        b.link(geo.outputs["Normal"], vt.inputs["Vector"])
+        m = b.add("ShaderNodeMapping", -400, 0, label="Matcap coordinates")
+        m.vector_type = 'POINT'
+        # um pouco menos que 0.5: a borda da imagem não vaza na silhueta
+        set_mapping(m, (0.5, 0.5, 0.0), (0.0, 0.0, 0.0), (0.49, 0.49, 1.0))
+        b.link(vt.outputs["Vector"], m.inputs["Vector"])
+        node, color = b.image(True, image, 0, 0, name=MATCAP, label="Matcap")
+        node.extension = 'EXTEND'
+        b.link(m.outputs["Vector"], node.inputs["Vector"])
+        emission = b.add("ShaderNodeEmission", 250, 0)
+        out = b.add("ShaderNodeOutputMaterial", 450, 0)
+        b.link(color, emission.inputs["Color"])
+        b.link(emission.outputs["Emission"], out.inputs["Surface"])
+    else:
+        # Coordenada Normal do slot: sempre no espaço da câmera. O nó Geometry muda de espaço
+        # quando a cena usa nós PBR.
+        mnode = b.legacy_output(mat, 0, 0)
+        mnode.name, mnode.label = MATCAP, "Matcap"
+        base = mnode.material
+        if not base.get("ae_generated"):
+            # nunca muda um material montado pelo usuário
+            base = mnode.material = bpy.data.materials.new(mat.name + " Base")
+            base["ae_generated"] = True
+        base.use_shadeless = True
+        tex = bpy.data.textures.new("Matcap", 'IMAGE')
+        tex.image = image
+        tex.extension = 'EXTEND'
+        slot = base.texture_slots.add()
+        slot.texture = tex
+        slot.texture_coords = 'NORMAL'
+        slot.scale = (0.98, 0.98, 1.0)
+    if convert:
+        b.finish_side()
+
+
+def matcap_image(mat):
+    """Imagem da matcap do material, ou None se ele não é (mais) uma matcap."""
+    if mat.get(RECIPE_KEY) != "matcap" or not mat.node_tree:
+        return None
+    for node in mat.node_tree.nodes:
+        if not node.name.startswith(MATCAP):
+            continue
+        if node.bl_idname == "ShaderNodeTexImage":
+            image = node.image
+        else:
+            base = getattr(node, "material", None)
+            slot = base.texture_slots[0] if base else None
+            image = getattr(slot.texture, "image", None) if slot and slot.texture else None
+        if image:
+            return image
+    return None
+
+
+def apply_matcap(context, path):
+    mat = target_material(context, "Matcap")
+    image = load_image(path)
+    # a imagem vai dentro do arquivo: o jogo exportado não depende da pasta do editor
+    if not image.packed_file:
+        image.pack()
+    mat[RECIPE_KEY] = "matcap"
+    mat.retroreflection = 0.0
+    mat.game_settings.alpha_blend = 'OPAQUE'
+    mat.use_transparency = False
+    mat.alpha = 1.0
+    build_matcap(mat, image, 'PBR' if material_uses_pbr(context, mat) else 'CLASSIC')
+
+
+class MATERIAL_OT_recipe_matcap(Operator):
+    """Material painted by a picture of a lit sphere (matcap): very cheap, ignores the scene lights"""
+    bl_idname = "material.recipe_matcap"
+    bl_label = "Matcap Material"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    preset: EnumProperty(name="Matcap", items=[(m[0], m[1], "") for m in MATCAPS])
+
+    @classmethod
+    def poll(cls, context):
+        return context.object is not None and context.object.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'}
+
+    def execute(self, context):
+        apply_matcap(context, os.path.join(MATCAP_DIR, "matcap_%s.png" % self.preset))
+        return {'FINISHED'}
+
+
+class MATERIAL_OT_recipe_matcap_image(Operator):
+    """Use your own matcap picture (a lit sphere filling a square image)"""
+    bl_idname = "material.recipe_matcap_image"
+    bl_label = "Matcap from Image"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    filepath: StringProperty(subtype='FILE_PATH')
+    filter_image: bpy.props.BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+    filter_folder: bpy.props.BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return context.object is not None and context.object.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'}
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        if not self.filepath or not os.path.isfile(self.filepath):
+            self.report({'ERROR'}, "Choose an image file")
+            return {'CANCELLED'}
+        apply_matcap(context, self.filepath)
+        return {'FINISHED'}
+
+
 def build_pbr_preset(mat, preset, color, metal, rough, alpha, emit):
     b = TreeBuilder(mat)
     bsdf = b.pbr_output(0, 0)
@@ -1249,6 +1384,10 @@ def build_pbr_from_legacy(mat, ob=None):
     Devolve (trazidos, ignorados): nomes de textura que entraram no grafo e os que não
     deram (texturas procedurais do BI não têm equivalente direto em nó do Cycles).
     """
+    image = matcap_image(mat)
+    if image:
+        build_matcap(mat, image, 'PBR', convert=True)
+        return [image.name], []
     # Antes do TreeBuilder, que liga os nós.
     classic_nodes = mat.use_nodes and has_side(mat, 'CLASSIC')
     b = TreeBuilder(mat, 'PBR')
@@ -1581,6 +1720,10 @@ def build_classic_from_pbr(mat, ob=None):
     Os Texts de Vertex/Geometry/Fragment pertencem ao Material, não à árvore, então são
     preservados. Retorna (itens convertidos, avisos de aproximação).
     """
+    image = matcap_image(mat)
+    if image:
+        build_matcap(mat, image, 'CLASSIC', convert=True)
+        return [image.name], []
     tree = mat.node_tree
     # Vale também com os nós desligados: o material Classic sem nós guarda o lado PBR.
     if tree is None or not has_side(mat, 'PBR'):
@@ -1846,6 +1989,8 @@ classes = (
     MATERIAL_OT_recipe_brush_color,
     MATERIAL_OT_recipe_tiling,
     MATERIAL_OT_recipe_preset,
+    MATERIAL_OT_recipe_matcap,
+    MATERIAL_OT_recipe_matcap_image,
     MATERIAL_OT_material_to_pbr,
     MATERIAL_OT_material_to_classic,
 )
