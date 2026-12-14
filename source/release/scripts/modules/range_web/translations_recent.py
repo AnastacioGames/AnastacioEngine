@@ -707,6 +707,9 @@ TABLE = (
     ('Fire Count', 'Contagem de disparos', 'Conteo de disparos', 'Счётчик срабатываний'),
     ('Show how many times each node fired in the last run (P); dim the ones that never fired', 'Mostra quantas vezes cada nó disparou no último jogo (P); apaga os que nunca dispararam', 'Muestra cuántas veces se disparó cada nodo en la última partida (P); atenúa los que nunca se dispararon', 'Показывает, сколько раз сработал каждый узел в последнем запуске (P); несработавшие затемняются'),
     ('Times this brick fired in the last game run inside the editor (-1 = no game recorded)', 'Vezes que este brick disparou no último jogo dentro do editor (-1 = nenhum jogo registrado)', 'Veces que este brick se disparó en la última partida dentro del editor (-1 = ninguna partida registrada)', 'Сколько раз сработал этот брик в последнем запуске в редакторе (-1 = запусков не было)'),
+    # Fios de lógica: rastro
+    ('Trail', 'Rastro', 'Rastro', 'След'),
+    ('With Highlight Active, wires used a moment ago keep a fading glow and light beads', 'Com o Highlight Active, os fios usados há pouco guardam um brilho que some e contas de luz', 'Con Highlight Active, los cables usados hace poco conservan un brillo que se apaga y cuentas de luz', 'При Highlight Active недавно использованные связи сохраняют угасающее свечение и бегущие огоньки'),
     # Cena explodida
     ('Scene Layers', 'Camadas da cena', 'Capas de la escena', 'Слои сцены'),
     ('Exploded Scene', 'Cena explodida', 'Escena desplegada', 'Разобранная сцена'),

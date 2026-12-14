@@ -34,6 +34,9 @@ class LogicTree(NodeTree):
     bl_icon = "LOGIC"
     range_experimental = True  # cabeçalho do Node Editor mostra (Experimental)
 
+    show_trail = BoolProperty(
+        name="Trail", default=True,
+        description="With Highlight Active, wires used a moment ago keep a fading glow and light beads")
     show_fire_count = BoolProperty(
         name="Fire Count", default=True,
         description="Show how many times each node fired in the last run (P); dim the ones that never fired")
@@ -1240,6 +1243,68 @@ def _socket_y(node, rect, socket, dpi):
     return rect[1] + unit * 0.25 + unit * (len(ins) - i - 0.5)
 
 
+TRAIL_TIME = 4.0   # segundos até o rastro sumir
+TRAIL_BEADS = 6    # máximo de contas de luz por fio
+_trails = {}       # nome da árvore: {"seen": contagens, "last": {nó: instante}, "fires": {nó: [instantes]}}
+
+
+_trail_game = False  # jogo embutido rodando
+
+
+@bpy.app.handlers.persistent
+def _trail_game_start(_scene):
+    global _trail_game
+    _trails.clear()
+    _trail_game = True
+
+
+@bpy.app.handlers.persistent
+def _trail_game_stop(_scene):
+    global _trail_game
+    _trail_game = False
+
+
+@bpy.app.handlers.persistent
+def _trail_file_load(_scene):
+    _trail_game_stop(_scene)
+    _trails.clear()
+
+
+_TRAIL_HANDLERS = (("game_pre", _trail_game_start), ("game_post", _trail_game_stop),
+                   ("load_post", _trail_file_load))
+
+
+def _trail(tree, lit, now):
+    """{nó: (calor 0..1, disparos recentes)} dos nós usados há pouco.
+
+    A contagem pega também o pulso que nenhum desenho chegou a ver."""
+    counts = _fire_counts(tree)
+    state = _trails.get(tree.name)
+    if state is None:  # primeira vez: fora do jogo, o que já vinha contado não é recente
+        state = _trails[tree.name] = {"seen": {} if _trail_game else counts, "last": {}, "fires": {}}
+    last, fires = state["last"], state["fires"]
+    for name, n in counts.items():
+        new = n - state["seen"].get(name, 0)
+        if new > 0:
+            last[name] = now
+            fires.setdefault(name, []).extend([now] * min(new, TRAIL_BEADS))
+    state["seen"] = counts
+    for name, v in lit.items():
+        if v > 0.0:
+            last[name] = now
+    out = {}
+    for name, when in list(last.items()):
+        heat = 1.0 - (now - when) / TRAIL_TIME
+        recent = [t for t in fires.get(name, ()) if now - t < TRAIL_TIME][-TRAIL_BEADS:]
+        fires[name] = recent
+        if heat > 0.0:
+            out[name] = heat, len(recent)
+        else:
+            del last[name]
+            fires.pop(name, None)
+    return out
+
+
 def _draw_live():
     import bgl
     context = bpy.context
@@ -1251,39 +1316,52 @@ def _draw_live():
     dpi = system.pixel_size * system.dpi / 72.0
     if tree.show_fire_count:
         _draw_counts(tree, dpi)
+    lit = _live_intensity(tree)
+    import time
+    now = time.perf_counter()
+    # acompanha mesmo desligado: ao religar, o que passou não vira "recente"
+    trail = _trail(tree, lit, now)
     if not tree.show_highlight_active:
         return
-    lit = _live_intensity(tree)
-    if not any(v > 0.0 for v in lit.values()):
+    if not tree.show_trail:
+        trail = {}
+    if not trail and not any(v > 0.0 for v in lit.values()):
         return
-    import time
-    phase = (time.perf_counter() * 1.5) % 1.0
+    phase = (now * 1.5) % 1.0
     rects = {}
     bgl.glEnable(bgl.GL_BLEND)
     bgl.glEnable(bgl.GL_LINE_SMOOTH)
-    # caminho: ligações cujos dois nós estão acesos
+    # caminho: ligações cujos dois nós estão acesos, ou foram usados há pouco
     for link in tree.links:
         a, b = link.from_node, link.to_node
         v = min(lit.get(a.name, 0.0), lit.get(b.name, 0.0))
-        if v <= 0.0 or a.hide or b.hide:
+        heat = min(trail.get(a.name, (0.0, 0))[0], trail.get(b.name, (0.0, 0))[0])
+        if (v <= 0.0 and heat <= 0.0) or a.hide or b.hide:
             continue
         ra = rects.setdefault(a.name, _node_rect(a, dpi))
         rb = rects.setdefault(b.name, _node_rect(b, dpi))
         point = _wire_points(a, b, link, ra, rb, dpi)
         pts = [point(i / 24.0) for i in range(25)]
-        # igual ao Logic Editor: brilho largo, fio aceso e o pulso correndo para a ação
-        for width, alpha in ((7.0, 0.25), (2.5, 1.0)):
+        # rastro fraco por baixo; por cima o brilho largo e o fio aceso, como no Logic Editor
+        for width, alpha in ((9.0, 0.4 * heat), (7.0, 0.25 * v), (2.5, v)):
+            if alpha <= 0.0:
+                continue
             bgl.glLineWidth(width * system.pixel_size)
-            bgl.glColor4f(LIVE_COLOR[0], LIVE_COLOR[1], LIVE_COLOR[2], alpha * v)
+            bgl.glColor4f(LIVE_COLOR[0], LIVE_COLOR[1], LIVE_COLOR[2], alpha)
             bgl.glBegin(bgl.GL_LINE_STRIP)
             for p in pts:
                 bgl.glVertex2f(*p)
             bgl.glEnd()
+        # contas correndo para a ação: quanto mais disparos recentes, mais juntas
+        beads = max(1, trail.get(b.name, (0.0, 0))[1])
+        bgl.glEnable(bgl.GL_POINT_SMOOTH)
         bgl.glPointSize(8.0 * system.pixel_size)
-        bgl.glColor4f(1.0, 0.95, 0.75, v)
+        bgl.glColor4f(1.0, 0.95, 0.75, max(v, heat * 0.8))
         bgl.glBegin(bgl.GL_POINTS)
-        bgl.glVertex2f(*point(phase))
+        for k in range(beads):
+            bgl.glVertex2f(*point((phase + k / beads) % 1.0))
         bgl.glEnd()
+        bgl.glDisable(bgl.GL_POINT_SMOOTH)
         bgl.glPointSize(1.0)
     # nós acesos: moldura
     bgl.glLineWidth(3.0)
@@ -1505,6 +1583,9 @@ def _node_header(self, context):
     tree = getattr(context.space_data, "edit_tree", None)
     if tree is not None:
         self.layout.prop(tree, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
+        row = self.layout.row()
+        row.active = tree.show_highlight_active
+        row.prop(tree, "show_trail", text="Trail")
         self.layout.prop(tree, "show_fire_count", text="Fire Count")
         self.layout.prop(tree, "show_layers", toggle=True, icon='RENDERLAYERS')
         if tree.show_layers:
@@ -2206,6 +2287,8 @@ def register():
     bpy.types.LOGIC_HT_header.append(_logic_header)
     bpy.types.NODE_HT_header.append(_node_header)
     global _live_handle, _layers_handle
+    for name, fn in _TRAIL_HANDLERS:
+        getattr(bpy.app.handlers, name).append(fn)
     _live_handle = bpy.types.SpaceNodeEditor.draw_handler_add(_draw_live, (), 'WINDOW', 'POST_VIEW')
     _layers_handle = bpy.types.SpaceNodeEditor.draw_handler_add(_draw_layers, (), 'WINDOW', 'POST_PIXEL')
     keyconfig = bpy.context.window_manager.keyconfigs.addon
@@ -2223,6 +2306,10 @@ def register():
 
 
 def unregister():
+    for name, fn in _TRAIL_HANDLERS:
+        handlers = getattr(bpy.app.handlers, name)
+        if fn in handlers:
+            handlers.remove(fn)
     for handlers, fn in ((bpy.app.handlers.game_pre, _trace_pre), (bpy.app.handlers.game_post, _trace_post),
                          (bpy.app.handlers.scene_update_post, _show_object_tree)):
         if fn in handlers:

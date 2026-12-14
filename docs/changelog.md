@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Node Editor: visual da barra flutuante de abas
+
+- Barra em cápsula com sombra; cada ícone num selo da cor da categoria (Triggers azul, Logic âmbar, Actions verde,
+  Recipes roxo). Vale para Logic Tree, UI Tree, Shader e Compositing (`node_draw_tabs_bar`).
+
+## 2026-12-14 — Logic Tree: rastro nos fios (fase 2 do `fios-vivos-plan.md`)
+
+- Fio usado há pouco guarda um brilho que some em 4 s; contas de luz mais juntas quanto mais disparos recentes
+  (até 6). Botão Trail no cabeçalho, junto do Highlight Active. Só Python.
+
 ## 2026-12-14 — Logic Tree: contagem de disparos (fase 1 do `fios-vivos-plan.md`)
 
 - Selo `×N` em cada nó com as vezes que disparou no último jogo (tecla P); nós e fios que nunca dispararam ficam
