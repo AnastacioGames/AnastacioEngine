@@ -258,7 +258,8 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
 
     def draw(self, context):
         from bl_operators.anastacio_material_recipes import (
-            LAYERS, LAYER_LABELS, MASK, MAPPING, RECIPE_KEY, find_node, get_tiling, node_image)
+            LAYERS, LAYER_LABELS, MASK, MAPPING, PRESETS, RECIPE_KEY, find_node, get_tiling, node_image)
+        from bl_operators.node_effects import preview_icon
 
         layout = self.layout
         mat = context.material
@@ -267,8 +268,16 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
         box.label(text="Create Material:")
         col = box.column(align=True)
         col.operator("material.recipe_texture_set", icon='IMAGE_DATA')
-        col.operator_menu_enum("material.recipe_preset", "preset",
-                               text="Ready-made Material", icon='MATERIAL')
+
+        box.label(text="Ready-made Materials:", icon='MATERIAL')
+        flow = box.column_flow(columns=max(2, context.region.width // 90), align=True)
+        for preset in PRESETS:
+            cell = flow.column(align=True)
+            icon = preview_icon("material_" + preset[0].lower())
+            if icon:
+                cell.operator_preview("material.recipe_preset", icon_value=icon, scale=3.5,
+                                      description=preset[1]).preset = preset[0]
+            cell.operator("material.recipe_preset", text=preset[1].split(" (")[0]).preset = preset[0]
 
         box = layout.box()
         box.label(text="Layered Materials:")

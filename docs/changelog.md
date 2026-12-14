@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Presets de shader e materiais prontos refeitos
+
+- **Presets de shader** (Node Editor): funcionam com o Extended Material (nó Output antigo) e com o PBR; o Alpha é
+  ligado sozinho nos dois. Clicar em outro preset troca o anterior (ligações feitas pelo usuário nessas entradas são
+  substituídas). Toon, Toon Outline, Hologram e Water Waves passaram a GLSL sem a iluminação do material. Dissolve
+  anima sozinho (entrada **Speed**; 0 deixa o Amount sob controle do jogo). Grupos antigos continuam no arquivo.
+- **Ready-made Material** (Quick Material): grade com amostras no painel; reflexo de estúdio em plástico, metal, ouro,
+  borracha, madeira e vidro; veios de madeira; brilho com gradiente; novo **Reflective (signs, vests)** com
+  retrorreflexão.
+- Miniaturas renderizadas no runtime pelos próprios efeitos: `tools/debug/gerar_miniaturas_shader.py`.
+- Testado no Windows; falta Web/Android.
+
 ## 2026-12-14 — Logic Tree: miniaturas 3D das receitas; selos das barras suavizados
 
 - As seis receitas e os presets de interface (menu e HUD) trocaram os desenhos chapados por cenas 3D com a mesma câmera, luz e paleta

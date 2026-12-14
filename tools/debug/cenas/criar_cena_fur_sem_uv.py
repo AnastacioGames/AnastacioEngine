@@ -34,7 +34,7 @@ def fur_material(name, preset):
     node.node_tree = shader_preset_group(preset)
     node.location = (-300, 0)
     mat.game_settings.alpha_blend = 'CLIP'
-    NODE_OT_shader_preset_add.link_alpha(tree, node)
+    NODE_OT_shader_preset_add.wire(tree, node, preset)
     return mat
 
 

@@ -594,27 +594,115 @@ def _build_fur(name, length, layers, density, root, tip):
     return group
 
 
+# GLSL of the presets (GLSL Script nodes). Unlit on purpose: same look with the PBR nodes and the
+# old Extended Material. Normal and Incoming come from the Geometry node, in world space.
+_TOON_GLSL = """// Toon light: two flat tones, a hard highlight and a rim.
+void main(vec3 Normal, vec3 Incoming, vec4 Color, vec4 Shadow, vec4 Rim_Color, float Rim_Size,
+          out vec4 Result)
+{
+	vec3 n = normalize(gl_FrontFacing ? Normal : -Normal);
+	vec3 v = normalize(Incoming);
+	vec3 l = normalize(vec3(0.45, -0.55, 0.7)); // toon light direction, world space
+	float lit = smoothstep(0.08, 0.11, dot(n, l));
+	vec3 col = mix(Shadow.rgb, Color.rgb, lit);
+	float spec = smoothstep(0.955, 0.965, dot(n, normalize(l + v)));
+	col = mix(col, vec3(1.0), spec * 0.8);
+	float facing = 1.0 - max(dot(n, v), 0.0);
+	float rim = smoothstep(1.0 - Rim_Size, 1.03 - Rim_Size, facing) * step(0.001, Rim_Size);
+	col = mix(col, Rim_Color.rgb, rim * (0.35 + 0.65 * lit));
+	Result = vec4(col, 1.0);
+}
+"""
+
+_HOLOGRAM_GLSL = """// Hologram: scan lines going up, a glowing rim and a little flicker.
+void main(vec3 Position, vec3 Normal, vec3 Incoming, vec4 Color, vec4 Rim_Color, float Lines,
+          float Speed, float Gap, out vec4 Result, out float Alpha)
+{
+	vec3 n = normalize(Normal);
+	vec3 v = normalize(Incoming);
+	float rim = pow(1.0 - abs(dot(n, v)), 2.0);
+	float wave = sin(Position.z * Lines - TIME * Speed * 3.0);
+	float sweep = smoothstep(0.9, 1.0, sin(Position.z * 3.0 - TIME * Speed));
+	float flicker = 0.92 + 0.08 * sin(TIME * 37.0) * sin(TIME * 11.0);
+	vec3 col = Color.rgb * (0.55 + 0.45 * smoothstep(-0.2, 1.0, wave));
+	col = mix(col, Rim_Color.rgb, clamp(rim * 0.9 + sweep, 0.0, 1.0));
+	Result = vec4(col * flicker, 1.0);
+	Alpha = step(Gap, max(wave, rim * 1.6 - 0.8));
+}
+"""
+
+_WATER_GLSL = """// Water: moving ripples, deep colour from above, sky colour at grazing angles and sun glints.
+float height(vec2 p, float t)
+{
+	return sin(p.x * 1.7 + t) * 0.5 + sin(p.y * 2.3 - t * 1.3) * 0.35 +
+	       sin((p.x + p.y) * 3.1 + t * 1.9) * 0.2 + sin((p.x * 0.6 - p.y) * 5.3 - t * 2.4) * 0.1;
+}
+
+void main(vec3 Position, vec3 Normal, vec3 Incoming, vec4 Deep, vec4 Shallow, vec4 Sky, float Ripple_Scale, float Speed,
+          out vec4 Result)
+{
+	vec2 p = Position.xy * Ripple_Scale;
+	float t = TIME * Speed;
+	float h = height(p, t);
+	vec2 slope = vec2(height(p + vec2(0.05, 0.0), t) - h, height(p + vec2(0.0, 0.05), t) - h) / 0.05;
+	vec3 n = normalize(Normal);
+	vec3 v = normalize(Incoming);
+	float facing = clamp(abs(dot(n, v)), 0.0, 1.0);
+	float fresnel = clamp(pow(1.0 - facing, 3.0) + slope.y * 0.12, 0.0, 1.0);
+	vec3 col = mix(Deep.rgb, Shallow.rgb, clamp(0.5 + h * 0.55, 0.0, 1.0));
+	col = mix(col, Sky.rgb, fresnel);
+	float glint = pow(clamp(dot(normalize(vec3(-slope, 3.0)), normalize(vec3(0.35, 0.45, 0.82))), 0.0, 1.0), 90.0);
+	col += vec3(glint * 0.8);
+	Result = vec4(col, 1.0);
+}
+"""
+
+
+def _preset_script(group, filename, code, location):
+    text = bpy.data.texts.get(filename)
+    if text is None or text.as_string().strip() != code.strip():
+        text = bpy.data.texts.new(filename)
+        text.from_string(code)
+    node = group.nodes.new("ShaderNodeGLSLScript")
+    node.location = location
+    node.script = text
+    node.update()
+    return node
+
+
+def _link_view(group, node, location=(-600.0, -100.0)):
+    geometry = _preset_node(group, "ShaderNodeNewGeometry", location)
+    group.links.new(geometry.outputs["Normal"], node.inputs["Normal"])
+    group.links.new(geometry.outputs["Incoming"], node.inputs["Incoming"])
+
+
+def _link_inputs(group, gin, node, names):
+    for group_name, node_name in names:
+        group.links.new(gin.outputs[group_name], node.inputs[node_name])
+
+
+def _toon_nodes(group, gin, location):
+    toon = _preset_script(group, "toon.glsl", _TOON_GLSL, location)
+    _link_view(group, toon)
+    _link_inputs(group, gin, toon, (("Color", "Color"), ("Shadow Color", "Shadow"),
+                                    ("Rim Color", "Rim_Color"), ("Rim Size", "Rim_Size")))
+    return toon
+
+
 def _build_toon_rim(name):
     group, gin, gout = _preset_group(
         name,
-        (('NodeSocketColor', "Color", (0.8, 0.3, 0.2, 1.0)),
-         ('NodeSocketColor', "Rim Color", (1.0, 0.9, 0.7, 1.0)),
-         ('NodeSocketFloat', "Rim Size", 0.6)),
+        (('NodeSocketColor', "Color", (0.9, 0.22, 0.12, 1.0)),
+         ('NodeSocketColor', "Shadow Color", (0.3, 0.04, 0.08, 1.0)),
+         ('NodeSocketColor', "Rim Color", (1.0, 0.85, 0.5, 1.0)),
+         ('NodeSocketFloat', "Rim Size", 0.35)),
         (('NodeSocketColor', "Color"),))
-    links = group.links
-    fresnel = _preset_node(group, "ShaderNodeFresnel", (-350.0, 150.0))
-    step = _preset_node(group, "ShaderNodeMath", (-150.0, 150.0), operation='GREATER_THAN')
-    mix = _preset_node(group, "ShaderNodeMixRGB", (100.0, 50.0))
-    links.new(fresnel.outputs["Fac"], step.inputs[0])
-    links.new(gin.outputs["Rim Size"], step.inputs[1])
-    links.new(step.outputs[0], mix.inputs["Fac"])
-    links.new(gin.outputs["Color"], mix.inputs["Color1"])
-    links.new(gin.outputs["Rim Color"], mix.inputs["Color2"])
-    links.new(mix.outputs["Color"], gout.inputs["Color"])
+    toon = _toon_nodes(group, gin, (-100.0, 50.0))
+    group.links.new(toon.outputs["Result"], gout.inputs["Color"])
     _preset_frames(group, {
-        'IN': "Inputs: base colour, rim colour and size",
-        'COLOR': "Colour: Fresnel cut by Rim Size makes a hard rim",
-        'OUT': "Output: Color to the shader",
+        'IN': "Inputs: light tone, shadow tone, rim colour and size",
+        'COLOR': "Colour: toon light in GLSL (edit the Text toon.glsl)",
+        'OUT': "Output: Color, unlit",
     })
     return group
 
@@ -622,21 +710,26 @@ def _build_toon_rim(name):
 def _build_toon_outline(name):
     group, gin, gout = _preset_group(
         name,
-        (('NodeSocketColor', "Color", (0.8, 0.8, 0.8, 1.0)),
+        (('NodeSocketColor', "Color", (0.15, 0.45, 0.95, 1.0)),
+         ('NodeSocketColor', "Shadow Color", (0.04, 0.12, 0.4, 1.0)),
+         ('NodeSocketColor', "Rim Color", (0.7, 0.9, 1.0, 1.0)),
+         ('NodeSocketFloat', "Rim Size", 0.2),
          ('NodeSocketColor', "Outline Color", (0.0, 0.0, 0.0, 1.0))),
         (('NodeSocketColor', "Color"),))
     links = group.links
-    outline = _preset_node(group, "ShaderNodeOutline", (-300.0, 150.0), Width=0.02)
+    toon = _toon_nodes(group, gin, (-300.0, 50.0))
+    # Width builds the geometry stage: change it on the Outline node itself.
+    outline = _preset_node(group, "ShaderNodeOutline", (-300.0, 250.0), Width=0.035)
     mix = _preset_node(group, "ShaderNodeMixRGB", (100.0, 50.0))
     links.new(outline.outputs["Fac"], mix.inputs["Fac"])
-    links.new(gin.outputs["Color"], mix.inputs["Color1"])
+    links.new(toon.outputs["Result"], mix.inputs["Color1"])
     links.new(gin.outputs["Outline Color"], mix.inputs["Color2"])
     links.new(mix.outputs["Color"], gout.inputs["Color"])
     _preset_frames(group, {
-        'IN': "Inputs: colour of the object and of the outline",
+        'IN': "Inputs: toon colours and the outline colour",
         'GEOMETRY': "Geometry: inverted hull (needs Backface Culling)",
-        'COLOR': "Colour: the hull gets the outline colour",
-        'OUT': "Output: Color to the shader",
+        'COLOR': "Colour: toon light; the hull gets the outline colour",
+        'OUT': "Output: Color, unlit",
     })
     return group
 
@@ -645,31 +738,62 @@ def _build_dissolve(name):
     group, gin, gout = _preset_group(
         name,
         (('NodeSocketColor', "Color", (0.8, 0.8, 0.8, 1.0)),
-         ('NodeSocketColor', "Edge Color", (1.0, 0.4, 0.0, 1.0)),
-         ('NodeSocketFloat', "Amount", 0.5),
-         ('NodeSocketFloat', "Edge Width", 0.05)),
-        (('NodeSocketColor', "Color"), ('NodeSocketFloat', "Alpha")))
+         ('NodeSocketColor', "Edge Color", (1.0, 0.35, 0.0, 1.0)),
+         ('NodeSocketFloat', "Amount", 0.45),
+         ('NodeSocketFloat', "Edge Width", 0.08),
+         ('NodeSocketFloat', "Noise Scale", 3.0),
+         ('NodeSocketFloat', "Speed", 0.8)),
+        (('NodeSocketColor', "Color"), ('NodeSocketFloat', "Alpha"),
+         ('NodeSocketColor', "Emission"), ('NodeSocketFloat', "Glow")))
     links = group.links
-    noise = _preset_node(group, "ShaderNodeTexNoise", (-400.0, 200.0))
+    noise = _preset_node(group, "ShaderNodeTexNoise", (-800.0, 200.0))
+    links.new(gin.outputs["Noise Scale"], noise.inputs["Scale"])
+    # the noise stays around 0.3..0.7: stretch it so Amount 0 is whole and 1 is gone
+    sub = _preset_node(group, "ShaderNodeMath", (-600.0, 200.0), operation='SUBTRACT')
+    sub.inputs[1].default_value = 0.25
+    stretch = _preset_node(group, "ShaderNodeMath", (-450.0, 200.0), operation='MULTIPLY')
+    stretch.inputs[1].default_value = 2.0
+    stretch.use_clamp = True
     alpha = _preset_node(group, "ShaderNodeMath", (-150.0, 250.0), operation='GREATER_THAN')
     edge_level = _preset_node(group, "ShaderNodeMath", (-350.0, -100.0), operation='ADD')
     edge = _preset_node(group, "ShaderNodeMath", (-150.0, 0.0), operation='LESS_THAN')
     mix = _preset_node(group, "ShaderNodeMixRGB", (100.0, 50.0))
-    links.new(noise.outputs["Fac"], alpha.inputs[0])
-    links.new(gin.outputs["Amount"], alpha.inputs[1])
-    links.new(gin.outputs["Amount"], edge_level.inputs[0])
+    glow = _preset_node(group, "ShaderNodeMixRGB", (100.0, -200.0))
+    glow.inputs["Color1"].default_value = (0.0, 0.0, 0.0, 1.0)
+    links.new(noise.outputs["Fac"], sub.inputs[0])
+    links.new(sub.outputs[0], stretch.inputs[0])
+    links.new(stretch.outputs[0], alpha.inputs[0])
+    # threshold = Amount + 0.38 * sin(time * Speed): dissolves and comes back; Speed 0 leaves Amount
+    time = _preset_node(group, "ShaderNodeTime", (-900.0, -150.0))
+    rate = _preset_node(group, "ShaderNodeMath", (-750.0, -150.0), operation='MULTIPLY')
+    swing = _preset_node(group, "ShaderNodeMath", (-620.0, -150.0), operation='SINE')
+    half = _preset_node(group, "ShaderNodeMath", (-500.0, -150.0), operation='MULTIPLY')
+    half.inputs[1].default_value = 0.38
+    level = _preset_node(group, "ShaderNodeMath", (-380.0, -150.0), operation='ADD')
+    links.new(time.outputs["Time"], rate.inputs[0])
+    links.new(gin.outputs["Speed"], rate.inputs[1])
+    links.new(rate.outputs[0], swing.inputs[0])
+    links.new(swing.outputs[0], half.inputs[0])
+    links.new(half.outputs[0], level.inputs[0])
+    links.new(gin.outputs["Amount"], level.inputs[1])
+    links.new(level.outputs[0], alpha.inputs[1])
+    links.new(level.outputs[0], edge_level.inputs[0])
     links.new(gin.outputs["Edge Width"], edge_level.inputs[1])
-    links.new(noise.outputs["Fac"], edge.inputs[0])
+    links.new(stretch.outputs[0], edge.inputs[0])
     links.new(edge_level.outputs[0], edge.inputs[1])
     links.new(edge.outputs[0], mix.inputs["Fac"])
     links.new(gin.outputs["Color"], mix.inputs["Color1"])
     links.new(gin.outputs["Edge Color"], mix.inputs["Color2"])
+    links.new(edge.outputs[0], glow.inputs["Fac"])
+    links.new(gin.outputs["Edge Color"], glow.inputs["Color2"])
     links.new(mix.outputs["Color"], gout.inputs["Color"])
     links.new(alpha.outputs[0], gout.inputs["Alpha"])
+    links.new(glow.outputs["Color"], gout.inputs["Emission"])
+    links.new(edge.outputs[0], gout.inputs["Glow"])
     _preset_frames(group, {
-        'IN': "Inputs: Amount goes from 0 (whole) to 1 (gone)",
+        'IN': "Inputs: Amount 0 (whole) to 1 (gone); Speed 0 stops the animation",
         'COLOR': "Colour: noise above Amount stays, the band at the cut glows",
-        'OUT': "Output: Color to the shader, Alpha cuts the holes",
+        'OUT': "Output: Color, Alpha cuts the holes, Emission lights the edge",
     })
     return group
 
@@ -677,10 +801,12 @@ def _build_dissolve(name):
 def _build_water_waves(name):
     group, gin, gout = _preset_group(
         name,
-        (('NodeSocketColor', "Shallow Color", (0.1, 0.5, 0.6, 1.0)),
-         ('NodeSocketColor', "Deep Color", (0.0, 0.1, 0.25, 1.0)),
-         ('NodeSocketFloat', "Amplitude", 0.15),
-         ('NodeSocketFloat', "Wavelength", 3.0),
+        (('NodeSocketColor', "Deep Color", (0.0, 0.08, 0.2, 1.0)),
+         ('NodeSocketColor', "Shallow Color", (0.02, 0.38, 0.45, 1.0)),
+         ('NodeSocketColor', "Sky Color", (0.6, 0.8, 0.95, 1.0)),
+         ('NodeSocketFloat', "Ripple Scale", 3.0),
+         ('NodeSocketFloat', "Amplitude", 0.08),
+         ('NodeSocketFloat', "Wavelength", 2.0),
          ('NodeSocketFloat', "Speed", 1.5)),
         (('NodeSocketColor', "Color"), ('NodeSocketVector', "Offset")))
     links = group.links
@@ -689,24 +815,26 @@ def _build_water_waves(name):
                          Direction=(0.3, 1.0, 0.0))
     add = _preset_node(group, "ShaderNodeVectorMath", (50.0, -250.0), part='VERTEX',
                        operation='ADD')
-    fresnel = _preset_node(group, "ShaderNodeFresnel", (-250.0, 200.0))
-    mix = _preset_node(group, "ShaderNodeMixRGB", (100.0, 150.0))
     for node in (wave, wave2):
         links.new(gin.outputs["Amplitude"], node.inputs["Amplitude"])
         links.new(gin.outputs["Wavelength"], node.inputs["Wavelength"])
         links.new(gin.outputs["Speed"], node.inputs["Speed"])
+    coord = _preset_node(group, "ShaderNodeTexCoord", (-550.0, 250.0))
+    water = _preset_script(group, "water.glsl", _WATER_GLSL, (-100.0, 200.0))
+    links.new(coord.outputs["Object"], water.inputs["Position"])
+    _link_view(group, water)
+    _link_inputs(group, gin, water, (("Deep Color", "Deep"), ("Shallow Color", "Shallow"),
+                                     ("Sky Color", "Sky"), ("Ripple Scale", "Ripple_Scale"),
+                                     ("Speed", "Speed")))
     links.new(wave.outputs["Offset"], add.inputs[0])
     links.new(wave2.outputs["Offset"], add.inputs[1])
-    links.new(fresnel.outputs["Fac"], mix.inputs["Fac"])
-    links.new(gin.outputs["Deep Color"], mix.inputs["Color1"])
-    links.new(gin.outputs["Shallow Color"], mix.inputs["Color2"])
-    links.new(mix.outputs["Color"], gout.inputs["Color"])
+    links.new(water.outputs["Result"], gout.inputs["Color"])
     links.new(add.outputs["Vector"], gout.inputs["Offset"])
     _preset_frames(group, {
-        'IN': "Inputs: water colours and the shape of the waves",
-        'VERTEX': "Vertex: two waves in different directions, added",
-        'COLOR': "Colour: deep seen from above, shallow at grazing angles",
-        'OUT': "Output: Color to the shader, Offset to Vertex Offset",
+        'IN': "Inputs: water colours, ripples and waves",
+        'VERTEX': "Vertex: two waves (the mesh needs subdivisions)",
+        'COLOR': "Colour: ripples, sky reflection and glints (Text water.glsl)",
+        'OUT': "Output: Color (unlit), Offset to Vertex Offset",
     })
     return group
 
@@ -815,51 +943,34 @@ def _build_triplanar(name):
 def _build_hologram(name):
     group, gin, gout = _preset_group(
         name,
-        (('NodeSocketColor', "Color", (0.0, 0.5, 1.0, 1.0)),
+        (('NodeSocketColor', "Color", (0.0, 0.45, 1.0, 1.0)),
          ('NodeSocketColor', "Rim Color", (0.6, 1.0, 1.0, 1.0)),
          ('NodeSocketFloat', "Lines", 40.0),
          ('NodeSocketFloat', "Speed", 2.0),
-         ('NodeSocketFloat', "Gap", 0.0)),
+         ('NodeSocketFloat', "Gap", -0.1)),
         (('NodeSocketColor', "Color"), ('NodeSocketFloat', "Alpha")))
     links = group.links
-    coord = _preset_node(group, "ShaderNodeTexCoord", (-900.0, -200.0))
-    height = _preset_node(group, "ShaderNodeSeparateRGB", (-700.0, -200.0))
-    time = _preset_node(group, "ShaderNodeTime", (-900.0, -450.0))
-    lines = _preset_node(group, "ShaderNodeMath", (-500.0, -200.0), operation='MULTIPLY')
-    scroll = _preset_node(group, "ShaderNodeMath", (-700.0, -450.0), operation='MULTIPLY')
-    phase = _preset_node(group, "ShaderNodeMath", (-300.0, -300.0), operation='ADD')
-    sine = _preset_node(group, "ShaderNodeMath", (-100.0, -300.0), operation='SINE')
-    alpha = _preset_node(group, "ShaderNodeMath", (100.0, -300.0), operation='GREATER_THAN')
-    fresnel = _preset_node(group, "ShaderNodeFresnel", (-100.0, 200.0))
-    mix = _preset_node(group, "ShaderNodeMixRGB", (100.0, 150.0))
-    links.new(coord.outputs["Object"], height.inputs[0])
-    links.new(height.outputs[2], lines.inputs[0])
-    links.new(gin.outputs["Lines"], lines.inputs[1])
-    links.new(time.outputs["Time"], scroll.inputs[0])
-    links.new(gin.outputs["Speed"], scroll.inputs[1])
-    links.new(lines.outputs[0], phase.inputs[0])
-    links.new(scroll.outputs[0], phase.inputs[1])
-    links.new(phase.outputs[0], sine.inputs[0])
-    links.new(sine.outputs[0], alpha.inputs[0])
-    links.new(gin.outputs["Gap"], alpha.inputs[1])
-    links.new(fresnel.outputs["Fac"], mix.inputs["Fac"])
-    links.new(gin.outputs["Color"], mix.inputs["Color1"])
-    links.new(gin.outputs["Rim Color"], mix.inputs["Color2"])
-    links.new(mix.outputs["Color"], gout.inputs["Color"])
-    links.new(alpha.outputs[0], gout.inputs["Alpha"])
+    coord = _preset_node(group, "ShaderNodeTexCoord", (-500.0, 0.0))
+    holo = _preset_script(group, "hologram.glsl", _HOLOGRAM_GLSL, (-100.0, 50.0))
+    links.new(coord.outputs["Object"], holo.inputs["Position"])
+    _link_view(group, holo)
+    _link_inputs(group, gin, holo, (("Color", "Color"), ("Rim Color", "Rim_Color"),
+                                    ("Lines", "Lines"), ("Speed", "Speed"), ("Gap", "Gap")))
+    links.new(holo.outputs["Result"], gout.inputs["Color"])
+    links.new(holo.outputs["Alpha"], gout.inputs["Alpha"])
     _preset_frames(group, {
         'IN': "Inputs: colours, lines, speed, Gap (-1 solid, 1 empty)",
-        'COLOR': "Colour: sine of height + time makes the lines, Fresnel the rim",
-        'OUT': "Output: Color to an Emission shader, Alpha cuts the lines",
+        'COLOR': "Colour: scan lines and rim in GLSL (Text hologram.glsl)",
+        'OUT': "Output: Color (unlit), Alpha cuts the lines",
     })
     return group
 
 
 _PRESET_BUILDERS = {
-    'FUR': lambda name: _build_fur(name, 0.05, 12, 300.0,
-                                   (0.25, 0.15, 0.08, 1.0), (0.8, 0.65, 0.45, 1.0)),
-    'GRASS': lambda name: _build_fur(name, 0.3, 16, 60.0,
-                                     (0.05, 0.2, 0.03, 1.0), (0.45, 0.75, 0.2, 1.0)),
+    'FUR': lambda name: _build_fur(name, 0.12, 16, 140.0,
+                                   (0.12, 0.05, 0.02, 1.0), (0.95, 0.7, 0.4, 1.0)),
+    'GRASS': lambda name: _build_fur(name, 0.35, 20, 30.0,
+                                     (0.02, 0.1, 0.01, 1.0), (0.5, 0.85, 0.15, 1.0)),
     'TOON_RIM': _build_toon_rim,
     'TOON_OUTLINE': _build_toon_outline,
     'DISSOLVE': _build_dissolve,
@@ -869,13 +980,25 @@ _PRESET_BUILDERS = {
     'HOLOGRAM': _build_hologram,
 }
 
+# Presets that already carry their light: wired to an Emission shader (PBR) or straight to the
+# old Output, without passing through the material lighting.
+_PRESET_UNLIT = {'TOON_RIM', 'TOON_OUTLINE', 'WATER_WAVES', 'HOLOGRAM'}
+# Groups made by an older version of the presets are kept in the file but not reused.
+_PRESET_VERSION = 2
+# Mark on the nodes a preset puts in the material, so the next preset replaces them.
+_PRESET_MARK = "shader_preset"
+
 
 def shader_preset_group(preset):
     """The node group of a preset, built the first time."""
     name = dict((p[0], p[1]) for p in _SHADER_PRESETS)[preset]
-    group = bpy.data.node_groups.get(name)
-    if group is None or group.bl_idname != 'ShaderNodeTree':
-        group = _PRESET_BUILDERS[preset](name)
+    for group in bpy.data.node_groups:
+        if (group.bl_idname == 'ShaderNodeTree' and group.get("preset_id") == preset and
+                group.get("preset_version") == _PRESET_VERSION):
+            return group
+    group = _PRESET_BUILDERS[preset](name)
+    group["preset_id"] = preset
+    group["preset_version"] = _PRESET_VERSION
     return group
 
 
@@ -900,84 +1023,134 @@ class NODE_OT_shader_preset_add(Operator):
         return next((n for n in outputs if getattr(n, "is_active_output", False)), outputs[0] if outputs else None)
 
     @staticmethod
-    def link_alpha(tree, node):
-        """Wire the preset: Color to the shader on the output and Alpha as a cut-out
-        (Mix Shader between a Transparent BSDF and that shader)."""
-        output = NODE_OT_shader_preset_add.material_output(tree)
-        if output is not None and output.type == 'OUTPUT_MATERIAL' and "Surface" in output.inputs:
-            surface = output.inputs["Surface"]
-            if not surface.is_linked:
-                return
-            shader_socket = surface.links[0].from_socket
-            shader = shader_socket.node
-            if shader.type == 'MIX_SHADER':
-                # already has a cut-out (or another mix): leave the tree as the user built it
-                return
-            for name in ("Base Color", "Color"):
-                if name in shader.inputs:
-                    if not shader.inputs[name].is_linked:
-                        tree.links.new(node.outputs["Color"], shader.inputs[name])
-                    break
-            transparent = tree.nodes.new("ShaderNodeBsdfTransparent")
-            mix = tree.nodes.new("ShaderNodeMixShader")
-            mix.location = (output.location.x, output.location.y + 160.0)
-            transparent.location = (mix.location.x - 200.0, mix.location.y + 120.0)
-            output.location.x += 220.0
-            tree.links.new(node.outputs["Alpha"], mix.inputs[0])
-            tree.links.new(transparent.outputs[0], mix.inputs[1])
-            tree.links.new(shader_socket, mix.inputs[2])
-            tree.links.new(mix.outputs[0], surface)
-            return
+    def remove_presets(tree):
+        """Take out the previous preset and its helper nodes."""
+        for node in [n for n in tree.nodes if _PRESET_MARK in n]:
+            tree.nodes.remove(node)
 
     @staticmethod
-    def link_color(tree, node):
-        """Wire the preset Color to the color input of the shader on the output, when that input is free:
-        Base Color of a BSDF (PBR nodes) or Color of the node feeding the old Output (Extended Material)."""
+    def base_shader(tree, output):
+        """The material's own shader, linked back to the output when the removed preset took its place."""
+        links = tree.links
+        if output.type == 'OUTPUT_MATERIAL':
+            surface = output.inputs["Surface"]
+            if surface.is_linked:
+                return surface.links[0].from_node
+            shader = next((n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if shader is None:
+                shader = tree.nodes.new("ShaderNodeBsdfPrincipled")
+                shader.location = (output.location.x - 300.0, output.location.y)
+            links.new(shader.outputs[0], surface)
+            return shader
+        shader = next((n for n in tree.nodes if n.type in {'MATERIAL', 'MATERIAL_EXT'}), None)
+        if shader is not None:
+            for name in ("Color", "Alpha"):
+                if not output.inputs[name].is_linked:
+                    links.new(shader.outputs[name], output.inputs[name])
+        return shader
+
+    @staticmethod
+    def wire(tree, node, preset):
+        """Connect every output of the preset group to the material, replacing a previous preset."""
         output = NODE_OT_shader_preset_add.material_output(tree)
-        if "Color" not in node.outputs or output is None:
+        if output is None:
             return
-        name = "Surface" if output.type == 'OUTPUT_MATERIAL' else "Color"
-        socket = output.inputs.get(name)
-        if socket is None or not socket.is_linked:
-            return
-        shader = socket.links[0].from_node
-        if shader == node or shader.type == 'MIX_SHADER':
-            return
-        for name in ("Base Color", "Color"):
-            if name in shader.inputs:
-                if not shader.inputs[name].is_linked:
-                    tree.links.new(node.outputs["Color"], shader.inputs[name])
-                break
+        links = tree.links
+        outputs = node.outputs
 
-    def execute(self, context):
-        space = context.space_data
-        tree = space.edit_tree
-        group = shader_preset_group(self.preset)
+        def helper(idname, x, y):
+            new = tree.nodes.new(idname)
+            new.location = (x, y)
+            new[_PRESET_MARK] = True
+            return new
 
+        shader = NODE_OT_shader_preset_add.base_shader(tree, output)
+        # The user's own setup (a Mix Shader, say) may have no colour input: a lit preset then
+        # takes a Principled of the tree, or a new one, to the output.
+        if (output.type == 'OUTPUT_MATERIAL' and preset not in _PRESET_UNLIT and
+                not any(name in shader.inputs for name in ("Base Color", "Color"))):
+            shader = next((n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if shader is None:
+                shader = tree.nodes.new("ShaderNodeBsdfPrincipled")
+                shader.location = (output.location.x - 300.0, output.location.y - 300.0)
+        if "Offset" in outputs and "Vertex Offset" in output.inputs:
+            if not output.inputs["Vertex Offset"].is_linked:
+                links.new(outputs["Offset"], output.inputs["Vertex Offset"])
+
+        if output.type == 'OUTPUT':
+            if preset in _PRESET_UNLIT or shader is None:
+                links.new(outputs["Color"], output.inputs["Color"])
+            else:
+                links.new(outputs["Color"], shader.inputs["Color"])
+                if "Glow" in outputs and "Emit" in shader.inputs:
+                    links.new(outputs["Glow"], shader.inputs["Emit"])
+            if "Alpha" in outputs:
+                links.new(outputs["Alpha"], output.inputs["Alpha"])
+            return
+
+        surface = output.inputs["Surface"]
+        x, y = output.location
+        output.location.x += 260.0
+        if preset in _PRESET_UNLIT:
+            emission = helper("ShaderNodeEmission", x - 120.0, y)
+            links.new(outputs["Color"], emission.inputs["Color"])
+            shader_socket = emission.outputs[0]
+        else:
+            for name in ("Base Color", "Color"):
+                if name in shader.inputs:
+                    links.new(outputs["Color"], shader.inputs[name])
+                    break
+            if "Emission" in outputs and "Emission" in shader.inputs:
+                links.new(outputs["Emission"], shader.inputs["Emission"])
+            shader_socket = shader.outputs[0]
+        if "Alpha" in outputs:
+            mix = helper("ShaderNodeMixShader", x + 60.0, y)
+            transparent = helper("ShaderNodeBsdfTransparent", x - 120.0, y + 140.0)
+            links.new(outputs["Alpha"], mix.inputs[0])
+            links.new(transparent.outputs[0], mix.inputs[1])
+            links.new(shader_socket, mix.inputs[2])
+            shader_socket = mix.outputs[0]
+        links.new(shader_socket, surface)
+
+    @staticmethod
+    def apply(tree, mat, preset, location):
+        """Put a preset in a material tree, wired and with the material settings it needs."""
+        group = shader_preset_group(preset)
+        NODE_OT_shader_preset_add.remove_presets(tree)
         for node in tree.nodes:
             node.select = False
         node = tree.nodes.new("ShaderNodeGroup")
         node.node_tree = group
-        node.location = space.cursor_location
+        node.location = location
         node.select = True
+        node[_PRESET_MARK] = True
         tree.nodes.active = node
 
-        # Offset goes to the Material Output "Vertex Offset" when it is free.
-        output = self.material_output(tree)
-        if "Offset" in node.outputs and output is not None and "Vertex Offset" in output.inputs:
-            socket = output.inputs["Vertex Offset"]
-            if not socket.is_linked:
-                tree.links.new(node.outputs["Offset"], socket)
-
         # Presets with an Alpha cut pixels out: the material needs Alpha Clip.
-        mat = getattr(space, "id", None)
-        if "Alpha" in node.outputs and isinstance(mat, bpy.types.Material):
-            if mat.game_settings.alpha_blend == 'OPAQUE':
-                mat.game_settings.alpha_blend = 'CLIP'
-            self.link_alpha(tree, node)
-        # Without the PBR cut-out above (Color only, or the old Extended Material output) the Color still
-        # reaches the material; with it, link_color sees the Mix Shader and leaves the tree alone.
-        self.link_color(tree, node)
+        if isinstance(mat, bpy.types.Material):
+            game = mat.game_settings
+            if "Alpha" in node.outputs:
+                if game.alpha_blend == 'OPAQUE':
+                    game.alpha_blend = 'CLIP'
+                    mat[_PRESET_MARK] = True
+            elif _PRESET_MARK in mat:
+                if game.alpha_blend == 'CLIP':
+                    game.alpha_blend = 'OPAQUE'
+                del mat[_PRESET_MARK]
+            culling = _PRESET_MARK + "_culling"
+            if preset == 'TOON_OUTLINE':
+                if not game.use_backface_culling:
+                    game.use_backface_culling = True
+                    mat[culling] = True
+            elif culling in mat:
+                game.use_backface_culling = False
+                del mat[culling]
+        NODE_OT_shader_preset_add.wire(tree, node, preset)
+        return node
+
+    def execute(self, context):
+        space = context.space_data
+        self.apply(space.edit_tree, getattr(space, "id", None), self.preset, space.cursor_location)
         return {'FINISHED'}
 
 

@@ -907,6 +907,121 @@ class MATERIAL_OT_recipe_tiling(Operator):
         return {'FINISHED'}
 
 
+# GLSL dos materiais prontos. Normal e Incoming vêm do nó Geometry, em espaço de mundo.
+_STUDIO_GLSL = """// Fake studio reflection: sky above, dark floor below and two soft boxes.
+void main(vec3 Normal, vec3 Incoming, vec4 Color, float Strength, float Edge, out vec4 Result,
+          out float Alpha)
+{
+	vec3 n = normalize(gl_FrontFacing ? Normal : -Normal);
+	vec3 v = normalize(Incoming);
+	vec3 r = reflect(-v, n);
+	vec3 env = mix(vec3(0.16, 0.13, 0.11), vec3(0.34, 0.33, 0.32), smoothstep(-0.9, -0.05, r.z));
+	env = mix(env, vec3(0.45, 0.55, 0.72), smoothstep(-0.02, 0.06, r.z));
+	env = mix(env, vec3(0.85, 0.9, 1.0), smoothstep(0.1, 0.9, r.z));
+	env += vec3(0.9) * smoothstep(0.80, 0.97, dot(r, normalize(vec3(0.6, -0.5, 0.62))));
+	env += vec3(0.5, 0.55, 0.65) * smoothstep(0.86, 0.98, dot(r, normalize(vec3(-0.85, -0.3, 0.25))));
+	// Edge 0: reflects everywhere (metal); 1: only at grazing angles (plastic, glass)
+	float fresnel = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
+	Result = vec4(env * Color.rgb * Strength * mix(1.0, 0.04 + fresnel, Edge), 1.0);
+	// opacity of glass: clear in the middle, solid at the edge and on the soft boxes
+	Alpha = clamp(0.1 + fresnel + smoothstep(1.0, 1.6, env.g), 0.0, 1.0);
+}
+"""
+
+_WOOD_GLSL = """// Wood: growth rings around the Z axis of the object, bent by noise, plus fine fibres.
+float hash(vec3 p)
+{
+	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+float noise(vec3 p)
+{
+	vec3 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x),
+	               mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+	           mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x),
+	               mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+void main(vec3 Position, vec4 Light, vec4 Dark, float Scale, out vec4 Result)
+{
+	vec3 p = Position * Scale;
+	float bend = noise(p * vec3(0.9, 0.9, 0.35)) * 1.6 + noise(p * vec3(2.5, 2.5, 0.8)) * 0.4;
+	float ring = fract(length(p.xy + vec2(1.7, 0.6)) * 1.8 + bend);
+	float grain = smoothstep(0.45, 0.85, ring) * (1.0 - smoothstep(0.88, 1.0, ring));
+	float fibre = noise(p * vec3(28.0, 28.0, 2.0));
+	vec3 col = mix(Light.rgb, Dark.rgb, clamp(grain * 0.85 + (fibre - 0.5) * 0.45, 0.0, 1.0));
+	Result = vec4(col * (0.9 + 0.2 * noise(p * 0.7)), 1.0);
+}
+"""
+
+_GLOW_GLSL = """// Glow: hot centre, saturated edge and a slow pulse.
+void main(vec3 Normal, vec3 Incoming, vec4 Color, vec4 Core, float Pulse, out vec4 Result)
+{
+	vec3 n = normalize(Normal);
+	float facing = clamp(abs(dot(n, normalize(Incoming))), 0.0, 1.0);
+	vec3 col = mix(Color.rgb, Core.rgb, pow(facing, 2.5));
+	col += Color.rgb * pow(1.0 - facing, 3.0) * 0.6;
+	Result = vec4(col * (1.0 + Pulse * sin(TIME * 2.5)), 1.0);
+}
+"""
+
+# Reflexo de estúdio de cada material: (força, 0 = em toda a superfície / 1 = só nas bordas).
+STUDIO = {"PLASTIC": (0.55, 1.0), "METAL": (0.75, 0.0), "GOLD": (0.8, 0.0),
+          "RUBBER": (0.12, 1.0), "WOOD": (0.25, 1.0), "GLASS": (1.0, 1.0)}
+
+
+def _script_node(b, name, code, x, y):
+    text = bpy.data.texts.get(name)
+    if text is None or text.as_string().strip() != code.strip():
+        text = bpy.data.texts.new(name)
+        text.from_string(code)
+    node = b.add("ShaderNodeGLSLScript", x, y)
+    node.script = text
+    node.update()
+    return node
+
+
+def _link_view(b, node, x, y):
+    geometry = b.add("ShaderNodeNewGeometry", x, y)
+    b.link(geometry.outputs["Normal"], node.inputs["Normal"])
+    b.link(geometry.outputs["Incoming"], node.inputs["Incoming"])
+
+
+def studio_node(b, preset, color, x, y):
+    node = _script_node(b, "studio_reflection.glsl", _STUDIO_GLSL, x, y)
+    node.label = "Studio Reflection"
+    _link_view(b, node, x - 200, y - 100)
+    strength, edge = STUDIO[preset]
+    tint = {'METAL': color, 'GOLD': (1.0, 0.68, 0.22)}.get(preset, (1.0, 1.0, 1.0))
+    node.inputs["Color"].default_value = tuple(tint) + (1.0,)
+    node.inputs["Strength"].default_value = strength
+    node.inputs["Edge"].default_value = edge
+    return node
+
+
+def wood_node(b, color, x, y):
+    node = _script_node(b, "wood.glsl", _WOOD_GLSL, x, y)
+    node.label = "Wood Grain"
+    coord = b.add("ShaderNodeTexCoord", x - 200, y)
+    b.link(coord.outputs["Object"], node.inputs["Position"])
+    node.inputs["Light"].default_value = tuple(min(1.0, c * 1.35) for c in color) + (1.0,)
+    node.inputs["Dark"].default_value = tuple(c * 0.35 for c in color) + (1.0,)
+    node.inputs["Scale"].default_value = 2.0
+    return node
+
+
+def glow_node(b, color, x, y):
+    node = _script_node(b, "glow.glsl", _GLOW_GLSL, x, y)
+    node.label = "Glow"
+    _link_view(b, node, x - 200, y)
+    node.inputs["Color"].default_value = (color[0], color[1] * 0.6, color[2] * 0.25, 1.0)
+    node.inputs["Core"].default_value = (1.0, 0.93, 0.7, 1.0)
+    node.inputs["Pulse"].default_value = 0.08
+    return node
+
+
 # Pontos de partida com valores que todo mundo procura.
 PRESETS = (
     ("PLASTIC", "Plastic", (0.8, 0.1, 0.1), 0.0, 0.35, 1.0, 0.0),
@@ -916,6 +1031,7 @@ PRESETS = (
     ("WOOD", "Wood (no texture)", (0.45, 0.28, 0.14), 0.0, 0.6, 1.0, 0.0),
     ("GLASS", "Glass", (1.0, 1.0, 1.0), 0.0, 0.0, 0.15, 0.0),
     ("EMISSIVE", "Glowing", (1.0, 0.6, 0.2), 0.0, 0.5, 1.0, 4.0),
+    ("REFLECTIVE", "Reflective (signs, vests)", (0.35, 0.36, 0.38), 0.0, 0.7, 1.0, 0.0),
 )
 
 
@@ -935,44 +1051,75 @@ class MATERIAL_OT_recipe_preset(Operator):
         _id, label, color, metal, rough, alpha, emit = next(p for p in PRESETS if p[0] == self.preset)
         mat = target_material(context, label)
         mat[RECIPE_KEY] = "preset"
+        # Retrorreflexão (placa, colete): cinza de dia, branco com a luz junto do olho.
+        mat.retroreflection = 18.0 if self.preset == 'REFLECTIVE' else 0.0
+        mat.retroreflection_angle = 25.0
         # Reaplicar num material que já era vidro não pode deixar o Alpha ligado.
         mat.game_settings.alpha_blend = 'ALPHA' if alpha < 1.0 else 'OPAQUE'
         if material_uses_pbr(context, mat):
-            b = TreeBuilder(mat)
-            bsdf = b.pbr_output(0, 0)
-            if self.preset == 'GLASS':
-                glass = b.add("ShaderNodeBsdfGlass", 0, -500)
-                glass.inputs["Roughness"].default_value = 0.0
-                b.link(glass.outputs["BSDF"], b.nodes["Material Output"].inputs["Surface"])
-                b.nodes.remove(bsdf)
-                return {'FINISHED'}
-            bsdf.inputs["Base Color"].default_value = color + (1.0,)
-            bsdf.inputs["Metallic"].default_value = metal
-            bsdf.inputs["Roughness"].default_value = rough
-            if emit > 0.0:
-                em = b.add("ShaderNodeEmission", 0, -500)
-                em.inputs["Color"].default_value = color + (1.0,)
-                em.inputs["Strength"].default_value = emit
-                add = b.add("ShaderNodeAddShader", 250, -250)
-                out = b.nodes["Material Output"]
-                b.link(bsdf.outputs["BSDF"], add.inputs[0])
-                b.link(em.outputs["Emission"], add.inputs[1])
-                b.link(add.outputs["Shader"], out.inputs["Surface"])
+            build_pbr_preset(mat, self.preset, color, metal, rough, alpha, emit)
             return {'FINISHED'}
         # Game legado: nó Material + borda Fresnel para cada preset ter cara própria.
         build_legacy_preset(mat, self.preset, color, metal, rough, alpha, emit)
         return {'FINISHED'}
 
 
+def build_pbr_preset(mat, preset, color, metal, rough, alpha, emit):
+    b = TreeBuilder(mat)
+    bsdf = b.pbr_output(0, 0)
+    out = b.nodes["Material Output"]
+    if preset == 'EMISSIVE':
+        glow = glow_node(b, color, -250, -200)
+        emission = b.add("ShaderNodeEmission", 50, -200)
+        b.link(glow.outputs["Result"], emission.inputs["Color"])
+        b.link(emission.outputs["Emission"], out.inputs["Surface"])
+        b.nodes.remove(bsdf)
+        return
+    if preset == 'GLASS':
+        # o Glass BSDF sai branco no jogo: transparente misturado com o reflexo de estúdio
+        b.nodes.remove(bsdf)
+        studio = studio_node(b, preset, color, -250, -200)
+        studio.inputs["Edge"].default_value = 0.35
+        emission = b.add("ShaderNodeEmission", 50, -300)
+        b.link(studio.outputs["Result"], emission.inputs["Color"])
+        clear = b.add("ShaderNodeBsdfTransparent", 50, -100)
+        mix = b.add("ShaderNodeMixShader", 300, -200)
+        b.link(studio.outputs["Alpha"], mix.inputs[0])
+        b.link(clear.outputs[0], mix.inputs[1])
+        b.link(emission.outputs[0], mix.inputs[2])
+        b.link(mix.outputs[0], out.inputs["Surface"])
+        return
+    else:
+        surface = bsdf
+        bsdf.inputs["Base Color"].default_value = color + (1.0,)
+        # um metal 100% reflete só o ambiente da cena: deixa um resto de difuso
+        bsdf.inputs["Metallic"].default_value = metal * 0.85
+        bsdf.inputs["Roughness"].default_value = rough
+        if preset == 'WOOD':
+            wood = wood_node(b, color, -300, 0)
+            b.link(wood.outputs["Result"], bsdf.inputs["Base Color"])
+    if preset not in STUDIO:
+        return
+    studio = studio_node(b, preset, color, -250, -600)
+    emission = b.add("ShaderNodeEmission", 50, -600)
+    emission.inputs["Strength"].default_value = 0.6 if metal else 1.0
+    b.link(studio.outputs["Result"], emission.inputs["Color"])
+    add = b.add("ShaderNodeAddShader", 250, -250)
+    b.link(surface.outputs[0], add.inputs[0])
+    b.link(emission.outputs["Emission"], add.inputs[1])
+    b.link(add.outputs["Shader"], out.inputs["Surface"])
+
+
 # Brilho de borda por preset (cor, força, expoente): metal reflete a própria cor,
 # plástico e vidro refletem branco, borracha quase nada.
 LEGACY_RIM = {
     "PLASTIC": (None, 0.25, 4.0),
-    "METAL": ("SELF", 0.9, 2.0),
-    "GOLD": ("SELF", 1.0, 2.0),
+    "METAL": ("SELF", 0.25, 2.0),
+    "GOLD": ("SELF", 0.25, 2.0),
     "RUBBER": (None, 0.03, 5.0),
     "WOOD": (None, 0.1, 4.0),
     "GLASS": (None, 1.0, 3.0),
+    "REFLECTIVE": (None, 0.0, 4.0),
     "EMISSIVE": ("SELF", 0.6, 2.0),
 }
 
@@ -982,6 +1129,17 @@ def build_legacy_preset(mat, preset, color, metal, rough, alpha, emit):
     mnode = b.legacy_output(mat, 400, 0)
     base = mnode.material
     out = b.nodes["Output"]
+    base.retroreflection = mat.retroreflection
+    base.retroreflection_angle = mat.retroreflection_angle
+    if preset == 'EMISSIVE':
+        glow = glow_node(b, color, 650, 0)
+        b.link(glow.outputs["Result"], out.inputs["Color"])
+        out.location = (1050, 0)
+        return
+    if preset == 'WOOD':
+        base.diffuse_color = (1.0, 1.0, 1.0)
+        wood = wood_node(b, color, 100, 0)
+        b.link(wood.outputs["Result"], mnode.inputs["Color"])
     base.diffuse_color = tuple(c * 0.25 for c in color) if metal else color
     base.diffuse_intensity = 1.0 if metal else 0.8
     base.specular_color = color if metal else (1.0, 1.0, 1.0)
@@ -1026,13 +1184,14 @@ def build_legacy_preset(mat, preset, color, metal, rough, alpha, emit):
     rim.inputs["Color2"].default_value = tuple(rim_color) + (1.0,)
     last = rim.outputs["Color"]
 
-    if emit > 0.0:
-        glow = b.add("ShaderNodeMixRGB", 850, 0, name="AE_glow", label="Glow")
-        glow.blend_type = 'ADD'
-        glow.inputs["Fac"].default_value = min(emit / 4.0, 1.0)
-        b.link(last, glow.inputs["Color1"])
-        glow.inputs["Color2"].default_value = tuple(color) + (1.0,)
-        last = glow.outputs["Color"]
+    if preset in STUDIO:
+        studio = studio_node(b, preset, color, 650, 300)
+        add = b.add("ShaderNodeMixRGB", 850, 0, name="AE_studio", label="Reflection")
+        add.blend_type = 'ADD'
+        add.inputs["Fac"].default_value = 1.0
+        b.link(last, add.inputs["Color1"])
+        b.link(studio.outputs["Result"], add.inputs["Color2"])
+        last = add.outputs["Color"]
 
     out.location = (1050, 0)
     b.link(last, out.inputs["Color"])

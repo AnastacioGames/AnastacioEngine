@@ -1,5 +1,5 @@
 """Gera as miniaturas da faixa de presets das outras árvores do Node Editor
-(Shader, UI Tree). Só ilustram o preset.
+(UI Tree). Só ilustram o preset. As de shader: gerar_miniaturas_shader.py.
 As da Logic Tree são 3D: gerar_miniaturas_logica.py.
 
 Uso: python tools/debug/gerar_miniaturas_presets.py
@@ -9,196 +9,12 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw
 
-from gerar_miniaturas_efeitos import S, SS, OUT, blur, luma, grade_uv
+from gerar_miniaturas_efeitos import S, SS, OUT
 
 
 def fundo(c1=(0.10, 0.11, 0.16), c2=(0.24, 0.27, 0.36)):
     y = np.linspace(0, 1, S, dtype=np.float32)[:, None, None]
     return np.broadcast_to(np.array(c2) * (1 - y) + np.array(c1) * y, (S, S, 3)).astype(np.float32)
-
-
-LUZ = np.array([-0.5, 0.6, 0.62])
-LUZ = LUZ / np.linalg.norm(LUZ)
-
-
-def esfera(raio=0.78):
-    """x, y, z da normal, máscara suave e N.L de uma esfera no centro."""
-    u, v = grade_uv()
-    u, v = u / raio, -v / raio
-    r2 = u * u + v * v
-    m = np.clip((1 - r2) * 60, 0, 1)
-    z = np.sqrt(np.clip(1 - r2, 0, 1))
-    ndl = np.clip(u * LUZ[0] + v * LUZ[1] + z * LUZ[2], 0, 1)
-    return u, v, z, m, ndl
-
-
-def comp(f, img, m):
-    return f * (1 - m[..., None]) + img * m[..., None]
-
-
-def brilho(ndl_spec, z, u, v, p=40):
-    h = LUZ + np.array([0, 0, 1.0])
-    h = h / np.linalg.norm(h)
-    return np.clip(u * h[0] + v * h[1] + z * h[2], 0, 1) ** p
-
-
-def sh_fur():
-    f = fundo()
-    rng = np.random.default_rng(2)
-    u, v, z, m, ndl = esfera(0.70)
-    # pelos: máscara com borda serrilhada e fios em ruído alongado
-    uu, vv = grade_uv()
-    ang = np.arctan2(vv, uu)
-    r = np.sqrt(uu * uu + vv * vv)
-    borda = 0.70 + 0.07 * np.abs(np.sin(ang * 45 + rng.random() * 3)) * (0.5 + 0.5 * np.sin(ang * 13))
-    mm = np.clip((borda - r) * 80, 0, 1)
-    fios = luma(blur(rng.random((S, S, 3)).astype(np.float32), 0.7))
-    fios = (fios - fios.min()) / (fios.max() - fios.min())
-    raiz, ponta = np.array([0.35, 0.20, 0.10]), np.array([1.0, 0.85, 0.60])
-    t = np.clip(r / 0.75, 0, 1) * 0.6 + fios * 0.5
-    base = raiz + (ponta - raiz) * np.clip(t, 0, 1)[..., None]
-    sombra = np.clip(ndl + 0.15 * (1 - z), 0, 1)
-    img = base * (0.30 + 0.85 * sombra[..., None])
-    return comp(f, img, mm)
-
-
-def sh_grass():
-    n = S * SS
-    f = (fundo((0.55, 0.75, 0.95), (0.80, 0.90, 1.0)) * 255).astype(np.uint8)
-    im = Image.fromarray(f).resize((n, n))
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, n * 0.80, n, n], fill=(70, 50, 30))
-    rng = np.random.default_rng(5)
-    for _ in range(260):
-        bx = rng.random() * n
-        h = n * (0.30 + 0.35 * rng.random())
-        lean = (rng.random() - 0.5) * n * 0.18
-        g = rng.random()
-        cor = (int(40 + 60 * g), int(120 + 90 * g), int(30 + 30 * g))
-        base_y = n * (0.82 + 0.15 * rng.random())
-        w = n * 0.012
-        d.polygon([(bx - w, base_y), (bx + w, base_y), (bx + lean, base_y - h)], fill=cor)
-    return np.asarray(im.resize((S, S), Image.LANCZOS)).astype(np.float32) / 255
-
-
-def sh_toon_rim():
-    f = fundo()
-    u, v, z, m, ndl = esfera()
-    faixa = np.where(ndl > 0.6, 1.0, np.where(ndl > 0.2, 0.68, 0.40))
-    img = np.array([0.95, 0.42, 0.32]) * faixa[..., None]
-    rim = np.clip((0.32 - z) * 8, 0, 1)
-    img = img + np.array([1.0, 0.95, 0.75]) * rim[..., None] * 0.9
-    img = img + (brilho(None, z, u, v, 80) > 0.5)[..., None] * 0.4
-    return comp(f, img, m)
-
-
-def sh_toon_outline():
-    f = fundo((0.82, 0.84, 0.80), (0.96, 0.96, 0.93))
-    u, v, z, m, ndl = esfera(0.72)
-    _u, _v, _z, contorno, _n = esfera(0.80)
-    faixa = np.where(ndl > 0.45, 1.0, 0.62)
-    img = np.array([0.35, 0.65, 0.95]) * faixa[..., None]
-    img = img + (brilho(None, z, u, v, 80) > 0.5)[..., None] * 0.5
-    out = comp(f, np.zeros_like(f) + 0.06, contorno)
-    return comp(out, img, m)
-
-
-def sh_dissolve():
-    f = fundo()
-    u, v, z, m, ndl = esfera()
-    rng = np.random.default_rng(9)
-    n = luma(blur(rng.random((S, S, 3)).astype(np.float32), 6))
-    n = (n - n.min()) / (n.max() - n.min())
-    corte = np.quantile(n[m > 0.5], 0.45)
-    vivo = n > corte
-    borda = (n > corte - 0.05) & ~vivo
-    img = np.array([0.70, 0.72, 0.80]) * (0.25 + 0.8 * ndl[..., None])
-    img = img + brilho(None, z, u, v)[..., None] * 0.6
-    img[borda] = (1.0, 0.6, 0.15)
-    out = comp(f, img, m * (vivo | borda))
-    glow = np.where((borda & (m > 0))[..., None], np.array([1.0, 0.45, 0.05]), 0.0).astype(np.float32)
-    return out + blur(glow, 5) * 1.2
-
-
-def sh_water():
-    f = fundo((0.55, 0.72, 0.92), (0.95, 0.85, 0.75))
-    y, x = np.mgrid[0:S, 0:S].astype(np.float32)
-    hor = S * 0.36
-    t = np.clip((y - hor) / (S - hor), 0, 1)
-    k = 1 + t * 3  # ondas maiores perto da câmera
-    onda = np.sin(x / (6 * k) + y / (2.5 * k)) * 0.6 + np.sin(x / (3.5 * k) - y / (2 * k)) * 0.4
-    perto, longe = np.array([0.03, 0.22, 0.40]), np.array([0.45, 0.70, 0.85])
-    agua = longe * (1 - t[..., None]) + perto * t[..., None]
-    agua = agua + onda[..., None] * 0.06 + (onda[..., None] > 0.75) * (0.35 * (1 - t[..., None] * 0.5))
-    return np.where((y > hor)[..., None], agua, f)
-
-
-def sh_wind_leaves():
-    n = S * SS
-    f = (fundo((0.55, 0.78, 0.95), (0.85, 0.93, 1.0)) * 255).astype(np.uint8)
-    im = Image.fromarray(f).resize((n, n))
-    d = ImageDraw.Draw(im)
-    d.line([(n * 0.55, n), (n * 0.50, n * 0.45)], fill=(90, 60, 35), width=int(n * 0.05))
-    rng = np.random.default_rng(3)
-    for _ in range(90):
-        cx, cy = n * (0.25 + 0.55 * rng.random()), n * (0.12 + 0.42 * rng.random())
-        a = rng.random() * np.pi
-        w, h = n * 0.06, n * 0.025
-        pts = [(cx + np.cos(t) * w * np.cos(a) - np.sin(t) * h * np.sin(a),
-                cy + np.cos(t) * w * np.sin(a) + np.sin(t) * h * np.cos(a))
-               for t in np.linspace(0, 2 * np.pi, 16)]
-        g = int(110 + 110 * rng.random())
-        d.polygon(pts, fill=(int(g * 0.35), g, int(g * 0.3)))
-    for k in range(3):
-        y0 = n * (0.20 + k * 0.17)
-        d.arc([n * 0.02, y0, n * 0.26, y0 + n * 0.10], 200, 340, fill=(255, 255, 255), width=int(n * 0.012))
-    return np.asarray(im.resize((S, S), Image.LANCZOS)).astype(np.float32) / 255
-
-
-def sh_triplanar():
-    # cubo em vista isométrica com o mesmo xadrez nas três faces, sem costura
-    n = S * SS
-    f = (fundo() * 255).astype(np.uint8)
-    im = Image.fromarray(f).resize((n, n))
-    d = ImageDraw.Draw(im)
-    c = (n * 0.5, n * 0.45)
-    a = n * 0.30
-    ex = (a * 0.866, a * 0.5)  # eixo x
-    ey = (-a * 0.866, a * 0.5)  # eixo y
-    ez = (0, -a)  # eixo z
-    baixo = (0, a)
-
-    def p(o, u, v):
-        return (c[0] + o[0] + u[0] + v[0], c[1] + o[1] + u[1] + v[1])
-
-    dx = (ez[0] + ex[0], ez[1] + ex[1])  # bordas da frente do topo
-    dy = (ez[0] + ey[0], ez[1] + ey[1])
-    faces = (((0, 0), ex, ey, 1.0, ez), ((0, 0), dx, baixo, 0.75, None), ((0, 0), dy, baixo, 0.55, None))
-    k = 4
-    for base, eu, ev, luz, off in faces:
-        o = off if off else (0, 0)
-        for i in range(k):
-            for j in range(k):
-                cor = (240, 170, 60) if (i + j) % 2 == 0 else (90, 55, 25)
-                cor = tuple(int(x * luz) for x in cor)
-                q = []
-                for (di, dj) in ((0, 0), (1, 0), (1, 1), (0, 1)):
-                    u = (eu[0] * (i + di) / k, eu[1] * (i + di) / k)
-                    v = (ev[0] * (j + dj) / k, ev[1] * (j + dj) / k)
-                    q.append(p(o, u, v))
-                d.polygon(q, fill=cor)
-    return np.asarray(im.resize((S, S), Image.LANCZOS)).astype(np.float32) / 255
-
-
-def sh_hologram():
-    f = fundo((0.01, 0.02, 0.05), (0.04, 0.07, 0.13))
-    u, v, z, m, ndl = esfera()
-    y = np.mgrid[0:S, 0:S][0]
-    linhas = (np.sin(y * 0.55) > 0.2).astype(np.float32)
-    rim = np.clip((0.65 - z) * 2.2, 0, 1)
-    a = (0.12 + 0.35 * linhas + rim) * m
-    cor = np.array([0.25, 0.90, 1.0])
-    return f + cor * a[..., None] + blur(cor * (rim * m)[..., None], 7) * 0.7
 
 
 def icone(desenho, c1=(0.12, 0.14, 0.21), c2=(0.27, 0.31, 0.44)):
@@ -234,10 +50,6 @@ def ui_hud(d, n):
 
 
 PRESETS = {
-    "shader_fur": sh_fur, "shader_grass": sh_grass, "shader_toon_rim": sh_toon_rim,
-    "shader_toon_outline": sh_toon_outline, "shader_dissolve": sh_dissolve,
-    "shader_water_waves": sh_water, "shader_wind_leaves": sh_wind_leaves,
-    "shader_triplanar": sh_triplanar, "shader_hologram": sh_hologram,
     "ui_menu": lambda: icone(ui_menu, (0.07, 0.05, 0.15), (0.26, 0.15, 0.36)),
     "ui_hud": lambda: icone(ui_hud),
 }
