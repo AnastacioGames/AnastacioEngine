@@ -588,6 +588,9 @@ void    UI_block_order_flip(uiBlock *block);
 void    UI_block_flag_enable(uiBlock *block, int flag);
 void    UI_block_flag_disable(uiBlock *block, int flag);
 void    UI_block_translate(uiBlock *block, int x, int y);
+/* Colored chip behind the icon of each button of an expanded enum property (call after the region is drawn). */
+void    UI_region_enum_chips_draw(const struct bContext *C, const struct ARegion *ar, const char *propname,
+                                  const float *(*color)(const char *identifier));
 void    UI_block_draw_group_backgrounds(uiBlock *block, const unsigned char col[4], float radius);
 
 int     UI_but_return_value_get(uiBut *but);

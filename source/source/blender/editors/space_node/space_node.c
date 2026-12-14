@@ -925,12 +925,24 @@ static void node_header_region_init(wmWindowManager *UNUSED(wm), ARegion *ar)
 	ED_region_header_init(ar);
 }
 
+/* Chip color of each tree type tab, in the family of the floating tabs bar. */
+static const float *node_tree_tab_color(const char *idname)
+{
+	if (STREQ(idname, "ShaderNodeTree")) return node_tab_color("Input");
+	if (STREQ(idname, "CompositorNodeTree")) return node_tab_color("Triggers");
+	if (STREQ(idname, "TextureNodeTree")) return node_tab_color("Texture");
+	if (STREQ(idname, "RangeLogicTree")) return node_tab_color("Logic");
+	if (STREQ(idname, "RangeUITree")) return node_tab_color("UI Tree");
+	return node_tab_color("");
+}
+
 static void node_header_region_draw(const bContext *C, ARegion *ar)
 {
 	/* find and set the context */
 	snode_set_context(C);
 
 	ED_region_header(C, ar);
+	UI_region_enum_chips_draw(C, ar, "tree_type", node_tree_tab_color);
 }
 
 /* used for header + main region */

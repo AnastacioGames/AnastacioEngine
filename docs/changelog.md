@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Node Editor: selos coloridos nas abas de tipo do cabeçalho
+
+- Shader, Compositing, Logic e UI com o ícone num selo da cor da categoria, como na barra flutuante; na aba
+  selecionada o selo fica escuro (`UI_region_enum_chips_draw`).
+
 ## 2026-12-14 — Logic Tree: gravador com linha do tempo (fase 3 do `fios-vivos-plan.md`)
 
 - Botão Timeline no cabeçalho: depois do jogo (P), uma barra no rodapé repete os últimos 60 s. Tocar em câmera

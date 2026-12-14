@@ -458,6 +458,49 @@ void ui_region_winrct_get_no_margin(const struct ARegion *ar, struct rcti *r_rec
 
 /* ******************* block calc ************************* */
 
+void UI_region_enum_chips_draw(const bContext *C, const ARegion *ar, const char *propname,
+                               const float *(*color)(const char *identifier))
+{
+	for (uiBlock *block = ar->uiblocks.first; block; block = block->next) {
+		for (uiBut *but = block->buttons.first; but; but = but->next) {
+			const char *identifier = NULL;
+			if (but->rnaprop == NULL || !(but->flag & UI_HAS_ICON) || !(but->drawflag & UI_BUT_ICON_LEFT) ||
+			    !STREQ(RNA_property_identifier(but->rnaprop), propname) ||
+			    !RNA_property_enum_identifier((bContext *)C, &but->rnapoin, but->rnaprop,
+			                                  (int)but->hardmax, &identifier))
+			{
+				continue;
+			}
+			rctf rect;
+			ui_block_to_window_rctf(ar, block, &rect, &but->rect);
+			BLI_rctf_translate(&rect, -ar->winrct.xmin, -ar->winrct.ymin);
+
+			/* same place as widget_draw_icon() */
+			const float aspect = block->aspect / UI_DPI_FAC;
+			const float size = min_ff(ICON_DEFAULT_HEIGHT / aspect, BLI_rctf_size_y(&rect));
+			const float x = (float)(int)(rect.xmin + 4.0f / aspect + 0.1f);
+			const float y = (float)(int)(BLI_rctf_cent_y(&rect) - 0.5f * size + 0.1f);
+			const float grow = min_ff(2.0f * UI_DPI_FAC, 0.5f * (BLI_rctf_size_y(&rect) - size));
+			const float *col = color(identifier);
+
+			UI_draw_roundbox_corner_set(UI_CNR_ALL);
+			glEnable(GL_BLEND);
+			/* the selected tab is already colored: a dark chip keeps the icon readable on it */
+			if (but->flag & UI_SELECT) {
+				glColor4f(0.0f, 0.0f, 0.0f, 0.35f);
+			}
+			else {
+				glColor4f(col[0], col[1], col[2], 0.92f);
+			}
+			UI_draw_roundbox_gl_mode(GL_POLYGON, x - grow, y - grow, x + size + grow, y + size + grow,
+			                         0.3f * U.widget_unit);
+			glEnable(GL_BLEND);
+			UI_icon_draw_aspect(x, y, but->icon + but->iconadd, ICON_DEFAULT_HEIGHT / size, 1.0f, NULL);
+			glDisable(GL_BLEND);
+		}
+	}
+}
+
 void UI_block_translate(uiBlock *block, int x, int y)
 {
 	uiBut *but;
