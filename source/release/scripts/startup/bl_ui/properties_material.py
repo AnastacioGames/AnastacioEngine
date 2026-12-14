@@ -258,7 +258,8 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
 
     def draw(self, context):
         from bl_operators.anastacio_material_recipes import (
-            LAYERS, LAYER_LABELS, MASK, MAPPING, MATCAPS, PRESETS, RECIPE_KEY, find_node, get_tiling, node_image)
+            LAYERS, LAYER_LABELS, MASK, MAPPING, MATCAPS, PRESETS,
+            material_uses_pbr, matcap_controls, matcap_image_owner, RECIPE_KEY, find_node, get_tiling, node_image)
         from bl_operators.node_effects import preview_icon
 
         layout = self.layout
@@ -304,6 +305,20 @@ class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
 
         if not mat or RECIPE_KEY not in mat:
             return
+
+        if mat.get(RECIPE_KEY) == "matcap":
+            side = 'PBR' if material_uses_pbr(context, mat) else 'CLASSIC'
+            owner = matcap_image_owner(mat, side)
+            controls = matcap_controls(mat, side)
+            if owner and controls:
+                hsv, tint = controls
+                box = layout.box()
+                box.label(text="Edit Matcap:")
+                box.template_ID(owner, "image", open="image.open")
+                box.prop(tint.inputs["Color2"], "default_value", text="Tint")
+                col = box.column(align=True)
+                for socket in hsv.inputs[:3]:
+                    col.prop(socket, "default_value", text=socket.name)
 
         mapping = find_node(mat, MAPPING)
         if mapping:

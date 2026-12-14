@@ -19,6 +19,8 @@ MASK = "AE_mask"
 MAPPING = "AE_mapping"
 WET_MASK = "AE_wet_mask"
 MATCAP = "AE_matcap"
+MATCAP_ADJUST = "AE_matcap_adjust"
+MATCAP_TINT = "AE_matcap_tint"
 MATCAP_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "node_effects"))
 MATCAPS = (
     ("chrome", "Chrome"),
@@ -1082,6 +1084,9 @@ def build_matcap(mat, image, side, convert=False):
     """Matcap: a normal vista pela câmera escolhe o ponto da imagem. Sem luz da cena.
     Com convert, só o lado pedido é refeito e o outro fica."""
     pbr = side == 'PBR'
+    # ajustes do outro lado, para a conversão não voltar ao padrão
+    old = matcap_controls(mat, 'CLASSIC' if pbr else 'PBR') if convert else None
+    values = [s.default_value for s in old[0].inputs[:3]] + [tuple(old[1].inputs["Color2"].default_value)] if old else None
     b = TreeBuilder(mat, side if convert else None)
     if pbr:
         geo = b.add("ShaderNodeNewGeometry", -800, 0)
@@ -1098,8 +1103,9 @@ def build_matcap(mat, image, side, convert=False):
         node, color = b.image(True, image, 0, 0, name=MATCAP, label="Matcap")
         node.extension = 'EXTEND'
         b.link(m.outputs["Vector"], node.inputs["Vector"])
-        emission = b.add("ShaderNodeEmission", 250, 0)
-        out = b.add("ShaderNodeOutputMaterial", 450, 0)
+        color = matcap_adjust(b, color, 250, values)
+        emission = b.add("ShaderNodeEmission", 650, 0)
+        out = b.add("ShaderNodeOutputMaterial", 850, 0)
         b.link(color, emission.inputs["Color"])
         b.link(emission.outputs["Emission"], out.inputs["Surface"])
     else:
@@ -1120,26 +1126,68 @@ def build_matcap(mat, image, side, convert=False):
         slot.texture = tex
         slot.texture_coords = 'NORMAL'
         slot.scale = (0.98, 0.98, 1.0)
+        color = matcap_adjust(b, mnode.outputs["Color"], 300, values)
+        out = next(n for n in b.tree.nodes if n.bl_idname == "ShaderNodeOutput" and n.name not in b.old)
+        out.location = (750, 0)
+        b.link(color, out.inputs["Color"])
     if convert:
         b.finish_side()
 
 
-def matcap_image(mat):
-    """Imagem da matcap do material, ou None se ele não é (mais) uma matcap."""
-    if mat.get(RECIPE_KEY) != "matcap" or not mat.node_tree:
-        return None
-    for node in mat.node_tree.nodes:
-        if not node.name.startswith(MATCAP):
-            continue
-        if node.bl_idname == "ShaderNodeTexImage":
-            image = node.image
-        else:
+def matcap_adjust(b, color, x, values):
+    """Nós para o usuário mudar a cor da matcap sem trocar a imagem."""
+    hsv = b.add("ShaderNodeHueSaturation", x, 0, name=MATCAP_ADJUST, label="Adjust")
+    b.link(color, hsv.inputs["Color"])
+    tint = b.add("ShaderNodeMixRGB", x + 200, 0, name=MATCAP_TINT, label="Tint")
+    tint.blend_type = 'MULTIPLY'
+    tint.inputs["Fac"].default_value = 1.0
+    tint.inputs["Color2"].default_value = (1.0, 1.0, 1.0, 1.0)
+    b.link(hsv.outputs["Color"], tint.inputs["Color1"])
+    if values:
+        for socket, value in zip(hsv.inputs[:3], values):
+            socket.default_value = value
+        tint.inputs["Color2"].default_value = values[3]
+    return tint.outputs["Color"]
+
+
+def matcap_nodes(mat, side):
+    """Nós ligados à saída do lado. O lado criado primeiro não tem marca, só as ligações dizem."""
+    if not mat.node_tree:
+        return []
+    found = []
+    for out in mat.node_tree.nodes:
+        if out.bl_idname == SIDE_OUTPUT[side]:
+            for socket in out.inputs:
+                found.extend(_nodes_upstream(socket))
+    return found
+
+
+def matcap_controls(mat, side):
+    """(Adjust, Tint) do lado, ou None."""
+    nodes = matcap_nodes(mat, side)
+    found = [next((n for n in nodes if n.name.startswith(name)), None)
+             for name in (MATCAP_ADJUST, MATCAP_TINT)]
+    return found if all(found) else None
+
+
+def matcap_image_owner(mat, side):
+    """Quem guarda a imagem da matcap do lado: o nó (PBR) ou a textura (Classic)."""
+    for node in matcap_nodes(mat, side):
+        if node.name.startswith(MATCAP):
+            if node.bl_idname == "ShaderNodeTexImage":
+                return node
             base = getattr(node, "material", None)
             slot = base.texture_slots[0] if base else None
-            image = getattr(slot.texture, "image", None) if slot and slot.texture else None
-        if image:
-            return image
+            if slot and slot.texture:
+                return slot.texture
     return None
+
+
+def matcap_image(mat, side):
+    """Imagem da matcap do lado, ou None se ele não é (mais) uma matcap."""
+    if mat.get(RECIPE_KEY) != "matcap":
+        return None
+    return getattr(matcap_image_owner(mat, side), "image", None)
 
 
 def apply_matcap(context, path):
@@ -1384,7 +1432,7 @@ def build_pbr_from_legacy(mat, ob=None):
     Devolve (trazidos, ignorados): nomes de textura que entraram no grafo e os que não
     deram (texturas procedurais do BI não têm equivalente direto em nó do Cycles).
     """
-    image = matcap_image(mat)
+    image = matcap_image(mat, 'CLASSIC')
     if image:
         build_matcap(mat, image, 'PBR', convert=True)
         return [image.name], []
@@ -1720,7 +1768,7 @@ def build_classic_from_pbr(mat, ob=None):
     Os Texts de Vertex/Geometry/Fragment pertencem ao Material, não à árvore, então são
     preservados. Retorna (itens convertidos, avisos de aproximação).
     """
-    image = matcap_image(mat)
+    image = matcap_image(mat, 'PBR')
     if image:
         build_matcap(mat, image, 'CLASSIC', convert=True)
         return [image.name], []

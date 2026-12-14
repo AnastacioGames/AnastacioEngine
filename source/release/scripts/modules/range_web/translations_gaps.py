@@ -178,6 +178,7 @@ TABLE = (
     ("Only this object (the Outliner row); empty uses the selected objects", "Só este objeto (a linha do Outliner); vazio usa os objetos selecionados", "Solo este objeto (la fila del Outliner); vacío usa los objetos seleccionados", "Только этот объект (строка Outliner); пусто — выбранные объекты"),
     ("Open sections", "Seções abertas", "Secciones abiertas", "Открытые разделы"),
     ("Opens a list of pre-made components to add to the object.", "Abre uma lista de componentes prontos para adicionar ao objeto.", "Abre una lista de componentes ya hechos para añadir al objeto.", "Открывает список готовых компонентов для добавления к объекту."),
+    ("Edit Matcap:", "Editar matcap:", "Editar matcap:", "Изменить matcap:"),
     ("Matcap (no lights needed):", "Matcap (não precisa de luz):", "Matcap (no necesita luces):", "Matcap (свет не нужен):"),
     ("Use My Image...", "Usar minha imagem...", "Usar mi imagen...", "Своё изображение..."),
     ("Matcap from Image", "Matcap de uma imagem", "Matcap desde una imagen", "Matcap из изображения"),
