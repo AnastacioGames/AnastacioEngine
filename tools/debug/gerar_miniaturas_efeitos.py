@@ -185,10 +185,33 @@ def motion(a):
     return acc / n
 
 
+def grade(lift, gamma, gain, saturation, contrast):
+    """Mesmas contas do filtro do jogo (KX_CompositorFilter.cpp): Color Balance
+    (Lift/Gamma/Gain), Hue/Saturation e Bright/Contrast, com os valores de _grade()
+    em bl_operators/node_effects.py."""
+    def f(a):
+        srgb = np.where(a > 0.0031308, 1.055 * np.maximum(a, 0) ** (1 / 2.4) - 0.055, a * 12.92)
+        x = np.maximum(((srgb - 1) * (2 - np.array(lift)) + 1) * np.array(gain), 0)
+        lin = np.where(x > 0.04045, ((x + 0.055) / 1.055) ** 2.4, x / 12.92)
+        a = lin ** (1 / np.array(gamma))
+        # Saturation: escala o S do HSV (limitado a 1), mantendo H e V
+        v = a.max(-1, keepdims=True)
+        s = (v - a.min(-1, keepdims=True)) / (v + 1e-10)
+        k = np.clip(s * saturation, 0, 1) / np.maximum(s, 1e-10)
+        a = v - (v - a) * k
+        delta = contrast / 200
+        m = 1 / (1 - delta * 2)
+        return m * a - m * delta
+    return f
+
+
 EFEITOS = {
     "vignette": vignette, "chromatic": chromatic, "fisheye": fisheye, "film_grain": film_grain,
     "sepia": sepia, "split_toning": split_toning, "tune": tune, "bloom": bloom,
     "sun_beams": sun_beams, "pixel_art": pixel_art, "outline": outline, "motion": motion,
+    "grade_warm": grade((1.0, 0.98, 0.94), (1.0, 0.98, 0.94), (1.08, 1.0, 0.88), 1.1, 8.0),
+    "grade_cool": grade((0.94, 0.98, 1.06), (0.96, 1.0, 1.06), (0.92, 1.0, 1.1), 1.05, 8.0),
+    "grade_desat": grade((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 0.45, 15.0),
 }
 
 

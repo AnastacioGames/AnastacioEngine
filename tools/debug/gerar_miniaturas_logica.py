@@ -3,7 +3,7 @@
 Uso:
   build/bin/AnastacioEngine.exe -b --factory-startup -P tools/debug/gerar_miniaturas_logica.py -- <pasta>
   python tools/debug/gerar_miniaturas_logica.py <pasta>
-O primeiro comando renderiza com Cycles (fundo transparente); o segundo põe o fundo e grava em
+Nomes depois da pasta refazem só esses. O primeiro comando renderiza com Cycles (fundo transparente); o segundo põe o fundo e grava em
 source/release/scripts/startup/node_effects/<arvore>_<id>.png (256x256).
 """
 import math
@@ -11,7 +11,8 @@ import os
 import sys
 
 NOMES = ("logic_walk", "logic_jump", "logic_collect", "logic_health", "logic_door", "logic_platform",
-         "ui_menu", "ui_hud")
+         "ui_menu", "ui_hud", "ui_progress", "ui_label", "ui_gauge", "ui_minimap", "ui_dialogue", "ui_mic",
+         "ui_tuner")
 
 try:
     import bpy
@@ -327,8 +328,75 @@ def cena_hud(p):
     heroi(p, tela(-0.05, 0.02, 0.62), 0.62)
 
 
-def renderizar(pasta):
-    for nome in NOMES:
+def tela_jogo(p, larg=3.3, alt=2.3):
+    """Painel com um céu escuro, para as peças soltas do HUD ficarem grandes."""
+    painel(p, larg, alt, 1.45)
+    peca(p, "rosto", 0, 1.45, larg - 0.22, alt - 0.22, 0, 0.04)
+
+
+def cena_progress(p):
+    tela_jogo(p)
+    peca(p, "base", 0, 1.45, 2.7, 0.62, 2, 0.14)
+    peca(p, "vermelho", -0.38, 1.45, 1.8, 0.44, 3, 0.1)
+
+
+def cena_label(p):
+    tela_jogo(p)
+    peca(p, "base", 0, 1.45, 2.7, 0.9, 2, 0.14)
+    letreiro(p, "claro", "Vida 80", 0, 1.53, 0.66, 4)
+
+
+def cena_gauge(p):
+    tela_jogo(p)
+    disco(p, "claro", 0, 1.45, 0.98, 1)
+    disco(p, "base", 0, 1.45, 0.87, 2)
+    for i in range(9):
+        a = math.radians(225 - 33.75 * i)
+        disco(p, "vermelho" if i > 6 else "claro", 0.68 * math.cos(a), 1.45 + 0.68 * math.sin(a), 0.07, 4)
+    for i in range(1, 8):
+        disco(p, "heroi", i * 0.075, 1.45 + i * 0.062, 0.07 - i * 0.004, 5)
+    disco(p, "heroi", 0, 1.45, 0.15, 6)
+
+
+def cena_minimap(p):
+    tela_jogo(p)
+    disco(p, "claro", 0, 1.45, 0.98, 1)
+    disco(p, "verde", 0, 1.45, 0.88, 2)
+    peca(p, "chao", 0.1, 1.45, 0.26, 1.6, 3, 0.05)
+    peca(p, "chao", 0, 1.3, 1.6, 0.24, 4, 0.05)
+    disco(p, "heroi", 0.1, 1.3, 0.14, 7)
+    for u, z in ((-0.45, 1.8), (0.5, 1.02)):
+        disco(p, "vermelho", u, z, 0.1, 7)
+
+
+def cena_dialogue(p):
+    tela_jogo(p)
+    heroi(p, tela(0.75, 0.05, 1.37), 0.66)
+    peca(p, "claro", 0, 0.92, 2.8, 0.9, 3, 0.14)
+    peca(p, "azul", -0.82, 1.38, 0.85, 0.3, 4, 0.1)
+    letreiro(p, "claro", "NPC", -0.82, 1.41, 0.24, 6)
+    letreiro(p, "texto", "Hello!", -0.2, 0.94, 0.42, 5)
+
+
+def cena_mic(p):
+    tela_jogo(p)
+    peca(p, "claro", -0.9, 1.68, 0.42, 0.78, 3, 0.2)
+    peca(p, "base", -0.9, 1.07, 0.1, 0.36, 2, 0.04)
+    peca(p, "base", -0.9, 0.86, 0.5, 0.1, 3, 0.04)
+    for i, h in enumerate((0.45, 0.85, 1.35, 1.0, 0.6)):
+        peca(p, "vermelho" if h > 1.2 else "verde", -0.15 + i * 0.3, 0.82 + h / 2, 0.2, h, 3, 0.07)
+
+
+def cena_tuner(p):
+    tela_jogo(p)
+    letreiro(p, "claro", "A", 0, 1.9, 0.9, 3)
+    peca(p, "base", 0, 1.05, 2.6, 0.22, 2, 0.08)
+    peca(p, "verde", 0, 1.05, 0.5, 0.22, 3, 0.06)
+    peca(p, "heroi", 0.12, 1.05, 0.14, 0.62, 5, 0.06)
+
+
+def renderizar(pasta, nomes=NOMES):
+    for nome in nomes:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = bpy.context.scene
         sc.render.engine = "CYCLES"
@@ -379,7 +447,7 @@ def renderizar(pasta):
 
 
 # ---------------------------------------------------------------- fundo (PIL)
-def compor(pasta):
+def compor(pasta, nomes=NOMES):
     import numpy as np
     from PIL import Image, ImageFilter
     saida = os.path.join(os.path.dirname(__file__), "..", "..", "source", "release", "scripts",
@@ -389,7 +457,7 @@ def compor(pasta):
     r = np.clip(np.hypot(x - 0.5, y - 0.45) / 0.72, 0, 1)[..., None]
     fundo = np.array((58, 66, 92)) * (1 - r) + np.array((24, 27, 40)) * r
     fundo = Image.fromarray(fundo.astype(np.uint8)).convert("RGBA")
-    for nome in NOMES:
+    for nome in nomes:
         im = Image.open(os.path.join(pasta, nome + ".png")).convert("RGBA")
         sombra = Image.new("RGBA", (n, n), (8, 9, 16, 0))
         a = im.getchannel("A").point(lambda v: v * 0.45)
@@ -403,6 +471,7 @@ def compor(pasta):
 
 if __name__ == "__main__":
     if bpy:
-        renderizar(sys.argv[sys.argv.index("--") + 1])
+        args = sys.argv[sys.argv.index("--") + 1:]
+        renderizar(args[0], args[1:] or NOMES)
     else:
-        compor(sys.argv[1])
+        compor(sys.argv[1], sys.argv[2:] or NOMES)

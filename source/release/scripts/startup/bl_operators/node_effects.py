@@ -317,6 +317,8 @@ _SHELF_CATEGORY = {
     'WALK': 'MOVE', 'JUMP': 'MOVE', 'PLATFORM': 'MOVE',
     'COLLECT': 'GAME', 'HEALTH': 'GAME', 'DOOR': 'GAME',
     'MENU': 'SCREEN', 'HUD': 'HUD',
+    'PROGRESS': 'HUD', 'LABEL': 'HUD', 'GAUGE': 'HUD', 'MINIMAP': 'HUD', 'DIALOGUE': 'HUD', 'MIC': 'HUD',
+    'TUNER': 'HUD',
 }
 _TAB_PROP = {'ShaderNodeTree': "node_shelf_tab_shader", 'RangeLogicTree': "node_shelf_tab_logic",
              'RangeUITree': "node_shelf_tab_ui"}
@@ -333,10 +335,13 @@ def _shelf_items(tree_type):
         return [("node.range_logic_tree_recipe", "recipe", i, n, "Ready-made logic: " + n,
                  "logic_" + i.lower()) for i, n, _f in RECIPES]
     if tree_type == 'RangeUITree':
+        from range_ui_tree import HUD_WIDGETS
+        widgets = [("node.range_ui_tree_hud_widget", "kind", k, v[5], v[6], "ui_" + k.lower())
+                   for k, v in HUD_WIDGETS.items()]
         return [("node.range_ui_tree_template", "kind", "MENU", "Menu + Options",
                  "Play/Options/Quit menu and an options screen", "ui_menu"),
                 ("node.range_ui_tree_template", "kind", "HUD", "HUD",
-                 "Health bar, speedometer, Pause/A/B buttons and a dialogue box", "ui_hud")]
+                 "Health bar, speedometer, Pause/A/B buttons and a dialogue box", "ui_hud")] + widgets
     return []
 
 

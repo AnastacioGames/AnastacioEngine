@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — UI Tree: peças do HUD na faixa de presets
+
+- A aba **HUD** da faixa mostra, além do HUD pronto, as sete peças (Progress Bar, Label, Gauge, Minimap, Dialogue
+  Box, Microphone Meter, Tuner) com miniatura; o clique põe a peça na tela HUD (cria se não houver)
+  (`node.range_ui_tree_hud_widget`).
+
 ## 2026-12-14 — Presets de shader e materiais prontos refeitos
 
 - **Presets de shader** (Node Editor): funcionam com o Extended Material (nó Output antigo) e com o PBR; o Alpha é

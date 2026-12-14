@@ -1754,6 +1754,53 @@ class RANGE_OT_ui_tree_template(Operator):
         return {'FINISHED'}
 
 
+# Peças soltas do HUD, na faixa de presets: (nó, posição no HUD 640x360, largura, altura, âncora, nome, dica).
+HUD_WIDGETS = {
+    "PROGRESS": (UIProgressBarNode, (20, -20), 220, 24, "TOP_LEFT", "Progress Bar", "Health, fuel or loading bar"),
+    "LABEL": (UILabelNode, (20, -52), 220, 24, "TOP_LEFT", "Label", "Text that can show game properties"),
+    "GAUGE": (UIGaugeNode, (480, -190), 140, 140, "BOTTOM_RIGHT", "Gauge", "Speedometer or meter with a needle"),
+    "MINIMAP": (UIMinimapNode, (474, -16), 150, 150, "TOP_RIGHT", "Minimap",
+                "Map of the scene that follows an object (set it in the node)"),
+    "DIALOGUE": (UIDialogueNode, (180, -180), 280, 100, "BOTTOM", "Dialogue Box", "Box for conversations"),
+    "MIC": (UIMicMeterNode, (20, -88), 220, 24, "TOP_LEFT", "Microphone Meter", "Level of the microphone"),
+    "TUNER": (UITunerNode, (170, -20), 300, None, "TOP", "Tuner", "Shows the musical note heard by the microphone"),
+}
+
+
+class RANGE_OT_ui_tree_hud_widget(Operator):
+    """Add a widget to the HUD screen of the UI Tree"""
+    bl_idname = "node.range_ui_tree_hud_widget"
+    bl_label = "Add HUD Widget"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    kind = EnumProperty(name="Widget", items=tuple((k, v[5], v[6]) for k, v in HUD_WIDGETS.items()))
+
+    @classmethod
+    def poll(cls, context):
+        return RANGE_OT_ui_tree_bake.poll(context)
+
+    def execute(self, context):
+        tree = context.space_data.edit_tree
+        node_type, (x, y), width, height, anchor = HUD_WIDGETS[self.kind][:5]
+        frame = _hud_frame(tree)
+        # Repetiu o botão: não empilhar um em cima do outro.
+        taken = {(round(n.location.x), round(n.location.y)) for n in tree.nodes if n.parent == frame}
+        while (x, y) in taken:
+            x, y = x + 16, y - 16
+        for other in tree.nodes:
+            other.select = False
+        node = tree.nodes.new(node_type.bl_idname)
+        node.parent = frame
+        node.location = (x, y)
+        node.width = width
+        if height is not None:
+            node.button_height = height
+        node.anchor = anchor
+        node.select = True
+        tree.nodes.active = node
+        return {'FINISHED'}
+
+
 class RANGE_OT_ui_tree_setup_logic(Operator):
     """Hook the UI into the game: Always + Python (range_ui_runtime.main) and the properties ui_screen, ui_hud, som, volume, vida and velocidade on the scene camera"""
     bl_idname = "node.range_ui_tree_setup_logic"
@@ -2454,7 +2501,7 @@ CLASSES = (UITree, UIEventSocket, UIButtonNode) + HUD_NODES + ACTION_NODES + (
     RANGE_OT_ui_tree_bake, RANGE_OT_ui_tree_image_aspect, RANGE_OT_ui_tree_minimap_fit,
     RANGE_OT_ui_tree_minimap_bake_image, RANGE_OT_add_minimap, OBJECT_PT_range_minimap,
     RANGE_OT_ui_tree_capture,
-    RANGE_OT_ui_tree_template, RANGE_OT_ui_tree_setup_logic,
+    RANGE_OT_ui_tree_template, RANGE_OT_ui_tree_hud_widget, RANGE_OT_ui_tree_setup_logic,
     RANGE_OT_ui_tree_layers_drag, RANGE_OT_ui_tree_layers_hover, RANGE_OT_ui_tree_layers_select,
     NODE_PT_range_ui_tree,
     NODE_PT_range_ui_tree_tools)
