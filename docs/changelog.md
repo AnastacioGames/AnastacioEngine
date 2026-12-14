@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13: crash ao sair de cena com texto bitmap replicado
+
+- `RemoveScene` apagava as malhas antes dos objetos; a réplica com texto bitmap liberava a própria malha já apagada
+  (`std::terminate` ao fechar o `level_selector` e o `start_menu` do YoFrankie). `UnregisterMesh` agora ignora
+  malha que não está mais na cena.
+
 ## 2026-12-13: nó Mapping de arquivos antigos mantém os valores
 
 - Arquivos com o nó Mapping antigo perdiam Location, Rotation e Scale ao abrir (voltavam ao padrão) e o addon do Cycles

@@ -1241,6 +1241,15 @@ void BL_Converter::RegisterMesh(KX_Scene *scene, KX_Mesh *mesh)
 
 void BL_Converter::UnregisterMesh(KX_Scene *scene, KX_Mesh *mesh)
 {
+	/* RemoveScene frees the meshes before the objects: a replica releasing its bitmap text mesh
+	 * passes a dead pointer then. Only compare it until it is known to be alive. */
+	UniquePtrList<KX_Mesh>& meshes = m_sceneSlots[scene].m_meshobjects;
+	UniquePtrList<KX_Mesh>::iterator it = std::find_if(meshes.begin(), meshes.end(),
+			[mesh](std::unique_ptr<KX_Mesh>& item){ return (mesh == item.get()); });
+	if (it == meshes.end()) {
+		return;
+	}
+
 	scene->GetLogicManager()->UnregisterMeshName(mesh->GetName(), mesh);
 	std::array<EXP_ListValue<KX_GameObject> *, 2> objLists{{scene->GetObjectList(), scene->GetInactiveList()}};
 	for (EXP_ListValue<KX_GameObject> *list : objLists) {
@@ -1253,12 +1262,7 @@ void BL_Converter::UnregisterMesh(KX_Scene *scene, KX_Mesh *mesh)
 			}
 		}
 	}
-	UniquePtrList<KX_Mesh>& meshes = m_sceneSlots[scene].m_meshobjects;
-	UniquePtrList<KX_Mesh>::iterator it = std::find_if(meshes.begin(), meshes.end(),
-			[mesh](std::unique_ptr<KX_Mesh>& item){ return (mesh == item.get()); });
-	if (it != meshes.end()) {
-		meshes.erase(it);
-	}
+	meshes.erase(it);
 }
 
 Main *BL_Converter::CreateLibrary(const std::string& path)
