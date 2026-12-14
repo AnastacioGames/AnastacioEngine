@@ -7,6 +7,7 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 
 ## Sumário
 
+- [Web: microtravadas 0.7.x](#web-microtravadas-07x)
 - [Grama e partículas Hair da Range 1.8](#grama-e-partículas-hair-da-range-18-compatibilidade-provisória)
 - [IA para criadores de jogos (MCP)](#ia-para-criadores-de-jogos-mcp)
 - [Nodes GLSL por arquivo](#nodes-glsl-por-arquivo)
@@ -46,6 +47,13 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 - [Iluminação e gráficos](#iluminação-e-gráficos)
 - [Validações manuais pendentes](#validações-manuais-pendentes)
 - [Fora do escopo atual](#fora-do-escopo-atual)
+
+## Web: microtravadas 0.7.x
+
+Correção feita em 14/12 (ver [changelog](changelog.md)), falta o aceite. Relato do musikai (Discord, 11 e
+12/12/2026), com `025_enemy_circle_respawn_blf.range` e um Ping Pong, que não temos aqui.
+
+- Falta: aceite no navegador do usuário, resposta do musikai (Hz do monitor, navegador, `.range`) e entrar num release.
 
 ## Grama e partículas Hair da Range 1.8 (compatibilidade provisória)
 

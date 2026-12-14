@@ -289,6 +289,14 @@ private:
 	bool m_useFixedTimestep;
 	/// Scene option Unlimited Frame Rate: no wait between frames; the logic runs in fixed steps.
 	bool m_unlimitedFrameRate = false;
+	/// Web only, set by the launcher from the screen refresh rate (SetBrowserPacing).
+	bool m_browserInterpolate = false;
+	bool m_browserLockStep = false;
+	/// Draw on every call, logic in fixed steps: Unlimited Frame Rate or the browser pacing.
+	bool DrawsEveryFrame() const
+	{
+		return m_unlimitedFrameRate || m_browserInterpolate;
+	}
 	/// Clock reading shared by the whole NextFrame(), so the number of steps is known before the logic.
 	double m_frameNow = 0.0;
 	/// False on a frame drawn between two logic steps (unlimited frame rate only): the ImGui frame
@@ -754,13 +762,19 @@ public:
 	/// Logic runs in fixed steps: Fixed Timestep, or implied by Unlimited Frame Rate.
 	bool IsFixedStep() const
 	{
-		return m_useFixedTimestep || m_unlimitedFrameRate;
+		return m_useFixedTimestep || DrawsEveryFrame();
 	}
 	bool GetUnlimitedFrameRate() const
 	{
 		return m_unlimitedFrameRate;
 	}
 	void SetUnlimitedFrameRate(bool unlimited);
+	/**
+	 * Web pacing. \param interpolate The screen is not a multiple of the logic rate (75, 90, 144 Hz...):
+	 * draw every browser frame between fixed logic steps. \param lockStep The frames arrive at the logic
+	 * rate (59.94, 60 Hz): each one is exactly one fixed step.
+	 */
+	void SetBrowserPacing(bool interpolate, bool lockStep);
 	void SetUseFixedTimestep(bool useFixedTimestep);
 	/**
 	 * Deprecated: no longer consumed by the engine. Kept only for the legacy

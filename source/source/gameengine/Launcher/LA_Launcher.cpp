@@ -78,6 +78,7 @@
 
 #ifdef __EMSCRIPTEN__
 #  include <emscripten.h>
+#  include <cmath>
 #endif
 
 extern "C" {
@@ -1044,36 +1045,72 @@ KX_ExitInfo LA_Launcher::EngineMainLoop()
 	emscripten_set_main_loop_arg(
 		[](void *launcher) {
 			LA_Launcher *self = static_cast<LA_Launcher *>(launcher);
-			/* Frame cap without waiting (KX_KetsjiEngine::WaitUntil returns at once on the Web):
-			 * browser frames that come before the game's next frame are skipped, so a 120 Hz
-			 * screen still runs a 60 FPS game at 60. A margin of 2 ms absorbs rAF jitter. */
+			/* Frame cap without waiting (KX_KetsjiEngine::WaitUntil returns at once on the Web). The
+			 * screen refresh rate, measured from requestAnimationFrame, picks the pacing:
+			 * - at the logic rate or below (60 Hz): every frame runs;
+			 * - a multiple of it (120, 180, 240 Hz): the frames in between are skipped;
+			 * - anything else (75, 90, 144, 165 Hz): every frame is drawn, logic in fixed steps with
+			 *   interpolation. Skipping would give an uneven 2/3 refresh cadence or a fast game. */
+			enum Pacing { PACING_EVERY, PACING_LOCKED, PACING_SKIP, PACING_INTERPOLATE };
 			static double next = 0.0;
 			static double lastRaf = 0.0;
 			static double rafAvg = 0.0;
+			static int samples = 0;
+			static Pacing pacing = PACING_EVERY;
+			static Pacing candidate = PACING_EVERY;
+			static int candidateFrames = 0;
 			const double now = emscripten_get_now();
 			const double rate = self->m_ketsjiEngine->GetTicRate();
 			/* Measured rAF interval (smoothed; long stalls are ignored). */
 			if (lastRaf > 0.0) {
 				const double dt = now - lastRaf;
 				if (dt < 100.0) {
-					rafAvg = (rafAvg > 0.0) ? rafAvg * 0.9 + dt * 0.1 : dt;
+					rafAvg = (rafAvg > 0.0) ? rafAvg * 0.95 + dt * 0.05 : dt;
+					++samples;
 				}
 			}
 			lastRaf = now;
-			if (rate > 0.0) {
+			if (rate > 0.0 && samples >= 30) {
 				const double step = 1000.0 / rate;
-				/* Only skip when the monitor is clearly faster than the game (120/144 Hz with a 60 FPS
-				 * game). When rAF is near the game rate every frame runs: skipping on jitter gave
-				 * 0/1/2 logic steps per frame. */
-				const bool monitorFaster = rafAvg > 0.0 && rafAvg < step * 0.75;
-				if (monitorFaster && !self->m_ketsjiEngine->GetUnlimitedFrameRate() && now < next - 2.0) {
+				const double ratio = step / rafAvg; /* Screen frames per logic step. */
+				const double multiple = std::floor(ratio + 0.5);
+				Pacing wanted;
+				if (std::fabs(ratio - 1.0) < 0.015) {
+					wanted = PACING_LOCKED;
+				}
+				else if (ratio < 1.03) {
+					wanted = PACING_EVERY;
+				}
+				else if (multiple >= 2.0 && std::fabs(ratio - multiple) < 0.03 * multiple) {
+					wanted = PACING_SKIP;
+				}
+				else {
+					wanted = PACING_INTERPOLATE;
+				}
+				/* A change has to last half a second, or a few slow frames would flip the mode. */
+				candidateFrames = (wanted == candidate) ? candidateFrames + 1 : 0;
+				candidate = wanted;
+				if (candidateFrames >= 30) {
+					pacing = wanted;
+				}
+			}
+			const bool unlimited = self->m_ketsjiEngine->GetUnlimitedFrameRate();
+			self->m_ketsjiEngine->SetBrowserPacing(!unlimited && pacing == PACING_INTERPOLATE,
+			                                       pacing == PACING_LOCKED || pacing == PACING_SKIP);
+			if (!unlimited && pacing == PACING_SKIP && rate > 0.0) {
+				const double step = 1000.0 / rate;
+				/* Half a screen interval of margin, and the phase follows the screen slowly, so the
+				 * browser jitter cannot put the deadline right on top of a frame. */
+				if (now < next - rafAvg * 0.5) {
 					return;
 				}
-				/* Keep the phase; only drop the lag beyond one step (no full re-anchor). */
-				next += step;
+				next += step + (now - next) * 0.1;
 				if (now - next > step) {
 					next = now;
 				}
+			}
+			else {
+				next = now;
 			}
 			self->m_emscriptenExitInfo = self->EngineNextFrame();
 			if (self->m_emscriptenExitInfo.m_code != KX_ExitInfo::NO_REQUEST) {

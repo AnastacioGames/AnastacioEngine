@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Web: microtravadas e ritmo por taxa de tela (relato do musikai, 0.7.x)
+
+- Desde `04c238491` a Web não espera dentro do quadro, mas o filtro de desenho de `UpdateSleepTime` continuava
+  exigindo 1/60 s: quadro um pouco adiantado não era desenhado. Na Web o filtro só vale se o jogo pedir taxa de
+  desenho ou animação abaixo da lógica.
+- `LA_Launcher.cpp` escolhe o ritmo pela taxa medida do `requestAnimationFrame`: 60/59,94 Hz, um passo por quadro
+  (`SetBrowserPacing`, passo travado); 120/180/240 Hz, pula os intermediários; 75/90/144/165 Hz, desenha todo
+  quadro com lógica em passo fixo e interpolação. Nessas telas a GPU desenha mais que antes.
+- Testado no Edge sem janela com `requestAnimationFrame` emulado (±1 ms), cubo girando: desenho regular em 59,94,
+  60, 75 e 144 Hz; em 120 Hz, 6 intervalos irregulares em 480. Lógica a 60/s em todas. Falta navegador com tela real,
+  celular e os jogos do relato.
+
 ## 2026-12-14: Layer e Layers View na UI Tree
 
 - Sugestão de Skorge Games. Campo `Layer` em todo widget (`range_ui_draw.draw_order`, a mesma chave no jogo, na

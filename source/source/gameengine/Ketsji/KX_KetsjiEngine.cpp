@@ -813,7 +813,7 @@ bool KX_KetsjiEngine::NextFrame()
 	
 	m_frameNow = m_clock.GetTimeSecond();
 	m_stepFrame = true;
-	if (m_unlimitedFrameRate && m_timescale > 0.0 && m_framestep > 0.0) {
+	if (DrawsEveryFrame() && m_timescale > 0.0 && m_framestep > 0.0) {
 		const double owed = m_simAccumulator + (m_frameNow - m_accumulatorPreviousRealTime) * m_timescale;
 		m_stepFrame = (owed + step_tolerance(m_framestep) >= m_framestep);
 	}
@@ -933,6 +933,10 @@ bool KX_KetsjiEngine::NextFrame()
 		const double now = m_frameNow;
 		double realDelta = now - m_accumulatorPreviousRealTime;
 		m_accumulatorPreviousRealTime = now;
+		/* Web at the logic rate: the browser jitter must not turn into 0 or 2 steps. */
+		if (m_browserLockStep && std::fabs(realDelta - m_timestep) < 0.25 * m_timestep) {
+			realDelta = m_timestep;
+		}
 		m_simAccumulator += realDelta * m_timescale;
 
 		// Time scale 0 pauses: no step is owed. Limit in double before the cast, so a huge
@@ -959,7 +963,7 @@ bool KX_KetsjiEngine::NextFrame()
 				SnapshotInterpolation();
 			}
 			/* Debug lines of the last step only, also when this frame catches up several steps. */
-			if (m_unlimitedFrameRate) {
+			if (DrawsEveryFrame()) {
 				for (KX_Scene *scene : m_scenes) {
 					scene->DiscardDebugDraw();
 				}
@@ -969,7 +973,7 @@ bool KX_KetsjiEngine::NextFrame()
 			clearJoystickEvents();
 			m_simAccumulator -= m_framestep;
 		}
-		if (steps > 0 && m_unlimitedFrameRate) {
+		if (steps > 0 && DrawsEveryFrame()) {
 			for (KX_Scene *scene : m_scenes) {
 				scene->KeepDebugDraw();
 			}
@@ -1105,7 +1109,7 @@ void KX_KetsjiEngine::UpdateSleepTime()
 	m_logger.StartLog(tc_outside);
 	ClockTiming();
 	m_sleeptime = 2.0;
-	if (m_unlimitedFrameRate && m_doRender) {
+	if (DrawsEveryFrame() && m_doRender) {
 		// No cap. A server (no rendering) keeps the paced paths below.
 		m_overframetime = 0.0;
 	}
@@ -1155,13 +1159,23 @@ void KX_KetsjiEngine::UpdateSleepTime()
 	m_rendertime = m_logicframetime;
 	m_lastrendertime = m_rendertime - m_rendertimestart;
 	FrameOver(); // update m_overframetime (accumulated drift vs. m_timestep) for the legacy sleep-based catch-up above
+	/* Web: the launcher already chose which browser frames run, and there is no wait here, so a time
+	 * gate would drop the draw of any frame the browser delivered a little early. A game that asked
+	 * for a render or animation rate below the logic rate keeps its gate. */
+#ifdef __EMSCRIPTEN__
+	const bool drawAlways = DrawsEveryFrame() || m_renderrate <= 1.001 / m_ticrate;
+	const bool animateAlways = DrawsEveryFrame() || m_animationrate <= 1.001 / m_ticrate;
+#else
+	const bool drawAlways = DrawsEveryFrame();
+	const bool animateAlways = DrawsEveryFrame();
+#endif
 	// If we do not need render yet pass it.
-	if (m_doRender && (m_unlimitedFrameRate || m_lastrendertime + m_overrendertime > m_renderrate)) {
+	if (m_doRender && (drawAlways || m_lastrendertime + m_overrendertime > m_renderrate)) {
 		m_needsRender = true;
 		// get the render time for next time
 		m_rendertimestart = m_rendertime;
 		// Without a cap there is no debt to carry (it would only grow negative).
-		m_overrendertime = m_unlimitedFrameRate ? 0.0 : (m_lastrendertime - m_renderrate + m_overrendertime);
+		m_overrendertime = drawAlways ? 0.0 : (m_lastrendertime - m_renderrate + m_overrendertime);
 		if (m_flags & (SHOW_FRAMERATE | SHOW_PROFILE)) {
 			m_rendertimeaverage = ((m_rendertimeaverage * (m_ticrate - 1.0)) + m_lastrendertime) / m_ticrate;
 		}
@@ -1179,11 +1193,11 @@ void KX_KetsjiEngine::UpdateSleepTime()
 	// If we do not need render yet pass it.
 	// Unlimited: animation follows the logic steps; a wall clock gate would miss some of them.
 	if ((m_doRender || m_serverMode) &&
-	    (m_unlimitedFrameRate || m_lastanimationtime + m_overanimationtime > m_animationrate)) {
+	    (animateAlways || m_lastanimationtime + m_overanimationtime > m_animationrate)) {
 		m_needsAnimation = true;
 		// get the render time for next time
 		m_animationtimestart = m_animationtime;
-		m_overanimationtime = m_unlimitedFrameRate ? 0.0 : ((m_lastanimationtime - m_animationrate) + m_overanimationtime);
+		m_overanimationtime = animateAlways ? 0.0 : ((m_lastanimationtime - m_animationrate) + m_overanimationtime);
 		if (m_flags & (SHOW_FRAMERATE | SHOW_PROFILE)) {
 			m_animationtimeaverage = ((m_animationtimeaverage * (m_ticrate - 1.0)) + m_lastanimationtime) / m_ticrate;
 		}
@@ -1695,6 +1709,17 @@ void KX_KetsjiEngine::SetUseFixedTimestep(bool useFixedTimestep)
 		m_accumulatorPreviousRealTime = m_clock.GetTimeSecond();
 	}
 	m_useFixedTimestep = useFixedTimestep;
+}
+
+void KX_KetsjiEngine::SetBrowserPacing(bool interpolate, bool lockStep)
+{
+	if (interpolate && !IsFixedStep()) {
+		// Same restart as entering the fixed timestep.
+		m_simAccumulator = 0.0;
+		m_accumulatorPreviousRealTime = m_clock.GetTimeSecond();
+	}
+	m_browserInterpolate = interpolate;
+	m_browserLockStep = lockStep;
 }
 
 void KX_KetsjiEngine::SetUnlimitedFrameRate(bool unlimited)
