@@ -694,6 +694,10 @@ TABLE = (
     ('Sensors', 'Sensores', 'Sensores', 'Сенсоры'),
     ('Controllers', 'Controladores', 'Controladores', 'Контроллеры'),
     ('Actuators', 'Atuadores', 'Actuadores', 'Актуаторы'),
+    # UI em 3D
+    ('Turn the stack freely with the middle mouse button over the view', 'Gire a pilha à vontade com o botão do meio do mouse sobre a vista', 'Gire la pila libremente con el botón central del ratón sobre la vista', 'Свободно вращайте стопку средней кнопкой мыши над видом'),
+    ('Move Layer', 'Mover camada', 'Mover capa', 'Переместить слой'),
+    ('Highlight Layer', 'Destacar camada', 'Resaltar capa', 'Подсветить слой'),
 )
 
 PT_BR = {en: pt for en, pt, es, ru in TABLE if pt}

@@ -43,7 +43,8 @@ class UITree(NodeTree):
         description="How the sheets of the Layers View are spread apart",
         items=(("DIAGONAL", "Diagonal", "Each sheet a step to the right and below"),
                ("HORIZONTAL", "Horizontal", "Side by side, the front one on the right"),
-               ("VERTICAL", "Vertical", "One above the other, the front one at the bottom")),
+               ("VERTICAL", "Vertical", "One above the other, the front one at the bottom"),
+               ("ORBIT", "3D", "Turn the stack freely with the middle mouse button over the view")),
         update=lambda self, context: _redraw_node_editors(context))
     show_layer_list = BoolProperty(
         name="Layer List", default=False,
@@ -55,6 +56,8 @@ class UITree(NodeTree):
     expand_list = BoolProperty(name="Layers", default=True, description="Show or hide the layer list")
     expand_widget = BoolProperty(name="Widget", default=True, description="Show or hide the widget options")
     # Deslocamento a partir do canto inferior direito, em pixels.
+    layers_yaw = FloatProperty(default=35.0, min=-75.0, max=75.0)
+    layers_pitch = FloatProperty(default=20.0, min=-60.0, max=60.0)
     layers_x = IntProperty(default=0, min=0)
     layers_y = IntProperty(default=0, min=0)
 
@@ -1888,10 +1891,10 @@ def _sheet_name(key):
 
 
 class RANGE_OT_ui_tree_layers_drag(Operator):
-    """Move a Layers View pelo título ou muda o tamanho pelo canto"""
+    """Na Layers View: clique seleciona o widget, arraste move a folha, botão do meio gira"""
     bl_idname = "node.range_ui_layers_drag"
-    bl_label = "Move Layers View"
-    bl_options = {"INTERNAL"}
+    bl_label = "Move Layer"
+    bl_options = {"INTERNAL", "UNDO"}  # só a troca de camada e a seleção terminam em FINISHED
 
     def invoke(self, context, event):
         tree = getattr(context.space_data, "edit_tree", None)
@@ -1902,12 +1905,26 @@ class RANGE_OT_ui_tree_layers_drag(Operator):
         part = range_layers_view.hit(region, event.mouse_region_x, event.mouse_region_y)
         if part is None:
             return {"PASS_THROUGH"}
-        if part == "BODY":
-            return {"CANCELLED"}  # clique na vista não chega aos nós
-        self.resize = part == "GRIP"
         self.tree = tree.name
+        self.button = event.type
+        self.before = tree.layers_direction, tree.layers_yaw, tree.layers_pitch, tree.layers_size, tree.layers_x, tree.layers_y
         self.start = (event.mouse_x, event.mouse_y)
-        self.origin = range_layers_view.drag_start(region, tree)
+        if event.type == "MIDDLEMOUSE":
+            self.mode = "ORBIT"
+            if tree.layers_direction == "ORBIT":
+                self.angles = tree.layers_yaw, tree.layers_pitch
+            else:
+                self.angles = range_layers_view.YAW, range_layers_view.PITCH
+        elif part == "BODY":
+            layout, under = _layers_at(context, event)
+            if not under:
+                return {"CANCELLED"}  # clique na vista não chega aos nós
+            self.mode = "SHEET"
+            self.point = event.mouse_region_x, event.mouse_region_y
+            self.index = under[0][0]
+        else:
+            self.mode = "RESIZE" if part == "GRIP" else "MOVE"
+            self.origin = range_layers_view.drag_start(region, tree)
         context.window_manager.modal_handler_add(self)
         return {"RUNNING_MODAL"}
 
@@ -1915,14 +1932,92 @@ class RANGE_OT_ui_tree_layers_drag(Operator):
         import range_layers_view
         tree = getattr(context.space_data, "edit_tree", None)
         if tree is None or tree.name != self.tree:  # trocaram de árvore no meio do arraste
-            return {"CANCELLED"}
+            return self.finish(context, {"CANCELLED"})
         dx, dy = event.mouse_x - self.start[0], event.mouse_y - self.start[1]
         if event.type == "MOUSEMOVE":
-            range_layers_view.drag_move(tree, self.origin, self.resize, dx, dy)
+            if self.mode == "ORBIT":
+                if dx or dy:
+                    limit_yaw, limit_pitch = range_layers_view.YAW_MAX, range_layers_view.PITCH_MAX
+                    tree.layers_yaw = max(-limit_yaw, min(limit_yaw, self.angles[0] + dx * 0.4))
+                    tree.layers_pitch = max(-limit_pitch, min(limit_pitch, self.angles[1] - dy * 0.4))
+                    tree.layers_direction = "ORBIT"
+            elif self.mode == "SHEET":
+                layout = _sheet_layout.get(context.region.as_pointer())
+                if layout is not None:
+                    steps = range_layers_view.depth_steps(layout[2], dx, dy)
+                    context.area.header_text_set("Move layer: %+d  (Esc cancels)" % steps)
+                    keys = layout[1]
+                    if keys[self.index][0]:  # o Backdrop não sai do fundo
+                        first = sum(1 for key in keys if key[0] == 0)
+                        target = max(first, min(self.index + steps, len(keys) - 1))
+                        _lifted[context.region.as_pointer()] = self.index, dx, dy, target
+            else:
+                range_layers_view.drag_move(tree, self.origin, self.mode == "RESIZE", dx, dy)
             context.area.tag_redraw()
-        elif event.type in {"LEFTMOUSE", "ESC", "RIGHTMOUSE"}:
-            return {"FINISHED"}
+        elif event.type in {"ESC", "RIGHTMOUSE"}:
+            (tree.layers_direction, tree.layers_yaw, tree.layers_pitch,
+             tree.layers_size, tree.layers_x, tree.layers_y) = self.before
+            return self.finish(context, {"CANCELLED"})
+        elif event.type == self.button and event.value == "RELEASE":
+            if self.mode != "SHEET":
+                return self.finish(context, {"CANCELLED"})
+            return self.finish(context, self.release(context, tree, dx, dy))
         return {"RUNNING_MODAL"}
+
+    def finish(self, context, result):
+        if context.area is not None:
+            if self.mode == "SHEET":
+                _lifted.clear()
+                context.area.header_text_set()
+            context.area.tag_redraw()
+        return result
+
+    def release(self, context, tree, dx, dy):
+        """Clique: seleciona o widget sob o mouse. Arraste: muda a camada da folha."""
+        import range_layers_view
+        layout = _sheet_layout.get(context.region.as_pointer())
+        frame = tree.nodes.get(layout[0]) if layout is not None else None
+        if frame is None:
+            return {"CANCELLED"}
+        keys, placed, size = layout[1:]
+        sheets = _layer_sheets(tree, frame)
+        if sorted(sheets) != keys:  # a árvore mudou desde o desenho
+            return {"CANCELLED"}
+        if abs(dx) + abs(dy) <= 4:
+            canvas = _canvas(frame, context.scene)
+            for index, u, v in range_layers_view.sheets_at(placed, size, *self.point):
+                for node in reversed(sheets[keys[index]]):
+                    x, y, w, h = _widget_rect(canvas, keys[index], node)
+                    if x <= u <= x + w and y <= v <= y + h:
+                        for other in tree.nodes:
+                            other.select = other == node
+                        tree.nodes.active = node
+                        return {"FINISHED"}
+            return {"CANCELLED"}
+        changes = _layers_for_move(keys, self.index, self.index + range_layers_view.depth_steps(placed, dx, dy))
+        nodes = [(node, layer) for index, layer in changes.items() for node in sheets[keys[index]]]
+        for node, layer in nodes:
+            node.layer = layer
+        _hover.pop(context.region.as_pointer(), None)
+        return {"FINISHED"} if nodes else {"CANCELLED"}
+
+
+class RANGE_OT_ui_tree_layers_hover(Operator):
+    """Destaca a folha da Layers View sob o mouse"""
+    bl_idname = "node.range_ui_layers_hover"
+    bl_label = "Highlight Layer"
+    bl_options = {"INTERNAL"}
+
+    def invoke(self, context, event):
+        tree = getattr(context.space_data, "edit_tree", None)
+        if tree is not None and tree.bl_idname == UITree.bl_idname and tree.show_layers and context.region:
+            key = context.region.as_pointer()
+            under = _layers_at(context, event)[1]
+            index = under[0][0] if under else None
+            if _hover.get(key) != index:
+                _hover[key] = index
+                context.area.tag_redraw()
+        return {"PASS_THROUGH"}
 
 
 class RANGE_OT_ui_tree_layers_select(Operator):
@@ -1976,19 +2071,76 @@ def _draw_layer_list(layout, tree):
                 sub_row.prop(node, "layer", text="")
 
 
+def _widget_rect(canvas, key, node):
+    """(x, y, largura, altura) do widget nas coordenadas da folha."""
+    fx, fy, fw, fh = canvas
+    if key[0] == 0:  # Backdrop
+        return 0.0, 0.0, fw, fh
+    nx, ny = _abs_location(node)
+    h = node.button_height
+    return nx - fx, fh - (fy - ny) - h, node.width, h
+
+
+def _layers_for_move(keys, i, j):
+    """Novas camadas para a folha i passar à posição j.
+
+    keys são as chaves de ordem (backdrop, camada, tipo) já ordenadas; devolve
+    {índice: camada} só de quem muda. O Backdrop fica sempre no fundo e nenhuma
+    folha passa a ter a mesma chave de outra."""
+    first = sum(1 for key in keys if key[0] == 0)
+    if i < first:
+        return {}
+    j = max(first, min(j, len(keys) - 1))
+    if i == j:
+        return {}
+    order = list(range(first, len(keys)))
+    order.remove(i)
+    order.insert(j - first, i)
+    at = j - first
+    rank = keys[i][2]
+    below = keys[order[at - 1]][1:] if at else None
+    above = keys[order[at + 1]][1:] if at + 1 < len(order) else None
+    layer = keys[i][1]
+    if below is not None and (layer, rank) <= below:
+        layer = below[0] if rank > below[1] else below[0] + 1
+    elif below is None and (layer, rank) >= above:
+        layer = above[0] if rank < above[1] else above[0] - 1
+    result = {i: layer} if layer != keys[i][1] else {}
+    last = (layer, rank)
+    for k in order[at + 1:]:  # quem está acima sobe o necessário
+        current = keys[k][1:]
+        if current <= last:
+            value = last[0] if current[1] > last[1] else last[0] + 1
+            result[k] = value
+            current = (value, current[1])
+        last = current
+    return result
+
+
+# Por região: (tela, chaves, folhas na tela, tamanho da folha), para o mouse.
+_sheet_layout = {}
+_hover = {}
+_lifted = {}  # por região, a folha sendo arrastada: (índice, dx, dy, destino)
+
+
+def _layers_at(context, event):
+    """(layout, folhas sob o mouse) da Layers View desta região."""
+    layout = _sheet_layout.get(context.region.as_pointer())
+    if layout is None:
+        return None, []
+    import range_layers_view
+    return layout, range_layers_view.sheets_at(layout[2], layout[3], event.mouse_region_x, event.mouse_region_y)
+
+
 def _draw_sheet(frame, scene, key, nodes):
     """Os widgets de uma folha, nas coordenadas da tela."""
     import bgl
     import blf
     import range_layers_view
     import range_ui_draw
-    fx, fy, fw, fh = _canvas(frame, scene)
+    canvas = _canvas(frame, scene)
     for node in nodes:
-        nx, ny = _abs_location(node)
-        x, w, h = nx - fx, node.width, node.button_height
-        y = fh - (fy - ny) - h
-        if key[0] == 0:  # Backdrop
-            x, y, w, h = 0.0, 0.0, fw, fh
+        x, y, w, h = _widget_rect(canvas, key, node)
         image = node.image() if hasattr(node, "image") else None
         bindcode = image.bindcode[0] if image is not None and not image.gl_load() else 0
         if isinstance(node, UIHudNode):
@@ -2015,7 +2167,10 @@ def _draw_layers_view():
     if tree is None or tree.bl_idname != UITree.bl_idname:
         return  # a vista de outra árvore (Logic Tree) usa o mesmo retângulo
     range_layers_view.clear(context.region)
+    pointer = context.region.as_pointer()
+    _sheet_layout.pop(pointer, None)
     if not tree.show_layers:
+        _hover.pop(pointer, None)
         return
     frame = _layer_screen(tree)
     if frame is None:
@@ -2026,11 +2181,16 @@ def _draw_layers_view():
     import range_ui_draw
     range_ui_draw.set_alpha(1.0)
     fx, fy, fw, fh = _canvas(frame, context.scene)
-    range_layers_view.draw(
+    keys = sorted(sheets)
+    placed = range_layers_view.draw(
         context.region, tree, "Layers: %s" % (frame.label or frame.name), (fw, fh),
         [(_sheet_name(key),
           lambda key=key: _draw_sheet(frame, context.scene, key, sheets[key]))
-         for key in sorted(sheets)])
+         for key in keys],
+        highlight=_lifted[pointer][3] if pointer in _lifted else _hover.get(pointer),
+        lifted=_lifted[pointer][:3] if pointer in _lifted else None)
+    if placed is not None:
+        _sheet_layout[pointer] = frame.name, keys, placed, (fw, fh)
 
 
 def _draw_editor():
@@ -2193,7 +2353,11 @@ class UITreePanel:
         row.prop(tree, "show_layers", toggle=True, icon="RENDERLAYERS")
         row.prop(tree, "show_layer_list", toggle=True, icon="COLLAPSEMENU")
         if tree.show_layers:
-            layout.row().prop(tree, "layers_direction", expand=True)
+            col = layout.column(align=True)
+            for pair in (("DIAGONAL", "HORIZONTAL"), ("VERTICAL", "ORBIT")):
+                row = col.row(align=True)
+                for item in pair:
+                    row.prop_enum(tree, "layers_direction", item)
             layout.prop(tree, "layers_size", slider=True)
         if tree.show_layer_list:
             _draw_layer_list(layout, tree)
@@ -2288,7 +2452,7 @@ CLASSES = (UITree, UIEventSocket, UIButtonNode) + HUD_NODES + ACTION_NODES + (
     RANGE_OT_ui_tree_minimap_bake_image, RANGE_OT_add_minimap, OBJECT_PT_range_minimap,
     RANGE_OT_ui_tree_capture,
     RANGE_OT_ui_tree_template, RANGE_OT_ui_tree_setup_logic,
-    RANGE_OT_ui_tree_layers_drag, RANGE_OT_ui_tree_layers_select,
+    RANGE_OT_ui_tree_layers_drag, RANGE_OT_ui_tree_layers_hover, RANGE_OT_ui_tree_layers_select,
     NODE_PT_range_ui_tree,
     NODE_PT_range_ui_tree_tools)
 
@@ -2341,8 +2505,14 @@ def register():
     keyconfig = bpy.context.window_manager.keyconfigs.addon
     if keyconfig is not None:  # sem janela (--background) não há keymap
         keymap = keyconfig.keymaps.new(name="Node Editor", space_type="NODE_EDITOR")
-        item = keymap.keymap_items.new(RANGE_OT_ui_tree_layers_drag.bl_idname, "LEFTMOUSE", "PRESS", any=True)
-        _keymaps.append((keymap, item))
+        for idname, event, value in ((RANGE_OT_ui_tree_layers_drag.bl_idname, "LEFTMOUSE", "PRESS"),
+                                     (RANGE_OT_ui_tree_layers_hover.bl_idname, "MOUSEMOVE", "ANY")):
+            _keymaps.append((keymap, keymap.keymap_items.new(idname, event, value, any=True)))
+        # O botão do meio é da navegação 2D, que vem antes do keymap do Node Editor:
+        # só no mesmo keymap o giro passa na frente (fora da vista, o operador deixa passar).
+        view2d = keyconfig.keymaps.new(name="View2D")
+        _keymaps.append((view2d, view2d.keymap_items.new(
+            RANGE_OT_ui_tree_layers_drag.bl_idname, "MIDDLEMOUSE", "PRESS")))
     bpy.types.Scene.range_ui_preview = BoolProperty(
         name="UI Tree HUD", default=False, update=_tag_view3d,
         description="Show the UI Tree HUD screens in the 3D View, as the game draws them")

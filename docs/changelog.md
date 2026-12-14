@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Layers View do UI Tree em 3D (fase 1 do `camadas-plan.md`)
+
+- Separação **3D**: botão do meio sobre a vista gira a pilha; X volta à frente.
+- Arrastar uma folha muda o `layer` dos widgets dela (a folha acompanha o mouse; Esc cancela, Ctrl+Z desfaz);
+  clicar no widget dentro da folha seleciona o nó; passar o mouse destaca a folha. Backdrop não se move.
+- Desenho refeito: fora da tela com supersampling, folhas arredondadas com sombra e cor própria.
+- Testado em janela invisível. Falta conferir com P se a ordem no jogo é a da vista.
+
 ## 2026-12-14 — Vistas em camadas: primeiras três fases (`camadas-plan.md`)
 
 - Layers View do UI Tree com separação Diagonal, Horizontal ou Vertical; geometria e arraste extraídos para
