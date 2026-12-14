@@ -57,12 +57,19 @@ struct State
 	double spikeMs = 25.0;
 	bool sync = false;
 	bool requested = false;
+	/// The log file is being written (requested, applied at a frame end).
+	bool recording = false;
 
 	std::vector<std::string> names;
 	double cpu[maxStages] = {};
 	double gpu[maxStages] = {};
 	double sumCpu[maxStages] = {};
 	double sumGpu[maxStages] = {};
+	/// GPU time by frame section, and the last finished window (frame times panel).
+	double gpuSection[maxStages] = {};
+	double sumGpuSection[maxStages] = {};
+	StageTimes window[maxStages];
+	bool windowReady = false;
 	double sumCat[maxStages] = {};
 	double sumRenderCalls[GPU_RENDER_PHASE_TOT] = {};
 	double sumRenderCounts[GPU_RENDER_PHASE_TOT][GPU_RENDER_KIND_TOT] = {};
@@ -80,6 +87,7 @@ struct State
 	{
 		const char *env = EnvPath();
 		requested = (env != nullptr);
+		recording = requested;
 		std::error_code ec;
 		const std::filesystem::path abs = std::filesystem::absolute(env ? env : "range_profile.txt", ec);
 		path = ec ? std::string(env ? env : "range_profile.txt") : abs.string();
@@ -98,6 +106,9 @@ struct State
 		std::fill(std::begin(gpu), std::end(gpu), 0.0);
 		std::fill(std::begin(sumCpu), std::end(sumCpu), 0.0);
 		std::fill(std::begin(sumGpu), std::end(sumGpu), 0.0);
+		std::fill(std::begin(gpuSection), std::end(gpuSection), 0.0);
+		std::fill(std::begin(sumGpuSection), std::end(sumGpuSection), 0.0);
+		windowReady = false;
 		std::fill(std::begin(sumCat), std::end(sumCat), 0.0);
 		std::fill(std::begin(sumRenderCalls), std::end(sumRenderCalls), 0.0);
 		for (auto& counts : sumRenderCounts) std::fill(std::begin(counts), std::end(counts), 0.0);
@@ -123,9 +134,12 @@ struct GpuStamps
 	static const int frames = 3;
 	/* 64: every filter pass gets its own stamp (filter.*), twice with split screen. */
 	static const int maxStamps = 64;
+	/// Slots only section marks may use, so a frame with many passes still closes its sections.
+	static const int sectionStamps = 12;
 	GLuint queries[frames][maxStamps] = {};
 	int ids[frames][maxStamps] = {};
 	int count[frames] = {};
+	bool sections[frames][maxStamps] = {};
 	int current = 0;
 	bool enabled = false;
 	bool init = false;
@@ -152,20 +166,28 @@ struct GpuStamps
 		// Oldest frame in the ring: written `frames - 1` frames ago.
 		State& state = GetState();
 		const int n = count[current];
+		double section = 0.0;
 		for (int i = 1; i < n; ++i) {
 			GLuint64 t0 = 0, t1 = 0;
 			glGetQueryObjectui64v(queries[current][i - 1], GL_QUERY_RESULT, &t0);
 			glGetQueryObjectui64v(queries[current][i], GL_QUERY_RESULT, &t1);
-			state.gpu[ids[current][i]] += (double)(t1 - t0) * 1e-6;
+			const double ms = (double)(t1 - t0) * 1e-6;
+			state.gpu[ids[current][i]] += ms;
+			section += ms;
+			if (sections[current][i]) {
+				state.gpuSection[ids[current][i]] += section;
+				section = 0.0;
+			}
 		}
 		count[current] = 0;
 		Stamp(-1);
 	}
 
-	void Stamp(int id)
+	void Stamp(int id, bool section = false)
 	{
-		if (enabled && count[current] < maxStamps) {
+		if (enabled && count[current] < (section ? maxStamps : maxStamps - sectionStamps)) {
 			ids[current][count[current]] = id;
+			sections[current][count[current]] = section;
 			glQueryCounter(queries[current][count[current]++], GL_TIMESTAMP);
 		}
 	}
@@ -190,6 +212,7 @@ void PrintStages(FILE *f, const State& state, const double *values, double scale
 }  // namespace
 
 bool g_enabled = (EnvPath() != nullptr);
+bool g_panel = false;
 
 void SetEnabled(bool enabled)
 {
@@ -208,7 +231,7 @@ const std::string& GetPath()
 
 bool SyncGpu()
 {
-	return g_enabled && GetState().sync;
+	return g_enabled && GetState().recording && GetState().sync;
 }
 
 void SetSyncGpu(bool sync)
@@ -250,9 +273,30 @@ void BeginGpuFrame()
 	}
 }
 
-void GpuStamp(int id)
+void GpuStamp(int id, bool section)
 {
-	GetGpu().Stamp(id);
+	GetGpu().Stamp(id, section);
+}
+
+bool HasGpuTimer()
+{
+	return GetGpu().enabled;
+}
+
+bool GetStageTimes(const char *name, StageTimes& times)
+{
+	const State& state = GetState();
+	times = StageTimes();
+	if (!state.windowReady) {
+		return false;
+	}
+	for (size_t i = 0; i < state.names.size(); ++i) {
+		if (state.names[i] == name) {
+			times = state.window[i];
+			break;
+		}
+	}
+	return true;
 }
 
 void Note(const std::string& text)
@@ -266,16 +310,31 @@ void EndFrame(double nowSec, const double *categoryMs, const std::string *labels
 {
 	State& state = GetState();
 	// Toggled only here, between frames, so no stage is half measured.
-	if (state.requested != g_enabled) {
-		g_enabled = state.requested;
+	const bool enabled = state.requested || g_panel;
+	if (enabled != g_enabled || state.requested != state.recording) {
+		const bool startRecording = state.requested && !state.recording;
+		const bool startMeasuring = enabled && !g_enabled;
+		state.recording = state.requested;
+		g_enabled = enabled;
 		GPU_render_profile_enabled = g_enabled;
 		for (int phase = 0; phase < GPU_RENDER_PHASE_TOT; ++phase) {
 			GPU_render_profile_calls[phase] = 0;
 			std::fill(std::begin(GPU_render_profile_counts[phase]), std::end(GPU_render_profile_counts[phase]), 0);
 		}
-		if (g_enabled) {
+		// Restart the windows when the file starts too, so its averages hold only recorded frames.
+		if (startMeasuring || startRecording) {
 			state.Reset();
+		}
+		else {
+			// Still measuring (the panel stays open): this frame must not add to the next one.
+			std::fill(std::begin(state.cpu), std::end(state.cpu), 0.0);
+			std::fill(std::begin(state.gpu), std::end(state.gpu), 0.0);
+			std::fill(std::begin(state.gpuSection), std::end(state.gpuSection), 0.0);
+		}
+		if (startMeasuring) {
 			GetGpu().dropPending = true;
+		}
+		if (startRecording) {
 			if (FILE *f = fopen(state.path.c_str(), "a")) {
 				fprintf(f, "START t=%.2fs spike>%.0fms%s\n", nowSec, state.spikeMs, state.sync ? " sync" : "");
 				fclose(f);
@@ -296,7 +355,7 @@ void EndFrame(double nowSec, const double *categoryMs, const std::string *labels
 		totalMs += categoryMs[i];
 	}
 
-	if (state.frame > warmupFrames && totalMs > state.spikeMs && totalMs > state.avgMs * 2.0) {
+	if (state.recording && state.frame > warmupFrames && totalMs > state.spikeMs && totalMs > state.avgMs * 2.0) {
 		if (FILE *f = fopen(state.path.c_str(), "a")) {
 			fprintf(f, "SPIKE t=%.2fs frame=%ld wall=%.1fms profiled=%.1fms avg=%.1fms%s |", nowSec, state.frame, wallMs,
 			        totalMs, state.avgMs, state.sync ? " sync" : "");
@@ -338,9 +397,16 @@ void EndFrame(double nowSec, const double *categoryMs, const std::string *labels
 		for (int i = 0; i < maxStages; ++i) {
 			state.sumCpu[i] += state.cpu[i];
 			state.sumGpu[i] += state.gpu[i];
+			state.sumGpuSection[i] += state.gpuSection[i];
 		}
 		if (++state.sumCount == avgFrames) {
-			if (FILE *f = fopen(state.path.c_str(), "a")) {
+			for (int i = 0; i < maxStages; ++i) {
+				state.window[i].cpu = state.sumCpu[i] / avgFrames;
+				state.window[i].gpu = state.sumGpu[i] / avgFrames;
+				state.window[i].gpuSection = state.sumGpuSection[i] / avgFrames;
+			}
+			state.windowReady = true;
+			if (FILE *f = state.recording ? fopen(state.path.c_str(), "a") : nullptr) {
 				const double n = (double)avgFrames;
 				fprintf(f, "AVG t=%.2fs frames=%d wall=%.1fms fps=%.1f%s |", nowSec, avgFrames, state.sumWall / n,
 				        1000.0 * n / std::max(state.sumWall, 1.0), state.sync ? " sync" : "");
@@ -371,12 +437,14 @@ void EndFrame(double nowSec, const double *categoryMs, const std::string *labels
 			std::fill(std::begin(state.sumCat), std::end(state.sumCat), 0.0);
 			std::fill(std::begin(state.sumCpu), std::end(state.sumCpu), 0.0);
 			std::fill(std::begin(state.sumGpu), std::end(state.sumGpu), 0.0);
+			std::fill(std::begin(state.sumGpuSection), std::end(state.sumGpuSection), 0.0);
 			state.sumCount = 0;
 		}
 	}
 
 	std::fill(std::begin(state.cpu), std::end(state.cpu), 0.0);
 	std::fill(std::begin(state.gpu), std::end(state.gpu), 0.0);
+	std::fill(std::begin(state.gpuSection), std::end(state.gpuSection), 0.0);
 	state.notes.clear();
 	for (int phase = 0; phase < GPU_RENDER_PHASE_TOT; ++phase) {
 		GPU_render_profile_calls[phase] = 0;

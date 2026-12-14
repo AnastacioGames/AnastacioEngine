@@ -597,6 +597,9 @@ void KX_KetsjiEngine::EndFrame()
 			if (m_flags & (SHOW_PROFILE | SHOW_FRAMERATE | SHOW_RENDER_QUERIES)) {
 				m_debugMode->RenderDebugProperties();
 			}
+			if (KX_EngineProfiler::g_panel) {
+				m_debugMode->RenderFrameTimes();
+			}
 			if ((m_flags & SHOW_DEBUG_MODE)) {
 				m_debugMode->RenderImguiDebugMode();
 			}

@@ -115,6 +115,8 @@ KX_DebugMode::KX_DebugMode()
 
 KX_DebugMode::~KX_DebugMode()
 {
+	// Born off in the next game run (the profiler state is static).
+	KX_EngineProfiler::g_panel = false;
 };
 
 /* The panels keep raw object pointers between frames; game logic may have ended the object. */
@@ -216,7 +218,7 @@ void KX_DebugMode::RenderImguiDebugMode() {
 namespace {
 /* Tooltips of the engine profiler controls, in the editor languages (docs/i18n-glossary.md):
  * en, pt_BR, es, ru. Picked by the UI language; anything else falls back to English. */
-enum { PROF_TIP_RECORD, PROF_TIP_SYNC, PROF_TIP_TOT };
+enum { PROF_TIP_RECORD, PROF_TIP_SYNC, PROF_TIP_PANEL, PROF_TIP_TOT };
 const char *const profilerTips[PROF_TIP_TOT][4] = {
     {"Writes the CPU and GPU time of each engine stage, averages and spikes to a text file.\n"
      "Run about 10 s on the slow part of the game, then send the file. See docs/engine-profiling.md.",
@@ -234,9 +236,27 @@ const char *const profilerTips[PROF_TIP_TOT][4] = {
      "en lugar de dentro de la etapa que se bloqueó. Cuesta algo de FPS.",
      "Ожидает GPU в конце каждого кадра (glFinish): ожидание отображается как endframe.gpu_sync,\n"
      "а не внутри этапа, который блокировал. Немного снижает FPS."},
+    {"Shows the CPU and GPU time of the render stages on screen, without writing a file.",
+     "Mostra na tela o tempo de CPU e GPU das etapas do render, sem gravar arquivo.",
+     "Muestra en pantalla el tiempo de CPU y GPU de las etapas del render, sin escribir ningún archivo.",
+     "Показывает на экране время CPU и GPU этапов рендера, не записывая файл."},
 };
 
-const char *ProfilerTip(int tip)
+/* Texts of the frame times panel, same languages as the tooltips. */
+enum { FT_TITLE, FT_STAGE, FT_WAIT, FT_NO_GPU, FT_NOTE, FT_TOT };
+const char *const frameTimeTexts[FT_TOT][4] = {
+    {"Frame times", "Tempos do frame", "Tiempos del fotograma", "Время кадра"},
+    {"Stage", "Etapa", "Etapa", "Этап"},
+    {"Measuring...", "Medindo...", "Midiendo...", "Измерение..."},
+    {"No GPU timer query: CPU times only.", "Sem timer query na GPU: só tempos de CPU.",
+     "Sin timer query en la GPU: solo tiempos de CPU.", "Нет timer query на GPU: только время CPU."},
+    {"Average of 120 frames. GPU includes the inner passes of each stage.",
+     "Média de 120 frames. A GPU inclui os passes internos de cada etapa.",
+     "Promedio de 120 fotogramas. La GPU incluye las pasadas internas de cada etapa.",
+     "Среднее за 120 кадров. GPU включает внутренние проходы каждого этапа."},
+};
+
+int ProfilerLanguage()
 {
 	const char *lang = BLT_lang_get();
 	int col = 0;
@@ -249,7 +269,17 @@ const char *ProfilerTip(int tip)
 	else if (lang && strncmp(lang, "ru", 2) == 0) {
 		col = 3;
 	}
-	return profilerTips[tip][col];
+	return col;
+}
+
+const char *ProfilerTip(int tip)
+{
+	return profilerTips[tip][ProfilerLanguage()];
+}
+
+const char *FrameTimeText(int text)
+{
+	return frameTimeTexts[text][ProfilerLanguage()];
 }
 }  // namespace
 
@@ -308,6 +338,75 @@ void KX_DebugMode::RenderRecordOverlay()
 }
 
 /* Its own window, opened inside the DebugProperties one. */
+void KX_DebugMode::RenderFrameTimes()
+{
+	DebugFontScope debugFont(std::round(DEBUG_FONT_SIZE * m_profileSize));
+
+	const ImGuiViewport *viewport = ImGui::GetMainViewport();
+	// Right of the debug overlay (350 px wide): the window grows after its first frame, so no right anchor.
+	ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + 356.0f * m_profileSize, viewport->WorkPos.y + 2.0f),
+	                        ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowViewport(viewport->ID);
+	ImGui::SetNextWindowBgAlpha(0.6f);
+	const std::string title = std::string(FrameTimeText(FT_TITLE)) + "###FrameTimes";
+	if (ImGui::Begin(title.c_str(), &KX_EngineProfiler::g_panel,
+	                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+	                     ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav)) {
+		KX_EngineProfiler::StageTimes times;
+		if (!KX_EngineProfiler::GetStageTimes("render.begin", times)) {
+			ImGui::TextUnformatted(FrameTimeText(FT_WAIT));
+		}
+		else {
+			const bool gpu = KX_EngineProfiler::HasGpuTimer();
+			if (!gpu) {
+				ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.2f, 1.0f), "%s", FrameTimeText(FT_NO_GPU));
+			}
+			/* section: a mark of KX_RenderPipeline::Render, shown with its inner GPU passes.
+			 * The indented ones are part of the row above (GPU) or of render.cameras (CPU). */
+			struct Row { const char *name; bool section; };
+			static const Row rows[] = {
+				{"render.begin", true}, {"render.shadows", true}, {"render.probes", true},
+				{"render.cameras", true}, {"render.camera_setup", false}, {"render.sky", false},
+				{"render.filters", true}, {"render.present", true}, {"render.endframe", false}};
+			if (ImGui::BeginTable("##FrameTimesTable", gpu ? 3 : 2, ImGuiTableFlags_SizingFixedFit)) {
+				ImGui::TableSetupColumn(FrameTimeText(FT_STAGE));
+				ImGui::TableSetupColumn("CPU ms");
+				if (gpu) {
+					ImGui::TableSetupColumn("GPU ms");
+				}
+				ImGui::TableHeadersRow();
+				for (const Row& row : rows) {
+					KX_EngineProfiler::GetStageTimes(row.name, times);
+					const bool sub = !row.section && strcmp(row.name, "render.endframe") != 0;
+					ImGui::TableNextRow();
+					ImGui::TableSetColumnIndex(0);
+					ImGui::Text("%s%s", sub ? "  " : "", row.name);
+					ImGui::TableSetColumnIndex(1);
+					// Sub-stages only have GPU stamps, render.endframe only a CPU scope.
+					if (sub) {
+						ImGui::TextUnformatted("-");
+					}
+					else {
+						ImGui::Text("%6.2f", times.cpu);
+					}
+					if (gpu) {
+						ImGui::TableSetColumnIndex(2);
+						if (strcmp(row.name, "render.endframe") == 0) {
+							ImGui::TextUnformatted("-");
+						}
+						else {
+							ImGui::Text("%6.2f", row.section ? times.gpuSection : times.gpu);
+						}
+					}
+				}
+				ImGui::EndTable();
+			}
+			ImGui::TextDisabled("%s", FrameTimeText(FT_NOTE));
+		}
+	}
+	ImGui::End();
+}
+
 void KX_DebugMode::RenderDrawDebugger()
 {
 	const std::vector<RAS_DrawDebugger::Event>& events = RAS_DrawDebugger::GetEvents();
@@ -581,6 +680,12 @@ void KX_DebugMode::RenderDebugProperties()
         }
 
         ImGui::EndTable();
+      }
+
+      // Frame times panel (RenderFrameTimes), drawn by the engine while checked.
+      ImGui::Checkbox(FrameTimeText(FT_TITLE), &KX_EngineProfiler::g_panel);
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", ProfilerTip(PROF_TIP_PANEL));
       }
 
       // Engine profiler (docs/engine-profiling.md): named CPU/GPU stages written to a file.

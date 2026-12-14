@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Vistas em camadas: primeiras três fases (`camadas-plan.md`)
+
+- Layers View do UI Tree com separação Diagonal, Horizontal ou Vertical; geometria e arraste extraídos para
+  `range_layers_view.py`.
+- Logic Tree ganha a Layers View (Sensors, Controllers, Actuators e os fios), desligada por padrão.
+- Overlay de debug, seção Profile: caixa **Frame times** com CPU e GPU por estágio, sem gravar arquivo.
+- Testado em janela invisível. Falta: realce da Logic Tree com o jogo rodando, FPS com o painel desligado,
+  Web e Android.
+
 ## 2026-12-14 — Web: consultas de estado GL travavam o Firefox
 
 - Cada quadro fazia 62 `getParameter` (buffer de índices do VAO pela emulação GL do Emscripten, framebuffer e

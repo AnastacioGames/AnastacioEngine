@@ -12,6 +12,20 @@ Código: `source/source/gameengine/Ketsji/KX_EngineProfiler.h/.cpp`.
 dica no idioma da interface (en, pt_BR, es, ru). Desmarque para parar; ligar de novo reinicia as médias
 com uma linha `START`.
 
+**Painel na tela:** no mesmo lugar, marque **Frame times** (nasce desligado; desligado custa um teste por
+frame). Abre uma janela com as etapas `render.*` em CPU e GPU (ms), sem gravar arquivo; fecha pela caixa ou
+pelo X e continua aberta mesmo que o overlay seja escondido. Textos em en, pt_BR, es e ru.
+
+- São as médias da mesma janela de 120 frames da linha `AVG` (com o arquivo ligado, os números coincidem).
+  O primeiro valor aparece após 30 frames de aquecimento mais 120.
+- A GPU de `begin`, `shadows`, `probes`, `cameras`, `filters` e `present` é a soma da seção inteira, ou seja,
+  dos carimbos do `AVG` desde a marca anterior (`render.shadows` inclui `pass.shadow`; `render.filters`
+  inclui `filter.*`). No arquivo, cada nome traz só o próprio trecho.
+- As linhas recuadas `render.camera_setup` e `render.sky` já estão dentro da GPU de `render.cameras`.
+  `render.endframe` só tem CPU e inclui a espera do limite de FPS/v-sync.
+- Sem `ARB_timer_query` a coluna de GPU some e o painel avisa.
+- O painel liga a medição (e o custo dela), mas não o **GPU sync**.
+
 **Por variável de ambiente** (já sai gravando desde o início, útil para travadas no carregamento):
 
 | Variável | Efeito |

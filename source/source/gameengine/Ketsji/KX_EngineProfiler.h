@@ -33,8 +33,10 @@
 
 namespace KX_EngineProfiler {
 
-/// Starts from RANGE_PROFILE; changed by SetEnabled at the end of a frame.
+/// Measuring: the log file and/or the frame times panel. Changed only at the end of a frame.
 extern bool g_enabled;
+/// "Frame times" panel of the debug overlay: measures without writing the file.
+extern bool g_panel;
 inline bool Enabled()
 {
 	return g_enabled;
@@ -42,7 +44,7 @@ inline bool Enabled()
 /// Takes effect at the next frame end. Without RANGE_PROFILE the file is range_profile.txt
 /// in the working directory.
 void SetEnabled(bool enabled);
-/// Requested state (what the overlay checkbox shows).
+/// Requested state of the log file (what the "Record engine profile" checkbox shows).
 bool IsRequested();
 /// Absolute path of the log file.
 const std::string& GetPath();
@@ -58,7 +60,22 @@ void AddCpu(int id, double ms);
 /// Opens this frame's GPU timestamps (first stamp) and collects the oldest frame in flight.
 void BeginGpuFrame();
 /// GL timestamp marking the end of stage id on the GPU; read back a few frames later.
-void GpuStamp(int id);
+/// section: id also closes a frame section (see StageTimes::gpuSection).
+void GpuStamp(int id, bool section = false);
+/// Whether GPU times are available (ARB_timer_query); known after the first measured frame.
+bool HasGpuTimer();
+
+/// Averages of one stage over the last window, the same numbers as the AVG line of the log.
+struct StageTimes
+{
+	double cpu = 0.0;
+	/// The stage's own GPU time, as in the log: without the stamps made inside it.
+	double gpu = 0.0;
+	/// GPU time of everything since the previous section mark (pass.*, filter.* included).
+	double gpuSection = 0.0;
+};
+/// False until the first window ends after measuring starts. An unused stage reads zero.
+bool GetStageTimes(const char *name, StageTimes& times);
 /// Free text attached to this frame's spike line (e.g. scenes added).
 void Note(const std::string& text);
 
@@ -108,7 +125,7 @@ public:
 			AddCpu(id, now - m_last);
 			m_last = now;
 			if (gpu) {
-				GpuStamp(id);
+				GpuStamp(id, true);
 			}
 		}
 	}

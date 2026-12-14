@@ -122,6 +122,9 @@ class KX_DebugMode
   KX_DebugMode();
   ~KX_DebugMode();
 
+  /// CPU/GPU times of the render stages (KX_EngineProfiler::g_panel).
+  void RenderFrameTimes();
+
  private:
   /// Variables, They are saved with Custom Save/Load.
   /* Hide Debug Mode */
