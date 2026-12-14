@@ -236,13 +236,13 @@ class MATERIAL_PT_game_pbr_shading(MaterialButtonsPanel, Panel):
 
     def draw(self, context):
         mat = context.material
-        box = self.layout.box()
-        box.row().prop(mat, "ae_shading", expand=True)
+        layout = self.layout
+        layout.row().prop(mat, "ae_shading", expand=True)
         tree = mat.node_tree
         if mat.ae_shading == 'PBR':
-            box.operator("material.to_pbr_nodes", text="Rebuild from Classic", icon='FILE_REFRESH')
+            layout.box().operator("material.to_pbr_nodes", text="Rebuild from Classic", icon='FILE_REFRESH')
         elif tree and any(n.bl_idname == "ShaderNodeOutputMaterial" for n in tree.nodes):
-            box.operator("material.to_classic_nodes", text="Rebuild from PBR", icon='FILE_REFRESH')
+            layout.box().operator("material.to_classic_nodes", text="Rebuild from PBR", icon='FILE_REFRESH')
 
 
 class MATERIAL_PT_recipes(MaterialButtonsPanel, Panel):
