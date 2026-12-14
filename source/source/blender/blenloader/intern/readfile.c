@@ -101,6 +101,7 @@
 
 #include "BLI_endian_switch.h"
 #include "BLI_blenlib.h"
+#include "BLI_fileops_types.h"
 #include "BLI_math.h"
 #include "BLI_threads.h"
 #include "BLI_mempool.h"
@@ -624,6 +625,118 @@ static void read_file_bhead_idname_map_create(FileData *fd)
 #endif
 
 
+/* ********** MISSING LIBRARY SEARCH ********** */
+
+/* AnastacioEngine: old BGE/UPBGE projects often store library paths of the author's machine
+ * (C:\..., G:\...). When the stored path does not exist, look for a file with the same name
+ * inside the folder of the main file. */
+#define LIB_SEARCH_MAX_DEPTH 4
+#define LIB_SEARCH_MAX_ENTRIES 20000
+
+typedef struct LibSearch {
+	const char *wanted;  /* the missing path */
+	char best[FILE_MAX];
+	int best_score;
+	bool tie;
+	int entries;
+} LibSearch;
+
+/* Number of trailing path components (file name included) that both paths share. */
+static int lib_path_suffix_score(const char *a, const char *b)
+{
+	int i = (int)strlen(a), j = (int)strlen(b), score = 0;
+
+	while (i > 0 && j > 0) {
+		const char ca = a[--i], cb = b[--j];
+		const bool sep_a = ELEM(ca, '/', '\\'), sep_b = ELEM(cb, '/', '\\');
+		if (sep_a && sep_b) {
+			score++;
+		}
+		else if (sep_a || sep_b || tolower((unsigned char)ca) != tolower((unsigned char)cb)) {
+			return score;
+		}
+	}
+	return score + 1;
+}
+
+static void lib_search_dir(LibSearch *search, const char *dir, int depth)
+{
+	struct direntry *files;
+	const unsigned int tot = BLI_filelist_dir_contents(dir, &files);
+	const char *name = BLI_path_basename(search->wanted);
+	unsigned int i;
+
+	/* stored Windows paths must also be split on other platforms */
+	if (strrchr(name, '\\')) {
+		name = strrchr(name, '\\') + 1;
+	}
+
+	for (i = 0; i < tot && search->entries < LIB_SEARCH_MAX_ENTRIES; i++, search->entries++) {
+		if (FILENAME_IS_CURRPAR(files[i].relname)) {
+			continue;
+		}
+		if (S_ISDIR(files[i].type)) {
+			if (depth < LIB_SEARCH_MAX_DEPTH) {
+				/* BLI_filelist_dir_contents needs the trailing slash */
+				char subdir[FILE_MAX];
+				BLI_strncpy(subdir, files[i].path, sizeof(subdir) - 1);
+				BLI_add_slash(subdir);
+				lib_search_dir(search, subdir, depth + 1);
+			}
+		}
+		else if (BLI_strcasecmp(files[i].relname, name) == 0) {
+			const int score = lib_path_suffix_score(search->wanted, files[i].path);
+			if (score > search->best_score) {
+				BLI_strncpy(search->best, files[i].path, sizeof(search->best));
+				search->best_score = score;
+				search->tie = false;
+			}
+			else if (score == search->best_score) {
+				search->tie = true;
+			}
+		}
+	}
+	BLI_filelist_free(files, tot);
+}
+
+/* `filepath` is the absolute library path. When it does not exist and exactly one best candidate
+ * is found, writes the candidate into `filepath` and returns true. */
+static bool lib_search_missing(const char *mainpath, char filepath[FILE_MAX])
+{
+	LibSearch search = {NULL};
+	char root[FILE_MAX];
+
+	if (mainpath == NULL || mainpath[0] == '\0' || G.usePtrFile || BLI_exists(filepath)) {
+		return false;
+	}
+	BLI_split_dir_part(mainpath, root, sizeof(root));
+	if (root[0] == '\0') {
+		return false;
+	}
+
+	search.wanted = filepath;
+	lib_search_dir(&search, root, 0);
+
+	/* a search cut short is inconclusive: a better or tied candidate may not have been visited */
+	if (search.entries >= LIB_SEARCH_MAX_ENTRIES || search.best_score == 0 || search.tie || BLI_path_cmp(search.best, mainpath) == 0) {
+		return false;
+	}
+	BLI_cleanup_path(NULL, search.best);
+	BLI_strncpy(filepath, search.best, FILE_MAX);
+	return true;
+}
+
+/* Point `lib` to the file found for it, remembering the stored path for the compatibility report. */
+static void lib_relocate(Library *lib, const char *mainpath, const char *found)
+{
+	BLI_strncpy(lib->relocated_from, lib->name, sizeof(lib->relocated_from));
+	BLI_strncpy(lib->filepath, found, sizeof(lib->filepath));
+	BLI_strncpy(lib->name, found, sizeof(lib->name));
+	BLI_path_rel(lib->name, mainpath);
+	printf("[AnastacioEngine] Linked library found by name:\n  stored path : %s\n  using : %s\n",
+	       lib->relocated_from, lib->filepath);
+}
+
 static Main *blo_find_main(FileData *fd, const char *filepath, const char *relabase)
 {
 	ListBase *mainlist = fd->mainlist;
@@ -634,6 +747,12 @@ static Main *blo_find_main(FileData *fd, const char *filepath, const char *relab
 	BLI_strncpy(name1, filepath, sizeof(name1));
 	BLI_cleanup_path(relabase, name1);
 
+	/* search before comparing, so two stored paths of one file share the same Library */
+	const char *mainpath = ((Main *)mainlist->first)->name;
+	char found[FILE_MAX];
+	BLI_strncpy(found, name1, sizeof(found));
+	const bool relocated = lib_search_missing(mainpath, found);
+
 //	printf("blo_find_main: relabase  %s\n", relabase);
 //	printf("blo_find_main: original in  %s\n", filepath);
 //	printf("blo_find_main: converted to %s\n", name1);
@@ -641,7 +760,7 @@ static Main *blo_find_main(FileData *fd, const char *filepath, const char *relab
 	for (m = mainlist->first; m; m = m->next) {
 		const char *libname = (m->curlib) ? m->curlib->filepath : m->name;
 
-		if (BLI_path_cmp(name1, libname) == 0) {
+		if (BLI_path_cmp(found, libname) == 0) {
 			if (G.debug & G_DEBUG) printf("blo_find_main: found library %s\n", libname);
 			return m;
 		}
@@ -656,6 +775,9 @@ static Main *blo_find_main(FileData *fd, const char *filepath, const char *relab
 	lib->id.us = ID_FAKE_USERS(lib);  /* Important, consistency with main ID reading code from read_libblock(). */
 	BLI_strncpy(lib->name, filepath, sizeof(lib->name));
 	BLI_strncpy(lib->filepath, name1, sizeof(lib->filepath));
+	if (relocated) {
+		lib_relocate(lib, mainpath, found);
+	}
 
 	m->curlib = lib;
 
@@ -7876,11 +7998,23 @@ static bool direct_link_screen(FileData *fd, bScreen *sc)
 static void direct_link_library(FileData *fd, Library *lib, Main *main)
 {
 	Main *newmain;
+	const char *mainpath = ((Main *)fd->mainlist->first)->name;
+	char found[FILE_MAX];
+
+	lib->relocated_from[0] = '\0';
+	BLI_strncpy(found, lib->name, sizeof(found));
+	BLI_cleanup_path(fd->relabase, found);
+	/* a packed library is read from its own bytes, never from another file */
+	const bool relocated = !lib->packedfile && lib_search_missing(mainpath, found);
 
 	/* check if the library was already read */
 	for (newmain = fd->mainlist->first; newmain; newmain = newmain->next) {
 		if (newmain->curlib) {
-			if (BLI_path_cmp(newmain->curlib->filepath, lib->filepath) == 0) {
+			/* lib->filepath is still the stored value here; a relocated library must also be matched by
+			 * the file really used */
+			const bool same = (BLI_path_cmp(newmain->curlib->filepath, relocated ? found : lib->filepath) == 0) ||
+			                  (newmain->curlib->relocated_from[0] && BLI_path_cmp(newmain->curlib->filepath, found) == 0);
+			if (same) {
 				blo_reportf_wrap(fd->reports, RPT_WARNING,
 				                 TIP_("Library '%s', '%s' had multiple instances, save and reload!"),
 				                 lib->name, lib->filepath);
@@ -7907,6 +8041,9 @@ static void direct_link_library(FileData *fd, Library *lib, Main *main)
 	/* make sure we have full path in lib->filepath */
 	BLI_strncpy(lib->filepath, lib->name, sizeof(lib->name));
 	BLI_cleanup_path(fd->relabase, lib->filepath);
+	if (relocated) {
+		lib_relocate(lib, mainpath, found);
+	}
 
 //	printf("direct_link_library: name %s\n", lib->name);
 //	printf("direct_link_library: filepath %s\n", lib->filepath);

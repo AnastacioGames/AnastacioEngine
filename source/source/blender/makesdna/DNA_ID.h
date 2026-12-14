@@ -144,6 +144,9 @@ typedef struct Library {
 	 * Use BKE_library_filepath_set() rather than setting 'name' directly and it will be kept in sync - campbell */
 	char filepath[1024];
 
+	/* stored path when the library was missing and found by name (runtime, set on read) */
+	char relocated_from[1024];
+
 	struct Library *parent;	/* set for indirectly linked libs, used in the outliner and while reading */
 
 	struct PackedFile *packedfile;

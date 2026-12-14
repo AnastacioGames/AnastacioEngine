@@ -977,10 +977,78 @@ RULES = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Compatibility report: linked files and data-blocks that are missing, and libraries the engine found
+# by name. Checked for every file, old or current.
+
+_DATA_COLLECTIONS = ("scenes", "objects", "groups", "meshes", "materials", "textures", "images", "actions",
+                     "armatures", "curves", "lamps", "cameras", "worlds", "sounds", "texts", "node_groups")
+
+
+def _names(names, limit=4):
+    names = sorted(names)
+    text = ", ".join(names[:limit])
+    return text if len(names) <= limit else text + " (+%d)" % (len(names) - limit)
+
+
+def _file_name(path):
+    return path.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def rule_missing_libraries(scene, objects):
+    missing = [lib for lib in bpy.data.libraries if lib.is_missing]
+    if not missing:
+        return []
+    return [Issue(
+        "missing_libraries", "file", 'HIGH',
+        tip_("%d linked file(s) not found") % len(missing),
+        _names(lib.filepath for lib in missing))]
+
+
+def rule_missing_data(scene, objects):
+    missing = []
+    for attr in _DATA_COLLECTIONS:
+        for block in getattr(bpy.data, attr, ()):
+            if block.is_missing and block.library is not None:
+                missing.append("%s (%s)" % (block.name, _file_name(block.library.filepath)))
+    if not missing:
+        return []
+    return [Issue(
+        "missing_data", "file", 'HIGH',
+        tip_("%d linked item(s) missing (empty placeholders)") % len(missing),
+        _names(missing, 8))]
+
+
+def rule_relocated_libraries(scene, objects):
+    moved = [lib for lib in bpy.data.libraries if lib.relocated_from]
+    if not moved:
+        return []
+    detail = tip_("Saving the file keeps the new path.") + " "
+    detail += _names("%s -> %s" % (lib.relocated_from, lib.filepath) for lib in moved)
+    return [Issue(
+        "relocated_libraries", "file", 'MEDIUM',
+        tip_("%d linked file(s) found in the project folder") % len(moved),
+        detail)]
+
+
+def rule_auto_converted(scene, objects):
+    """What the engine already converts by itself in Blender Game and UPBGE files."""
+    if tuple(bpy.data.range_version) != (0, 0, 0):
+        return []
+    return [Issue(
+        "auto_converted", "file", 'LOW',
+        tip_("Converted automatically from %s") % _file_origin_text(),
+        tip_("Mouse wheel and movement sensors, sky flags, shadow filters; scripts can keep 'import bge'."))]
+
+
+COMPAT_RULES = (rule_missing_libraries, rule_missing_data, rule_relocated_libraries, rule_auto_converted)
+COMPAT_NOTICE = {"missing_libraries", "missing_data", "relocated_libraries"}   # these open the notice
+
+
 def diagnose(scene):
     objects = _scene_objects(scene)
     issues = []
-    for rule in RULES:
+    for rule in tuple(RULES) + COMPAT_RULES:
         try:
             issues.extend(rule(scene, objects))
         except Exception as ex:
@@ -1273,6 +1341,9 @@ class GAME_OT_scene_doctor_legacy_notice(Operator):
     def draw(self, context):
         layout = self.layout
         fixes = [i for i in _visible_issues() if i.rule in LEGACY_RULES]
+        for issue in _visible_issues():
+            if issue.rule in COMPAT_NOTICE:
+                layout.label(text=issue.title, translate=False, icon=SEVERITY_ICON[issue.severity])
         if fixes:
             layout.label(text="This file has settings from an older version", icon='ERROR')
         if _file_origin:
@@ -1312,6 +1383,42 @@ def _apply_legacy_fixes(context):
     _run(context)
 
 
+_CARD_KINDS = {"materials": "%d material(s)", "textures": "%d texture(s)", "images": "%d image(s)",
+               "meshes": "%d mesh(es)", "objects": "%d object(s)", "actions": "%d action(s)",
+               "sounds": "%d sound(s)"}
+
+
+def _compat_blocks(visible):
+    """Card blocks: one line per file, names only (the full paths stay in Scene Doctor)."""
+    titles = {i.rule: i.title for i in visible if i.rule in COMPAT_NOTICE}
+    blocks = []
+    if "missing_libraries" in titles or "missing_data" in titles:
+        files = {}  # library path -> {collection: count}
+        if "missing_libraries" in titles:
+            for lib in bpy.data.libraries:
+                if lib.is_missing:
+                    files[lib.filepath] = {}
+        if "missing_data" in titles:
+            for attr in _DATA_COLLECTIONS:
+                for block in getattr(bpy.data, attr, ()):
+                    if block.is_missing and block.library is not None:
+                        kinds = files.setdefault(block.library.filepath, {})
+                        kind = attr if attr in _CARD_KINDS else ""
+                        kinds[kind] = kinds.get(kind, 0) + 1
+        lines = []
+        for path in sorted(files, key=lambda p: _file_name(p).lower()):
+            parts = [tip_(_CARD_KINDS.get(kind, "%d other item(s)")) % n for kind, n in sorted(files[path].items())]
+            lines.append(_file_name(path) + (": " + ", ".join(parts) if parts else ""))
+        blocks.append({"titulo": titles.get("missing_libraries") or titles["missing_data"], "linhas": lines,
+                       "nota": tip_("Objects that use them may show up without texture or invisible."),
+                       "cor": "falta"})
+    if "relocated_libraries" in titles:
+        lines = sorted((_file_name(lib.filepath) for lib in bpy.data.libraries if lib.relocated_from), key=str.lower)
+        blocks.append({"titulo": titles["relocated_libraries"], "linhas": lines,
+                       "nota": tip_("Saving the file keeps the new path."), "cor": "ok"})
+    return blocks
+
+
 def _show_legacy_notice():
     """The styled card (like the Tutorials window); the plain dialog if it cannot open."""
     try:
@@ -1319,6 +1426,7 @@ def _show_legacy_notice():
         visible = _visible_issues()
         anastacio_card_legado.abrir(
             {"origem": _file_origin, "mais_novo": _file_newer,
+             "compat": _compat_blocks(visible),
              "itens": [(i.title, i.detail) for i in visible if i.rule in LEGACY_RULES],
              "notas": sum(1 for i in visible if i.rule in LEGACY_NOTES)},
             lambda: _apply_legacy_fixes(bpy.context))
@@ -1333,6 +1441,7 @@ LEGACY_ICONS = {"legacy_shadow_bias": 'LAMP_SUN', "legacy_auto_static_batch": 'M
 
 _notify_pending = False
 _file_origin = ""   # e.g. "UPBGE", "Blender Game 2.79", "Range Engine", "AGE 1.6.120"
+_file_legacy = False  # saved by another version (see _file_is_legacy)
 _file_newer = False   # saved by a newer AGE or by the original Range: saving here may drop unknown fields
 
 
@@ -1383,29 +1492,34 @@ def _file_is_legacy():
 
 @persistent
 def _load_post(*args):
-    global _issues, _notify_pending, _file_newer, _file_origin
+    global _issues, _notify_pending, _file_newer, _file_origin, _file_legacy
     _file_newer = False
+    _file_origin = ""
     _notify_pending = False   # a notice still waiting belongs to the previous file
     if _notify_legacy in bpy.app.handlers.scene_update_post:
         bpy.app.handlers.scene_update_post.remove(_notify_legacy)
-    if bpy.app.background or bpy.context.scene is None or not _file_is_legacy():
+    if bpy.app.background or bpy.context.scene is None:
         return
     scene = bpy.context.scene
-    rv = tuple(bpy.data.range_version)
-    _file_newer = rv > CURRENT_RANGE_VERSION
-    _file_origin = _file_origin_text()
-    migrate = not _file_newer or rv >= (1, 7, 0)   # a newer AGE has its own defaults: warn, never migrate
     objects = _scene_objects(scene)
+    _file_legacy = _file_is_legacy()
+    rules = list(COMPAT_RULES)
+    migrate = False
+    if _file_legacy:
+        rv = tuple(bpy.data.range_version)
+        _file_newer = rv > CURRENT_RANGE_VERSION
+        _file_origin = _file_origin_text()
+        migrate = not _file_newer or rv >= (1, 7, 0)   # a newer AGE has its own defaults: warn, never migrate
+    if migrate:
+        rules += [rule_legacy_shadow_bias, rule_legacy_auto_static_batch, rule_legacy_capsule,
+                  rule_legacy_fixed_timestep, rule_legacy_world, rule_legacy_materials]
     found = []
-    for rule in (rule_legacy_shadow_bias, rule_legacy_auto_static_batch, rule_legacy_capsule,
-                 rule_legacy_fixed_timestep, rule_legacy_world, rule_legacy_materials):
-        if not migrate:
-            break
+    for rule in rules:
         try:
             found.extend(rule(scene, objects))
-        except Exception:
-            pass
-    if _file_newer or any(i.rule in LEGACY_RULES for i in found):
+        except Exception as ex:
+            print("Scene Doctor: %s failed: %s" % (rule.__name__, ex))
+    if _file_newer or any(i.rule in LEGACY_RULES or i.rule in COMPAT_NOTICE for i in found):
         _issues = found
         _notify_pending = True
         if _notify_legacy not in bpy.app.handlers.scene_update_post:

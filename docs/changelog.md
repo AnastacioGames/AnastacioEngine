@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-13: bibliotecas perdidas religadas e relatório de compatibilidade
+
+- Biblioteca linkada cujo caminho não existe (`C:\...`, `G:\...`) é procurada pelo nome na pasta do arquivo principal
+  (até 4 níveis, 20 mil entradas). Empate, busca incompleta ou biblioteca empacotada: não religa. O caminho novo é
+  gravado ao salvar; o antigo fica em `Library.relocated_from`.
+- Ao abrir, o cartão lista arquivos não encontrados, itens substituídos por vazios e o que foi religado, também em
+  arquivo da versão atual. O Scene Doctor mostra os detalhes e o que foi convertido de BGE/UPBGE.
+- O cartão mostra só nomes de arquivo, agrupados (faltando em vermelho, religados em verde), e encurta as listas
+  em janela baixa.
+- Novo `ID.is_missing` no Python.
+- Testado no Windows com o Shuvit (UPBGE): 4 de 6 bibliotecas recuperadas. Falta Linux, Web e Android.
+
 ## 2026-12-13 - Controle por IA: começar liberado, Python livre, desfazer e cópia de segurança
 
 - Preferências do addon: **Já começar liberado** e **Permitir Python livre** (as duas desligadas por padrão). A
