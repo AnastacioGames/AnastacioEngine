@@ -821,9 +821,8 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 		const float half = 0.5f * icon_size + 3.0f * dpi_fac;
 		for (int i = 0; i < icons_len; i++) {
 			const float cx = icons[i].x + 0.5f * icon_size, cy = icons[i].y + 0.5f * icon_size;
-			glEnable(GL_BLEND);
-			glColor4f(icons[i].color[0], icons[i].color[1], icons[i].color[2], 0.92f);
-			UI_draw_roundbox_gl_mode(GL_POLYGON, cx - half, cy - half, cx + half, cy + half, 0.3f * U.widget_unit);
+			const float chip[4] = {icons[i].color[0], icons[i].color[1], icons[i].color[2], 0.95f};
+			UI_draw_roundbox_smooth(cx - half, cy - half, cx + half, cy + half, 0.3f * U.widget_unit, chip);
 		}
 		glDisable(GL_LINE_SMOOTH);
 		glDisable(GL_BLEND);

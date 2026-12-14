@@ -1,5 +1,6 @@
 """Gera as miniaturas da faixa de presets das outras árvores do Node Editor
-(Shader, Logic Tree, UI Tree). Só ilustram o preset.
+(Shader, UI Tree). Só ilustram o preset.
+As da Logic Tree são 3D: gerar_miniaturas_logica.py.
 
 Uso: python tools/debug/gerar_miniaturas_presets.py
 Saída: source/release/scripts/startup/node_effects/<arvore>_<id>.png (256x256)
@@ -208,67 +209,6 @@ def icone(desenho, c1=(0.12, 0.14, 0.21), c2=(0.27, 0.31, 0.44)):
     return np.asarray(im.resize((S, S), Image.LANCZOS)).astype(np.float32) / 255
 
 
-def boneco(d, n, x, y, s=1.0, cor=(255, 205, 80)):
-    r = n * 0.06 * s
-    d.ellipse([x - r, y - r, x + r, y + r], fill=cor)
-    d.rounded_rectangle([x - r * 1.1, y + r * 1.25, x + r * 1.1, y + r * 4], r * 0.6, fill=cor)
-
-
-def tecla(d, n, x, y, txt):
-    d.rounded_rectangle([n * (x - .09), n * (y - .09), n * (x + .09), n * (y + .09)], n * .03,
-                        fill=(235, 238, 245), outline=(150, 155, 170), width=int(n * .008))
-    d.text((n * x, n * y), txt, fill=(40, 45, 60), font_size=int(n * .1), anchor="mm")
-
-
-def lg_walk(d, n):
-    for k, x, y in (("W", .5, .2), ("A", .29, .41), ("S", .5, .41), ("D", .71, .41)):
-        tecla(d, n, x, y, k)
-    boneco(d, n, n * .5, n * .66, 0.85)
-
-
-def lg_jump(d, n):
-    d.rectangle([0, n * .86, n, n], fill=(70, 160, 80))
-    d.arc([n * .12, n * .22, n * .88, n * 1.3], 200, 340, fill=(255, 255, 255), width=int(n * .014))
-    boneco(d, n, n * .5, n * .17, 0.85)
-
-
-def lg_collect(d, n):
-    for x, y, s in ((.5, .44, .22), (.18, .22, .08), (.82, .28, .1), (.8, .74, .07), (.2, .72, .06)):
-        d.ellipse([n * (x - s), n * (y - s), n * (x + s), n * (y + s)], fill=(250, 200, 40),
-                  outline=(190, 130, 20), width=int(n * .015))
-    d.text((n * .5, n * .44), "$", fill=(170, 110, 15), font_size=int(n * .24), anchor="mm")
-    d.text((n * .5, n * .82), "+10", fill=(255, 255, 255), font_size=int(n * .12), anchor="mm")
-
-
-def lg_health(d, n):
-    x, y, r = n * .5, n * .36, n * .15
-    cor = (230, 50, 65)
-    d.ellipse([x - 2 * r, y - r, x, y + r], fill=cor)
-    d.ellipse([x, y - r, x + 2 * r, y + r], fill=cor)
-    d.polygon([(x - 1.93 * r, y + r * .35), (x + 1.93 * r, y + r * .35), (x, y + r * 2.5)], fill=cor)
-    d.rounded_rectangle([n * .12, n * .8, n * .88, n * .89], n * .03, fill=(60, 30, 35))
-    d.rounded_rectangle([n * .12, n * .8, n * .58, n * .89], n * .03, fill=(90, 220, 90))
-
-
-def lg_door(d, n):
-    d.rectangle([n * .38, n * .14, n * .78, n * .92], fill=(150, 95, 50), outline=(80, 50, 25), width=int(n * .02))
-    d.ellipse([n * .67, n * .52, n * .72, n * .57], fill=(240, 200, 60))
-    w = int(n * .028)
-    d.ellipse([n * .06, n * .58, n * .2, n * .72], outline=(250, 210, 60), width=w)
-    d.line([(n * .2, n * .65), (n * .34, n * .65)], fill=(250, 210, 60), width=w)
-    d.line([(n * .3, n * .65), (n * .3, n * .72)], fill=(250, 210, 60), width=w)
-
-
-def lg_platform(d, n):
-    d.rounded_rectangle([n * .3, n * .52, n * .7, n * .62], n * .02, fill=(180, 190, 210))
-    w = int(n * .016)
-    for s in (-1, 1):
-        x0 = n * .5 + s * n * .33
-        d.line([(n * .5 + s * n * .2, n * .75), (x0, n * .75)], fill=(255, 255, 255), width=w)
-        d.polygon([(x0 + s * n * .05, n * .75), (x0, n * .71), (x0, n * .79)], fill=(255, 255, 255))
-    boneco(d, n, n * .5, n * .26, 0.65)
-
-
 def ui_menu(d, n):
     d.text((n * .5, n * .14), "MY GAME", fill=(255, 215, 110), font_size=int(n * .11), anchor="mm")
     for i, t in enumerate(("Play", "Options", "Quit")):
@@ -298,9 +238,6 @@ PRESETS = {
     "shader_toon_outline": sh_toon_outline, "shader_dissolve": sh_dissolve,
     "shader_water_waves": sh_water, "shader_wind_leaves": sh_wind_leaves,
     "shader_triplanar": sh_triplanar, "shader_hologram": sh_hologram,
-    "logic_walk": lambda: icone(lg_walk), "logic_jump": lambda: icone(lg_jump),
-    "logic_collect": lambda: icone(lg_collect), "logic_health": lambda: icone(lg_health),
-    "logic_door": lambda: icone(lg_door), "logic_platform": lambda: icone(lg_platform),
     "ui_menu": lambda: icone(ui_menu, (0.07, 0.05, 0.15), (0.26, 0.15, 0.36)),
     "ui_hud": lambda: icone(ui_hud),
 }

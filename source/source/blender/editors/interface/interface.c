@@ -458,6 +458,28 @@ void ui_region_winrct_get_no_margin(const struct ARegion *ar, struct rcti *r_rec
 
 /* ******************* block calc ************************* */
 
+void UI_draw_roundbox_smooth(float minx, float miny, float maxx, float maxy, float rad, const float color[4])
+{
+	/* drawn a few times with sub-pixel offsets, like the widgets: the edge pixels get partial cover */
+	static const float jitter[8][2] = {
+		{-0.33f, -0.40f}, {0.10f, -0.33f}, {0.40f, -0.20f}, {-0.20f, -0.08f},
+		{0.20f, 0.08f}, {-0.40f, 0.20f}, {-0.10f, 0.33f}, {0.33f, 0.40f},
+	};
+	/* alpha of each pass, so that the inside ends at color[3] */
+	const float alpha = 1.0f - powf(1.0f - min_ff(color[3], 0.99f), 1.0f / ARRAY_SIZE(jitter));
+
+	UI_draw_roundbox_corner_set(UI_CNR_ALL);
+	glEnable(GL_BLEND);
+	glColor4f(color[0], color[1], color[2], alpha);
+	for (int i = 0; i < ARRAY_SIZE(jitter); i++) {
+		/* roundbox turns blending off */
+		glEnable(GL_BLEND);
+		UI_draw_roundbox_gl_mode(GL_POLYGON, minx + jitter[i][0], miny + jitter[i][1],
+		                         maxx + jitter[i][0], maxy + jitter[i][1], rad);
+	}
+	glDisable(GL_BLEND);
+}
+
 void UI_region_enum_chips_draw(const bContext *C, const ARegion *ar, const char *propname,
                                const float *(*color)(const char *identifier))
 {
@@ -483,17 +505,14 @@ void UI_region_enum_chips_draw(const bContext *C, const ARegion *ar, const char 
 			const float grow = min_ff(2.0f * UI_DPI_FAC, 0.5f * (BLI_rctf_size_y(&rect) - size));
 			const float *col = color(identifier);
 
-			UI_draw_roundbox_corner_set(UI_CNR_ALL);
-			glEnable(GL_BLEND);
 			/* the selected tab is already colored: a dark chip keeps the icon readable on it */
-			if (but->flag & UI_SELECT) {
-				glColor4f(0.0f, 0.0f, 0.0f, 0.35f);
+			float chip[4] = {0.0f, 0.0f, 0.0f, 0.35f};
+			if (!(but->flag & UI_SELECT)) {
+				copy_v3_v3(chip, col);
+				chip[3] = 0.95f;
 			}
-			else {
-				glColor4f(col[0], col[1], col[2], 0.92f);
-			}
-			UI_draw_roundbox_gl_mode(GL_POLYGON, x - grow, y - grow, x + size + grow, y + size + grow,
-			                         0.3f * U.widget_unit);
+			UI_draw_roundbox_smooth(x - grow, y - grow, x + size + grow, y + size + grow,
+			                        0.3f * U.widget_unit, chip);
 			glEnable(GL_BLEND);
 			UI_icon_draw_aspect(x, y, but->icon + but->iconadd, ICON_DEFAULT_HEIGHT / size, 1.0f, NULL);
 			glDisable(GL_BLEND);

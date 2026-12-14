@@ -588,6 +588,8 @@ void    UI_block_order_flip(uiBlock *block);
 void    UI_block_flag_enable(uiBlock *block, int flag);
 void    UI_block_flag_disable(uiBlock *block, int flag);
 void    UI_block_translate(uiBlock *block, int x, int y);
+/* Filled round box with smooth edges (all corners), for the colored chips. */
+void    UI_draw_roundbox_smooth(float minx, float miny, float maxx, float maxy, float rad, const float color[4]);
 /* Colored chip behind the icon of each button of an expanded enum property (call after the region is drawn). */
 void    UI_region_enum_chips_draw(const struct bContext *C, const struct ARegion *ar, const char *propname,
                                   const float *(*color)(const char *identifier));
