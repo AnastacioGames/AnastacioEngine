@@ -659,6 +659,36 @@ static void node_main_region_init(wmWindowManager *wm, ARegion *ar)
 	WM_event_add_dropbox_handler(&ar->handlers, lb);
 }
 
+/* Color of the chip behind each tab icon, so the tabs are found by color. The Logic Tree ones
+ * follow the node colors (triggers blue, logic amber, actions green). */
+static const float *node_tab_color(const char *category)
+{
+	static const struct { const char *name; float col[3]; } colors[] = {
+		{"Triggers", {0.25f, 0.48f, 0.80f}},
+		{"Logic", {0.82f, 0.57f, 0.16f}},
+		{"Actions", {0.24f, 0.62f, 0.36f}},
+		{"Recipes", {0.60f, 0.38f, 0.76f}},
+		{"Widgets", {0.25f, 0.48f, 0.80f}},
+		{"UI Tree", {0.60f, 0.38f, 0.76f}},
+		{"Grease Pencil", {0.16f, 0.60f, 0.62f}},
+		{"Input", {0.76f, 0.32f, 0.38f}},
+		{"Output", {0.74f, 0.42f, 0.22f}},
+		{"Color", {0.72f, 0.62f, 0.16f}},
+		{"Texture", {0.74f, 0.45f, 0.20f}},
+		{"Vector", {0.42f, 0.40f, 0.78f}},
+		{"Converter", {0.20f, 0.55f, 0.72f}},
+		{"Shading / UVs", {0.24f, 0.62f, 0.36f}},
+	};
+	static const float neutral[3] = {0.42f, 0.46f, 0.52f};
+
+	for (int i = 0; i < ARRAY_SIZE(colors); i++) {
+		if (STREQ(colors[i].name, category)) {
+			return colors[i].col;
+		}
+	}
+	return neutral;
+}
+
 /* Tool shelf categories as a floating icon bar in the node area (Horizontal Tabs preference),
  * each icon opens the panels of its category in a popover right below it. */
 static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
@@ -695,7 +725,7 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 	}
 
 	const float dpi_fac = UI_DPI_FAC;
-	const int cell = round_fl_to_int(UI_UNIT_Y * 1.3f);
+	const int cell = round_fl_to_int(UI_UNIT_Y * 1.45f);
 	const int pad = round_fl_to_int(4.0f * dpi_fac);
 	/* native icon size: scaled bitmap icons came out blurry */
 	const float icon_aspect = 1.0f / dpi_fac;
@@ -710,7 +740,7 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 	const int ytop = rect.ymax - UI_UNIT_Y / 2;
 	int x = xstart, top = ytop, xmax_used = xstart;
 	const uiFontStyle *fstyle = &UI_style_get()->widget;
-	struct { int icon; int x, y; const char *name; } icons[ARRAY_SIZE(categories)];
+	struct { int icon; int x, y; const char *name; const float *color; } icons[ARRAY_SIZE(categories)];
 	int icons_len = 0;
 	rcti tabs[ARRAY_SIZE(categories)];
 	int tabs_len = 0;
@@ -726,7 +756,7 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 		const int icon = UI_panel_category_icon(category);
 		const char *name = IFACE_(category);
 		const int text_w = UI_fontstyle_string_width(fstyle, name);
-		const int w = (icon != ICON_NONE) ? cell + text_w + pad * 2 : text_w + pad * 4;
+		const int w = (icon != ICON_NONE) ? cell + text_w + pad * 3 : text_w + pad * 4;
 
 		if (x != xstart && x + w > xend) {
 			x = xstart;
@@ -742,6 +772,7 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 			icons[icons_len].x = x + (cell - icon_size) / 2;
 			icons[icons_len].y = top - cell + (cell - icon_size) / 2;
 			icons[icons_len].name = name;
+			icons[icons_len].color = node_tab_color(category);
 			icons_len++;
 		}
 		x += w;
@@ -756,32 +787,43 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 		icons[i].x += shift;
 	}
 
-	/* opaque backdrop: the module color of the background, a bit lighter */
+	/* floating capsule: soft shadow, then a body with the module color of the background */
 	{
 		const SpaceNode *snode = CTX_wm_space_node(C);
 		const float *tint = snode ? node_space_tint(snode->tree_idname) : NULL;
 		float col[3];
 		UI_GetThemeColor3fv(TH_BACK, col);
 		if (tint) {
-			interp_v3_v3v3(col, col, tint, 0.18f);
+			interp_v3_v3v3(col, col, tint, 0.12f);
 		}
-		add_v3_fl(col, 0.04f);
-		const float x1 = (float)(xstart + shift) - 0.5f, x2 = (float)(xmax_used + shift) + 0.5f;
-		const float y1 = (float)(top - cell) - 0.5f, y2 = (float)ytop + 0.5f;
-		const float radius = 0.25f * U.widget_unit;
-		glEnable(GL_BLEND);
-		glColor4f(col[0], col[1], col[2], 1.0f);
+		add_v3_fl(col, 0.02f);
+		const float x1 = (float)(xstart + shift) - pad, x2 = (float)(xmax_used + shift) + pad;
+		const float y1 = (float)(top - cell) - 1.0f, y2 = (float)ytop + 1.0f;
+		const float radius = min_ff(0.5f * U.widget_unit, 0.5f * (y2 - y1));
+
 		UI_draw_roundbox_corner_set(UI_CNR_ALL);
+		/* shadow: growing translucent boxes, dropped a little (roundbox turns blending off) */
+		for (int i = 4; i > 0; i--) {
+			const float grow = i * 1.5f * dpi_fac;
+			glEnable(GL_BLEND);
+			glColor4f(0.0f, 0.0f, 0.0f, 0.07f);
+			UI_draw_roundbox_gl_mode(GL_POLYGON, x1 - grow, y1 - grow - 2.0f * dpi_fac,
+			                         x2 + grow, y2 + grow - 2.0f * dpi_fac, radius + grow);
+		}
+		glEnable(GL_BLEND);
+		glColor4f(col[0], col[1], col[2], 0.97f);
 		UI_draw_roundbox_gl_mode(GL_POLYGON, x1, y1, x2, y2, radius);
-		/* thin light outline, antialiased */
 		glEnable(GL_LINE_SMOOTH);
-		glColor4f(1.0f, 1.0f, 1.0f, 0.10f);
+		glEnable(GL_BLEND);
+		glColor4f(1.0f, 1.0f, 1.0f, 0.14f);
 		UI_draw_roundbox_gl_mode(GL_LINE_LOOP, x1, y1, x2, y2, radius);
-		/* soft rounded tile per tab keeps them apart; hover draws over it */
-		glColor4f(1.0f, 1.0f, 1.0f, 0.06f);
-		for (int i = 0; i < tabs_len; i++) {
-			UI_draw_roundbox_gl_mode(GL_POLYGON, tabs[i].xmin + shift, tabs[i].ymin, tabs[i].xmax + shift,
-			                         tabs[i].ymax, 0.2f * U.widget_unit);
+		/* colored chip behind each icon */
+		const float half = 0.5f * icon_size + 3.0f * dpi_fac;
+		for (int i = 0; i < icons_len; i++) {
+			const float cx = icons[i].x + 0.5f * icon_size, cy = icons[i].y + 0.5f * icon_size;
+			glEnable(GL_BLEND);
+			glColor4f(icons[i].color[0], icons[i].color[1], icons[i].color[2], 0.92f);
+			UI_draw_roundbox_gl_mode(GL_POLYGON, cx - half, cy - half, cx + half, cy + half, 0.3f * U.widget_unit);
 		}
 		glDisable(GL_LINE_SMOOTH);
 		glDisable(GL_BLEND);
@@ -803,7 +845,7 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 			const int bx = icons[i].x - (cell - icon_size) / 2;
 			const int by = icons[i].y - (cell - icon_size) / 2;
 			/* whole pixels: fractional text positions looked soft */
-			UI_fontstyle_draw_simple(fstyle, (float)(bx + cell - pad),
+			UI_fontstyle_draw_simple(fstyle, (float)(bx + cell),
 			                         (float)(by + round_fl_to_int((cell - fstyle->points * UI_DPI_FAC) * 0.5f)),
 			                         icons[i].name);
 		}
