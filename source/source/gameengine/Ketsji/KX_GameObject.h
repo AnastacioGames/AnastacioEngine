@@ -230,6 +230,9 @@ protected:
 	/// in a second pass after scene conversion (may reference an object converted later in the
 	/// main loop). Null if unset -- falls back to the fixed height from DNA.
 	KX_GameObject *m_collisionGroundObject;
+	/// Last value of the "GPU_Particles_Enabled" game property applied to each buffer (on change only).
+	bool m_particlePropEnabled;
+	bool m_particleMixPropEnabled;
 	/// Some particle emitter of the scene uses this object as its Ground Plane: only then removing it
 	/// has to look for the emitters (KX_Scene::NewRemoveObject). Copies are not grounds.
 	bool m_isCollisionGround;

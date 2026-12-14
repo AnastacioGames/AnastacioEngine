@@ -176,6 +176,8 @@ KX_GameObject::KX_GameObject(void *sgReplicationInfo,
 	m_dupliGroupObject(nullptr),
 	m_actionManager(nullptr),
 	m_particleBuffer(nullptr),
+	m_particlePropEnabled(true),
+	m_particleMixPropEnabled(true),
 	m_collisionGroundObject(nullptr),
 	m_isCollisionGround(false)
 #ifdef WITH_PYTHON
@@ -238,6 +240,8 @@ KX_GameObject::KX_GameObject(const KX_GameObject& other)
 	m_dupliGroupObject(nullptr),
 	m_actionManager(nullptr),
 	m_particleBuffer(nullptr),
+	m_particlePropEnabled(true),
+	m_particleMixPropEnabled(true),
 	m_collisionGroundObject(nullptr),
 	m_isCollisionGround(false)
 #ifdef WITH_PYTHON
@@ -872,6 +876,8 @@ void KX_GameObject::SetupGPUParticlesBuffer(std::unique_ptr<RAS_ParticleBuffer> 
 		bufferSlot.reset();
 		return;
 	}
+	// A new buffer: apply a false property to it again, without touching the other one.
+	((&bufferSlot == &m_particleBufferMix) ? m_particleMixPropEnabled : m_particlePropEnabled) = true;
 
 	// The configuration is shared with the editor's 3D View preview (RAS_ParticleBuffer::Configure).
 	Object *blenderobj = GetBlenderObject();
@@ -907,17 +913,24 @@ void KX_GameObject::UpdateParticles(float deltaTime)
 			m_particleBufferMix->SetModelMatrix((const float *)model.Data());
 		}
 	}
+	/* The game property (created by the editor on every particle object) acts only when its value
+	 * changes: applied every frame it undid particles.enabled and "disable emission". */
+	const bool propEnabled = (GetPropertyNumber("GPU_Particles_Enabled", 1.0f) != 0.0f);
 	if (m_particleBuffer) {
-		const bool enabled = (GetPropertyNumber("GPU_Particles_Enabled", 1.0f) != 0.0f);
-		m_particleBuffer->SetEnabled(enabled);
+		if (propEnabled != m_particlePropEnabled) {
+			m_particleBuffer->SetEnabled(propEnabled);
+			m_particlePropEnabled = propEnabled;
+		}
 		if (m_collisionGroundObject) {
 			m_particleBuffer->SetCollisionHeight(m_collisionGroundObject->NodeGetWorldPosition().z);
 		}
 		m_particleBuffer->Update(deltaTime, NodeGetWorldPosition(), NodeGetWorldOrientation());
 	}
 	if (m_particleBufferMix) {
-		const bool enabled = (GetPropertyNumber("GPU_Particles_Enabled", 1.0f) != 0.0f);
-		m_particleBufferMix->SetEnabled(enabled);
+		if (propEnabled != m_particleMixPropEnabled) {
+			m_particleBufferMix->SetEnabled(propEnabled);
+			m_particleMixPropEnabled = propEnabled;
+		}
 		m_particleBufferMix->Update(deltaTime, NodeGetWorldPosition(), NodeGetWorldOrientation());
 	}
 }

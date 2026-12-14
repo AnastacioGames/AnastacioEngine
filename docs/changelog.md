@@ -245,6 +245,12 @@ Os atributos `reverb_*` e `filter_gain*` estavam agrupados num só bloco `.. att
 - Depois: restam 76–100 por idioma, só nomes, códigos e identificadores (`PNG`, `GitHub`, `drawClonesOptimize`).
   Addons de terceiros (~3 600 textos) ficaram fora. es/ru pedem revisão nativa; não conferido no editor.
 
+## 2026-12-12: partículas GPU voltam a obedecer `particles.enabled`
+
+`KX_GameObject::UpdateParticles` aplicava a propriedade `GPU_Particles_Enabled` (criada pelo editor, ligada por padrão) a cada quadro. Isso desfazia `particles.enabled = False` dos scripts e a opção "Enabled" desmarcada do emissor. Agora a propriedade só age quando o valor dela muda.
+
+Efeito em jogos existentes: emissor com "Enabled" desmarcado passa a começar desligado; o script precisa ligá-lo.
+
 ## 2026-12-12: fonte TTF/OTF nos nós Label e Button da UI Tree
 
 - Campo **Font** nos dois nós (vazio = fonte da engine), na prévia do editor e no jogo. O jogo lê o arquivo do disco:
