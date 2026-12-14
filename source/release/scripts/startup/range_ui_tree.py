@@ -1948,7 +1948,7 @@ class RANGE_OT_ui_tree_layers_drag(Operator):
                     steps = range_layers_view.depth_steps(layout[2], dx, dy)
                     context.area.header_text_set("Move layer: %+d  (Esc cancels)" % steps)
                     keys = layout[1]
-                    if keys[self.index][0]:  # o Backdrop não sai do fundo
+                    if self.index < len(keys) and keys[self.index][0]:  # o Backdrop não sai do fundo
                         first = sum(1 for key in keys if key[0] == 0)
                         target = max(first, min(self.index + steps, len(keys) - 1))
                         _lifted[context.region.as_pointer()] = self.index, dx, dy, target
@@ -1982,7 +1982,7 @@ class RANGE_OT_ui_tree_layers_drag(Operator):
             return {"CANCELLED"}
         keys, placed, size = layout[1:]
         sheets = _layer_sheets(tree, frame)
-        if sorted(sheets) != keys:  # a árvore mudou desde o desenho
+        if sorted(sheets) != keys or (self.mode == "SHEET" and self.index >= len(keys)):  # a árvore mudou
             return {"CANCELLED"}
         if abs(dx) + abs(dy) <= 4:
             canvas = _canvas(frame, context.scene)
@@ -2532,6 +2532,8 @@ def register():
 
 
 def unregister():
+    import range_layers_view
+    range_layers_view.free()
     for handlers in (bpy.app.handlers.game_pre, bpy.app.handlers.save_pre):
         if _auto_bake in handlers:
             handlers.remove(_auto_bake)

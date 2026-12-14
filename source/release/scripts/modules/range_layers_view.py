@@ -38,6 +38,7 @@ COLORS = ((0.42, 0.68, 1.0), (0.42, 0.86, 0.62), (1.0, 0.76, 0.36),
 _PANEL = (0.095, 0.100, 0.115)  # fundo da área das folhas
 _SAMPLES = 2  # as folhas são desenhadas com o dobro da resolução e reduzidas
 _offscreens = {}  # por região
+_MAX_OFFSCREENS = 4  # regiões fechadas não avisam: a mais antiga sai
 
 
 def _round_points(x, y, w, h, r):
@@ -95,6 +96,13 @@ def _sheet(bgl, w, h, color, lit, width):
     bgl.glLineWidth(width)
 
 
+def free():
+    """Libera os buffers de todas as regiões."""
+    for buffer in _offscreens.values():
+        buffer.free()
+    _offscreens.clear()
+
+
 def _offscreen(key, width, height):
     """Buffer da região no tamanho pedido; None se a placa não der."""
     current = _offscreens.get(key)
@@ -103,7 +111,10 @@ def _offscreen(key, width, height):
     try:
         import gpu
         if current is not None:
+            del _offscreens[key]
             current.free()
+        while len(_offscreens) >= _MAX_OFFSCREENS:
+            _offscreens.pop(next(iter(_offscreens))).free()
         _offscreens[key] = current = gpu.offscreen.new(width, height, samples=0)
     except Exception:  # sem contexto ou memória: desenha direto na tela
         _offscreens.pop(key, None)
