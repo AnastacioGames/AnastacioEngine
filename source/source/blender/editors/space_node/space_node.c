@@ -669,6 +669,7 @@ static const float *node_tab_color(const char *category)
 		{"Actions", {0.24f, 0.62f, 0.36f}},
 		{"Recipes", {0.60f, 0.38f, 0.76f}},
 		{"Widgets", {0.25f, 0.48f, 0.80f}},
+		{"HUD", {0.20f, 0.55f, 0.72f}},
 		{"UI Tree", {0.60f, 0.38f, 0.76f}},
 		{"Grease Pencil", {0.16f, 0.60f, 0.62f}},
 		{"Input", {0.76f, 0.32f, 0.38f}},

@@ -1849,6 +1849,7 @@ int UI_panel_category_icon(const char *idname)
 		{"Assets", ICON_PLUGIN},
 		{"UI Tree", ICON_SPLITSCREEN},
 		{"Widgets", ICON_UI},
+		{"HUD", ICON_SEQ_PREVIEW},
 		/* Logic Tree (range_logic_tree.py): same icons as the Logic Editor Add menu */
 		{"Triggers", ICON_RESTRICT_VIEW_OFF},
 		{"Logic", ICON_GATE_AND},

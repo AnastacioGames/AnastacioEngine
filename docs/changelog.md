@@ -30,6 +30,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 - Shader, Compositing, Logic e UI com o ícone num selo da cor da categoria, como na barra flutuante; na aba
   selecionada o selo fica escuro (`UI_region_enum_chips_draw`).
+- Aba **HUD** da barra flutuante (UI Tree) ganhou ícone e cor.
 
 ## 2026-12-14 — Logic Tree: gravador com linha do tempo (fase 3 do `fios-vivos-plan.md`)
 
