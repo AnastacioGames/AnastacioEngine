@@ -9,6 +9,7 @@ import math
 import bgl
 import blf
 import bpy
+from bpy.app.handlers import persistent
 from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator, Panel
 from mathutils import Matrix, Vector
@@ -262,14 +263,101 @@ def _scene_objects(context):
             return
 
 
-def _layout(context, objects):
+# The geometry of each object is kept in GPU display lists and rebuilt only when the object changes: sending
+# every vertex from Python on each redraw took almost a second with a hundred dense meshes.
+_cache = {}  # object pointer -> {"sig", "lo", "hi", "sheets": {sheet key: (first list, color) or None}}
+_mesh_edits = {}  # mesh pointer -> number of edits, for changes that keep the counts and the bounds
+_MAX_CACHED = MAX_OBJECTS * 2
+
+
+def _signature(ob):
+    """Everything the builders read from an object."""
+    kind = ob.type
+    sig = [kind, tuple(tuple(row) for row in ob.matrix_world)]
+    if kind == 'MESH':
+        game, mesh, box = ob.game, ob.data, ob.bound_box
+        sig += [game.physics_type, game.use_collision_bounds, game.collision_bounds_type, game.radius,
+                game.use_actor, game.use_occlude_culling, ob.select, "box_impostor_source" in ob,
+                mesh.as_pointer(), _mesh_edits.get(mesh.as_pointer(), 0), len(mesh.vertices), len(mesh.edges),
+                len(mesh.polygons), tuple(box[0]), tuple(box[6])]
+        if len(ob.lod_levels):
+            sig += [level.distance for level in ob.lod_levels]
+    elif kind == 'LAMP':
+        sig += [ob.data.type, ob.data.distance, getattr(ob.data, "spot_size", 0.0)]
+    elif kind == 'EMPTY' and "probe_volume" in ob.game.properties:
+        sig += [ob.empty_draw_size, str(ob.game.properties["probe_volume"].value)]
+    return sig
+
+
+def _delete(entry):
+    for lists in entry["sheets"].values():
+        if lists:
+            bgl.glDeleteLists(lists[0], 3)
+
+
+def _free():
+    for entry in _cache.values():
+        _delete(entry)
+    _cache.clear()
+
+
+def _entry(ob):
+    """Cached bounds and lists of an object, emptied when it changed."""
+    sig = _signature(ob)
+    entry = _cache.get(ob.as_pointer())
+    if entry is None or entry["sig"] != sig:
+        if entry is not None:
+            _delete(entry)
+        points = ([ob.matrix_world * Vector(v) for v in ob.bound_box] if ob.type == 'MESH'
+                  else [ob.matrix_world.translation.copy()])
+        entry = _cache[ob.as_pointer()] = {
+            "sig": sig, "sheets": {}, "mesh": ob.type == 'MESH',
+            "lo": [min(p[i] for p in points) for i in range(3)],
+            "hi": [max(p[i] for p in points) for i in range(3)]}
+    return entry
+
+
+def _compile(item):
+    """Three lists in a row: translucent faces, soft halo and crisp outline."""
+    color, lines, faces = item
+    first = bgl.glGenLists(3)
+    bgl.glNewList(first, bgl.GL_COMPILE)
+    bgl.glBegin(bgl.GL_TRIANGLES)
+    for shade, triangle in faces:
+        bgl.glColor4f(color[0] * shade, color[1] * shade, color[2] * shade, 0.22)
+        for p in triangle:
+            bgl.glVertex3f(p[0], p[1], p[2])
+    bgl.glEnd()
+    bgl.glEndList()
+    for n, alpha in ((1, 0.16), (2, 0.95)):
+        bgl.glNewList(first + n, bgl.GL_COMPILE)
+        _lines(lines, color, alpha)
+        bgl.glEndList()
+    return first, color
+
+
+def _items(key, objects, entries):
+    """First list of every object shown on a sheet."""
+    result = []
+    for ob, entry in zip(objects, entries):
+        sheets = entry["sheets"]
+        if key not in sheets:
+            item = BUILDERS[key](ob)
+            sheets[key] = _compile(item) if item else None
+        if sheets[key]:
+            result.append(sheets[key][0])
+    return result
+
+
+def _layout(context, entries):
     """Offset of each visible sheet and the footprint of the scene."""
     wm = context.window_manager
-    points = [ob.matrix_world * Vector(v) for ob in objects if ob.type == 'MESH' for v in ob.bound_box]
-    if not points:
-        points = [ob.matrix_world.translation for ob in objects] or [Vector((0.0, 0.0, 0.0))]
-    lo = [min(p[i] for p in points) for i in range(3)]
-    hi = [max(p[i] for p in points) for i in range(3)]
+    boxes = [e for e in entries if e["mesh"]] or entries
+    if boxes:
+        lo = [min(e["lo"][i] for e in boxes) for i in range(3)]
+        hi = [max(e["hi"][i] for e in boxes) for i in range(3)]
+    else:
+        lo, hi = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
     axis = 2 if wm.scene_layers_direction == 'VERTICAL' else 0
     gap = max(hi[axis] - lo[axis], max(hi[i] - lo[i] for i in range(3)) * 0.3, 1.0) * wm.scene_layers_gap
     visible = [sheet for sheet, shown in zip(SHEETS, wm.scene_layers_sheets) if shown]
@@ -326,22 +414,18 @@ def _sheet(outline, lo, hi, margin, color):
     bgl.glDepthMask(1)
 
 
-def _shapes(items, offset):
+def _shapes(lists, offset):
     """Faces first (translucent), then every outline twice: a soft halo and a crisp core."""
     bgl.glDepthMask(0)
-    bgl.glBegin(bgl.GL_TRIANGLES)
-    for color, _lines_, faces in items:
-        for shade, triangle in faces:
-            bgl.glColor4f(color[0] * shade, color[1] * shade, color[2] * shade, 0.22)
-            for p in triangle:
-                q = p + offset
-                bgl.glVertex3f(q[0], q[1], q[2])
-    bgl.glEnd()
-    moved = [(color, [p + offset for p in lines]) for color, lines, _faces in items]
-    for width, alpha in ((5.0, 0.16), (1.6, 0.95)):
+    bgl.glPushMatrix()
+    bgl.glTranslatef(offset[0], offset[1], offset[2])
+    for first in lists:
+        bgl.glCallList(first)
+    for n, width in ((1, 5.0), (2, 1.6)):
         bgl.glLineWidth(width)
-        for color, points in moved:
-            _lines(points, color, alpha)
+        for first in lists:
+            bgl.glCallList(first + n)
+    bgl.glPopMatrix()
     bgl.glDepthMask(1)
 
 
@@ -355,10 +439,15 @@ def _draw_view():
     wm = context.window_manager
     if not getattr(wm, "scene_layers", False):
         _labels.pop(region.as_pointer(), None)
+        if _cache:
+            _free()  # turned off: nothing kept on the GPU
         return
 
+    if len(_cache) > _MAX_CACHED:
+        _free()  # many objects came and went
     objects = list(_scene_objects(context))
-    offsets, lo, hi = _layout(context, objects)
+    entries = [_entry(ob) for ob in objects]
+    offsets, lo, hi = _layout(context, entries)
     labels = _labels[region.as_pointer()] = []
     horizontal = wm.scene_layers_direction == 'HORIZONTAL'
 
@@ -388,7 +477,7 @@ def _draw_view():
         outline = [p + offset for p in _rounded(lo, hi, margin, lo[2])]
         sheet_lo, sheet_hi = [lo[i] + offset[i] for i in range(3)], [hi[i] + offset[i] for i in range(3)]
         _sheet(outline, sheet_lo, sheet_hi, margin, color)
-        items = [item for item in map(BUILDERS[key], objects) if item]
+        items = _items(key, objects, entries)
         _shapes(items, offset)
         labels.append((outline, "%s  %d" % (iface_(name), len(items)), color, horizontal))
 
@@ -491,7 +580,23 @@ class VIEW3D_PT_scene_layers(Panel):
 classes = (VIEW3D_OT_scene_layers_isolate, VIEW3D_PT_scene_layers)
 
 
+@persistent
+def _track_meshes(_scene):
+    if bpy.data.meshes.is_updated:
+        for mesh in bpy.data.meshes:
+            if mesh.is_updated or mesh.is_updated_data:
+                _mesh_edits[mesh.as_pointer()] = _mesh_edits.get(mesh.as_pointer(), 0) + 1
+
+
+@persistent
+def _forget(_dummy):
+    _free()  # another file: the pointers mean other objects
+    _mesh_edits.clear()
+
+
 def register():
+    bpy.app.handlers.scene_update_post.append(_track_meshes)
+    bpy.app.handlers.load_post.append(_forget)
     for cls in classes:
         bpy.utils.register_class(cls)
     wm = bpy.types.WindowManager
@@ -520,6 +625,9 @@ def unregister():
     while _handles:
         space.draw_handler_remove(_handles.pop(), "WINDOW")
     _labels.clear()
+    _forget(None)
+    bpy.app.handlers.scene_update_post.remove(_track_meshes)
+    bpy.app.handlers.load_post.remove(_forget)
     wm = bpy.types.WindowManager
     del wm.scene_layers_sheets, wm.scene_layers_selected, wm.scene_layers_gap
     del wm.scene_layers_direction, wm.scene_layers

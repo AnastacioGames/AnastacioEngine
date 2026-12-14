@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — Vistas em camadas: peso medido e cena explodida otimizada
+
+- Cena explodida: a geometria de cada objeto fica em display lists e só o objeto alterado é refeito. Custo por
+  redesenho: 100 cubos +22 → +13 ms, 600 cubos +130 → +15 ms, 100 Suzannes +888 → +4 ms. A primeira montagem
+  continua lenta em cena densa.
+- Jogo (1280x720): Frame X-ray ligado +0,4 ms de GPU; UI com profundidade 0,55 ms por tela, igual a sem ela.
+- Layers View do UI Tree e da Logic Tree: diferença dentro do ruído do redesenho.
+
 ## 2026-12-14 — Raio-X do frame (fase 5 do `camadas-plan.md`)
 
 - Caixa **Frame X-ray** no overlay de debug (Profile), desligada por padrão: folhas com sólidos e céu, câmeras,
