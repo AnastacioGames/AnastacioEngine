@@ -2543,12 +2543,6 @@ class NODE_PT_range_logic_tree(Panel):
                     box.label(what, icon="BLANK1")
 
 
-def _logic_header(self, context):
-    self.layout.separator()
-    self.layout.label("Logic Tree:")
-    _draw_object_field(self.layout, context)
-
-
 class LogicCategory(NodeCategory):
     @classmethod
     def poll(cls, context):
@@ -2620,7 +2614,6 @@ def register():
     bpy.types.NodeFrame.range_logic_initial = BoolProperty(
         name="Initial State", description="Logic Tree: the object starts in this state")
     nodeitems_utils.register_node_categories("RANGE_LOGIC_TREE", CATEGORIES)
-    bpy.types.LOGIC_HT_header.append(_logic_header)
     bpy.types.NODE_HT_header.append(_node_header)
     global _live_handle, _layers_handle, _timeline_handle
     for name, fn in _TRAIL_HANDLERS:
@@ -2669,7 +2662,6 @@ def unregister():
         bpy.types.SpaceNodeEditor.draw_handler_remove(_live_handle, 'WINDOW')
         _live_handle = None
     bpy.types.NODE_HT_header.remove(_node_header)
-    bpy.types.LOGIC_HT_header.remove(_logic_header)
     nodeitems_utils.unregister_node_categories("RANGE_LOGIC_TREE")
     del bpy.types.NodeFrame.range_logic_initial
     del bpy.types.NodeFrame.range_logic_state

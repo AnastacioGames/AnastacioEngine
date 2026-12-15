@@ -252,16 +252,29 @@ class LOGIC_HT_header(Header):
         if context.area.show_header_menus:
             LOGIC_MT_editor_menus.draw_collapsible(context, layout)
 
+        # 1) a árvore do objeto (o campo é desenhado por range_logic_tree)
+        try:
+            import range_logic_tree
+        except ImportError:
+            range_logic_tree = None
+        if range_logic_tree is not None:
+            layout.separator()
+            layout.label(text="Logic Tree:")
+            range_logic_tree._draw_object_field(layout, context)
+
+        # 2) ações; cada botão na sua própria linha para ficar arredondado (a linha alinhada junta os cantos)
         layout.separator()
-        # cada botão na sua própria linha para ficar arredondado (a linha alinhada junta os cantos)
         layout.row().operator("logic.convert_to_component", text="Convert to Python", icon='SCRIPT')
-        layout.separator()
+
+        # 3) vista: realce ao vivo e a cor do corpo dos bricks
         space = context.space_data
         if space is not None and space.type == 'LOGIC_EDITOR':
-            layout.row().prop(space, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
             layout.separator()
+            layout.row().prop(space, "show_highlight_active", text="Highlight Active", icon='LIGHTPAINT')
             theme = context.user_preferences.themes[0].logic_editor
-            layout.row().prop(theme, "logic_body", text="")
+            row = layout.row()
+            row.ui_units_x = 2.5
+            row.prop(theme, "logic_body", text="")
 
 
 class LOGIC_MT_editor_menus(Menu):
