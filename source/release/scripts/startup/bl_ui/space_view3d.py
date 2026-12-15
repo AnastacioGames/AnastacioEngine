@@ -5010,6 +5010,7 @@ def draw_environment_preview(layout, view):
     sub.prop(view, "environment_strength")
     sub.prop(view, "environment_opacity")
     sub.prop(view, "environment_blur")
+    col.row().prop(view, "environment_quality", expand=True)
 
     box = col.box()
     box.operator("world.use_environment_preview", icon='WORLD')

@@ -783,12 +783,12 @@ static void rna_View3D_env_opacity_set(PointerRNA *ptr, float value)
 
 static float rna_View3D_env_blur_get(PointerRNA *ptr)
 {
-	return 0.5f + ((View3D *)ptr->data)->env_blur_ofs;
+	return ((View3D *)ptr->data)->env_blur_ofs;
 }
 
 static void rna_View3D_env_blur_set(PointerRNA *ptr, float value)
 {
-	((View3D *)ptr->data)->env_blur_ofs = value - 0.5f;
+	((View3D *)ptr->data)->env_blur_ofs = value;
 }
 
 static int rna_SpaceView3D_viewport_shade_get(PointerRNA *ptr)
@@ -2752,6 +2752,19 @@ static void rna_def_space_view3d(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Custom Environment", "Panorama (equirectangular) image for the Custom Image environment");
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
 
+	prop = RNA_def_property(srna, "environment_quality", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_sdna(prop, NULL, "env_quality");
+	{
+		static const EnumPropertyItem items[] = {
+			{0, "HIGH", 0, "High", "Full resolution of the image"},
+			{1, "MEDIUM", 0, "Medium", "Half resolution (lighter on weak GPUs)"},
+			{2, "LOW", 0, "Low", "Quarter resolution (lightest)"},
+			{0, NULL, 0, NULL, NULL}};
+		RNA_def_property_enum_items(prop, items);
+	}
+	RNA_def_property_ui_text(prop, "Quality", "Resolution of the environment image in the viewport");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
 	prop = RNA_def_property(srna, "environment_scene_lights", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "env_flag", V3D_ENV_SCENE_LIGHTS);
 	RNA_def_property_ui_text(prop, "Scene Lights", "Light the preview with the lamps of the scene too");
@@ -2781,7 +2794,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
 	prop = RNA_def_property(srna, "environment_blur", PROP_FLOAT, PROP_FACTOR);
 	RNA_def_property_float_funcs(prop, "rna_View3D_env_blur_get", "rna_View3D_env_blur_set", NULL);
 	RNA_def_property_range(prop, 0.0, 1.0);
-	RNA_def_property_float_default(prop, 0.5f);
+	RNA_def_property_float_default(prop, 0.0f);
 	RNA_def_property_ui_text(prop, "Blur", "Blur of the environment behind the scene");
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
 

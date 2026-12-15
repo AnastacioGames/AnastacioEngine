@@ -318,7 +318,7 @@ void GPU_env_preview_begin(const View3D *v3d)
 	/* read by the shaders when they are bound, so dragging a slider does not rebuild them */
 	wo->env_rotation = v3d->env_rotation;
 	wo->env_gain = v3d->env_gain;
-	wo->mtex[0]->lodbias = max_ff(0.5f + v3d->env_blur_ofs, 0.0f) * 8.0f;
+	wo->mtex[0]->lodbias = max_ff(v3d->env_blur_ofs, 0.0f) * 8.0f + (float)CLAMPIS(v3d->env_quality, 0, 2);
 
 	env.active = wo;
 	env.no_lights = (v3d->env_flag & V3D_ENV_SCENE_LIGHTS) == 0;
