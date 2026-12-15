@@ -14,23 +14,28 @@ compatíveis: o formato `.range` e os módulos `Range` e `bge` permanecem os mes
 
 ## Download
 
-Versão atual: **[AnastacioEngine 0.7.3](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.3)** (Windows e Linux)
-
-> [!NOTE]
-> **O pacote Linux da 0.7.3 já está publicado, mas ainda vai passar pelo teste final** com placa de vídeo real.
-> Se preferir a versão Linux já testada à mão, use a [0.7.2](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.2).
+Versão atual: **[AnastacioEngine 0.7.4](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.4)** (Windows e Linux)
 
 | Pacote | Conteúdo |
 |---|---|
-| [Windows x64 (0.7.3)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/AnastacioEngine-0.7.3-windows-x64.zip) | Editor e runtime, portátil (extraia e rode). |
-| [SHA-256 dos pacotes 0.7.3](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/SHA256SUMS.txt) | Hash para conferir o download. |
-| [Linux x86_64 (0.7.3)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.3/AnastacioEngine-0.7.3-linux-x86_64.tar.xz) | Editor e runtime, portátil (extraia e rode), com as bibliotecas incluídas. Em teste final. |
+| [Windows x64 (0.7.4)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.4/AnastacioEngine-0.7.4-windows-x64.zip) | Editor e runtime, portátil (extraia e rode). |
+| [SHA-256 dos pacotes 0.7.4](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.4/SHA256SUMS.txt) | Hash para conferir o download. |
+| [Linux x86_64 (0.7.4)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.4/AnastacioEngine-0.7.4-linux-x86_64.tar.xz) | Editor e runtime, portátil (extraia e rode), com as bibliotecas incluídas. |
 
 **Como usar:** extraia o pacote numa pasta própria e abra `AnastacioEngine.exe` (Windows) ou `AnastacioEngine` (Linux).
 Para rodar um jogo exportado, use `AnastacioRuntime.exe` (Windows) ou `AnastacioRuntime` (Linux). Os alvos de build continuam `RangeEngine`/`RangeRuntime`.
 No Linux não é preciso instalar bibliotecas: o pacote já traz
 as que usa em `lib/` e depende só do que qualquer desktop tem (driver de vídeo, X11/Wayland, som). Para pôr o
 ícone no menu e na dock, rode `./install-desktop.sh` dentro da pasta.
+
+## Novidades da 0.7.4
+
+- **Prévia de ambiente (HDRI)** na 3D View, cena explodida por sistema e Quick Material com Matcap editável.
+- **Logic Tree e UI Tree em camadas**, com gravador de disparos e Layers View em 3D.
+- **Frame X-ray e Frame times** no overlay de debug do jogo.
+- Referência Python completa, Scene Doctor para arquivos de outras engines e várias correções.
+
+Lista completa nas [notas do release](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.4).
 
 ## Novidades da 0.7.3
 

@@ -8,7 +8,7 @@ on:
     inputs:
       version:
         description: "Versão (a tag v<versao> precisa existir)"
-        default: "0.7.3"
+        default: "0.7.4"
   push:
     branches: [main]
     paths:
@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: ${{ inputs.version || '0.7.3' }}
+  VERSION: ${{ inputs.version || '0.7.4' }}
 
 jobs:
   package:
