@@ -11,6 +11,7 @@ materiais e presets de shader refeitos, ferramentas de depuração do jogo e mui
 - **Cena explodida** por sistema (colisão, occluders, probes, LOD e luzes), com a geometria guardada na GPU.
 - **Quick Material:** Matcap com oito amostras, editável (tinta, matiz, saturação, brilho e imagem própria).
 - **Material:** seletor Classic/PBR fora do box; presets de shader e materiais prontos refeitos, com amostras novas.
+- **Editor de nós:** tipo de árvore (Shader, Compositing, Logic, UI) em dropdown com ícones planos; o menu **GLSL Library** passa a usar várias colunas e cabe na tela.
 - **Editor de nós:** barra flutuante em cápsula com selo colorido por categoria e peças do HUD na faixa de presets.
 - **Logic Tree:** vista em camadas (Sensors, Controllers, Actuators), gravador com linha do tempo, contagem de
   disparos, destaque do que nunca disparou e rastro nos fios usados há pouco.
