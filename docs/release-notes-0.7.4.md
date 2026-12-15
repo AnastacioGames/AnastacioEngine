@@ -21,7 +21,6 @@ materiais e presets de shader refeitos, ferramentas de depuração do jogo e mui
 - **Scene Doctor:** avisa ao abrir arquivo de engine antiga ou mais nova, com regras de Auto Static Batch, cápsula e
   Fixed Timestep.
 - **Compatibilidade:** religa bibliotecas perdidas e mostra um relatório ao abrir o arquivo.
-- **Controle por IA:** começa liberado, com Python livre, Desfazer IA e cópia de segurança.
 
 ### Jogo e depuração
 
