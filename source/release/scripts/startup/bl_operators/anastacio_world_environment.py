@@ -208,7 +208,41 @@ class WORLD_OT_environment_remove(Operator):
         return {'FINISHED'}
 
 
+class VIEW3D_OT_environment_image_load(Operator):
+    """Pick a panorama image (equirectangular, 2:1) from the computer as the environment of the 3D View"""
+    bl_idname = "view3d.environment_image_load"
+    bl_label = "Load Image"
+
+    filepath = StringProperty(subtype='FILE_PATH')
+    filter_image = BoolProperty(default=True, options={'HIDDEN'})
+    filter_folder = BoolProperty(default=True, options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        path = bpy.path.abspath(self.filepath)
+        if not os.path.isfile(path):
+            self.report({'ERROR'}, "Image not found")
+            return {'CANCELLED'}
+        # the file browser takes the context: use the 3D View in focus or, if none, all of the screen
+        space = context.space_data
+        if space is not None and space.type == 'VIEW_3D':
+            views = [space]
+        else:
+            views = [s for a in context.screen.areas if a.type == 'VIEW_3D' for s in a.spaces
+                     if s.type == 'VIEW_3D']
+        if not views:
+            self.report({'ERROR'}, "No 3D View to apply the image")
+            return {'CANCELLED'}
+        for view in views:
+            view.environment_image = path
+        return {'FINISHED'}
+
+
 classes = (
+    VIEW3D_OT_environment_image_load,
     WORLD_OT_use_environment_preview,
     WORLD_OT_environment_apply,
     WORLD_OT_environment_from_file,

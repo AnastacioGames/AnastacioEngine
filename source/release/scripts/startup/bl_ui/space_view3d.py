@@ -4993,7 +4993,10 @@ def draw_environment_preview(layout, view):
         op.value = item.identifier
 
     row = col.row(align=True)
-    row.prop(view, "environment_image", text="", icon='FILE_IMAGE')
+    row.operator("view3d.environment_image_load", icon='FILE_FOLDER')
+    if view.environment_image:
+        import os
+        col.label(text=os.path.basename(view.environment_image), icon='FILE_IMAGE')
     if current == 'CUSTOM':
         import os
         from bpy.path import abspath
