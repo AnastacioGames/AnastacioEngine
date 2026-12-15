@@ -104,6 +104,7 @@
 #include "UI_resources.h"
 
 #include "GPU_draw.h"
+#include "GPU_env_preview.h"
 #include "GPU_framebuffer.h"
 #include "GPU_shader.h"
 #include "GPU_material.h"
@@ -371,7 +372,7 @@ void gpu_update_lamps_shadows_world(Main *bmain, Scene *scene, View3D *v3d, Regi
 	Scene *sce_iter;
 	Base *base;
 	Object *ob;
-	World *world = scene->world;
+	World *world = GPU_env_preview_world(scene);
 	SceneRenderLayer *srl = v3d->scenelock ? BLI_findlink(&scene->r.layers, scene->r.actlay) : NULL;
 	bool rebuild_materials = false;
 

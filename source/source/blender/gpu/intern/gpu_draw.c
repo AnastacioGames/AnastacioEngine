@@ -69,6 +69,7 @@
 #include "GPU_basic_shader.h"
 #include "GPU_buffers.h"
 #include "GPU_draw.h"
+#include "GPU_env_preview.h"
 #include "GPU_extensions.h"
 #include "GPU_material.h"
 #include "GPU_shader.h"
@@ -2773,6 +2774,11 @@ static int gpu_scene_lights(
 	GPU_basic_shader_light_set_viewer(!ortho);
 
 	int count = 0;
+
+	/* Environment preview with Scene Lights off */
+	if (GPU_env_preview_no_lights()) {
+		return 0;
+	}
 
 	for (Base *base = scene->base.first; base; base = base->next) {
 		if (base->object->type != OB_LAMP)

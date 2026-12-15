@@ -107,6 +107,7 @@
 #include "UI_resources.h"
 
 #include "GPU_draw.h"
+#include "GPU_env_preview.h"
 #include "GPU_framebuffer.h"
 #include "GPU_shader.h"
 #include "GPU_material.h"
@@ -3424,8 +3425,10 @@ void ED_view3d_mats_rv3d_restore(struct RegionView3D *rv3d, struct RV3DMatrixSto
 void ED_view3d_draw_offscreen_init(Main *bmain, Scene *scene, View3D *v3d)
 {
 	/* shadow buffers, before we setup matrices */
+	GPU_env_preview_begin(v3d);
 	if (draw_glsl_material(scene, NULL, v3d, v3d->drawtype))
 		gpu_update_lamps_shadows_world(bmain, scene, v3d, NULL);
+	GPU_env_preview_end();
 }
 
 /*
@@ -3433,9 +3436,10 @@ void ED_view3d_draw_offscreen_init(Main *bmain, Scene *scene, View3D *v3d)
  */
 static void view3d_main_region_clear(Scene *scene, View3D *v3d, ARegion *ar)
 {
-	if (scene->world && (v3d->flag2 & V3D_SHOW_WORLD)) {
+	World *preview = GPU_env_preview_active();
+	if (preview || (scene->world && (v3d->flag2 & V3D_SHOW_WORLD))) {
 		RegionView3D *rv3d = ar->regiondata;
-		GPUMaterial *gpumat = GPU_material_world(scene, scene->world);
+		GPUMaterial *gpumat = GPU_material_world(scene, preview ? preview : scene->world);
 
 		/* calculate full shader for background */
 		GPU_material_bind(gpumat, 1, fmod(PIL_check_seconds_timer(), 3600.0), true, rv3d->viewmat, rv3d->viewinv, rv3d->viewcamtexcofac, (v3d->scenelock != 0), rv3d->winmat);
@@ -3470,6 +3474,29 @@ static void view3d_main_region_clear(Scene *scene, View3D *v3d, ARegion *ar)
 		}
 
 		GPU_material_unbind(gpumat);
+
+		/* World Opacity: the theme background over the preview environment */
+		if (preview && v3d->env_fade > 0.0f) {
+			float col[3];
+			UI_GetThemeColor3fv(TH_HIGH_GRAD, col);
+			glMatrixMode(GL_PROJECTION);
+			glPushMatrix();
+			glLoadIdentity();
+			glMatrixMode(GL_MODELVIEW);
+			glPushMatrix();
+			glLoadIdentity();
+			glEnable(GL_BLEND);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			/* color only: the objects are drawn afterwards over the cleared depth */
+			glDisable(GL_DEPTH_TEST);
+			glColor4f(col[0], col[1], col[2], v3d->env_fade);
+			glRectf(-1.0f, -1.0f, 1.0f, 1.0f);
+			glDisable(GL_BLEND);
+			glMatrixMode(GL_PROJECTION);
+			glPopMatrix();
+			glMatrixMode(GL_MODELVIEW);
+			glPopMatrix();
+		}
 
 		glDepthFunc(GL_LEQUAL);
 		glDisable(GL_DEPTH_TEST);
@@ -4326,6 +4353,8 @@ void ED_view3d_draw_offscreen(
 	bool do_compositing = false;
 	RegionView3D *rv3d = ar->regiondata;
 
+	GPU_env_preview_begin(v3d);
+
 	glPushMatrix();
 
 	/* set temporary new size */
@@ -4442,6 +4471,8 @@ void ED_view3d_draw_offscreen(
 	UI_Theme_Restore(&theme_state);
 
 	G.f &= ~G_RENDER_OGL;
+
+	GPU_env_preview_end();
 }
 
 /**
@@ -5092,6 +5123,9 @@ static void view3d_main_region_draw_objects(const bContext *C, Scene *scene, Vie
 	ED_view3d_update_viewmat(scene, v3d, ar, NULL, NULL, NULL);
 	GPU_material_set_tessellation_camera(rv3d->viewinv[3]);
 
+	/* Environment preview of this viewport, until the end of its draw */
+	GPU_env_preview_begin(v3d);
+
 	/* shadow buffers, before we setup matrices */
 	if (draw_glsl_material(scene, NULL, v3d, v3d->drawtype) && !paint_stroke)
 		gpu_update_lamps_shadows_world(bmain, scene, v3d, rv3d);
@@ -5200,6 +5234,7 @@ static void view3d_main_region_draw_objects(const bContext *C, Scene *scene, Vie
 	GPU_set_env_cheap(false);
 	/* the grids belong to this view: other draws (offscreen, other scenes) bind none */
 	GPU_viewport_probe_volumes_set(NULL, 0);
+	GPU_env_preview_end();
 
 	/* Hidden layers of a new file or scene, a few objects per frame (after the visible ones). */
 	view3d_warmup_step(C, bmain, scene, ar, v3d);
@@ -5460,6 +5495,12 @@ static void view3d_main_region_draw_info(const bContext *C, Scene *scene,
 			draw_view_axis(rv3d, &rect);
 		else
 			draw_view_icon(rv3d, &rect);
+
+		/* environment preview: the grey and the chrome ball in the bottom right corner */
+		if (v3d->env_preview) {
+			GPU_env_preview_draw_balls(v3d, (const float (*)[4])rv3d->viewinv, rect.xmax - UI_UNIT_X,
+			                           rect.ymin + UI_UNIT_Y, 3 * UI_UNIT_Y);
+		}
 
 		ob = OBACT;
 		if (U.uiflag & USER_DRAWVIEWINFO)

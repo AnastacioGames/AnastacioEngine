@@ -93,6 +93,8 @@
 
 #include "DEG_depsgraph.h"
 
+#include "GPU_env_preview.h"
+
 #include "RE_engine.h"
 
 #include "PIL_time.h"
@@ -806,6 +808,7 @@ void BKE_scene_free(Scene *sce)
 	SceneRenderLayer *srl;
 
 	BKE_animdata_free((ID *)sce, false);
+	GPU_env_preview_free_scene(sce);
 
 	sce->basact = NULL;
 	BLI_freelistN(&sce->base);

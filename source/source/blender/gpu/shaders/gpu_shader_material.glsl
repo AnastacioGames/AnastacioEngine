@@ -1292,6 +1292,18 @@ float hypot(float x, float y)
 	return sqrt(x * x + y * y);
 }
 
+/* World Rotation and Strength of image environments */
+void env_rotate(vec3 co, float angle, out vec3 result)
+{
+	float c = cos(angle), s = sin(angle);
+	result = vec3(c * co.x - s * co.y, s * co.x + c * co.y, co.z);
+}
+
+void env_gain(vec4 col, float gain, out vec4 result)
+{
+	result = vec4(col.rgb * max(1.0 + gain, 0.0), col.a);
+}
+
 vec2 uv_equirectangular(vec3 co)
 {
 	vec3 nco = normalize(co);

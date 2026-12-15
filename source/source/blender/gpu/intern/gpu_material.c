@@ -60,6 +60,7 @@
 #include "GPU_extensions.h"
 #include "GPU_draw.h"
 #include "GPU_framebuffer.h"
+#include "GPU_env_preview.h"
 #include "GPU_material.h"
 #include "GPU_shader.h"
 #include "GPU_render_profile.h"
@@ -419,6 +420,11 @@ static bool gpu_has_range_bake(void)
 	return false;
 }
 
+static World *gpu_material_world(const GPUMaterial *mat)
+{
+	return mat->preview_world ? mat->preview_world : mat->scene->world;
+}
+
 static int gpu_material_construct_end(GPUMaterial *material, const char *passname)
 {
 	gpu_material_node_gbuffer0(material);
@@ -469,7 +475,7 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 	stages.velocity_write = stages.velocity_slot &&
 	                        ELEM(material->ma->game.alpha_blend, GEMAT_SOLID, GEMAT_CLIP, GEMAT_ALPHA_TO_COVERAGE);
 	{
-		const World *wo = material->scene ? material->scene->world : NULL;
+		const World *wo = material->scene ? gpu_material_world(material) : NULL;
 		const short q = wo ? wo->sky_quality : WO_SKY_QUALITY_AUTO;
 		stages.star_quality = wo ? wo->star_quality : WO_FX_QUALITY_HIGH;
 		if (q == WO_SKY_QUALITY_VERY_LOW) {
@@ -2162,6 +2168,18 @@ static WorldSH9 *gpu_world_sh9(Image *ima, ImageUser *iuser, int mapping)
 	return (sh && sh->valid) ? sh : NULL;
 }
 
+void GPU_world_sh9_purge(Image *ima)
+{
+	WorldSH9 *sh, *next;
+	for (sh = world_sh_cache.first; sh; sh = next) {
+		next = sh->next;
+		if (sh->ima == ima) {
+			BLI_remlink(&world_sh_cache, sh);
+			MEM_freeN(sh);
+		}
+	}
+}
+
 /* Replaces the diffuse taps of env_*_tex with the World image's SH9 when it is available. */
 static void gpu_world_sh9_link(GPUMaterial *mat, Tex *tex, int mapping, GPUNodeLink *wn, GPUNodeLink **diffibl)
 {
@@ -2178,6 +2196,19 @@ static void gpu_world_sh9_link(GPUMaterial *mat, Tex *tex, int mapping, GPUNodeL
 
 /* Atmospheric sky: World parameters as two vec4 for do_sky_atmospheric. The sky keeps its
  * own 1 - exp tonemap only when Filmic does not follow. */
+/* World Rotation of an image environment: turns a lookup direction around Z. */
+static GPUNodeLink *gpu_env_rotate(GPUMaterial *mat, World *wo, GPUNodeLink *dir)
+{
+	GPUNodeLink *out;
+	GPU_link(mat, "env_rotate", dir, GPU_dynamic_uniform(&wo->env_rotation, GPU_DYNAMIC_NONE, NULL), &out);
+	return out;
+}
+
+static void gpu_env_gain(GPUMaterial *mat, World *wo, GPUNodeLink **col)
+{
+	GPU_link(mat, "env_gain", *col, GPU_dynamic_uniform(&wo->env_gain, GPU_DYNAMIC_NONE, NULL), col);
+}
+
 static void gpu_world_atmosphere_links(GPUMaterial *mat, World *wo, GPUNodeLink **rlh, GPUNodeLink **atmo)
 {
 	Scene *scene = mat->scene;
@@ -3240,6 +3271,10 @@ static void material_lights(GPUShadeInput *shi, GPUShadeResult *shr)
 {
 	Base *base;
 	Scene *sce_iter;
+
+	if (shi->gpumat->preview_no_lights) {
+		return;
+	}
 
 	for (SETLOOPER(shi->gpumat->scene, sce_iter, base)) {
 		Object *ob = base->object;
@@ -4393,7 +4428,7 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 	GPUMaterial *mat = shi->gpumat;
 	GPUNodeLink *mistfac;
 	Material *ma = shi->mat;
-	World *world = mat->scene->world;
+	World *world = gpu_material_world(mat);
 	RenderAttachment **attachments = mat->scene->gm.attachments;
 	RenderData* rd = &mat->scene->r;
 
@@ -4570,10 +4605,10 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 							sunSize = GPU_uniform(&sunsi);
 						}
 
-						if (mat->scene->world->skytype & WO_SKYATMOSPHERIC) {
+						if (gpu_material_world(mat)->skytype & WO_SKYATMOSPHERIC) {
 							float env_sky = (mat->ma->mode2 & MA_USEFULLSKY) ? 1.0f : 2.0f; // 1.0f = full sky with no stars, 2.0f = only env_sky
 							GPUNodeLink *rlh, *atmo;
-							gpu_world_atmosphere_links(mat, mat->scene->world, &rlh, &atmo);
+							gpu_world_atmosphere_links(mat, gpu_material_world(mat), &rlh, &atmo);
 							/* read by the sky and the probe below: a node output can be used more than once */
 							GPU_link(mat, "set_value", shi->roughness_bsdf, &shi->roughness_bsdf);
 							GPU_link(mat, "env_sky_atmospheric", wv, wn, wr, sunDir, shi->roughness_bsdf, rlh, atmo,
@@ -4622,8 +4657,8 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 							}
 							else { //if (mtex->texco == TEXCO_EQUIRECTMAP) {
 								GPU_link(mat, "env_equirect_tex", shi->roughness_bsdf, GPU_select_uniform(&ma->roughness, GPU_DYNAMIC_MAT_TURBIDITY, ma, ma), GPU_image(tex->ima, &tex->iuser, false),
-									wv, wn, wr, &mirror, &radiosity, &transmit);
-								gpu_world_sh9_link(mat, tex, WORLD_SH_EQUIRECT, wn, &radiosity);
+									gpu_env_rotate(mat, world, wv), gpu_env_rotate(mat, world, wn), gpu_env_rotate(mat, world, wr), &mirror, &radiosity, &transmit);
+								gpu_world_sh9_link(mat, tex, WORLD_SH_EQUIRECT, gpu_env_rotate(mat, world, wn), &radiosity);
 							}
 						}
 						else {
@@ -4638,6 +4673,11 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 							GPU_link(mat, "srgb_to_linearrgb", mirror, &mirror);
 							GPU_link(mat, "srgb_to_linearrgb", radiosity, &radiosity);
 							GPU_link(mat, "srgb_to_linearrgb", transmit, &transmit);
+						}
+						if (tex->type == TEX_IMAGE && mtex->texco != TEXCO_ANGMAP) {
+							gpu_env_gain(mat, world, &mirror);
+							gpu_env_gain(mat, world, &radiosity);
+							gpu_env_gain(mat, world, &transmit);
 						}
 					}
 				}
@@ -4736,9 +4776,9 @@ void GPU_shaderesult_set(GPUShadeInput *shi, GPUShadeResult *shr)
 	if (!(ma->mode & MA_NOMIST)) {
 		GPUNodeLink *mat_height_view, *sunDir, *sunSize;
 		// If this code needs to get another value of worldSun, I think it's better to unify everything.
-    if (mat->scene->world && mat->scene->world_sun) {
+    if (gpu_material_world(mat) && mat->scene->world_sun) {
 			GPU_link(mat, "set_rgb", GPU_dynamic_uniform(&mat->scene->world_sun->obmat[2], GPU_DYNAMIC_WORLD_SUN_DIRECTION, NULL), &sunDir);
-			GPU_link(mat, "set_value", GPU_dynamic_uniform(&mat->scene->world->sun_size, GPU_DYNAMIC_WORLD_SUN_SIZE, NULL), &sunSize);
+			GPU_link(mat, "set_value", GPU_dynamic_uniform(&gpu_material_world(mat)->sun_size, GPU_DYNAMIC_WORLD_SUN_SIZE, NULL), &sunSize);
 		}
 		else {
 			/* Static: GPU_link copies the value after this block. */
@@ -4955,6 +4995,9 @@ static void do_world_tex(GPUShadeInput *shi, struct World *wo, GPUNodeLink **hor
 			}
 			else
 				continue;
+			if (tex->type == TEX_IMAGE && mtex->texco == TEXCO_EQUIRECTMAP) {
+				texco = gpu_env_rotate(mat, wo, texco);
+			}
 			GPU_link(mat, "texco_norm", texco, &texco);
 			if (tex->type == TEX_IMAGE && !(wo->skytype & WO_SKYREAL)) {
 				GPU_link(mat, "mtex_2d_mapping", texco, &texco);
@@ -4979,7 +5022,8 @@ static void do_world_tex(GPUShadeInput *shi, struct World *wo, GPUNodeLink **hor
 			if (ofs[0] != 0.0f || ofs[1] != 0.0f || ofs[2] != 0.0f)
 				GPU_link(mat, "mtex_mapping_ofs", texco, GPU_uniform(ofs), &texco);
 			if (mtex->texco == TEXCO_EQUIRECTMAP) {
-				GPU_link(mat, "node_tex_environment_equirectangular", texco, GPU_image(tex->ima, &tex->iuser, false), GPU_uniform(&mtex->lodbias), &trgb);
+				GPU_link(mat, "node_tex_environment_equirectangular", texco, GPU_image(tex->ima, &tex->iuser, false), GPU_dynamic_uniform(&mtex->lodbias, GPU_DYNAMIC_NONE, NULL), &trgb);
+				gpu_env_gain(mat, wo, &trgb);
 			}
 			else if (mtex->texco == TEXCO_ANGMAP) {
 				GPU_link(mat, "node_tex_environment_mirror_ball", texco, GPU_image(tex->ima, &tex->iuser, false), GPU_uniform(&mtex->lodbias), &trgb);
@@ -5289,7 +5333,7 @@ bool GPU_material_world_env(GPUMaterial *mat, GPUNodeLink *view, GPUNodeLink *vn
 {
 	/* Mirrors the environment block of the legacy material builder, but is used only by the
 	 * new shading nodes; the legacy path is left untouched. */
-	World *world = mat->scene ? mat->scene->world : NULL;
+	World *world = mat->scene ? gpu_material_world(mat) : NULL;
 	Material *ma = mat->ma;
 	if (!ma)
 		return false;
@@ -5307,6 +5351,14 @@ bool GPU_material_world_env(GPUMaterial *mat, GPUNodeLink *view, GPUNodeLink *vn
 
 	if (use_tex) {
 		Tex *tex = mtex->tex;
+		/* rotated copies: the probe lookup below keeps the unrotated directions */
+		GPUNodeLink *wv_env = wv, *wn_env = wn, *wr_env = wr;
+		const bool turns = tex->type == TEX_IMAGE && mtex->texco != TEXCO_ANGMAP;
+		if (turns) {
+			wv_env = gpu_env_rotate(mat, world, wv);
+			wn_env = gpu_env_rotate(mat, world, wn);
+			wr_env = gpu_env_rotate(mat, world, wr);
+		}
 		if (tex->type == TEX_IMAGE) {
 			if (mtex->texco == TEXCO_ANGMAP) {
 				GPU_link(mat, "env_angular_tex", rough, GPU_select_uniform(&ma->roughness, GPU_DYNAMIC_MAT_TURBIDITY, ma, ma), GPU_image(tex->ima, &tex->iuser, false),
@@ -5315,8 +5367,8 @@ bool GPU_material_world_env(GPUMaterial *mat, GPUNodeLink *view, GPUNodeLink *vn
 			}
 			else {
 				GPU_link(mat, "env_equirect_tex", rough, GPU_select_uniform(&ma->roughness, GPU_DYNAMIC_MAT_TURBIDITY, ma, ma), GPU_image(tex->ima, &tex->iuser, false),
-				         wv, wn, wr, &mirror, &diffibl, &transmit);
-				gpu_world_sh9_link(mat, tex, WORLD_SH_EQUIRECT, wn, &diffibl);
+				         wv_env, wn_env, wr_env, &mirror, &diffibl, &transmit);
+				gpu_world_sh9_link(mat, tex, WORLD_SH_EQUIRECT, wn_env, &diffibl);
 			}
 		}
 		else if (tex->type == TEX_ENVMAP) {
@@ -5330,6 +5382,10 @@ bool GPU_material_world_env(GPUMaterial *mat, GPUNodeLink *view, GPUNodeLink *vn
 		if (use_tex && GPU_material_do_color_management(mat)) {
 			GPU_link(mat, "srgb_to_linearrgb", mirror, &mirror);
 			GPU_link(mat, "srgb_to_linearrgb", diffibl, &diffibl);
+		}
+		if (use_tex && tex->type == TEX_IMAGE && mtex->texco != TEXCO_ANGMAP) {
+			gpu_env_gain(mat, world, &mirror);
+			gpu_env_gain(mat, world, &diffibl);
 		}
 	}
 
@@ -5405,6 +5461,8 @@ static GPUMaterial *gpu_material_find_built(ListBase *gpumaterials, Scene *scene
 		GPUMaterial *current_material = (GPUMaterial *)link->data;
 		if (current_material->scene == scene &&
 		    current_material->is_opensubdiv == use_opensubdiv &&
+		    current_material->preview_world == GPU_env_preview_active() &&
+		    current_material->preview_no_lights == GPU_env_preview_no_lights() &&
 		    current_material->values_live == GPU_material_lamp_values_live())
 		{
 			return current_material;
@@ -5444,6 +5502,8 @@ GPUMaterial *GPU_material_from_blender(Scene *scene, Material *ma, bool use_open
 	mat->is_opensubdiv = use_opensubdiv;
 	mat->har = ma->har;
 	mat->values_live = GPU_material_lamp_values_live();
+	mat->preview_world = GPU_env_preview_active();
+	mat->preview_no_lights = GPU_env_preview_no_lights();
 
 	/* render pipeline option */
 	bool new_shading_nodes = GPU_material_blender_uses_pbr(scene, ma);
@@ -5661,6 +5721,8 @@ void GPU_materials_free(Main *bmain)
 
 	for (wo = bmain->world.first; wo; wo = wo->id.next)
 		GPU_material_free(&wo->gpumaterial);
+
+	GPU_env_preview_materials_free();
 
 	GPU_material_free(&defmaterial.gpumaterial);
 	GPU_material_free(&defmaterial.gpumaterialinstancing);

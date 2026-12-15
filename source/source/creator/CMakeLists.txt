@@ -541,6 +541,11 @@ install(
 
 # Seamless textures offered by the theme (see tools/criar_texturas_ui.py)
 install(
+	DIRECTORY ${CMAKE_SOURCE_DIR}/release/datafiles/studiolights
+	DESTINATION ${TARGETDIR_VER}/datafiles
+	PATTERN "jogo" EXCLUDE # originals of the game backgrounds (tools/debug/preparar_fundos_jogo.py)
+)
+install(
 	DIRECTORY ${CMAKE_SOURCE_DIR}/release/datafiles/ui_textures
 	DESTINATION ${TARGETDIR_VER}/datafiles
 )

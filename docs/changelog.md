@@ -8,6 +8,24 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-14 — 3D View: prévia de ambiente (HDRI) no shading Material
+
+- Popover **Viewport Shading > Lighting**: Scene World ou 8 HDRIs (CC0, Poly Haven, os do Blender), **Scene Lights**
+  (desligado por padrão), Rotation, Strength, World Opacity e Blur; esferas fosca e cromada no canto.
+- Só muda a viewport: os HDRIs são Worlds de um Main privado (`gpu_env_preview.c`), com variantes próprias de
+  GPUMaterial. World ganhou `env_rotation`/`env_gain` (0 = como antes), base para o futuro "Usar no jogo".
+- Mais 10 fundos de jogo (deserto, neve, espaço, fundo do mar, vulcão, neon, fantasia, toon, cidade à noite, cidade
+  com montanhas), gerados com ferramenta de imagens, em `.jpg` com a emenda suavizada
+  (`tools/debug/preparar_fundos_jogo.py`; os originais ficam em `studiolights/jogo/`, fora do instalador).
+- **Custom Image**: campo de arquivo no popover (panorama 2:1, PNG/JPG/EXR/HDR) vira o 19º ambiente; o caminho vale
+  só na sessão (sem DNA novo) e **Use in Game** grava a imagem empacotada no World. Trocar a imagem limpa os caches
+  por ponteiro (SH9 e variantes de material). Teste: `editor_ambiente_propria`.
+- Aba **World > Sky > Environment Image** (painel fechado por padrão): as mesmas miniaturas aplicam o ambiente direto no World, mais **Load Image**, remover, Rotation, Strength e Blur. Operadores: `world.environment_apply`, `world.environment_from_file`, `world.environment_remove`. Teste: `editor_ambiente_aba_world`.
+- Botão **Use in Game** no popover (`world.use_environment_preview`): grava o ambiente escolhido no World da cena
+  (imagem empacotada, fundo + reflexo + luz ambiente, céu Atmospheric e nós desligados) com a rotação, a força e o
+  blur da prévia. World ganhou `environment_rotation` e `environment_strength`; aviso de Web/Android no popover.
+- Testes: `editor_previa_ambiente`, `jogo_world_hdri`. Web/Android não testados.
+
 ## 2026-12-14 — Quick Material: Matcap
 
 - Oito matcaps próprias (geradas por `tools/debug/gerar_matcaps.py`) e **Use My Image...**, nos lados Classic e PBR;

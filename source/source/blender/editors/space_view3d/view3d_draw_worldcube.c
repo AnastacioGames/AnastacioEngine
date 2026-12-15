@@ -44,6 +44,7 @@
 #include "BIF_gl.h"
 
 #include "GPU_draw.h"
+#include "GPU_env_preview.h"
 #include "GPU_extensions.h"
 #include "GPU_glew.h"
 #include "GPU_material.h"
@@ -81,7 +82,7 @@ static unsigned int world_cube_hash(Scene *scene)
 {
 	BLI_HashMurmur2A mm2;
 	BLI_hash_mm2a_init(&mm2, 0x5C1);
-	BLI_hash_mm2a_add(&mm2, (const unsigned char *)scene->world, sizeof(World));
+	BLI_hash_mm2a_add(&mm2, (const unsigned char *)GPU_env_preview_world(scene), sizeof(World));
 	BLI_hash_mm2a_add(&mm2, (const unsigned char *)&scene->gm.flag, sizeof(scene->gm.flag));
 	BLI_hash_mm2a_add(&mm2, (const unsigned char *)&scene, sizeof(scene));
 	if (scene->world_sun) {
@@ -95,7 +96,7 @@ static unsigned int world_cube_hash(Scene *scene)
 
 static bool world_cube_capture(Scene *scene)
 {
-	GPUMaterial *gpumat = GPU_material_world(scene, scene->world);
+	GPUMaterial *gpumat = GPU_material_world(scene, GPU_env_preview_world(scene));
 	if (!gpumat) {
 		return false;
 	}
@@ -201,7 +202,7 @@ void view3d_world_cube_begin(Scene *scene, View3D *v3d)
 		disabled = getenv("RANGE_NO_WORLD_CUBE") != NULL;
 	}
 	world_cube.bound = false;
-	World *world = scene->world;
+	World *world = GPU_env_preview_world(scene);
 	if (disabled || !(v3d->flag2 & V3D_WORLD_CUBE) || !world || !(v3d->flag2 & V3D_SHOW_WORLD) ||
 	    (scene->gm.flag & GAME_GLSL_NO_ENV_LIGHTING) || !(world->mode & WO_ENV_LIGHT) ||
 	    !draw_glsl_material(scene, NULL, v3d, v3d->drawtype))

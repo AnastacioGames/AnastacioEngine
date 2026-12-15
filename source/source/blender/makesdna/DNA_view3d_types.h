@@ -237,7 +237,18 @@ typedef struct View3D {
 	short prev_drawtype;
 	short pad1;
 	float pad2;
+
+	/* Environment preview of the Material shading (0 = use the Scene World). Zero is the default of
+	 * every field: strength = 1 + env_gain, opacity = 1 - env_fade, blur = 0.5 + env_blur_ofs. */
+	char env_preview; /* 0 = Scene World, else GPU_ENV_PREVIEW_* */
+	char env_flag;    /* V3D_ENV_* */
+	char env_pad[2];
+	float env_rotation, env_gain, env_fade, env_blur_ofs;
+	float env_pad2;
 } View3D;
+
+/* View3D.env_flag */
+#define V3D_ENV_SCENE_LIGHTS			(1 << 0)
 
 
 /* View3D->stereo_flag (short) */

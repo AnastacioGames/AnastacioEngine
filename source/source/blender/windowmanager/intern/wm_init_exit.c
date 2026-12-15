@@ -115,6 +115,7 @@
 
 #include "GPU_buffers.h"
 #include "GPU_draw.h"
+#include "GPU_env_preview.h"
 #include "GPU_shader.h"
 #include "GPU_init_exit.h"
 
@@ -613,6 +614,7 @@ void WM_exit_ext(bContext *C, const bool do_python)
 
 		ED_view3d_shaders_free();
 		GPU_shader_editor_cache_exit();
+		GPU_env_preview_exit();
 		GPU_exit();
 	}
 

@@ -286,6 +286,17 @@ static void rna_World_sky_color_update(Main *bmain, Scene *scene, PointerRNA *pt
 		rna_World_draw_update(bmain, scene, ptr);
 }
 
+/* Image environment strength: stored as strength - 1 so that old files (0) keep strength 1. */
+static float rna_World_env_strength_get(PointerRNA *ptr)
+{
+	return 1.0f + ((World *)ptr->data)->env_gain;
+}
+
+static void rna_World_env_strength_set(PointerRNA *ptr, float value)
+{
+	((World *)ptr->data)->env_gain = value - 1.0f;
+}
+
 /* Exposure/Range are live uniforms; the materials only add that code once they leave
  * the defaults, so rebuild just when they are back at (or leaving) 0 / 1. */
 static void rna_World_exposure_update(Main *bmain, Scene *scene, PointerRNA *ptr)
@@ -1888,6 +1899,20 @@ void RNA_def_world(BlenderRNA *brna)
 	RNA_def_property_float_sdna(prop, NULL, "ambr");
 	RNA_def_property_array(prop, 3);
 	RNA_def_property_ui_text(prop, "Ambient Color", "Ambient color of the world");
+	RNA_def_property_update(prop, 0, "rna_World_draw_update");
+
+	prop = RNA_def_property(srna, "environment_rotation", PROP_FLOAT, PROP_ANGLE);
+	RNA_def_property_float_sdna(prop, NULL, "env_rotation");
+	RNA_def_property_range(prop, -6.2831853, 6.2831853);
+	RNA_def_property_ui_text(prop, "Environment Rotation",
+	                         "Rotation of the image environment (background, reflections and ambient light) around Z");
+	RNA_def_property_update(prop, 0, "rna_World_draw_update");
+
+	prop = RNA_def_property(srna, "environment_strength", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_funcs(prop, "rna_World_env_strength_get", "rna_World_env_strength_set", NULL);
+	RNA_def_property_range(prop, 0.0f, 1000.0f);
+	RNA_def_property_ui_range(prop, 0.0f, 10.0f, 0.1, 2);
+	RNA_def_property_ui_text(prop, "Environment Strength", "Brightness of the image environment");
 	RNA_def_property_update(prop, 0, "rna_World_draw_update");
 
 	/* exp, range */

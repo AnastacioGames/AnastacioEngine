@@ -19,6 +19,10 @@ LIMITS = {
              "Ambient Occlusion uses a simpler method on Web and Android and looks different.", ""),
     "dof": (SEVERITY_INFO, "Web/Android: DOF costs more",
             "Depth of Field runs at full resolution on Web and Android and costs more GPU.", ""),
+    "env_hdri": (SEVERITY_INFO, "Web/Android: big image costs memory",
+                 "An image environment in the World (background, reflection and ambient light) uses a large texture "
+                 "and extra shader work: it costs more on Web and Android.",
+                 "Use a smaller image or a plain World color for those platforms."),
     "taa": (SEVERITY_INFO, "Web/Android: TAA may blur motion",
             "TAA only follows the camera on Web and Android: moving objects may blur.", ""),
     "clouds": (SEVERITY_INFO, "Web/Android: clouds cost more",

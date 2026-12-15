@@ -275,6 +275,7 @@ const EnumPropertyItem rna_enum_file_sort_items[] = {
 #include "ED_clip.h"
 
 #include "GPU_material.h"
+#include "GPU_env_preview.h"
 
 #include "IMB_imbuf_types.h"
 
@@ -735,6 +736,59 @@ static void rna_RegionView3D_view_matrix_set(PointerRNA *ptr, const float *value
 	float mat[4][4];
 	invert_m4_m4(mat, (float (*)[4])values);
 	ED_view3d_from_m4(mat, rv3d->ofs, rv3d->viewquat, &rv3d->dist);
+}
+
+/* The image of the "Custom Image" environment lives in the session (see gpu_env_preview.c). */
+static void rna_View3D_env_image_get(PointerRNA *UNUSED(ptr), char *value)
+{
+	strcpy(value, GPU_env_preview_custom_path());
+}
+
+static int rna_View3D_env_image_length(PointerRNA *UNUSED(ptr))
+{
+	return (int)strlen(GPU_env_preview_custom_path());
+}
+
+static void rna_View3D_env_image_set(PointerRNA *ptr, const char *value)
+{
+	char path[FILE_MAX];
+	BLI_strncpy(path, value, sizeof(path));
+	BLI_path_abs(path, G.main->name);
+	GPU_env_preview_set_custom_path(path);
+	if (path[0]) {
+		((View3D *)ptr->data)->env_preview = 19; /* CUSTOM */
+	}
+}
+
+/* Environment preview: the DNA defaults are all zero, the values shown are offset from it. */
+static float rna_View3D_env_strength_get(PointerRNA *ptr)
+{
+	return 1.0f + ((View3D *)ptr->data)->env_gain;
+}
+
+static void rna_View3D_env_strength_set(PointerRNA *ptr, float value)
+{
+	((View3D *)ptr->data)->env_gain = value - 1.0f;
+}
+
+static float rna_View3D_env_opacity_get(PointerRNA *ptr)
+{
+	return 1.0f - ((View3D *)ptr->data)->env_fade;
+}
+
+static void rna_View3D_env_opacity_set(PointerRNA *ptr, float value)
+{
+	((View3D *)ptr->data)->env_fade = 1.0f - value;
+}
+
+static float rna_View3D_env_blur_get(PointerRNA *ptr)
+{
+	return 0.5f + ((View3D *)ptr->data)->env_blur_ofs;
+}
+
+static void rna_View3D_env_blur_set(PointerRNA *ptr, float value)
+{
+	((View3D *)ptr->data)->env_blur_ofs = value - 0.5f;
 }
 
 static int rna_SpaceView3D_viewport_shade_get(PointerRNA *ptr)
@@ -2660,6 +2714,75 @@ static void rna_def_space_view3d(BlenderRNA *brna)
 	prop = RNA_def_property(srna, "lock_cursor", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "ob_centre_cursor", 1);
 	RNA_def_property_ui_text(prop, "Lock to Cursor", "3D View center is locked to the cursor's position");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	static const EnumPropertyItem env_preview_items[] = {
+		{0, "SCENE", 0, "Scene World", "Use the World of the scene"},
+		{1, "FOREST", 0, "Forest", ""},
+		{2, "CITY", 0, "City", ""},
+		{3, "COURTYARD", 0, "Courtyard", ""},
+		{4, "INTERIOR", 0, "Interior", ""},
+		{5, "NIGHT", 0, "Night", ""},
+		{6, "STUDIO", 0, "Studio", ""},
+		{7, "SUNRISE", 0, "Sunrise", ""},
+		{8, "SUNSET", 0, "Sunset", ""},
+		{9, "DESERT", 0, "Desert", ""},
+		{10, "SNOW", 0, "Snow", ""},
+		{11, "SPACE", 0, "Space", ""},
+		{12, "UNDERWATER", 0, "Underwater", ""},
+		{13, "VOLCANO", 0, "Volcano", ""},
+		{14, "NEON", 0, "Neon", ""},
+		{15, "FANTASY", 0, "Fantasy", ""},
+		{16, "TOON", 0, "Toon", ""},
+		{17, "CITY_NIGHT", 0, "City Night", ""},
+		{18, "MOUNTAIN_CITY", 0, "Mountain City", ""},
+		{19, "CUSTOM", 0, "Custom Image", "Your own panorama (equirectangular image)"},
+		{0, NULL, 0, NULL, NULL}
+	};
+
+	prop = RNA_def_property(srna, "environment_preview", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_sdna(prop, NULL, "env_preview");
+	RNA_def_property_enum_items(prop, env_preview_items);
+	RNA_def_property_ui_text(prop, "Environment", "HDRI shown by the Material shading of this view (the scene is not changed)");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "environment_image", PROP_STRING, PROP_FILEPATH);
+	RNA_def_property_string_funcs(prop, "rna_View3D_env_image_get", "rna_View3D_env_image_length",
+	                              "rna_View3D_env_image_set");
+	RNA_def_property_ui_text(prop, "Custom Environment", "Panorama (equirectangular) image for the Custom Image environment");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "environment_scene_lights", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "env_flag", V3D_ENV_SCENE_LIGHTS);
+	RNA_def_property_ui_text(prop, "Scene Lights", "Light the preview with the lamps of the scene too");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "environment_rotation", PROP_FLOAT, PROP_ANGLE);
+	RNA_def_property_float_sdna(prop, NULL, "env_rotation");
+	RNA_def_property_range(prop, -6.2831853, 6.2831853);
+	RNA_def_property_ui_text(prop, "Rotation", "Rotation of the preview environment around the vertical axis");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "environment_strength", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_funcs(prop, "rna_View3D_env_strength_get", "rna_View3D_env_strength_set", NULL);
+	RNA_def_property_range(prop, 0.0, 10.0);
+	RNA_def_property_ui_range(prop, 0.0, 3.0, 10, 3);
+	RNA_def_property_float_default(prop, 1.0f);
+	RNA_def_property_ui_text(prop, "Strength", "Brightness of the preview environment");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "environment_opacity", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_float_funcs(prop, "rna_View3D_env_opacity_get", "rna_View3D_env_opacity_set", NULL);
+	RNA_def_property_range(prop, 0.0, 1.0);
+	RNA_def_property_float_default(prop, 1.0f);
+	RNA_def_property_ui_text(prop, "World Opacity", "Visibility of the environment behind the scene (the lighting does not change)");
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "environment_blur", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_float_funcs(prop, "rna_View3D_env_blur_get", "rna_View3D_env_blur_set", NULL);
+	RNA_def_property_range(prop, 0.0, 1.0);
+	RNA_def_property_float_default(prop, 0.5f);
+	RNA_def_property_ui_text(prop, "Blur", "Blur of the environment behind the scene");
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
 
 	prop = RNA_def_property(srna, "viewport_shade", PROP_ENUM, PROP_NONE);

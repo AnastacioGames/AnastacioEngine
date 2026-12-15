@@ -410,6 +410,55 @@ class CUSTOM_PT_game_world(CustomWorldButtonsPanel, Panel):
 
 
 
+class CUSTOM_PT_game_world_environment_image(CustomWorldButtonsPanel, Panel):
+    """Panorama image as the sky: the same environments as the Material shading of the 3D View."""
+    bl_label = "Environment Image"
+    bl_idname = "WORLD_PT_game_world_environment_image_custom"
+    bl_options = {'DEFAULT_CLOSED'}
+    COMPAT_ENGINES = {'BLENDER_GAME'}
+
+    @classmethod
+    def poll(cls, context):
+        scene = context.scene
+        return (getattr(context, "world", None) and not _world_nodes_active(context) and
+                scene.render.engine in cls.COMPAT_ENGINES and _world_tab_is(context, 'SKY'))
+
+    def draw(self, context):
+        from bl_ui.space_view3d import environment_thumbs
+        from bl_operators.anastacio_world_environment import environment_slot
+        layout = self.layout
+        world = context.world
+        slot = environment_slot(world)
+        image = slot.texture.image if slot and slot.texture.type == 'IMAGE' else None
+
+        box = layout.box()
+        if image is not None:
+            box.label(text=image.name, icon='IMAGE_DATA')
+        else:
+            box.label(text="No image: the sky above is used", icon='INFO')
+
+        thumbs = environment_thumbs()
+        grid = box.grid_flow(row_major=True, num_columns=4, even_columns=True, even_rows=True)
+        for item in bpy.types.SpaceView3D.bl_rna.properties["environment_preview"].enum_items:
+            thumb = thumbs.get(item.identifier)
+            if thumb is None:
+                continue
+            op = grid.column(align=True).operator_preview("world.environment_apply", icon_value=thumb.icon_id,
+                                                          scale=2.5, description=item.name)
+            op.identifier = item.identifier
+
+        row = box.row(align=True)
+        row.operator("world.environment_from_file", icon='FILE_FOLDER')
+        row.operator("world.environment_remove", text="", icon='X')
+
+        if image is not None:
+            col = box.column(align=True)
+            col.prop(world, "environment_rotation", text="Rotation")
+            col.prop(world, "environment_strength", text="Strength")
+            col.prop(slot, "lod_bias", text="Blur")
+            platform_limits.draw_note(box, "env_hdri")
+
+
 class CUSTOM_PT_game_world_sun(CustomWorldButtonsPanel, Panel):
     """Top-level Sun panel alongside Sky."""
     bl_label = "Sun"

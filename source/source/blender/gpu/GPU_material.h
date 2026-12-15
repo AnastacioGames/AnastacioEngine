@@ -366,6 +366,8 @@ void GPU_material_free(struct ListBase *gpumaterial);
 void GPU_material_free_scene(struct ListBase *gpumaterial, struct Scene *scene);
 
 void GPU_materials_free(struct Main *bmain);
+/* The image is going away: forget what was computed from its pixels (addresses get reused). */
+void GPU_world_sh9_purge(struct Image *ima);
 bool GPU_materials_free_text(struct Main *bmain, struct Text *text);
 /* Fixed material values as uniforms (faster loading, slower drawing), see gpu_codegen.c. */
 void GPU_material_uniform_values_set(bool enable);

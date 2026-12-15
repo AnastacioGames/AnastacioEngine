@@ -133,7 +133,8 @@ typedef struct World {
 	short aomode, aosamp, aomix, aocolor;
 	float ao_adapt_thresh, ao_adapt_speed_fac;
 	float ao_approx_error, ao_approx_correction;
-	float ao_indirect_energy, ao_env_energy, ao_pad2;
+	float ao_indirect_energy, ao_env_energy;
+	float env_rotation; /* radians around Z, image environment (background and lighting) */
 	short ao_indirect_bounces, ao_pad;
 	short ao_samp_method, ao_gather_method, ao_approx_passes;
 
@@ -239,7 +240,8 @@ typedef struct World {
 	 * vem de rain_wind). vfog_morning_boost == 0 marca arquivo antigo (readfile.c). */
 	float vfog_morning_boost, vfog_wind_dir;
 	/* Poeira no feixe: pontinhos claros so onde a luz passa (0 = desligado, arquivos antigos). */
-	float vfog_dust, vfog_pad;
+	float vfog_dust;
+	float env_gain; /* image environment strength - 1 (0 = old files) */
 	/* Chuva com velocidade: as gotas vem de encontro a camera quando ela anda (carro, nitro).
 	 * rain_velocity 0 desliga; rain_velocity_stretch alonga os riscos com a velocidade;
 	 * rain_velocity_max e a velocidade (m/s) em que o efeito chega ao maximo.

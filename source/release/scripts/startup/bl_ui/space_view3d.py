@@ -3820,7 +3820,10 @@ class VIEW3D_PT_shading(Panel):
         layout.prop(view, "viewport_shade", text="")
         col = layout.column()
         col.label(text="Lighting")
-        col.prop(view, "show_world")
+        if view.viewport_shade == 'MATERIAL':
+            draw_environment_preview(col, view)
+        else:
+            col.prop(view, "show_world")
 
         layout.separator()
         col = layout.column()
@@ -4949,6 +4952,69 @@ class VIEW3D_PT_context_properties(Panel):
         if member:
             # Draw with no edit button
             rna_prop_ui.draw(self.layout, context, member, object, False)
+
+
+_environment_thumbs = None
+
+
+def environment_thumbs():
+    """Chrome ball thumbnails of the preview HDRIs (datafiles/studiolights/<name>.png)."""
+    global _environment_thumbs
+    if _environment_thumbs is None:
+        import os
+        import bpy.utils.previews
+        _environment_thumbs = bpy.utils.previews.new()
+        folder = os.path.join(bpy.utils.resource_path('LOCAL'), "datafiles", "studiolights")
+        items = bpy.types.SpaceView3D.bl_rna.properties["environment_preview"].enum_items
+        for item in items:
+            path = os.path.join(folder, item.identifier.lower() + ".png")
+            if os.path.isfile(path):
+                # load the pixels now: the deferred loading is not always run by popovers
+                _environment_thumbs.load(item.identifier, path, 'IMAGE').image_size[:]
+    return _environment_thumbs
+
+
+def draw_environment_preview(layout, view):
+    """Lighting of the Material shading: Scene World or one of the built in HDRIs (view only)."""
+    current = view.environment_preview
+    thumbs = environment_thumbs()
+    col = layout.column()
+    col.prop(view, "environment_preview", text="")
+
+    grid = col.grid_flow(row_major=True, num_columns=4, even_columns=True, even_rows=True)
+    for item in view.bl_rna.properties["environment_preview"].enum_items:
+        thumb = thumbs.get(item.identifier)
+        if thumb is None:
+            continue
+        cell = grid.column(align=True)
+        op = cell.operator_preview("wm.context_set_enum", icon_value=thumb.icon_id, scale=2.5,
+                                   description=item.name)
+        op.data_path = "space_data.environment_preview"
+        op.value = item.identifier
+
+    row = col.row(align=True)
+    row.prop(view, "environment_image", text="", icon='FILE_IMAGE')
+    if current == 'CUSTOM':
+        import os
+        from bpy.path import abspath
+        if not os.path.isfile(abspath(view.environment_image)):
+            col.label(text="Pick a panorama image (2:1)", icon='ERROR')
+
+    if current == 'SCENE':
+        col.prop(view, "show_world")
+        return
+
+    col.prop(view, "environment_scene_lights")
+    sub = col.column(align=True)
+    sub.prop(view, "environment_rotation")
+    sub.prop(view, "environment_strength")
+    sub.prop(view, "environment_opacity")
+    sub.prop(view, "environment_blur")
+
+    box = col.box()
+    box.operator("world.use_environment_preview", icon='WORLD')
+    from range_web import platform_limits
+    platform_limits.draw_note(box, "env_hdri")
 
 
 classes = (

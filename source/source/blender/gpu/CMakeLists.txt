@@ -52,6 +52,7 @@ set(SRC
 	intern/gpu_compositing.c
 	intern/gpu_debug.c
 	intern/gpu_draw.c
+	intern/gpu_env_preview.c
 	intern/gpu_extensions.c
 	intern/gpu_framebuffer.c
 	intern/gpu_init_exit.c
@@ -72,6 +73,7 @@ set(SRC
 	GPU_compositing.h
 	GPU_debug.h
 	GPU_draw.h
+	GPU_env_preview.h
 	GPU_extensions.h
 	GPU_framebuffer.h
 	GPU_glew.h
