@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-15 — Prévia de ambiente: fundo nítido e botão Quality
+
+- O Blur padrão do popover Lighting passou de 0,5 para **0** (antes somava 4 níveis de mipmap e deixava o fundo,
+  de 1774 px, borrado). `env_blur_ofs` agora é o próprio valor do slider; o Blur gravado em vistas antigas muda.
+- Botão **Quality** (High / Medium / Low) no popover: soma 0, 1 ou 2 níveis de mipmap ao fundo
+  (`View3D.env_quality`, usa um byte do `env_pad`; 0 = High). Só a viewport; Use in Game não copia a qualidade.
+- Teste: `editor_ambiente_qualidade`. Web/Android não testados.
+
 ## 2026-12-14 — 3D View: prévia de ambiente (HDRI) no shading Material
 
 - Popover **Viewport Shading > Lighting**: Scene World ou 8 HDRIs (CC0, Poly Haven, os do Blender), **Scene Lights**
