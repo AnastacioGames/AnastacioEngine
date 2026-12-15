@@ -61,6 +61,56 @@ bpy.types.WindowManager.node_add_search = bpy.props.StringProperty(
 )
 
 
+# True: dropdown nativo do editor (ícones vêm do C++); False: menu em Python abaixo
+NATIVE_TREE_DROPDOWN = True
+
+# clean flat icons (the stock tree icons are red and only look right on the old colored tabs)
+TREE_ICONS = {
+    "ShaderNodeTree": 'MATSPHERE',
+    "CompositorNodeTree": 'IMAGE_COL',
+    "TextureNodeTree": 'TEXTURE_SHADED',
+    "RangeLogicTree": 'LOGIC',
+    "RangeUITree": 'MENU_PANEL',
+}
+
+
+def tree_type_items(context):
+    """(idname, label, icon) of the node trees this editor can show."""
+    # the enum items are dynamic (python sees only DUMMY): list the tree classes
+    trees = [("ShaderNodeTree", "Shader"), ("CompositorNodeTree", "Compositing"),
+             ("TextureNodeTree", "Texture")]
+    for cls in bpy.types.NodeTree.__subclasses__():
+        if hasattr(cls, "bl_idname") and (not hasattr(cls, "poll") or cls.poll(context)):
+            label = getattr(cls, "bl_label", cls.bl_idname)
+            if label.endswith(" Tree"):
+                label = label[:-5]
+            if getattr(cls, "range_experimental", False):
+                label += " (Experimental)"
+            trees.append((cls.bl_idname, label))
+    # texture nodes only work in renders: hide them in game mode (the compositor runs in the
+    # game as a 2D filter, see KX_CompositorFilter)
+    game = context.scene.render.engine == 'BLENDER_GAME'
+    current = context.space_data.tree_type
+    return [(idname, label, TREE_ICONS.get(idname, 'NODETREE')) for idname, label in trees
+            if not (game and idname == "TextureNodeTree" and current != idname)]
+
+
+def tree_type_item(context, idname):
+    for item in tree_type_items(context):
+        if item[0] == idname:
+            return item[1], item[2]
+    return "Node Tree", 'NODETREE'
+
+
+class NODE_MT_tree_type(Menu):
+    bl_label = "Tree Type"
+
+    def draw(self, context):
+        snode = context.space_data
+        for idname, label, icon in tree_type_items(context):
+            self.layout.prop_enum(snode, "tree_type", idname, text=label, icon=icon)
+
+
 class NODE_HT_header(Header):
     bl_space_type = 'NODE_EDITOR'
 
@@ -79,29 +129,15 @@ class NODE_HT_header(Header):
         if context.area.show_header_menus:
             NODE_MT_editor_menus.draw_collapsible(context, layout)
 
-        # tree type switch: icon + short name, set apart from the other header buttons
+        # tree type: one dropdown (icon + name), like the editor and render engine selectors
         layout.separator()
-        row = layout.row(align=True)
-        row.scale_x = 1.1
-        # the enum items are dynamic (python sees only DUMMY): list the tree classes
-        trees = [("ShaderNodeTree", "Shader"), ("CompositorNodeTree", "Compositing"),
-                 ("TextureNodeTree", "Texture")]
-        for cls in bpy.types.NodeTree.__subclasses__():
-            if hasattr(cls, "bl_idname") and (not hasattr(cls, "poll") or cls.poll(context)):
-                label = getattr(cls, "bl_label", cls.bl_idname)
-                if label.endswith(" Tree"):
-                    label = label[:-5]
-                if getattr(cls, "range_experimental", False):
-                    label += " (Experimental)"
-                trees.append((cls.bl_idname, label))
-        # texture nodes only work in renders: hide them in game mode (the compositor runs in the
-        # game as a 2D filter, see KX_CompositorFilter)
-        render_only = {"TextureNodeTree"}
-        game = scene.render.engine == 'BLENDER_GAME'
-        for idname, label in trees:
-            if game and idname in render_only and snode.tree_type != idname:
-                continue
-            row.prop_enum(snode, "tree_type", idname, text=label)
+        row = layout.row()
+        row.ui_units_x = 9
+        if NATIVE_TREE_DROPDOWN:
+            row.prop(snode, "tree_type", text="")
+        else:
+            label, icon = tree_type_item(context, snode.tree_type)
+            row.menu("NODE_MT_tree_type", text=label, icon=icon)
         layout.separator()
 
         if snode.tree_type == 'ShaderNodeTree':
@@ -600,6 +636,7 @@ def node_draw_tree_view(layout, context):
 
 
 classes = (
+    NODE_MT_tree_type,
     NODE_HT_header,
     NODE_MT_editor_menus,
     NODE_MT_add,

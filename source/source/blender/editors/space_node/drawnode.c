@@ -3175,9 +3175,9 @@ void ED_node_init_butfuncs(void)
 	} NODE_TYPES_END;
 
 	/* tree type icons */
-	ntreeType_Composite->ui_icon = ICON_RENDERLAYERS;
-	ntreeType_Shader->ui_icon = ICON_MATERIAL;
-	ntreeType_Texture->ui_icon = ICON_TEXTURE;
+	ntreeType_Composite->ui_icon = ICON_IMAGE_COL;
+	ntreeType_Shader->ui_icon = ICON_MATSPHERE;
+	ntreeType_Texture->ui_icon = ICON_TEXTURE_SHADED;
 }
 
 void ED_init_custom_node_type(bNodeType *ntype)
