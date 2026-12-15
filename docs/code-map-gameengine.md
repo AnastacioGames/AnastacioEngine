@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-14 (`HEAD` `d373d56e`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-15 (`HEAD` `ef87170a`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -158,27 +158,27 @@ trecho inteiro, não só um método.
 
 ---
 
-## `Ketsji/KX_KetsjiEngine.cpp` (1.955 linhas)
+## `Ketsji/KX_KetsjiEngine.cpp` (1.962 linhas)
 
 Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `KX_RenderPipeline.cpp` (abaixo).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
-| Construção e serviços | `KX_KetsjiEngine` 197, `SetCanvas` 338, `SetRasterizer` 344, `SetConverter` 432, `StartEngine` 464, `StopEngine` 1391 |
-| Frame | `BeginFrame` 522, `EndFrame` 551, `UpdateDynamicResolution` 649, **`NextFrame`** 782 (lógica, física, animação), `Render` 1220 |
-| Tempo e espera | `ServerSleep` 1036, `SleepUnderRate` 921, `UpdateSleepTime` 1107, `ClockTiming` 1440, `FrameTiming` 1476, `AdvanceStepTime` 1489 |
-| Animação e sombra | `UpdateAnimations` 1377, `IsStaticShadowSettled` 1386 |
-| Cenas | `AddScene` 1434, `ConvertAndAddScene` 1536, `PreloadScene` 1541, `RemoveScene` 1546, `ReplaceScene` 1561, `SuspendScene` 1578, `ResumeScene` 1583 |
-| Taxas e flags | `SetTicRate` 1609, `SetUseFixedTimestep` 1702, `SetShadowCulling` 1750, `SetDynamicResolution` 1755 |
+| Construção e serviços | `KX_KetsjiEngine` 198, `SetCanvas` 339, `SetRasterizer` 345, `SetConverter` 433, `StartEngine` 465, `StopEngine` 1398 |
+| Frame | `BeginFrame` 523, `EndFrame` 552, `UpdateDynamicResolution` 656, **`NextFrame`** 789 (lógica, física, animação), `Render` 1227 |
+| Tempo e espera | `ServerSleep` 1043, `SleepUnderRate` 921, `UpdateSleepTime` 1114, `ClockTiming` 1447, `FrameTiming` 1483, `AdvanceStepTime` 1496 |
+| Animação e sombra | `UpdateAnimations` 1384, `IsStaticShadowSettled` 1393 |
+| Cenas | `AddScene` 1441, `ConvertAndAddScene` 1543, `PreloadScene` 1548, `RemoveScene` 1553, `ReplaceScene` 1568, `SuspendScene` 1585, `ResumeScene` 1590 |
+| Taxas e flags | `SetTicRate` 1616, `SetUseFixedTimestep` 1709, `SetShadowCulling` 1757, `SetDynamicResolution` 1762 |
 
-## `Ketsji/KX_RenderPipeline.cpp` (1.529 linhas)
+## `Ketsji/KX_RenderPipeline.cpp` (1.566 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Névoa volumétrica | `KX_FillVolumetricFog` 312 |
-| Frame | **`Render`** 562 (sombras, câmeras, filtros), `RenderCollisionDepthBuffer` 841 |
-| Câmeras e visibilidade | `GetCameraRenderData` 884, `GetRenderData` 930, `GetVisibleMeshes` 1028, `RenderCamera` 1044 |
-| Pós-render | `PostRenderScene` 1256 (2D filters, offscreen final) |
+| Névoa volumétrica | `KX_FillVolumetricFog` 337 |
+| Frame | **`Render`** 587 (sombras, câmeras, filtros), `RenderCollisionDepthBuffer` 877 |
+| Câmeras e visibilidade | `GetCameraRenderData` 920, `GetRenderData` 966, `GetVisibleMeshes` 1064, `RenderCamera` 1080 |
+| Pós-render | `PostRenderScene` 1293 (2D filters, offscreen final) |
 
 ## `Converter/BL_Converter.cpp` (2.397 linhas)
 

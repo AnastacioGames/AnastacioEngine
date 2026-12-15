@@ -3,36 +3,36 @@
 Índice de `view3d_draw.c` e dos arquivos separados dele (`view3d_draw_shadows.c`, `view3d_draw_warmup.c`): grade, cursor, bordas de câmera, profundidade e seleção, sombras na viewport,
 offscreen, overlays e o aquecimento de shaders. Não descreve arquitetura.
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `c77f5050`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-15 (`HEAD` `ef87170a`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Regra da casa: não mudar o shading dos meshes na viewport; ajustes visuais vão nos overlays.
 
-## `source/source/blender/editors/space_view3d/view3d_draw.c` (5.965 linhas)
+## `source/source/blender/editors/space_view3d/view3d_draw.c` (6.027 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Clipping | `view3d_draw_clipping` 170, `ED_view3d_clipping_set` 198, `ED_view3d_clipping_test` 242 |
-| Grade, chão e cursor | `drawgrid` 288, `ED_view3d_grid_scale` 484, `drawfloor_shader` 583, `drawfloor` 660, `drawcursor` 772 |
-| Eixos e textos | `draw_view_axis` 874, `draw_rotation_guide` 976, `draw_viewport_name` 1172, `draw_selected_name` 1228 |
-| Borda da câmera | `ED_view3d_calc_camera_border` 1385, `drawviewborder` 1463 |
-| Backbuffer (seleção por cor) | `backdrawview3d` 1687, `ED_view3d_backbuf_sample` 1847, `ED_view3d_backbuf_read` 1868 |
-| Imagens de fundo | `view3d_draw_bgpic` 2014 |
-| Transparência e X-ray | `view3d_draw_transp` 2356, `view3d_draw_xray` 2374 |
-| Dupli | `draw_dupli_objects_color` 2487, `draw_dupli_objects` 2664 |
-| Profundidade e seleção | `ED_view3d_depth_update` 2735, `view3d_draw_depth_loop` 2808, `ED_view3d_draw_depth` 2890, `ED_view3d_draw_select_loop` 2940 |
-| Matrizes e objetos | `ED_view3d_update_viewmat` 3039, **`view3d_draw_objects`** 3140, `view3d_main_region_setup_view` 3370, `view3d_main_region_clear` 3434 |
-| Offscreen (render OpenGL, thumbnails) | `ED_view3d_draw_offscreen` 4316, `ED_view3d_draw_offscreen_imbuf` 4470 |
-| FPS e engine de render | `ED_scene_draw_fps` 4713, `view3d_main_region_draw_engine` 4815 |
-| Estéreo e LOD | `view3d_stereo3d_setup` 4952, `update_lods` 5020 |
-| Região principal | `view3d_main_region_draw_objects` 5079, `draw_paint_hints` 5354 (dicas de pintura), `view3d_main_region_draw_info` 5421, `view3d_draw_floating_controls` 5514, **`view3d_main_region_draw`** 5820 (entrada) |
-| Debug draw | `bl_debug_draw_quad_add` 5888, `bl_debug_draw` 5916 |
+| Clipping | `view3d_draw_clipping` 171, `ED_view3d_clipping_set` 199, `ED_view3d_clipping_test` 243 |
+| Grade, chão e cursor | `drawgrid` 289, `ED_view3d_grid_scale` 485, `drawfloor_shader` 584, `drawfloor` 661, `drawcursor` 773 |
+| Eixos e textos | `draw_view_axis` 875, `draw_rotation_guide` 977, `draw_viewport_name` 1173, `draw_selected_name` 1229 |
+| Borda da câmera | `ED_view3d_calc_camera_border` 1386, `drawviewborder` 1464 |
+| Backbuffer (seleção por cor) | `backdrawview3d` 1688, `ED_view3d_backbuf_sample` 1848, `ED_view3d_backbuf_read` 1869 |
+| Imagens de fundo | `view3d_draw_bgpic` 2015 |
+| Transparência e X-ray | `view3d_draw_transp` 2357, `view3d_draw_xray` 2375 |
+| Dupli | `draw_dupli_objects_color` 2488, `draw_dupli_objects` 2665 |
+| Profundidade e seleção | `ED_view3d_depth_update` 2736, `view3d_draw_depth_loop` 2809, `ED_view3d_draw_depth` 2891, `ED_view3d_draw_select_loop` 2941 |
+| Matrizes e objetos | `ED_view3d_update_viewmat` 3040, **`view3d_draw_objects`** 3141, `view3d_main_region_setup_view` 3371, `view3d_main_region_clear` 3437 |
+| Offscreen (render OpenGL, thumbnails) | `ED_view3d_draw_offscreen` 4343, `ED_view3d_draw_offscreen_imbuf` 4501 |
+| FPS e engine de render | `ED_scene_draw_fps` 4744, `view3d_main_region_draw_engine` 4846 |
+| Estéreo e LOD | `view3d_stereo3d_setup` 4983, `update_lods` 5051 |
+| Região principal | `view3d_main_region_draw_objects` 5110, `draw_paint_hints` 5389 (dicas de pintura), `view3d_main_region_draw_info` 5456, `view3d_draw_floating_controls` 5555, **`view3d_main_region_draw`** 5882 (entrada) |
+| Debug draw | `bl_debug_draw_quad_add` 5950, `bl_debug_draw` 5978 |
 
-## `source/source/blender/editors/space_view3d/view3d_draw_shadows.c` (588 linhas)
+## `source/source/blender/editors/space_view3d/view3d_draw_shadows.c` (589 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Lâmpadas e sombras (CSM) | `gpu_render_lamp_update` 180, `view3d_compute_cascade_shadow_matrix` 238, `gpu_update_lamps_shadows_world` 367 |
+| Lâmpadas e sombras (CSM) | `gpu_render_lamp_update` 181, `view3d_compute_cascade_shadow_matrix` 239, `gpu_update_lamps_shadows_world` 368 |
 
 ## `source/source/blender/editors/space_view3d/view3d_draw_warmup.c` (716 linhas)
 
