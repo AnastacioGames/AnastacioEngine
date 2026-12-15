@@ -27,6 +27,20 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
   zip Windows publicado da RangeArmor.
 - Abra janelas do jogo/editor só quando o usuário pedir; o resto valide em background.
 
+## 0.7.4
+
+Estado: **publicada em 2026-12-15** (tag `v0.7.4` = `99f44b5e4`), Windows e Linux; o pacote Linux saiu do CI
+(run 49672920599, verde), sem o teste com GPU real. Texto da página do GitHub:
+[release-notes-0.7.4.md](release-notes-0.7.4.md). Sem asset RangeArmor.
+
+- `AnastacioEngine-0.7.4-windows-x64.zip` (307,1 MiB) sha256 `6010159ee3d5f268c759c3b1af515e7b42a0b3648bfbe6fc32521f73fdcc40ac`
+- `AnastacioEngine-0.7.4-linux-x86_64.tar.xz` (285 MiB) sha256 `8634c409e29f3c30b9037712cb1b9a72331a03b79ba0a84a91292d447e410bfb`
+
+`pre_release.bat` OK (ctest 16/16). A tag foi movida 3 vezes no mesmo dia (dropdown do editor de nós, menu GLSL
+Library em colunas, Load Image da 3D View por operador): os dois últimos ciclos não relinkaram o exe (só scripts;
+havia um editor aberto). Runtime Web do pacote é o build de 14/12 17:56 (já com as correções do musikai).
+Linux no CI: `testar-release.sh` 23 OK e `testar-recursos.sh` 19 OK, sem falhas.
+
 ## 0.7.3
 
 Estado: **publicada em 2026-12-11** (tag `v0.7.3`), Windows e Linux; o pacote Linux saiu do CI, ainda sem o teste
