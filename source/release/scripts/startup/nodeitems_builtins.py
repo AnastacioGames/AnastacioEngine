@@ -197,14 +197,25 @@ def glsl_library_draw(self, layout, context):
     items += [(p, n, c, ops[k]) for p, k, n, c, _d in node_file_library()]
     if not items:
         layout.label(text="No files in presets/glsl_nodes")
-    for category in sorted(set(i[2] for i in items)):
-        layout.label(text=category)
-        for path, name, cat, op in items:
-            if cat == category:
-                icon = 'NODETREE' if op == "node.glsl_group_add" else (
-                    'MATERIAL' if op == "node.glsl_material_preset_load" else 'NONE')
-                props = layout.operator(op, text=name, icon=icon)
-                props.filepath = path
+    # one long column does not fit the screen: spread the categories over columns of about 14 lines
+    groups = [(c, [i for i in items if i[2] == c]) for c in sorted(set(i[2] for i in items))]
+    total = sum(len(g[1]) + 1 for g in groups)
+    ncols = max(1, min(4, -(-total // 14)))
+    per_col = -(-total // ncols)
+    row = layout.row(align=False)
+    col = row.column(align=True)
+    used = 0
+    for category, entries in groups:
+        if used >= per_col:
+            col = row.column(align=True)
+            used = 0
+        col.label(text=category)
+        for path, name, cat, op in entries:
+            icon = 'NODETREE' if op == "node.glsl_group_add" else (
+                'MATERIAL' if op == "node.glsl_material_preset_load" else 'NONE')
+            props = col.operator(op, text=name, icon=icon)
+            props.filepath = path
+        used += len(entries) + 1
     layout.separator()
     layout.operator("node.glsl_group_save", icon='FILE_TICK')
     layout.operator("node.glsl_material_preset_save", icon='FILE_TICK')
