@@ -83,7 +83,7 @@ def _static_batch_blockers(ob, auto=False):
         if ob.scale[0] * ob.scale[1] * ob.scale[2] < 0.0:
             out.append(iface_("Mirrored (negative scale)"))
         if any(_material_uses_object_data(m) for m in mats):
-            out.append(iface_("Material reads per-object data (Object Info, Billboard, Object coordinates)"))
+            out.append(iface_("Material reads object data (Object Info, Billboard)"))
         if any(m.game_settings.alpha_blend in {'ALPHA', 'ALPHA_SORT'} for m in mats):
             out.append(iface_("Material with Alpha Blend or Alpha Sort"))
     return out

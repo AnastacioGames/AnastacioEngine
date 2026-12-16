@@ -1227,6 +1227,9 @@ class CUSTOM_PT_game_physics(CustomPhysicsButtonsPanel, Panel):
             row.prop(ob, "hide_render", text="Invisible")
             row2 = box.row()
             row2.prop(game, "use_occlude_culling", text="Occluder (keeps collision)")
+            if ob.type == 'MESH':
+                from bl_ui.properties_game_physics import _draw_static_batch
+                _draw_static_batch(box, context, ob)
 
             attr_box = layout.box()
             attr_box.label(text="Static Attributes:", icon="VIEW3D")
@@ -1258,6 +1261,9 @@ class CUSTOM_PT_game_physics(CustomPhysicsButtonsPanel, Panel):
         elif physics_type in {'INVISIBLE', 'NO_COLLISION', 'OCCLUDER'}:
             box = layout.box()
             box.prop(ob, "hide_render", text="Invisible")
+            if physics_type == 'NO_COLLISION' and ob.type == 'MESH':
+                from bl_ui.properties_game_physics import _draw_static_batch
+                _draw_static_batch(box, context, ob)
 
         elif physics_type == 'NAVMESH':
             box = layout.box()
