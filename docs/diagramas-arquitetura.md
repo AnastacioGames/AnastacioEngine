@@ -30,7 +30,7 @@ flowchart TB
 
     rel --> ui["scripts/startup/<br/>painéis, operadores, Logic Tree, UI Tree"]
     rel --> rw["scripts/modules/<br/>range_web, range_locale, range_ui_runtime..."]
-    rel --> df["datafiles/<br/>startup.blend, splash, ícones"]
+    rel --> df["datafiles/<br/>startup.blend, splash, ícones, studiolights"]
 ```
 
 **Legenda.** O jogo roda a partir de `gameengine/`; o editor é o Blender 2.79 modificado (`blender/`). Os dois
@@ -120,14 +120,14 @@ flowchart LR
         N1["ImGui e eventos de joystick"]
         N2["Simulação: KX_SimulationPipeline::Update()<br/>1 vez, ou N passos com passo fixo"]
         N3["Limpa input e mensagens"]
-        N4["Carrega/libera libs e troca cenas<br/>(KX_SceneScheduler)"]
+        N4["Carrega/libera libs e troca cenas<br/>(KX_SceneScheduler; efeito de tela: KX_SceneTransition)"]
         N1 --> N2 --> N3 --> N4
     end
     subgraph SIM["2 · Simulação, para cada cena"]
         direction TB
         S0["Rede: BeginTick<br/>(só com sessão multiplayer)"]
         S1["Atividade dos objetos"]
-        S2["Cutscene e eventos"]
+        S2["Cutscene e eventos<br/>(câmera com transição, Object Animation)"]
         S3["Animações e deformação<br/>(depois dos atuadores)"]
         S4["Lógica: sensores e controladores"]
         S5["Atuadores"]
@@ -143,9 +143,9 @@ flowchart LR
         R1["BeginFrame"]
         R2["Sombras (KX_ShadowRenderer)"]
         R3["Render-to-texture"]
-        R4["Cada câmera: culling, LOD/HLOD,<br/>céu e desenho (Static Batch)"]
+        R4["Cada câmera: culling, LOD/HLOD,<br/>desenho e céu depois dos sólidos (Static Batch)"]
         R5["Filtros 2D da cena"]
-        R6["EndFrame: ImGui, debug, troca de buffers"]
+        R6["Frame X-ray, ImGui, debug, troca de buffers"]
         R1 --> R2 --> R3 --> R4 --> R5 --> R6
     end
     NF -.->|"passo 2 chama"| SIM

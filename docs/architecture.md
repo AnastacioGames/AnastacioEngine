@@ -25,7 +25,7 @@ A raiz do CMake é `source/` (presets em `source/CMakePresets.json`). Dentro del
 | `source/intern/` | Bibliotecas internas: `cycles` (render offline), `ghost` (janela/input), `audaspace` (áudio), `guardedalloc` etc. |
 | `source/extern/` | Terceiros (Bullet, ImGui, Recast, clew/cuew…). |
 | `source/release/scripts/` | Python do editor: `startup/bl_ui` (painéis), `startup/bl_operators`, `startup/flowmenu` (painéis de física da Range), `startup/range_logic_tree.py` e `range_ui_tree.py` (editores por nós), `modules/range_web` (export Web/Android, pré-voo e traduções), `modules/range_locale.py` (`Range.locale`), `modules/range_ui_runtime.py`, `addons`, `templates_components` (inclui o modelo de Smart Component). |
-| `source/release/datafiles/` | `startup.blend` de fábrica, ícones, locale. |
+| `source/release/datafiles/` | `startup.blend` de fábrica, ícones, locale, studiolights (HDRI da prévia de ambiente). |
 | `tools/` | Scripts de apoio: `web/` (empacotar e verificar o pacote Web), `android/` (template do APK WebView), `linux/`, `build_code_index.py` (índices em `docs/local-knowledge/`). |
 | `docs/` | Documentação; índice em `docs/README.md`. |
 
@@ -113,6 +113,11 @@ documentação primeiro.
 Desde 2026-10-27 há um relógio único: frame, lógica, animação e física avançam pelo passo escalado
 (`m_framestep`), então `setTimeScale` afeta tudo junto e escala 0 pausa. A cutscene tem relógio próprio
 (`KX_CutsceneManager::Advance`), parado com a cena suspensa; `setUseExternalClock` foi descontinuado.
+
+Na Web, `LA_Launcher.cpp` mede a taxa da tela pelo `requestAnimationFrame` e escolhe o ritmo: até 60 Hz todo frame
+roda, em múltiplos (120/180/240 Hz) os do meio são pulados, em outras taxas todo frame é desenhado com passo fixo
+interpolado. A troca de cena com efeito de tela fica em `KX_SceneTransition`; o aquecimento de shaders da primeira
+entrada converte a cena inicial e segue o jogo, sem reiniciar (o reinício fica para `<jogo>.warmup`).
 
 Com **Automatic Occluders**, a cada 30 quadros a câmera ativa roda o outro modo só para contar os objetos visíveis e
 decidir se a oclusão fica ligada; em campo aberto ela não gasta CPU (`KX_Scene.cpp`).
