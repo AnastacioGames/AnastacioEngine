@@ -402,6 +402,8 @@ private:
 	bool m_suspend;
 	/// scene.visible = False: the scene keeps running but is left out of the render (no sky, shadows or cameras).
 	bool m_visible;
+	/// Hidden scene (visible False) that still renders its shadow maps: warms the driver and the static cache.
+	bool m_shadowWarmup;
 	double m_suspendedDelta;
 
 	/// Toggle to enable or disable object activity culling.
@@ -786,6 +788,10 @@ public:
 	bool IsVisible() const
 	{
 		return m_visible;
+	}
+	bool IsShadowWarmup() const
+	{
+		return m_shadowWarmup;
 	}
 	void SetVisible(bool visible)
 	{

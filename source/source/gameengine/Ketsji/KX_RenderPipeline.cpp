@@ -623,7 +623,8 @@ void KX_RenderPipeline::Render()
 		RANGE_PROFILE_MARK_GPU(prof, "render.begin");
 
 		for (KX_Scene *scene : scenes) {
-			if (!scene->IsVisible()) {
+			// A hidden scene with shadowWarmup still renders its shadow maps (loading screen on top).
+			if (!scene->IsVisible() && !scene->IsShadowWarmup()) {
 				continue;
 			}
 			// shadow buffers
