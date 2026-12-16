@@ -35,6 +35,25 @@ class PhysicsButtonsPanel:
     bl_region_type = 'WINDOW'
     bl_context = "physics"
 
+def _tree_uses_object_data(tree, depth=0):
+    """Object Info, Billboard or Texture Coordinate > Object: per-object data a merged batch cannot keep."""
+    if tree is None or depth > 8:
+        return False
+    for node in tree.nodes:
+        if node.type == 'OBJECT_INFO' or node.bl_idname == 'ShaderNodeBillboard':
+            return True
+        if node.type == 'GROUP' and _tree_uses_object_data(node.node_tree, depth + 1):
+            return True
+    return any(l.from_node.type == 'TEX_COORD' and l.from_socket.name == "Object" for l in tree.links)
+
+
+def _material_uses_object_data(ma):
+    if ma.use_nodes and _tree_uses_object_data(ma.node_tree):
+        return True
+    return any(ts is not None and ts.texture is not None and ts.texture_coords == 'OBJECT'
+               for ts in ma.texture_slots)
+
+
 def _static_batch_blockers(ob, auto=False):
     """Reasons the game leaves this mesh out of the Static Batch (mirrors BL_StaticBatchObjects)."""
     out = []
@@ -63,6 +82,8 @@ def _static_batch_blockers(ob, auto=False):
             out.append(iface_("Object Color is not white"))
         if ob.scale[0] * ob.scale[1] * ob.scale[2] < 0.0:
             out.append(iface_("Mirrored (negative scale)"))
+        if any(_material_uses_object_data(m) for m in mats):
+            out.append(iface_("Material reads per-object data (Object Info, Billboard, Object coordinates)"))
         if any(m.game_settings.alpha_blend in {'ALPHA', 'ALPHA_SORT'} for m in mats):
             out.append(iface_("Material with Alpha Blend or Alpha Sort"))
     return out
