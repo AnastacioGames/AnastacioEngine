@@ -35,6 +35,53 @@ class PhysicsButtonsPanel:
     bl_region_type = 'WINDOW'
     bl_context = "physics"
 
+def _static_batch_blockers(ob, auto=False):
+    """Reasons the game leaves this mesh out of the Static Batch (mirrors BL_StaticBatchObjects)."""
+    out = []
+    game = ob.game
+    if game.physics_type not in {'STATIC', 'NO_COLLISION'}:
+        out.append(iface_("Physics type is not Static or No Collision"))
+    if game.use_destruction or game.use_explosive or game.use_deform:
+        out.append(iface_("Destructible, Explosive or Deformable"))
+    if ob.data.shape_keys is not None or any(
+            m.type in {'ARMATURE', 'MESH_DEFORM', 'HOOK'} for m in ob.modifiers):
+        out.append(iface_("Deformed (armature, shape keys, hook or mesh deform)"))
+    if len(ob.lod_levels) > 1:
+        out.append(iface_("Has LoD levels (the LoD switch changes its mesh)"))
+    mats = [s.material for s in ob.material_slots if s.material]
+    if any(m.use_instancing for m in mats):
+        out.append(iface_("Material uses Geometry Instancing (already one draw call)"))
+    if auto:
+        if ob.parent is not None:
+            out.append(iface_("Has a parent"))
+        if game.actuators or game.sensors or game.controllers or game.components:
+            out.append(iface_("Has logic bricks, scripts or components"))
+        ad = ob.animation_data
+        if ad is not None and (ad.action is not None or len(ad.drivers) or len(ad.nla_tracks)):
+            out.append(iface_("Is animated"))
+        if any(c != 1.0 for c in ob.color):
+            out.append(iface_("Object Color is not white"))
+        if ob.scale[0] * ob.scale[1] * ob.scale[2] < 0.0:
+            out.append(iface_("Mirrored (negative scale)"))
+        if any(m.game_settings.alpha_blend in {'ALPHA', 'ALPHA_SORT'} for m in mats):
+            out.append(iface_("Material with Alpha Blend or Alpha Sort"))
+    return out
+
+
+def _draw_static_batch(layout, context, ob):
+    layout.prop(ob, "use_static_batch")
+    auto = context.scene.game_settings.use_auto_static_batch
+    if not (ob.use_static_batch or auto):
+        return
+    # With a manual mark only the hard rules apply; the auto rules matter when the mark is off.
+    reasons = _static_batch_blockers(ob, auto=auto and not ob.use_static_batch)
+    if not reasons:
+        return
+    box = layout.box()
+    box.label(text=iface_("Left out of the Static Batch:"), icon='ERROR')
+    for r in reasons:
+        box.label(text=r)
+
 
 # Abas Physics / Damage no topo da aba Physics: so estado da tela (WindowManager), nao vai para o .range.
 bpy.types.WindowManager.ae_physics_panel_category = EnumProperty(
@@ -341,7 +388,7 @@ class PHYSICS_PT_game_physics(PhysicsButtonsPanel, Panel):
             col.prop(ob, "hide_render", text="Invisible")
             col.prop(game, "use_occlude_culling", text="Occluder (keeps collision)")
             if ob.type == 'MESH':
-                col.prop(ob, "use_static_batch")
+                _draw_static_batch(col, context, ob)
 
             layout.separator()
 
@@ -372,7 +419,7 @@ class PHYSICS_PT_game_physics(PhysicsButtonsPanel, Panel):
         elif physics_type in {'INVISIBLE', 'NO_COLLISION', 'OCCLUDER'}:
             layout.prop(ob, "hide_render", text="Invisible")
             if physics_type == 'NO_COLLISION' and ob.type == 'MESH':
-                layout.prop(ob, "use_static_batch")
+                _draw_static_batch(layout, context, ob)
 
         elif physics_type == 'NAVMESH':
             layout.operator("mesh.navmesh_face_copy")
