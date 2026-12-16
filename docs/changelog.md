@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-15 — Instancing com Alpha Blend: instâncias ordenadas de trás para frente
+
+- Ideia vinda da revisão da UPBGE weekly-build-114 (EEVEE-Game ordena instâncias transparentes uma a uma).
+- Defeito: no passe principal o `ALPHA_INSTANCING_BUCKET` era desenhado com `RenderBasicBuckets`, sem ordenar;
+  as instâncias de um material Alpha com Geometry Instancing se misturavam na ordem do buffer, não pela profundidade.
+  Só o passe de sombra/profundidade ordenava. Duplis, Add Object e grupos não eram afetados (cada réplica tem o próprio slot).
+- Correção (`RAS_BucketManager.cpp`, nos dois modos de render): `RenderSortedBuckets`, que liga `m_sort` e faz
+  `RunInstancingNode` ordenar o buffer. A ordenação continua pela origem do objeto, não pelo centro da caixa.
+- Teste: `tools/debug/cenas/criar_cena_instancing_alpha.py` (3 planos Alpha com Object Color, criados em duas ordens).
+  Antes as imagens diferiam; agora são idênticas pixel a pixel. Conferência no jogo real e FPS com muitas instâncias pendentes.
+- LOD no Static Batch checado na mesma revisão: já estava certo (objetos com LOD ficam fora do batch).
+
 ## 2026-12-15 — Prévia de ambiente: fundo nítido e botão Quality
 
 - O Blur padrão do popover Lighting passou de 0,5 para **0** (antes somava 4 níveis de mipmap e deixava o fundo,
