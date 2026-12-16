@@ -19,6 +19,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Teste: `tools/debug/cenas/criar_cena_instancing_alpha.py` (3 planos Alpha com Object Color, criados em duas ordens).
   Antes as imagens diferiam; agora são idênticas pixel a pixel. Conferência no jogo real e FPS com muitas instâncias pendentes.
 - LOD no Static Batch checado na mesma revisão: já estava certo (objetos com LOD ficam fora do batch).
+- **Limitação conhecida:** o grupo de instancing Alpha é desenhado inteiro, numa chamada só, antes dos Alpha comuns,
+  que são ordenados depois. Um Alpha comum mais distante sai por cima de uma instância mais próxima
+  (`criar_cena_instancing_alpha_misto.py`: a sobreposição dá a mesma cor nas duas posições). Corrigir exigiria
+  intercalar o grupo na fila ordenada (posição única) ou dividi-lo por faixas de profundidade; fica para quando um jogo precisar.
+- Auditoria do jitter do TAA nos efeitos em tela (SSAO, SSR, SSGI, névoa): sem defeito. Os filtros usam as mesmas matrizes
+  jitteradas do depth. Medido com `medir_taa_efeitos_jitter.py` (câmera parada, piso rasante): o TAA reduz a cintilação dos
+  efeitos em 15 a 22%. O SSGI só age em material PBR. O motion blur de câmera usa matrizes sem jitter (erro de até meio pixel).
 
 ## 2026-12-15 — Prévia de ambiente: fundo nítido e botão Quality
 
