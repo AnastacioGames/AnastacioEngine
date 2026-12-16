@@ -432,7 +432,8 @@ void RAS_BucketManager::Renderbuckets(RAS_Rasterizer::DrawType drawingMode, cons
 				}
 			}
 
-			RenderBasicBuckets(rasty, ALPHA_INSTANCING_BUCKET);
+			/* Sorted back to front like ALPHA_BUCKET: instances blend in the order of the buffer otherwise. */
+			RenderSortedBuckets(rasty, ALPHA_INSTANCING_BUCKET);
 			RenderSortedBuckets(rasty, ALPHA_BUCKET);
 
 			if (sceneColor) {
@@ -459,7 +460,8 @@ void RAS_BucketManager::Renderbuckets(RAS_Rasterizer::DrawType drawingMode, cons
 			// Don't use depth transparency because the renderer could not offer a depth texture.
 			rasty->ResetGlobalDepthTexture();
 
-			RenderBasicBuckets(rasty, ALPHA_INSTANCING_BUCKET);
+			/* Sorted back to front like ALPHA_BUCKET: instances blend in the order of the buffer otherwise. */
+			RenderSortedBuckets(rasty, ALPHA_INSTANCING_BUCKET);
 			RenderSortedBuckets(rasty, ALPHA_BUCKET);
 
 			rasty->SetDepthMask(RAS_Rasterizer::RAS_DEPTHMASK_ENABLED);
