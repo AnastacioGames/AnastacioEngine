@@ -3832,8 +3832,8 @@ class VIEW3D_PT_shading(Panel):
             col.prop(view, "show_mist")
             sub = col.column()
             sub.active = view.region_3d.view_perspective == 'CAMERA'
-            sub.prop(fx_settings, "use_dof")
-            sub.prop(fx_settings, "use_camera_dof")
+            # use_dof is the Blender Render viewport DOF; the game draws Camera > Game FX, which is use_camera_dof.
+            sub.prop(fx_settings, "use_camera_dof", text="Depth Of Field")
             sub.prop(fx_settings, "use_camera_motion_blur")
             sub.prop(fx_settings, "use_camera_lens")
             col.prop(fx_settings, "use_game_compositor")
