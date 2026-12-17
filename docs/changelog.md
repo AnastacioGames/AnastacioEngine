@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — `tools/trim_alpha_cards.py`: contorno justo nos cards (padrão)
+
+- `--shape outline` (padrão): cada card com UV retangular vira um n-gon convexo de até `--corners 8` cantos em
+  volta dos texels com alfa ≥ limiar (mesmo algoritmo do impostor, `outline_polygon` ganhou `threshold`). Uma face
+  por card, qualquer que seja o desenho. UV não retangular ou com repetição cai na grade; `--shape grid` mantém a
+  grade de antes.
+- Medido em Linux/llvmpipe com `criar_cena_arvore_cards.py` (90 cards): original 274/269 ms; grade 8x8 181/181 ms
+  (42% da área, 630 faces); contorno 141/139 ms (30% da área, 90 faces): −48% contra o original, −23% contra a
+  grade. 59 px diferentes do original (de 921.600).
+
 ## 2026-12-17 — Impostor de LOD: recorte com contorno justo (padrão)
 
 - `anastacio_impostor_trim.outline_polygon`: envoltória convexa dos texels não vazios (união das vistas, com

@@ -1,13 +1,19 @@
 """Recorta as areas transparentes de cards/impostores de folhagem (reduz overdraw).
 
-Cada face de 4 lados dos objetos escolhidos vira uma grade NxN. Uma celula so fica se algum texel
+Por padrao (--shape outline) cada card com imagem vira um poligono convexo de no maximo 8 cantos
+(ate 12 se encostar na borda da imagem) em volta dos texels com alfa: uma face so, por mais
+complexo que seja o desenho. Desenho com buracos ou reentrancias grandes corta menos que a grade;
+nesse caso use --shape grid. O contorno exige UV retangular (card comum ou celula de atlas) e
+sem repeticao; outros quads caem na grade.
+
+Com --shape grid, cada face de 4 lados dos objetos escolhidos vira uma grade NxN. Uma celula so fica se algum texel
 dentro dela (com margem) tiver alfa >= limiar; as celulas vazias somem. Celulas vizinhas que ficam
 na mesma linha viram um quad so (--no-merge desliga), entao o custo em triangulos fica pequeno.
 Faces que nao sao quads, ou sem imagem com alfa, ficam como estao.
 
 Linha de comando:
     RangeEngine -b arvore.range --python tools/trim_alpha_cards.py -- \
-        --out arvore_trim.range [--grid 8] [--threshold 0.5] [--margin 1] [--objects Folhas,Card2]
+        --out arvore_trim.range [--shape outline|grid] [--corners 8] [--grid 8] [--threshold 0.5] [--margin 1] [--objects Folhas,Card2]
     Sem --objects, processa todo objeto de malha da cena que tenha imagem com alfa.
 
 Dentro do editor (Text Editor > Run Script, em Object Mode):
@@ -21,11 +27,14 @@ import sys
 import bpy
 import bmesh
 
+from bl_operators import anastacio_impostor_trim
+
 
 # ---------------------------------------------------------------- argumentos
 
 def parse_args():
-    opts = {"out": None, "grid": 8, "threshold": 0.5, "margin": 1, "objects": None, "merge": True}
+    opts = {"out": None, "grid": 8, "threshold": 0.5, "margin": 1, "objects": None, "merge": True,
+            "shape": "outline", "corners": 8}
     if "--" not in sys.argv:
         return opts, False
     argv = sys.argv[sys.argv.index("--") + 1:]
@@ -34,11 +43,16 @@ def parse_args():
         a = argv[i]
         if a == "--no-merge":
             opts["merge"] = False
-        elif a in ("--out", "--grid", "--threshold", "--margin", "--objects") and i + 1 < len(argv):
+        elif a in ("--out", "--grid", "--threshold", "--margin", "--objects", "--shape", "--corners") \
+                and i + 1 < len(argv):
             v = argv[i + 1]
             i += 1
             if a == "--out":
                 opts["out"] = v
+            elif a == "--shape":
+                opts["shape"] = "grid" if v == "grid" else "outline"
+            elif a == "--corners":
+                opts["corners"] = max(3, int(v))
             elif a == "--grid":
                 opts["grid"] = max(1, int(v))
             elif a == "--threshold":
@@ -118,6 +132,49 @@ def bilinear(c, s, t):
     return lerp(lerp(c[0], c[1], s), lerp(c[3], c[2], s), t)
 
 
+def card_outline(mask, uvs, limit, margin, corners):
+    """Poligono do contorno em (s, t) do card (0..1 na ordem dos loops), ou None.
+
+    None tambem quando nao da para usar o contorno (UV nao retangular, repeticao)."""
+    o, ex, ey = uvs[0], uvs[1] - uvs[0], uvs[3] - uvs[0]
+    if (uvs[2] - (uvs[1] + uvs[3] - uvs[0])).length > 1e-4:
+        return None, False  # UV nao e paralelogramo
+    if abs(ex.x * ey.y - ex.y * ey.x) < 1e-12:
+        return None, False
+    us = [p.x for p in uvs]
+    vs = [p.y for p in uvs]
+    if min(us) < -1e-4 or max(us) > 1.0001 or min(vs) < -1e-4 or max(vs) > 1.0001:
+        return None, False  # textura repetida no card
+    w, h = mask.w, mask.h
+    x0, x1 = max(0, int(min(us) * w)), min(w, int(max(us) * w + 0.9999))
+    y0, y1 = max(0, int(min(vs) * h)), min(h, int(max(vs) * h + 0.9999))
+    sw, sh = x1 - x0, y1 - y0
+    if sw < 2 or sh < 2:
+        return None, False
+    sub = []
+    for y in range(y0, y1):
+        row = mask.alpha[y * w + x0:y * w + x1]
+        sub.extend(1.0 if a >= limit else 0.0 for a in row)
+    poly = anastacio_impostor_trim.outline_polygon(sub, sw, sh, max_verts=corners, margin=margin,
+                                                    threshold=0.5)
+    if poly is None:
+        return None, True  # quase nada a cortar
+    det = ex.x * ey.y - ex.y * ey.x
+    out = []
+    for pu, pv in poly:
+        du = (x0 + pu * sw) / w - o.x
+        dv = (y0 + pv * sh) / h - o.y
+        s = (du * ey.y - dv * ey.x) / det
+        t = (ex.x * dv - ex.y * du) / det
+        out.append((min(1.0, max(0.0, s)), min(1.0, max(0.0, t))))
+    # o card pode estar espelhado na UV: mantem a mesma orientacao do quad original
+    area = sum(out[i][0] * out[(i + 1) % len(out)][1] - out[(i + 1) % len(out)][0] * out[i][1]
+               for i in range(len(out)))
+    if area < 0:
+        out.reverse()
+    return out, True
+
+
 def trim_object(ob, opts):
     me = ob.data
     bm = bmesh.new()
@@ -149,6 +206,26 @@ def trim_object(ob, opts):
         loops = list(face.loops)
         cos = [l.vert.co.copy() for l in loops]
         uvs = [l[uv_layer].uv.copy() for l in loops]
+
+        if opts["shape"] == "outline":
+            poly, usable = card_outline(mask, uvs, limit, margin, opts["corners"])
+            if usable:
+                stats["faces"] += 1
+                stats["cells"] += 1
+                if poly is None:
+                    stats["kept"] += 1
+                    continue
+                n_ = len(poly)
+                stats["kept"] += abs(sum(poly[i][0] * poly[(i + 1) % n_][1] - poly[(i + 1) % n_][0] * poly[i][1]
+                                         for i in range(n_))) / 2.0
+                vs_ = [bm.verts.new(bilinear(cos, s, t)) for s, t in poly]
+                new_verts.extend(vs_)
+                f = bm.faces.new(vs_, face)
+                for l, (s, t) in zip(f.loops, poly):
+                    l[uv_layer].uv = bilinear(uvs, s, t)
+                stats["new_faces"] += 1
+                old_faces.append(face)
+                continue
 
         # grade de pontos (posicao, uv) compartilhada entre as celulas
         grid_co = [[bilinear(cos, i / n, j / n) for i in range(n + 1)] for j in range(n + 1)]
@@ -238,8 +315,8 @@ def main():
             print("trim_alpha_cards: %s sem quad com imagem, ignorado" % ob.name)
             continue
         pct = 100.0 * st["kept"] / st["cells"]
-        print("trim_alpha_cards: %s: %d quads, %d/%d celulas mantidas (%.1f%% da area), %d faces novas"
-              % (ob.name, st["faces"], st["kept"], st["cells"], pct, st["new_faces"]))
+        print("trim_alpha_cards: %s: %d quads, %.1f%% da area mantida, %d faces novas"
+              % (ob.name, st["faces"], pct, st["new_faces"]))
 
     if opts["out"]:
         bpy.ops.wm.save_as_mainfile(filepath=opts["out"])

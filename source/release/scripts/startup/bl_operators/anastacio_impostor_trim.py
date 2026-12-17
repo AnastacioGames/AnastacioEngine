@@ -192,7 +192,7 @@ def _clip_to_rect(poly, w, h):
     return clean
 
 
-def outline_polygon(alpha, width, height, max_verts=8, margin=None, min_gain=0.05):
+def outline_polygon(alpha, width, height, max_verts=8, margin=None, min_gain=0.05, threshold=ALPHA_EMPTY):
     """Convex polygon, counter-clockwise in UV 0..1, around every non-empty texel (plus margin).
 
     Usually max_verts vertices; up to 4 more where it is clipped to the image border.
@@ -202,7 +202,7 @@ def outline_polygon(alpha, width, height, max_verts=8, margin=None, min_gain=0.0
     points = []
     for y in range(height):
         row = alpha[y * width:(y + 1) * width]
-        xs = [x for x, a in enumerate(row) if a > ALPHA_EMPTY]
+        xs = [x for x, a in enumerate(row) if a > threshold]
         if not xs:
             continue
         for x in (xs[0], xs[-1]):
