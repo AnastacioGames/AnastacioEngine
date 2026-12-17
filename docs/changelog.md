@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Estudo descartado: cards de folha opacos com malha na silhueta exata
+
+- Teste (código não mantido): marching squares do alfa numa grade por card, faces coplanares unidas, material
+  Opaque. Cena `criar_cena_arvore_cards.py`, Linux/llvmpipe, 2 rodadas: original 306/330 ms; contorno justo com
+  Clip 150/140 ms (576 triângulos por árvore); exata 16x16 opaca 181/182 ms (5.650 tri); exata 32x32 opaca
+  238/243 ms (12.803 tri); exata 32x32 com Clip 260/248 ms.
+- Pior que o contorno em tempo e em imagem: borda clara onde a textura não tem cor fora da folha (precisaria
+  dilatar a cor), folhas finas viram blocos em 16x16. Corta o mesmo overdraw que o contorno já cortava de ganho
+  real; o resto vira custo de vértice. Fica o contorno justo com Alpha Clip.
+
 ## 2026-12-17 — `tools/trim_alpha_cards.py`: contorno justo nos cards (padrão)
 
 - `--shape outline` (padrão): cada card com UV retangular vira um n-gon convexo de até `--corners 8` cantos em
