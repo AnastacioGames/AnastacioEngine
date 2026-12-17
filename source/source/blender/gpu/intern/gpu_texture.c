@@ -314,7 +314,14 @@ static GPUTexture *GPU_texture_create_nD(
 
 	if (tex->depth) {
 		glTexParameteri(tex->target_base, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+#ifdef __EMSCRIPTEN__
+		/* WebGL2: a depth texture with linear filtering and no compare mode is incomplete and
+		 * samples as 0 (soft particles faded every sprite away). */
+		glTexParameteri(tex->target_base, GL_TEXTURE_MAG_FILTER,
+		                (mode & GPU_TEXTURE_DEPTH_COMPARE) ? GL_LINEAR : GL_NEAREST);
+#else
 		glTexParameteri(tex->target_base, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+#endif
 		if (mode & GPU_TEXTURE_DEPTH_COMPARE) {
 			glTexParameteri(tex->target_base, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_R_TO_TEXTURE);
 			glTexParameteri(tex->target_base, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);

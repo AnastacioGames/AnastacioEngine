@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Web: partículas GPU invisíveis (profundidade lida como zero)
+
+- Textura de profundidade sem compare era criada com `MAG_FILTER` linear: no WebGL2 ela fica incompleta, lê 0 e o soft particles apagava todo sprite. Na Web passa a `NEAREST` (`gpu_texture.c`); sombras (compare) e desktop sem mudança.
+- Testado no Chrome com a cena de partículas. `GPU_texture_filter_mode` ainda pode religar o linear (chamadas no compositing do editor).
+
 ## 2026-12-17 — Recorte no play desligado por padrão
 
 - `game_settings.use_trim_alpha_cards` agora começa desligado (bit `SCE_TRIM_ALPHA_CARDS`); as entradas abaixo que dizem o contrário estão superadas.
