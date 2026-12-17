@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Editor de nós: barra de cima mais limpa e abas em ordem de fluxo
+
+- `space_node.py`: botão das abas e filtros de entrada/saída logo depois dos menus; botões de copiar/colar saem
+  da barra (Ctrl+C/Ctrl+V continuam).
+- `nodeitems_builtins.py`: categorias em ordem entrada → processamento → saída, depois Group, Presets e Layout.
+
 ## 2026-12-17 — Editor de nós: ícones que faltavam nas abas e fundo sem grade
 
 - `interface_panel.c`: ícones para Matte, Distort, Pattern, Textures, Shader e Fragment na barra de abas.

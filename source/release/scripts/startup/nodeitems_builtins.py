@@ -236,7 +236,7 @@ def script_new_items(context):
 # All standard node categories currently used in nodes.
 
 shader_node_categories = [
-    # Shader Nodes
+    # tab order: inputs, processing, output, then organization
     ShaderOldNodeCategory("SH_INPUT", "Input", items=[
         NodeItem("ShaderNodeMaterial"),
         NodeItem("ShaderNodeCameraData"),
@@ -256,18 +256,6 @@ shader_node_categories = [
         NodeItem("ShaderNodeCameraDistance"),
         NodeItem("NodeGroupInput", poll=group_input_output_item_poll),
     ]),
-    ShaderOldNodeCategory("SH_OUTPUT", "Output", items=[
-        NodeItem("ShaderNodeOutput"),
-        NodeItem("ShaderNodeOutputAttachment"),
-        NodeItem("NodeGroupOutput", poll=group_input_output_item_poll),
-    ]),
-    ShaderOldNodeCategory("SH_OP_COLOR", "Color", items=[
-        NodeItem("ShaderNodeMixRGB"),
-        NodeItem("ShaderNodeRGBCurve"),
-        NodeItem("ShaderNodeInvert"),
-        NodeItem("ShaderNodeHueSaturation"),
-        NodeItem("ShaderNodeGamma"),
-    ]),
     ShaderOldNodeCategory("SH_PROC_TEXTURE", "Texture", items=[
         NodeItem("ShaderNodeTexImage"),
         NodeItem("ShaderNodeTexNoise"),
@@ -278,6 +266,13 @@ shader_node_categories = [
         NodeItem("ShaderNodeTexMagic"),
         NodeItem("ShaderNodeTexChecker"),
         NodeItem("ShaderNodeTexBrick"),
+    ]),
+    ShaderOldNodeCategory("SH_OP_COLOR", "Color", items=[
+        NodeItem("ShaderNodeMixRGB"),
+        NodeItem("ShaderNodeRGBCurve"),
+        NodeItem("ShaderNodeInvert"),
+        NodeItem("ShaderNodeHueSaturation"),
+        NodeItem("ShaderNodeGamma"),
     ]),
     ShaderOldNodeCategory("SH_OP_VECTOR", "Vector", items=[
         NodeItem("ShaderNodeNormal"),
@@ -301,18 +296,20 @@ shader_node_categories = [
     ShaderOldNodeCategory("SH_VERTEX", "Vertex", items=shader_vertex_items),
     ShaderOldNodeCategory("SH_GEOMETRY", "Geometry", items=shader_geometry_items),
     ShaderOldNodeCategory("SH_SCRIPT", "Script", items=script_items),
-    ShaderOldNodeCategory("SH_GROUP", "Group", items=node_group_items),
-    ShaderOldNodeCategory("SH_PRESETS", "Presets", items=shader_preset_items),
-    
     ShaderOldNodeCategory("SH_NEW_RANGE", "Game Engine", items=[
         NodeItem("ShaderNodeSpritesAnimation"),
     ]),
+    ShaderOldNodeCategory("SH_OUTPUT", "Output", items=[
+        NodeItem("ShaderNodeOutput"),
+        NodeItem("ShaderNodeOutputAttachment"),
+        NodeItem("NodeGroupOutput", poll=group_input_output_item_poll),
+    ]),
+    ShaderOldNodeCategory("SH_GROUP", "Group", items=node_group_items),
+    ShaderOldNodeCategory("SH_PRESETS", "Presets", items=shader_preset_items),
     ShaderOldNodeCategory("SH_LAYOUT", "Layout", items=[
         NodeItem("NodeFrame"),
         NodeItem("NodeReroute"),
     ]),
-    
-    # New Shader Nodes (Cycles)
     ShaderNewNodeCategory("SH_NEW_INPUT", "Input", items=[
         NodeItem("ShaderNodeTexCoord"),
         NodeItem("ShaderNodeAttribute"),
@@ -336,16 +333,20 @@ shader_node_categories = [
         NodeItem("ShaderNodeUVAlongStroke", poll=line_style_shader_nodes_poll),
         NodeItem("NodeGroupInput", poll=group_input_output_item_poll),
     ]),
-    ShaderNewNodeCategory("SH_NEW_OUTPUT", "Output", items=[
-        NodeItem("ShaderNodeOutputMaterial", poll=object_shader_nodes_poll),
-        NodeItem("ShaderNodeOutputLamp", poll=object_shader_nodes_poll),
-        NodeItem("ShaderNodeOutputWorld", poll=world_shader_nodes_poll),
-        NodeItem("ShaderNodeOutputLineStyle", poll=line_style_shader_nodes_poll),
-        # Game engine: World-only post-processing switches (already working Filter2D
-        # Bloom/SSR, see RAS_2DFilterData.BuildInFilters), not linked to World Output.
-        NodeItem("ShaderNodeWorldBloomFX", poll=world_shader_nodes_poll),
-        NodeItem("ShaderNodeWorldSSRFX", poll=world_shader_nodes_poll),
-        NodeItem("NodeGroupOutput", poll=group_input_output_item_poll),
+    ShaderNewNodeCategory("SH_NEW_TEXTURE", "Texture", items=[
+        NodeItem("ShaderNodeTexImage"),
+        NodeItem("ShaderNodeTexEnvironment"),
+        NodeItem("ShaderNodeTexSky"),
+        NodeItem("ShaderNodeTexNoise"),
+        NodeItem("ShaderNodeTexWave"),
+        NodeItem("ShaderNodeTexVoronoi"),
+        NodeItem("ShaderNodeTexMusgrave"),
+        NodeItem("ShaderNodeTexGradient"),
+        NodeItem("ShaderNodeTexMagic"),
+        NodeItem("ShaderNodeTexChecker"),
+        NodeItem("ShaderNodeTexBrick"),
+        NodeItem("ShaderNodeTexPointDensity"),
+        NodeItem("ShaderNodeTexIES"),
     ]),
     ShaderNewNodeCategory("SH_NEW_SHADER", "Shader", items=[
         NodeItem("ShaderNodeMixShader"),
@@ -369,21 +370,6 @@ shader_node_categories = [
         NodeItem("ShaderNodeVolumeScatter"),
         NodeItem("ShaderNodeVolumePrincipled"),
         NodeItem("ShaderNodeBsdfHairPrincipled", poll=object_shader_nodes_poll)
-    ]),
-    ShaderNewNodeCategory("SH_NEW_TEXTURE", "Texture", items=[
-        NodeItem("ShaderNodeTexImage"),
-        NodeItem("ShaderNodeTexEnvironment"),
-        NodeItem("ShaderNodeTexSky"),
-        NodeItem("ShaderNodeTexNoise"),
-        NodeItem("ShaderNodeTexWave"),
-        NodeItem("ShaderNodeTexVoronoi"),
-        NodeItem("ShaderNodeTexMusgrave"),
-        NodeItem("ShaderNodeTexGradient"),
-        NodeItem("ShaderNodeTexMagic"),
-        NodeItem("ShaderNodeTexChecker"),
-        NodeItem("ShaderNodeTexBrick"),
-        NodeItem("ShaderNodeTexPointDensity"),
-        NodeItem("ShaderNodeTexIES"),
     ]),
     ShaderNewNodeCategory("SH_NEW_OP_COLOR", "Color", items=[
         NodeItem("ShaderNodeMixRGB"),
@@ -423,6 +409,17 @@ shader_node_categories = [
     ShaderNewNodeCategory("SH_NEW_GEOMETRY", "Geometry", items=shader_geometry_items),
     ShaderNewNodeCategory("SH_NEW_FRAGMENT", "Fragment", items=shader_fragment_items),
     ShaderNewNodeCategory("SH_NEW_SCRIPT", "Script", items=script_new_items),
+    ShaderNewNodeCategory("SH_NEW_OUTPUT", "Output", items=[
+        NodeItem("ShaderNodeOutputMaterial", poll=object_shader_nodes_poll),
+        NodeItem("ShaderNodeOutputLamp", poll=object_shader_nodes_poll),
+        NodeItem("ShaderNodeOutputWorld", poll=world_shader_nodes_poll),
+        NodeItem("ShaderNodeOutputLineStyle", poll=line_style_shader_nodes_poll),
+        # Game engine: World-only post-processing switches (already working Filter2D
+        # Bloom/SSR, see RAS_2DFilterData.BuildInFilters), not linked to World Output.
+        NodeItem("ShaderNodeWorldBloomFX", poll=world_shader_nodes_poll),
+        NodeItem("ShaderNodeWorldSSRFX", poll=world_shader_nodes_poll),
+        NodeItem("NodeGroupOutput", poll=group_input_output_item_poll),
+    ]),
     ShaderNewNodeCategory("SH_NEW_GROUP", "Group", items=node_group_items),
     ShaderNewNodeCategory("SH_NEW_PRESETS", "Presets", items=shader_preset_items),
     ShaderNewNodeCategory("SH_NEW_LAYOUT", "Layout", items=[
@@ -432,7 +429,7 @@ shader_node_categories = [
 ]
 
 compositor_node_categories = [
-    # Compositor Nodes
+    # tab order: inputs, processing, output, then organization
     CompositorNodeCategory("CMP_INPUT", "Input", items=[
         NodeItem("CompositorNodeRLayers"),
         NodeItem("CompositorNodeImage"),
@@ -445,14 +442,6 @@ compositor_node_categories = [
         NodeItem("CompositorNodeTime"),
         NodeItem("CompositorNodeTrackPos"),
         NodeItem("NodeGroupInput", poll=group_input_output_item_poll),
-    ]),
-    CompositorNodeCategory("CMP_OUTPUT", "Output", items=[
-        NodeItem("CompositorNodeComposite"),
-        NodeItem("CompositorNodeViewer"),
-        NodeItem("CompositorNodeSplitViewer"),
-        NodeItem("CompositorNodeOutputFile"),
-        NodeItem("CompositorNodeLevels"),
-        NodeItem("NodeGroupOutput", poll=group_input_output_item_poll),
     ]),
     CompositorNodeCategory("CMP_OP_COLOR", "Color", items=[
         NodeItem("CompositorNodeMixRGB"),
@@ -467,6 +456,13 @@ compositor_node_categories = [
         NodeItem("CompositorNodeColorCorrection"),
         NodeItem("CompositorNodeTonemap"),
         NodeItem("CompositorNodeZcombine"),
+    ]),
+    CompositorNodeCategory("CMP_OP_VECTOR", "Vector", items=[
+        NodeItem("CompositorNodeNormal"),
+        NodeItem("CompositorNodeMapValue"),
+        NodeItem("CompositorNodeMapRange"),
+        NodeItem("CompositorNodeNormalize"),
+        NodeItem("CompositorNodeCurveVec"),
     ]),
     CompositorNodeCategory("CMP_CONVERTOR", "Converter", items=[
         NodeItem("CompositorNodeMath"),
@@ -501,13 +497,6 @@ compositor_node_categories = [
         NodeItem("CompositorNodeSunBeams"),
         NodeItem("CompositorNodeDenoise"),
     ]),
-    CompositorNodeCategory("CMP_OP_VECTOR", "Vector", items=[
-        NodeItem("CompositorNodeNormal"),
-        NodeItem("CompositorNodeMapValue"),
-        NodeItem("CompositorNodeMapRange"),
-        NodeItem("CompositorNodeNormalize"),
-        NodeItem("CompositorNodeCurveVec"),
-    ]),
     CompositorNodeCategory("CMP_MATTE", "Matte", items=[
         NodeItem("CompositorNodeKeying"),
         NodeItem("CompositorNodeKeyingScreen"),
@@ -538,6 +527,14 @@ compositor_node_categories = [
         NodeItem("CompositorNodePlaneTrackDeform"),
         NodeItem("CompositorNodeCornerPin"),
     ]),
+    CompositorNodeCategory("CMP_OUTPUT", "Output", items=[
+        NodeItem("CompositorNodeComposite"),
+        NodeItem("CompositorNodeViewer"),
+        NodeItem("CompositorNodeSplitViewer"),
+        NodeItem("CompositorNodeOutputFile"),
+        NodeItem("CompositorNodeLevels"),
+        NodeItem("NodeGroupOutput", poll=group_input_output_item_poll),
+    ]),
     CompositorNodeCategory("CMP_GROUP", "Group", items=node_group_items),
     CompositorNodeCategory("CMP_LAYOUT", "Layout", items=[
         NodeItem("NodeFrame"),
@@ -547,26 +544,13 @@ compositor_node_categories = [
 ]
 
 texture_node_categories = [
-    # Texture Nodes
+    # tab order: inputs, processing, output, then organization
     TextureNodeCategory("TEX_INPUT", "Input", items=[
         NodeItem("TextureNodeCurveTime"),
         NodeItem("TextureNodeCoordinates"),
         NodeItem("TextureNodeTexture"),
         NodeItem("TextureNodeImage"),
         NodeItem("NodeGroupInput", poll=group_input_output_item_poll),
-    ]),
-    TextureNodeCategory("TEX_OUTPUT", "Output", items=[
-        NodeItem("TextureNodeOutput"),
-        NodeItem("TextureNodeViewer"),
-        NodeItem("NodeGroupOutput", poll=group_input_output_item_poll),
-    ]),
-    TextureNodeCategory("TEX_OP_COLOR", "Color", items=[
-        NodeItem("TextureNodeMixRGB"),
-        NodeItem("TextureNodeCurveRGB"),
-        NodeItem("TextureNodeInvert"),
-        NodeItem("TextureNodeHueSaturation"),
-        NodeItem("TextureNodeCompose"),
-        NodeItem("TextureNodeDecompose"),
     ]),
     TextureNodeCategory("TEX_PATTERN", "Pattern", items=[
         NodeItem("TextureNodeChecker"),
@@ -584,6 +568,14 @@ texture_node_categories = [
         NodeItem("TextureNodeTexMusgrave"),
         NodeItem("TextureNodeTexStucci"),
     ]),
+    TextureNodeCategory("TEX_OP_COLOR", "Color", items=[
+        NodeItem("TextureNodeMixRGB"),
+        NodeItem("TextureNodeCurveRGB"),
+        NodeItem("TextureNodeInvert"),
+        NodeItem("TextureNodeHueSaturation"),
+        NodeItem("TextureNodeCompose"),
+        NodeItem("TextureNodeDecompose"),
+    ]),
     TextureNodeCategory("TEX_CONVERTOR", "Converter", items=[
         NodeItem("TextureNodeMath"),
         NodeItem("TextureNodeValToRGB"),
@@ -596,6 +588,11 @@ texture_node_categories = [
         NodeItem("TextureNodeTranslate"),
         NodeItem("TextureNodeRotate"),
         NodeItem("TextureNodeAt"),
+    ]),
+    TextureNodeCategory("TEX_OUTPUT", "Output", items=[
+        NodeItem("TextureNodeOutput"),
+        NodeItem("TextureNodeViewer"),
+        NodeItem("NodeGroupOutput", poll=group_input_output_item_poll),
     ]),
     TextureNodeCategory("TEX_GROUP", "Group", items=node_group_items),
     TextureNodeCategory("TEX_LAYOUT", "Layout", items=[

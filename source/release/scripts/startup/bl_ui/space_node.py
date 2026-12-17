@@ -119,6 +119,17 @@ class NODE_HT_header(Header):
         if context.area.show_header_menus:
             NODE_MT_editor_menus.draw_collapsible(context, layout)
 
+        # Category tabs of the tool shelf/sidebar as a horizontal icon bar
+        layout.prop(context.user_preferences.view, "use_horizontal_tabs", text="", icon='COLLAPSEMENU')
+
+        # Compatibility filter of the add buttons, only with a selected node
+        node = nodeitems_utils.filter_source_node(context)
+        if node is not None:
+            row = layout.row(align=True)
+            wm = context.window_manager
+            row.prop(wm, "node_add_filter_in", text="", icon='NODE_FILTER_IN_VEC')
+            row.prop(wm, "node_add_filter_out", text="", icon='NODE_FILTER_OUT_VEC')
+
         # tree type: one dropdown (icon + name), like the editor and render engine selectors
         layout.separator()
         row = layout.row()
@@ -210,21 +221,6 @@ class NODE_HT_header(Header):
         row.prop(tool_settings, "snap_node_element", icon_only=True)
         if tool_settings.snap_node_element != 'GRID':
             row.prop(tool_settings, "snap_target", text="")
-
-        row = layout.row(align=True)
-        row.operator("node.clipboard_copy", text="", icon='COPYDOWN')
-        row.operator("node.clipboard_paste", text="", icon='PASTEDOWN')
-
-        # Category tabs of the tool shelf/sidebar as a horizontal icon bar
-        layout.prop(context.user_preferences.view, "use_horizontal_tabs", text="", icon='COLLAPSEMENU')
-
-        # Compatibility filter of the add buttons, only with a selected node
-        node = nodeitems_utils.filter_source_node(context)
-        if node is not None:
-            row = layout.row(align=True)
-            wm = context.window_manager
-            row.prop(wm, "node_add_filter_in", text="", icon='NODE_FILTER_IN_VEC')
-            row.prop(wm, "node_add_filter_out", text="", icon='NODE_FILTER_OUT_VEC')
 
         layout.template_running_jobs()
 
