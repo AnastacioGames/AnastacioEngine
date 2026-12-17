@@ -22,7 +22,8 @@ O log traz frame_ms medio (descarta os 3 primeiros segundos), drawCalls e o perf
 compare frame_ms entre original e recortada (no perfil, o custo de desenho pode cair em "Filters2D").
 
 Medido em 2026-12-17 (Linux, Mesa llvmpipe, 1280x720, padrao 9 arvores x 90 cards): o recorte manteve
-42% da area; frame 290-313 ms -> 192-197 ms (-35%), imagem igual (9 pixels diferentes em 921600). Rode as duas na mesma resolucao e com a
+42% da area; frame 290-313 ms -> 192-197 ms (-35%), imagem igual (9 pixels diferentes em 921600).
+Rode as duas na mesma resolucao e com a
 janela do mesmo tamanho, sem outro programa pesando na GPU.
 """
 import bpy
