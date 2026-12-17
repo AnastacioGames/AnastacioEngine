@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Editor de nós: sem Grease Pencil e GLSL Library dentro de Script
+
+- `space_node.py`: painéis e abas de Grease Pencil deixam de ser registrados no editor de nós.
+- `nodeitems_builtins.py`: a categoria GLSL Library foi unida à Script (node GLSL Script no topo, biblioteca abaixo).
+
 ## 2026-12-15 — Instancing com Alpha Blend: instâncias ordenadas de trás para frente
 
 - Ideia vinda da revisão da UPBGE weekly-build-114 (EEVEE-Game ordena instâncias transparentes uma a uma).

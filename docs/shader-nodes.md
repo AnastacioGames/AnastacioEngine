@@ -196,7 +196,7 @@ vec4 node(vec2 uv) { return vec4(in_mask(uv) * params.scale); }
 - O socket **UV** usa a UV da malha enquanto estiver solto. Os sockets aparecem com nome legível
   (`uv_offset` vira "Uv Offset") e `@name` vira o rótulo do nó quando ele não tem rótulo.
 - Um cabeçalho com erro mantém os sockets e imprime no console `GLSL node "<nó>", line N: <motivo>`.
-- Biblioteca: os arquivos de `release/scripts/presets/glsl_nodes/*.glsl` aparecem em Add > **GLSL Library**,
+- Biblioteca: os arquivos de `release/scripts/presets/glsl_nodes/*.glsl` aparecem em Add > **Script** (abaixo do node GLSL Script),
   agrupados por `@category` (tooltip = `@description`). O operador `node.glsl_node_add` copia o código para um Text
   dentro do `.range`, então o jogo exportado não depende da biblioteca.
 - `@param tex: image` (até 6): lido com `img_tex(uv)`. A imagem é escolhida no botão do nó (busca + X para

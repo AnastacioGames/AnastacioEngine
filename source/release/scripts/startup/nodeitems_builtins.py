@@ -221,7 +221,15 @@ def glsl_library_draw(self, layout, context):
     layout.operator("node.glsl_material_preset_save", icon='FILE_TICK')
 
 
-def glsl_library_items(context):
+# "Script" category: the script nodes followed by the GLSL Library files
+def script_items(context):
+    yield NodeItem("ShaderNodeGLSLScript")
+    yield NodeItemCustom(draw=glsl_library_draw)
+
+
+def script_new_items(context):
+    yield NodeItem("ShaderNodeGLSLScript")
+    yield NodeItem("ShaderNodeScript")
     yield NodeItemCustom(draw=glsl_library_draw)
 
 
@@ -292,10 +300,7 @@ shader_node_categories = [
     ]),
     ShaderOldNodeCategory("SH_VERTEX", "Vertex", items=shader_vertex_items),
     ShaderOldNodeCategory("SH_GEOMETRY", "Geometry", items=shader_geometry_items),
-    ShaderOldNodeCategory("SH_SCRIPT", "Script", items=[
-        NodeItem("ShaderNodeGLSLScript"),
-    ]),
-    ShaderOldNodeCategory("SH_GLSL_LIBRARY", "GLSL Library", items=glsl_library_items),
+    ShaderOldNodeCategory("SH_SCRIPT", "Script", items=script_items),
     ShaderOldNodeCategory("SH_GROUP", "Group", items=node_group_items),
     ShaderOldNodeCategory("SH_PRESETS", "Presets", items=shader_preset_items),
     
@@ -417,11 +422,7 @@ shader_node_categories = [
     ShaderNewNodeCategory("SH_NEW_VERTEX", "Vertex", items=shader_vertex_items),
     ShaderNewNodeCategory("SH_NEW_GEOMETRY", "Geometry", items=shader_geometry_items),
     ShaderNewNodeCategory("SH_NEW_FRAGMENT", "Fragment", items=shader_fragment_items),
-    ShaderNewNodeCategory("SH_NEW_SCRIPT", "Script", items=[
-        NodeItem("ShaderNodeGLSLScript"),
-        NodeItem("ShaderNodeScript"),
-    ]),
-    ShaderNewNodeCategory("SH_NEW_GLSL_LIBRARY", "GLSL Library", items=glsl_library_items),
+    ShaderNewNodeCategory("SH_NEW_SCRIPT", "Script", items=script_new_items),
     ShaderNewNodeCategory("SH_NEW_GROUP", "Group", items=node_group_items),
     ShaderNewNodeCategory("SH_NEW_PRESETS", "Presets", items=shader_preset_items),
     ShaderNewNodeCategory("SH_NEW_LAYOUT", "Layout", items=[
