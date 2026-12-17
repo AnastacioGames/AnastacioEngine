@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Editor de nós: ícones que faltavam nas abas e fundo sem grade
+
+- `interface_panel.c`: ícones para Matte, Distort, Pattern, Textures, Shader e Fragment na barra de abas.
+- `node_draw.c`: o editor de nós não desenha mais a grade de fundo (o snap continua).
+
 ## 2026-12-17 — Editor de nós: sem Grease Pencil e GLSL Library dentro de Script
 
 - `space_node.py`: painéis e abas de Grease Pencil deixam de ser registrados no editor de nós.
