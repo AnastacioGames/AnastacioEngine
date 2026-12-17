@@ -1023,6 +1023,10 @@ class OBJECT_OT_bake_lod_impostor(Operator):
         material.transparency_method = 'Z_TRANSPARENCY'
         material.alpha = 0.0
         material.specular_alpha = 0.0
+        # Alpha Clip: an Alpha Blend material casts the solid shadow of the whole quad (it goes to the
+        # solid shadow bucket, drawn without its texture). Clip goes to the alpha shadow bucket, so
+        # the shadow keeps the tree's outline; it also skips the per-object sort of the blend pass.
+        material.game_settings.alpha_blend = 'CLIP'
 
 
 bpy.types.Scene.lod_impostor_bake_resolution = EnumProperty(

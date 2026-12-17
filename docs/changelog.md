@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Impostor de LOD: sombra com o contorno da copa (material em Alpha Clip)
+
+- **Bug:** a sombra do impostor era o quad inteiro (retângulo sólido). O material saía do bake com Z Transparency e
+  Blend Mode Opaque, que o jogo promove para Alpha Blend; material Alpha Blend sem Colored Shadow vai para o balde
+  de sombra sólida (`RAS_BucketManager`), desenhado sem a textura. Com o recorte, a sombra virava blocos das faces.
+- **Correção:** o bake (`properties_game_object.py`) põe o material do impostor em Alpha Clip, que vai para o balde
+  de sombra alpha (shader do material, descarta por alpha). Bônus: sem a ordenação por objeto do Alpha Blend.
+  Impostores já existentes só mudam ao refazer o bake (ou trocando o Blend Mode para Alpha Clip à mão).
+- Medido em Linux/llvmpipe, `criar_cena_impostor_recorte.py` com `SOMBRA=1` (sol 2048 px), 400 árvores:
+  sombra com a forma da copa; recortado x quad inteiro 241/231 ms x 292/292 ms (−19%); 70 px diferentes entre os dois.
+  Borda do impostor fica dura (Clip). Validar visual na GPU real.
+
 ## 2026-12-17 — Impostor de LOD: recorte automático das áreas vazias do quad
 
 - `Bake Impostor Texture` (`OBJECT_OT_bake_lod_impostor`) ganha **Trim Empty Areas** (ligado por padrão) e a grade
