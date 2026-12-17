@@ -99,6 +99,9 @@ const char *updateVertexSource =
 	"	return fract(sin(n) * 43758.5453123);\n"
 	"}\n"
 	"void main() {\n"
+	// Never rasterized (GL_RASTERIZER_DISCARD), but Mesa refuses to link a GLSL 1.30 vertex
+	// shader that does not write gl_Position, which disabled every emitter on Linux Intel/AMD.
+	"	gl_Position = vec4(0.0, 0.0, 0.0, 1.0);\n"
 	"	float age = in_age + u_deltaTime;\n"
 	"	vec3 pos = in_position;\n"
 	"	vec3 vel = in_velocity;\n"

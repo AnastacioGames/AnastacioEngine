@@ -161,6 +161,19 @@ private:
 	/// the Python getter can round-trip what was set.
 	unsigned int m_texture;
 	std::string m_texturePath;
+	/// Alpha of the sprite texture (bottom row first), kept to trim the drawn quad to the
+	/// sprite's outline (RebuildShape). Empty when unknown: the full quad is drawn.
+	std::vector<unsigned char> m_textureAlpha;
+	int m_textureAlphaW = 0;
+	int m_textureAlphaH = 0;
+
+	/// Corners of the shape drawn per particle (triangle fan in m_quadVbo, -0.5..0.5 like
+	/// v_uv): the unit quad, an octagon around round sprites or the texture's outline, so
+	/// fewer transparent pixels are blended (less overdraw). Rebuilt on the next Draw() when
+	/// the texture, flipbook or look changes.
+	unsigned int m_shapeVerts = 4;
+	bool m_shapeDirty = true;
+	void RebuildShape();
 
 	/// Fase K: optional curve-driven size/color over lifetime, baked into small 1D lookup
 	/// textures at game-start (see BakeSizeCurve/BakeColorCurve). GL bindcode 0 == not baked,
@@ -289,6 +302,7 @@ public:
 		m_flipbook[1] = (float)std::max(rows, 1);
 		m_flipbook[2] = std::max(cycles, 0.0f);
 		m_flipbook[3] = randomStart ? 1.0f : 0.0f;
+		m_shapeDirty = true;
 	}
 	void SetEmissionAngle(float v) { m_emissionAngle = v; }
 
@@ -350,7 +364,14 @@ public:
 	/// Fase E: sprite texture. glBindcode 0 clears it (back to the procedural round mask).
 	unsigned int GetTexture() const { return m_texture; }
 	const std::string &GetTexturePath() const { return m_texturePath; }
-	void SetTexture(unsigned int glBindcode, const std::string &path) { m_texture = glBindcode; m_texturePath = path; }
+	void SetTexture(unsigned int glBindcode, const std::string &path)
+	{
+		m_texture = glBindcode;
+		m_texturePath = path;
+		m_shapeDirty = true;
+	}
+	/// Number of corners drawn per particle (4 = untrimmed quad); for tests and the debug UI.
+	unsigned int GetShapeVerts() const { return m_shapeVerts; }
 
 	/// Loads (or clears, for an empty path) the sprite texture from a Blender-relative
 	/// filepath via BKE_image_load_exists + GPU_texture_from_blender, then calls SetTexture().

@@ -84,6 +84,7 @@ set(SRC
 	RAS_MeshUser.cpp
 	RAS_OffScreen.cpp
 	RAS_ParticleBuffer.cpp
+	RAS_SpriteOutline.cpp
 	RAS_ParticleShaderCache.cpp
 	RAS_Query.cpp
 	RAS_Shader.cpp
@@ -126,6 +127,7 @@ set(SRC
 	RAS_MeshUser.h
 	RAS_OffScreen.h
 	RAS_ParticleBuffer.h
+	RAS_SpriteOutline.h
 	RAS_ParticleShaderCache.h
 	RAS_Query.h
 	RAS_Rect.h

@@ -8,6 +8,21 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Partículas GPU: sprite recortado no contorno (menos overdraw) e emissores no Mesa
+
+- `RAS_ParticleBuffer::RebuildShape`: cada partícula é desenhada como leque (`GL_TRIANGLE_FAN`) com a forma do
+  sprite em vez do quad: look padrão e Dissolve com textura usam o contorno justo da textura (união dos quadros do
+  flipbook, `RAS_SpriteOutline.cpp`, mesmo algoritmo do impostor, qualquer alfa > 0 conta); sem textura, e os looks
+  Smoke, Sparkle e Rainbow Trail, usam um octógono em volta do disco (−17% de área, mesmos pixels). Fire, Tornado,
+  Wind, Aurora, Reflector e shaders do usuário seguem com o quad. Refeito ao trocar textura, flipbook ou look.
+  Automático: jogos prontos ganham sem refazer nada. `ANASTACIO_PARTICLE_TRIM=0` desenha o quad (medição).
+- **Bug:** no Mesa (Linux Intel/AMD/llvmpipe) o programa de transform feedback não linkava ("vertex shader does not
+  write to gl_Position") e todo emissor era desligado. O shader de update agora escreve `gl_Position`.
+- Medido em Linux/llvmpipe (build local, `criar_cena_recorte_particulas.py`, 3 x 600 sprites grandes, 2 rodadas):
+  textura 597/556 ms contra 845/851 ms (−32%), imagem igual (diferença máxima 1/255); redondo 620/615 contra
+  686/623 ms (ruído alto); Smoke sem ganho medido (sprites pequenos na tela). Não compilado no Windows/MSVC nem na
+  Web; validar na GPU real.
+
 ## 2026-12-17 — Estudo descartado: cards de folha opacos com malha na silhueta exata
 
 - Teste (código não mantido): marching squares do alfa numa grade por card, faces coplanares unidas, material

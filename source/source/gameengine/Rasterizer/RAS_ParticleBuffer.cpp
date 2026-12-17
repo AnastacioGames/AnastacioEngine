@@ -40,6 +40,8 @@
 #include "GPU_draw.h"
 #include "GPU_texture.h"
 #include "RAS_Texture.h"
+#include "RAS_SpriteOutline.h"
+#include "IMB_imbuf_types.h"
 #include "DNA_color_types.h"
 #include "DNA_image_types.h"
 #include "DNA_mesh_types.h"
@@ -54,6 +56,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 
@@ -153,6 +156,7 @@ bool RAS_ParticleBuffer::SetCustomFragShader(const std::string &source)
 	}
 
 	m_customFragShader = source;
+	m_shapeDirty = true;
 	// Attribute locations (0/1/2) are the same fixed layout in every compiled draw program (see
 	// CompileDrawProgram), so the existing draw VAOs stay valid -- only the program/uniform
 	// locations need to change.
@@ -379,17 +383,19 @@ bool RAS_ParticleBuffer::Create()
 	glBindVertexArray(0);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-	// Static unit quad (triangle strip: BL, BR, TL, TR) shared by both draw VAOs -- the
-	// per-instance particle position/age come from m_vbo[i] instead.
+	// Sprite shape (triangle fan, unit quad until RebuildShape trims it) shared by both draw
+	// VAOs -- the per-instance particle position/age come from m_vbo[i] instead.
 	static const float kQuadCorners[8] = {
 		-0.5f, -0.5f,
 		 0.5f, -0.5f,
-		-0.5f,  0.5f,
 		 0.5f,  0.5f,
+		-0.5f,  0.5f,
 	};
 	glGenBuffers(1, &m_quadVbo);
 	glBindBuffer(GL_ARRAY_BUFFER, m_quadVbo);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(kQuadCorners), kQuadCorners, GL_STATIC_DRAW);
+	m_shapeVerts = 4;
+	m_shapeDirty = true;
 
 	glGenVertexArrays(2, m_drawVao);
 	for (int i = 0; i < 2; ++i) {
@@ -620,8 +626,11 @@ void RAS_ParticleBuffer::Draw(const mt::mat4 &view, const mt::mat4 &projection, 
 		glEnable(GL_CULL_FACE);
 	}
 
+	if (m_shapeDirty) {
+		RebuildShape();
+	}
 	glBindVertexArray(m_drawVao[m_readIndex]);
-	RAS_DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, m_particleCount);
+	RAS_DrawArraysInstanced(GL_TRIANGLE_FAN, 0, m_shapeVerts, m_particleCount);
 	glBindVertexArray(0);
 
 	if (m_backfaceCulling) {
@@ -705,6 +714,8 @@ bool RAS_ParticleBuffer::LoadTextureFromPath(const std::string &path)
 {
 	if (path.empty()) {
 		SetTexture(0, "");
+		m_textureAlpha.clear();
+		m_textureAlphaW = m_textureAlphaH = 0;
 		return true;
 	}
 
@@ -724,7 +735,92 @@ bool RAS_ParticleBuffer::LoadTextureFromPath(const std::string &path)
 	}
 
 	SetTexture((unsigned int)GPU_texture_opengl_bindcode(gputex), path);
+
+	// Keep the alpha to trim the drawn shape to the sprite (RebuildShape).
+	m_textureAlpha.clear();
+	m_textureAlphaW = m_textureAlphaH = 0;
+	ImBuf *ibuf = BKE_image_acquire_ibuf(image, nullptr, nullptr);
+	if (ibuf && ibuf->x > 0 && ibuf->y > 0 && (ibuf->rect || ibuf->rect_float)) {
+		const size_t count = (size_t)ibuf->x * ibuf->y;
+		m_textureAlpha.resize(count);
+		if (ibuf->rect) {
+			const unsigned char *px = (const unsigned char *)ibuf->rect;
+			for (size_t i = 0; i < count; ++i) {
+				m_textureAlpha[i] = px[i * 4 + 3];
+			}
+		}
+		else {
+			for (size_t i = 0; i < count; ++i) {
+				const float a = ibuf->rect_float[i * 4 + 3];
+				m_textureAlpha[i] = (unsigned char)(std::min(std::max(a, 0.0f), 1.0f) * 255.0f + 0.5f);
+			}
+		}
+		m_textureAlphaW = ibuf->x;
+		m_textureAlphaH = ibuf->y;
+	}
+	BKE_image_release_ibuf(image, ibuf, nullptr);
 	return true;
+}
+
+void RAS_ParticleBuffer::RebuildShape()
+{
+	m_shapeDirty = false;
+	if (!m_quadVbo) {
+		return;
+	}
+	enum { SHAPE_QUAD, SHAPE_ROUND, SHAPE_TEXTURE } kind = SHAPE_QUAD;
+	// Only looks whose mask is known: the default sprite and Dissolve use the texture alpha, or a
+	// round mask (zero past length(v_uv) = 0.5) without texture; Smoke, Sparkle and Rainbow Trail
+	// are always round. Other looks and user scripts may draw anywhere in the quad.
+	const std::string &src = m_customFragShader;
+	const bool textureLook = src.empty() || src == RAS_GetBuiltinParticleLookSource(GPU_PARTICLE_LOOK_DISSOLVE);
+	if (textureLook) {
+		kind = (m_texture == 0) ? SHAPE_ROUND : SHAPE_TEXTURE;
+	}
+	else if (src == RAS_GetBuiltinParticleLookSource(GPU_PARTICLE_LOOK_SMOKE) ||
+	         src == RAS_GetBuiltinParticleLookSource(GPU_PARTICLE_LOOK_SPARKLE) ||
+	         src == RAS_GetBuiltinParticleLookSource(GPU_PARTICLE_LOOK_RAINBOW_TRAIL))
+	{
+		kind = SHAPE_ROUND;
+	}
+	// Measurement switch: ANASTACIO_PARTICLE_TRIM=0 draws the full quad.
+	const char *env = getenv("ANASTACIO_PARTICLE_TRIM");
+	if (env && env[0] == '0') {
+		kind = SHAPE_QUAD;
+	}
+
+	const float kPi = 3.14159265358979f;
+	std::vector<float> corners;
+	if (kind == SHAPE_ROUND) {
+		// Octagon around the circle of radius 0.5: 17% less area, the same pixels.
+		const float r = 0.5f / cosf(kPi / 8.0f);
+		for (int k = 0; k < 8; ++k) {
+			const float a = kPi / 8.0f + k * kPi / 4.0f;
+			corners.push_back(r * cosf(a));
+			corners.push_back(r * sinf(a));
+		}
+	}
+	else if (kind == SHAPE_TEXTURE && !m_textureAlpha.empty()) {
+		// Union of every flipbook frame: the same shape is drawn whatever frame is shown.
+		int cw, ch;
+		const std::vector<unsigned char> u = RAS_SpriteAlphaUnion(m_textureAlpha.data(), m_textureAlphaW,
+		    m_textureAlphaH, (int)m_flipbook[0], (int)m_flipbook[1], cw, ch);
+		// Mipmaps spread alpha outwards on small/far sprites: keep a few texels around.
+		const int margin = std::max(1, std::min(cw, ch) / 128);
+		// Any alpha counts: hundreds of overlapping sprites add up even 1/255 fringes.
+		corners = RAS_SpriteOutline(u.data(), cw, ch, 8, margin, 0, 0.05f);
+		for (float &c : corners) {
+			c -= 0.5f;
+		}
+	}
+	if (corners.size() < 6) {
+		corners = {-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f};
+	}
+
+	glBindBuffer(GL_ARRAY_BUFFER, m_quadVbo);
+	glBufferData(GL_ARRAY_BUFFER, corners.size() * sizeof(float), corners.data(), GL_STATIC_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	m_shapeVerts = (unsigned int)(corners.size() / 2);
 }
 
 void RAS_ParticleBuffer::BakeSizeCurve(const CurveMapping *cumap)
