@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Recorte no play desligado por padrão
+
+- `game_settings.use_trim_alpha_cards` agora começa desligado (bit `SCE_TRIM_ALPHA_CARDS`); as entradas abaixo que dizem o contrário estão superadas.
+- Cache do recorte por thread (`LibLoad` assíncrono); soft body e malhas com grupos de vértices ficam de fora.
+- Aberto para quem ligar a opção: a colisão usa a malha recortada, UV animada/textura trocada pode sumir, índices de vértices mudam.
+
 ## 2026-12-17 — Opção de cena "Trim Alpha Cards" para o recorte no play
 
 - Novo bit `SCE_NO_TRIM_ALPHA_CARDS` em `GameData.lodflag` (invertido: arquivos antigos ficam com o recorte ligado) e

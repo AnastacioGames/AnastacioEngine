@@ -78,9 +78,10 @@ struct Cache {
 	double ms = 0.0;
 };
 
-Cache cache;
+// One per thread: async LibLoad converts scenes in parallel with the main thread.
+thread_local Cache cache;
 // Atlas grid of the LOD level being converted (KX_LodManager), 1 x 1 otherwise.
-int atlasCols = 1, atlasRows = 1;
+thread_local int atlasCols = 1, atlasRows = 1;
 
 Cache &GetCache(const void *owner)
 {
@@ -151,7 +152,8 @@ Image *AlphaOnlyFromImage(const Material *ma, const char **uvname)
 
 bool ObjectDeforms(const Object *ob, const Mesh *me)
 {
-	if (me->key) {
+	// Deformers (shape keys, vertex groups, soft body, modifiers) index the original vertices.
+	if (me->key || (ob && ((me->dvert && ob->defbase.first) || (ob->gameflag & OB_SOFT_BODY)))) {
 		return true;
 	}
 	return ob && ob->modifiers.first;

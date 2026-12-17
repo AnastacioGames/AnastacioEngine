@@ -1263,7 +1263,7 @@ enum {
  * frames in between are interpolated. Off in old files (bit never used before). */
 #define SCE_UNLIMITED_FPS		(1 << 5)
 /* Turns OFF the load-time trim of alpha cards (BL_TrimAlphaCards). Inverted so old files get the trim. */
-#define SCE_NO_TRIM_ALPHA_CARDS	(1 << 6)
+#define SCE_TRIM_ALPHA_CARDS   	(1 << 6)
 
 /* GameData.hdr */
 #define GAME_HDR_NONE		0
