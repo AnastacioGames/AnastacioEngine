@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Impostor de LOD: recorte com contorno justo (padrão)
+
+- `anastacio_impostor_trim.outline_polygon`: envoltória convexa dos texels não vazios (união das vistas, com
+  margem), reduzida a 8 cantos estendendo as arestas vizinhas (remove a aresta que menos acrescenta área) e
+  cortada no limite da imagem. Contém todo texel visível; vira um n-gon só. Python puro, testado fora do editor.
+- `Scene.lod_impostor_trim_grid` vira "Trim Shape": `OUTLINE` (padrão) ou grade 4/8/16 como antes. Traduções
+  pt_BR/es/ru atualizadas. Cena de teste aceita o modo (`1` contorno, `4/8/16` grade, `0` inteiro).
+- Medido em Linux/llvmpipe, 400 árvores, sol com sombra, 3 rodadas: quad inteiro 294/305/268 ms; grade 8x8 232/233/229
+  ms (56% da área); contorno 194/204/200 ms (49% da área, 1 face): −32% contra o inteiro, −13% contra a grade.
+  72 px diferentes do inteiro (sombra). Árvore côncava (copa em "Y") pode preferir a grade.
+
 ## 2026-12-17 — Impostor de LOD: sombra com o contorno da copa (material em Alpha Clip)
 
 - **Bug:** a sombra do impostor era o quad inteiro (retângulo sólido). O material saía do bake com Z Transparency e

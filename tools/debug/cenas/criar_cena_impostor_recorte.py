@@ -5,9 +5,9 @@ Uma arvore de copa irregular (tronco + esferas) ganha um nivel de LOD Billboard 
 ou desligado. A arvore e copiada em grade e a camera fica longe o bastante para todas virarem impostor,
 com os quadros se sobrepondo na tela.
 
-    AnastacioEngine -b --factory-startup --python criar_cena_impostor_recorte.py -- saida.range log.txt 1|0 [arvores=400]
+    AnastacioEngine -b --factory-startup --python criar_cena_impostor_recorte.py -- saida.range log.txt 1|0|4|8|16 [arvores=400]
 
-1 = recorte ligado, 0 = quad inteiro. O bake grava saida_dir/Arvore_impostor.png; a imagem e empacotada.
+1 = recorte com contorno justo (padrao), 4/8/16 = recorte em grade, 0 = quad inteiro. O bake grava saida_dir/Arvore_impostor.png; a imagem e empacotada.
 O jogo grava em log.txt (ou em $MEDIR_LOG) frame_ms medio e o perfil, e fecha sozinho depois de 13 s
 (os 3 primeiros descartados). SOMBRA=1 no ambiente liga a sombra do sol (2048 px). O console do bake imprime as faces do quad do impostor.
 """
@@ -19,7 +19,8 @@ from math import radians, sqrt
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index('--') + 1:]
-out, log, trim = args[0], args[1].replace('\\', '/'), args[2] == '1'
+out, log, modo = args[0], args[1].replace('\\', '/'), args[2]
+trim = modo != '0'
 n = int(args[3]) if len(args) > 3 else 400
 
 scene = bpy.context.scene
@@ -91,7 +92,7 @@ bpy.ops.wm.save_as_mainfile(filepath=out, check_existing=False)
 scene.lod_impostor_bake_angles = '8'
 scene.lod_impostor_bake_resolution = '256'
 scene.lod_impostor_trim = trim
-scene.lod_impostor_trim_grid = '8'
+scene.lod_impostor_trim_grid = 'OUTLINE' if modo == '1' else (modo if trim else '8')
 scene.objects.active = tree
 tree.select = True
 res = bpy.ops.object.bake_lod_impostor(index=1)
@@ -178,5 +179,5 @@ ctrl.module = 'medir.tick'
 cam.game.sensors['sempre'].link(ctrl)
 
 bpy.ops.wm.save_as_mainfile(filepath=out, check_existing=False)
-print("CENA OK", out, "bake", res, "recorte", trim, "arvores", n,
+print("CENA OK", out, "bake", res, "recorte", modo, "arvores", n,
       "faces do impostor", faces_impostor, "area %.2f m2" % area)
