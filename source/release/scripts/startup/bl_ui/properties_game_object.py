@@ -27,6 +27,7 @@ from mathutils import Vector
 from bpy.app.translations import pgettext_iface as iface_
 from range_web import platform_limits
 from bl_operators import anastacio_impostor_pbr
+from bl_operators import anastacio_impostor_trim
 
 # Game: Components, Properties and Object tab (LOD, network, culling, animation events).
 # Split out of properties_game.py, which still registers every class in order.
@@ -867,7 +868,10 @@ class OBJECT_OT_bake_lod_impostor(Operator):
 
         # Never texture the user's LOD mesh: its UVs, orientation and (often shared)
         # material don't match the baked shot. Point the level at a generated quad instead.
-        target = self._build_impostor_quad(scene, source, level.object, center, half_extent)
+        runs, grid = None, int(scene.lod_impostor_trim_grid)
+        if scene.lod_impostor_trim:
+            runs = self._trim_runs(out_path, cols, rows, grid)
+        target = self._build_impostor_quad(scene, source, level.object, center, half_extent, runs, grid)
         level.object = target
         self._apply_impostor_texture(target, out_path, pbr_material)
 
@@ -910,7 +914,18 @@ class OBJECT_OT_bake_lod_impostor(Operator):
         atlas_img.save()
 
     @staticmethod
-    def _build_impostor_quad(scene, source, previous, center, half_extent):
+    def _trim_runs(image_path, cols, rows, grid):
+        # Union of every view's alpha: the runtime shows all of them on the same quad.
+        img = bpy.data.images.load(image_path)
+        try:
+            w, h = img.size
+            union, cw, ch = anastacio_impostor_trim.alpha_union(img.pixels[:], w, h, cols, rows)
+        finally:
+            bpy.data.images.remove(img)
+        return anastacio_impostor_trim.kept_runs(union, cw, ch, grid)
+
+    @staticmethod
+    def _build_impostor_quad(scene, source, previous, center, half_extent, runs=None, grid=1):
         # Quad matching the frontal ortho shot: camera on +Y looking at -Y, so the face
         # normal is +Y (what the runtime billboard turns to the camera), image right is
         # world -X and image up is +Z. Coordinates are relative to the owner's origin and
@@ -924,12 +939,22 @@ class OBJECT_OT_bake_lod_impostor(Operator):
             return ((offset.x + dx) / scale.x, offset.y / scale.y, (offset.z + dz) / scale.z)
 
         e = half_extent
-        verts = [local(e, -e), local(-e, -e), local(-e, e), local(e, e)]
+        # Image (u, v) -> quad corner: u = 0 is world +X (image right is -X), v = 0 is the bottom.
+        if runs:
+            # Trimmed: only the grid cells some view draws in (anastacio_impostor_trim).
+            verts, faces, face_uvs = anastacio_impostor_trim.trimmed_quad(
+                runs, grid, lambda u, v: local(e - 2.0 * e * u, -e + 2.0 * e * v))
+        else:
+            verts = [local(e, -e), local(-e, -e), local(-e, e), local(e, e)]
+            faces = [(0, 1, 2, 3)]
+            face_uvs = [((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))]
         mesh = bpy.data.meshes.new(name)
-        mesh.from_pydata(verts, [], [(0, 1, 2, 3)])
+        mesh.from_pydata(verts, [], faces)
         mesh.uv_textures.new()
-        for loop_uv, uv in zip(mesh.uv_layers[0].data, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
-            loop_uv.uv = uv
+        uv_data = mesh.uv_layers[0].data
+        for poly, uvs in zip(mesh.polygons, face_uvs):
+            for li, uv in zip(poly.loop_indices, uvs):
+                uv_data[li].uv = uv
         mesh.update()
 
         quad = bpy.data.objects.get(name)
@@ -1021,6 +1046,25 @@ bpy.types.Scene.lod_impostor_bake_angles = EnumProperty(
         ('8', "8", "8 views, 45° apart"),
         ('12', "12", "12 views, 30° apart"),
         ('16', "16", "16 views, 22.5° apart"),
+    ),
+    default='8',
+)
+
+
+bpy.types.Scene.lod_impostor_trim = BoolProperty(
+    name="Trim Empty Areas",
+    description=("Cut the impostor quad down to the grid cells where some baked view is not transparent: "
+                 "fewer empty pixels drawn (less overdraw), same image"),
+    default=True,
+)
+
+bpy.types.Scene.lod_impostor_trim_grid = EnumProperty(
+    name="Trim Grid",
+    description="Grid used to trim the impostor quad: finer cuts closer to the silhouette but adds faces",
+    items=(
+        ('4', "4x4", "Coarse, few faces"),
+        ('8', "8x8", "Balanced"),
+        ('16', "16x16", "Tight, more faces"),
     ),
     default='8',
 )
@@ -1137,6 +1181,11 @@ class OBJECT_PT_flat_impostor(ObjectButtonsPanel, Panel):
             row = box.row(align=True)
             row.operator("object.bake_lod_impostor", text="Bake Impostor Texture", icon='RENDER_STILL').index = i
             row.prop(context.scene, "lod_impostor_bake_resolution", text="")
+            row = box.row(align=True)
+            row.prop(context.scene, "lod_impostor_trim", text="Trim Empty Areas")
+            sub = row.row(align=True)
+            sub.active = context.scene.lod_impostor_trim
+            sub.prop(context.scene, "lod_impostor_trim_grid", text="")
 
 
 class OBJECT_PT_grass_build(ObjectButtonsPanel, Panel):

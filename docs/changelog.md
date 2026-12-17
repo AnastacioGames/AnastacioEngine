@@ -8,6 +8,20 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Impostor de LOD: recorte automático das áreas vazias do quad
+
+- `Bake Impostor Texture` (`OBJECT_OT_bake_lod_impostor`) ganha **Trim Empty Areas** (ligado por padrão) e a grade
+  (4x4, 8x8 ou 16x16; `Scene.lod_impostor_trim`, `Scene.lod_impostor_trim_grid`). O quad vira só as células onde
+  alguma vista do atlas tem alfa; as vizinhas da mesma linha viram um quad só. A máscara é a união de todas as
+  vistas, porque o jogo troca a célula no mesmo quad. A margem de `cell/128` texels protege dos mipmaps.
+- Lógica pura em `bl_operators/anastacio_impostor_trim.py`; o runtime não muda: as UVs continuam 0..1 por vista e
+  `KX_ImpostorAtlasDeformer` já remapeia qualquer número de vértices.
+- Medido no Linux (Mesa llvmpipe, 1280x720, `tools/debug/cenas/criar_cena_impostor_recorte.py`, 400 árvores, 8
+  vistas): o quad ficou com 56% da área e 8 faces; frame de 216–218 ms para 179–185 ms (−17%), imagem igual (0
+  pixels diferentes). Em GPU real o ganho tende a ser menor; falta confirmar no Windows.
+- Ferramentas da mesma investigação: `tools/trim_alpha_cards.py` (recorta cards de folhagem já existentes) e
+  `tools/debug/cenas/criar_cena_arvore_cards.py` (−35% de frame no mesmo ambiente).
+
 ## 2026-12-17 — Editor de nós: abas de organização em um segundo grupo
 
 - `space_node.c`: na barra flutuante, Group, Presets e Layout ficam em uma segunda cápsula depois do Output.
