@@ -9,9 +9,10 @@ com os quadros se sobrepondo na tela.
 
 1 = recorte ligado, 0 = quad inteiro. O bake grava saida_dir/Arvore_impostor.png; a imagem e empacotada.
 O jogo grava em log.txt (ou em $MEDIR_LOG) frame_ms medio e o perfil, e fecha sozinho depois de 13 s
-(os 3 primeiros descartados). O console do bake imprime as faces do quad do impostor.
+(os 3 primeiros descartados). SOMBRA=1 no ambiente liga a sombra do sol (2048 px). O console do bake imprime as faces do quad do impostor.
 """
 import bpy
+import os
 import random
 import sys
 from math import radians, sqrt
@@ -68,6 +69,13 @@ card.layers = [k == 5 for k in range(20)]
 lamp = bpy.data.objects.new('Sol', bpy.data.lamps.new('Sol', 'SUN'))
 scene.objects.link(lamp)
 lamp.rotation_euler = (radians(45), radians(20), 0)
+if os.environ.get('SOMBRA') == '1':
+    # sol com sombra cobrindo a floresta toda (as arvores e o impostor projetam no chao)
+    lamp.data.shadow_method = 'RAY_SHADOW'  # o sol do jogo usa o shadow buffer com este valor
+    lamp.data.shadow_buffer_size = 2048
+    lamp.data.shadow_frustum_size = 70.0
+    lamp.data.shadow_buffer_clip_end = 200.0
+    lamp.location = (0, 26, 40)
 
 scene.objects.active = tree
 bpy.ops.object.lod_add()
