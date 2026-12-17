@@ -1,4 +1,4 @@
-"""Cena de teste: arvores feitas de cards de folha com alfa (alpha clip), para medir o ganho do
+r"""Cena de teste: arvores feitas de cards de folha com alfa (alpha clip), para medir o ganho do
 tools/trim_alpha_cards.py (recorte das areas transparentes dos cards, menos overdraw).
 
 Cada arvore tem tronco e ~90 cards de 1,6 m com uma textura de folhas gerada aqui (256 px, cerca de
