@@ -19,7 +19,10 @@ Passo a passo (PowerShell, na raiz do repositorio; troque D:\temp\cards por uma 
 
 Argumentos: saida.range log.txt [numero_de_arvores=9] [cards_por_arvore=90]
 O log traz frame_ms medio (descarta os 3 primeiros segundos), drawCalls e o perfil por categoria;
-compare frame_ms e "Rasterizer" entre original e recortada. Rode as duas na mesma resolucao e com a
+compare frame_ms entre original e recortada (no perfil, o custo de desenho pode cair em "Filters2D").
+
+Medido em 2026-12-17 (Linux, Mesa llvmpipe, 1280x720, padrao 9 arvores x 90 cards): o recorte manteve
+42% da area; frame 290-313 ms -> 192-197 ms (-35%), imagem igual (9 pixels diferentes em 921600). Rode as duas na mesma resolucao e com a
 janela do mesmo tamanho, sem outro programa pesando na GPU.
 """
 import bpy
@@ -55,9 +58,9 @@ def gerar_folhas():
     """Tufo de folhas elipticas no meio da imagem; o resto (bordas e vaos) fica com alfa 0."""
     px = [0.0] * (TAM * TAM * 4)
     folhas = []
-    for _ in range(14):
+    for _ in range(34):
         ang = random.uniform(0, 2 * pi)
-        r = random.uniform(0, 0.28) * TAM
+        r = random.uniform(0, 0.30) * TAM
         folhas.append((TAM / 2 + cos(ang) * r, TAM / 2 + sin(ang) * r,
                        random.uniform(18, 30), random.uniform(7, 11), random.uniform(0, pi),
                        random.uniform(0.6, 1.0)))

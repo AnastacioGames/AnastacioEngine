@@ -205,7 +205,7 @@ def trim_object(ob, opts):
         old_faces.append(face)
 
     if old_faces:
-        bmesh.ops.delete(bm, geom=old_faces, context='FACES')
+        bmesh.ops.delete(bm, geom=old_faces, context=5)  # DEL_FACES (nesta API o contexto e um int)
         bmesh.ops.remove_doubles(bm, verts=[v for v in new_verts if v.is_valid], dist=1e-5)
         bm.normal_update()
         bm.to_mesh(me)
