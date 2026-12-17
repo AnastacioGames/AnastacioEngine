@@ -5631,6 +5631,13 @@ static void rna_def_scene_game_data(BlenderRNA *brna)
 	                         "keeping their physics; the game turns occlusion off where it hides little");
 	RNA_def_property_update(prop, NC_SCENE, NULL);
 
+	prop = RNA_def_property(srna, "use_trim_alpha_cards", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_negative_sdna(prop, NULL, "lodflag", SCE_NO_TRIM_ALPHA_CARDS);
+	RNA_def_property_ui_text(prop, "Trim Alpha Cards",
+	                         "When the game starts, cut the empty parts of leaf cards and impostors that take "
+	                         "alpha from an image, so less transparent area is drawn. The file is not changed");
+	RNA_def_property_update(prop, NC_SCENE, NULL);
+
 	prop = RNA_def_property(srna, "show_fps_counter", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "lodflag", SCE_SHOW_FPS_COUNTER);
 	RNA_def_property_ui_text(prop, "FPS Counter",

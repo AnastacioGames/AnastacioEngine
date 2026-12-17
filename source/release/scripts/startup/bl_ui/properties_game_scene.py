@@ -152,6 +152,8 @@ class SCENE_PT_game_physics(SceneButtonsPanel, Panel):
 
             row = box.row()
             row.prop(gs, "use_auto_static_batch")
+            row = box.row()
+            row.prop(gs, "use_trim_alpha_cards")
 
         # ---- Python Console ----
         row = main_box.row(align=True)

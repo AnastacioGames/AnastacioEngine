@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Opção de cena "Trim Alpha Cards" para o recorte no play
+
+- Novo bit `SCE_NO_TRIM_ALPHA_CARDS` em `GameData.lodflag` (invertido: arquivos antigos ficam com o recorte ligado) e
+  propriedade RNA `game_settings.use_trim_alpha_cards`, na caixa de LOD da aba Scene (Range), com tradução pt/es/ru.
+- `BL_ConvertMesh` só chama `BL_TrimAlphaCards` quando a opção está ligada; `ANASTACIO_TRIM_CARDS=0` continua valendo.
+- Teste (Linux, llvmpipe, cena de cards antiga): ligada 175 ms/quadro com `alpha cards trimmed 90/90`; desligada
+  328 ms, sem recorte. A opção salva no arquivo e vai junto no jogo exportado.
+
 ## 2026-12-17 — Recorte automático de cards com alfa ao carregar a cena (jogos prontos ganham só com o play)
 
 - `BL_TrimAlphaCards` (Converter), chamado em `BL_ConvertMesh`: cada face de 4 lados cujo material tira o alfa só de

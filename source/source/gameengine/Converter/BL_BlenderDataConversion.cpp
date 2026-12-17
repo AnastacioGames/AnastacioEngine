@@ -759,7 +759,8 @@ KX_Mesh *BL_ConvertMesh(Mesh *me, Object *blenderobj, KX_Scene *scene, BL_SceneC
 	}
 	// Alpha cards (foliage, impostors): trim the empty parts of the quad (BL_TrimAlphaCards).
 	if (!bitmapText && !debugNav) {
-		DerivedMesh *trimmed = BL_TrimAlphaCards(dm, me, blenderobj, &converter);
+		DerivedMesh *trimmed = (scene && scene->GetBlenderScene() && scene->GetBlenderScene()->gm.lodflag & SCE_NO_TRIM_ALPHA_CARDS) ?
+		                       nullptr : BL_TrimAlphaCards(dm, me, blenderobj, &converter);
 		if (trimmed) {
 			dm->release(dm);
 			dm = trimmed;
