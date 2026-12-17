@@ -8,6 +8,23 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Recorte automático de cards com alfa ao carregar a cena (jogos prontos ganham só com o play)
+
+- `BL_TrimAlphaCards` (Converter), chamado em `BL_ConvertMesh`: cada face de 4 lados cujo material tira o alfa só de
+  uma imagem vira o polígono convexo do contorno (`RAS_SpriteOutline`, até 8 cantos), sem tocar no arquivo. Só quando
+  é exato: material sem nós/shader próprio, Alpha Blend/Clip/Sort/Coverage ou Z Transparency, alfa do material 0,
+  um slot de imagem com Alpha em Mix fator 1, UV sem offset/escala; face plana em paralelogramo e UV paralelogramo
+  dentro de 0..1; objeto sem modificadores e malha sem shape keys. UV e cores dos cantos novos interpoladas na face
+  antiga (`BM_loop_interp_from_face`). Cache por imagem e retângulo de texels; o log `[Load] convert` mostra
+  "alpha cards trimmed N/M Xms". `ANASTACIO_TRIM_CARDS=0` desliga.
+- Impostor Multi-Angle: `KX_LodManager` avisa a grade do atlas (`BL_TrimAlphaCardsSetAtlas`) e o contorno sai da
+  união das células, igual ao bake.
+- Medido em Linux/llvmpipe (build local), arquivos antigos sem recorte: cards de folha (`criar_cena_arvore_cards.py`)
+  165/173 ms contra 310/327 ms (−47%), 36 px diferentes, 2 ms de carga; impostor de 8 vistas (400 árvores, sombra)
+  182/203 ms contra 271/305 ms (−33%), 72 px diferentes (o mesmo do bake), 11 ms de carga.
+- Não faz: trocar Alpha Blend por Clip (a sombra do impostor antigo continua sólida; refazer o bake); recortar
+  colisão separada; objetos com modificadores. Não compilado no Windows/MSVC nem na Web.
+
 ## 2026-12-17 — Partículas GPU: sprite recortado no contorno (menos overdraw) e emissores no Mesa
 
 - `RAS_ParticleBuffer::RebuildShape`: cada partícula é desenhada como leque (`GL_TRIANGLE_FAN`) com a forma do

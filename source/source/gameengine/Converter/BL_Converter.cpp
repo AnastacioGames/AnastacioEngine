@@ -53,6 +53,7 @@
 #include "KX_BoneParentNodeRelationship.h"
 #include "BL_ActionData.h"
 #include "BL_Converter.h"
+#include "BL_TrimAlphaCards.h"
 #include "BL_SceneConverter.h"
 #include "BL_BlenderDataConversion.h"
 #include "BL_ConvertObjectInfo.h"
@@ -1137,6 +1138,14 @@ void BL_Converter::ConvertScene(BL_SceneConverter& converter, bool libloading, b
 	       << load_ms(loadStats.normals) << "ms, end " << load_ms(loadStats.meshEnd) << "ms), objects " << load_ms(loadStats.objects) << "ms, logic "
 	       << load_ms(loadStats.logic) << "ms, mesh users " << load_ms(loadStats.meshUsers) << "ms, culling "
 	       << load_ms(loadStats.culling) << "ms, bounds " << load_ms(loadStats.bounds) << "ms";
+	{
+		int trimmed = 0, cards = 0;
+		double trimMs = 0.0;
+		BL_TrimAlphaCardsStats(trimmed, cards, trimMs);
+		if (cards) {
+			detail << ", alpha cards trimmed " << trimmed << "/" << cards << " " << (int)(trimMs + 0.5) << "ms";
+		}
+	}
 	CM_Message("[Load] convert \"" << scene->GetName() << "\": " << load_ms(convertTime) << "ms, " << detail.str());
 	BL_LoadLog::Add(scene->GetName(), "convert", convertTime, detail.str());
 	if (CM_TraceOn(CM_TRACE_LOAD)) {

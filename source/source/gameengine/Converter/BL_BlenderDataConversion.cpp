@@ -120,6 +120,7 @@
 #include "BL_ActionData.h"
 #include "BL_ArmatureObject.h"
 #include "BL_BlenderDataConversion.h"
+#include "BL_TrimAlphaCards.h"
 #include "BL_ConvertActuators.h"
 #include "BL_ConvertControllers.h"
 #include "BL_ConvertObjectInfo.h"
@@ -755,6 +756,15 @@ KX_Mesh *BL_ConvertMesh(Mesh *me, Object *blenderobj, KX_Scene *scene, BL_SceneC
 		dm = CDDM_from_mesh(me);
 	}
 	if (debugNav) {
+	}
+	// Alpha cards (foliage, impostors): trim the empty parts of the quad (BL_TrimAlphaCards).
+	if (!bitmapText && !debugNav) {
+		DerivedMesh *trimmed = BL_TrimAlphaCards(dm, me, blenderobj, &converter);
+		if (trimmed) {
+			dm->release(dm);
+			dm = trimmed;
+			preparedLoopHash = 0;  // hashed before the trim: hash the new loops again
+		}
 	}
 
 	/* Extract available layers.

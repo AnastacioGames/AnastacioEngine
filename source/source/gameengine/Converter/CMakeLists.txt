@@ -45,6 +45,7 @@ set(INC
 	../../blender/blenkernel
 	../../blender/blenlib
 	../../blender/blenloader
+	../../blender/bmesh
 	../../blender/gpu
 	../../blender/ikplugin
 	../../blender/imbuf
@@ -73,6 +74,7 @@ set(SRC
 	BL_ArmatureConstraint.cpp
 	BL_ArmatureObject.cpp
 	BL_BlenderDataConversion.cpp
+	BL_TrimAlphaCards.cpp
 	BL_Converter.cpp
 	BL_MeshDeformer.cpp
 	BL_ModifierDeformer.cpp
@@ -95,6 +97,7 @@ set(SRC
 	BL_ArmatureConstraint.h
 	BL_ArmatureObject.h
 	BL_BlenderDataConversion.h
+	BL_TrimAlphaCards.h
 	BL_Converter.h
 	BL_LoadStats.h
 	BL_MeshDeformer.h

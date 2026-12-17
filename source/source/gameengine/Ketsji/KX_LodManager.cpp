@@ -25,6 +25,7 @@
  */
 
 #include "KX_LodManager.h"
+#include "BL_TrimAlphaCards.h"
 #include "KX_LodLevel.h"
 #include "KX_Scene.h"
 
@@ -139,8 +140,13 @@ KX_LodManager::KX_LodManager(Object *ob, KX_Scene *scene, BL_SceneConverter& con
 			}
 		}
 
+		// Alpha card trim of a multi-angle impostor: outline over every cell of the atlas.
+		const bool atlas = (flag & KX_LodLevel::USE_ATLAS) != 0;
+		BL_TrimAlphaCardsSetAtlas(atlas ? lod->atlas_cols : 1, atlas ? lod->atlas_rows : 1);
+		KX_Mesh *levelMesh = BL_ConvertMesh(lodmesh, lodmatob, scene, converter);
+		BL_TrimAlphaCardsSetAtlas(1, 1);
 		m_levels.emplace_back(lod->distance, lod->obhysteresis, level++,
-		                      BL_ConvertMesh(lodmesh, lodmatob, scene, converter), flag,
+		                      levelMesh, flag,
 		                      (unsigned short)lod->atlas_cols, (unsigned short)lod->atlas_rows);
 	}
 
