@@ -204,14 +204,30 @@ std::vector<unsigned char> RAS_SpriteAlphaUnion(const unsigned char *alpha, int 
 {
 	cols = std::max(cols, 1);
 	rows = std::max(rows, 1);
-	cellW = std::max(width / cols, 1);
-	cellH = std::max(height / rows, 1);
+	// Cells smaller than a texel: not worth trimming (and the loop below would grow with cols * rows).
+	if (cols > width || rows > height) {
+		cellW = cellH = 1;
+		return std::vector<unsigned char>(1, 255);
+	}
+	// The shader cells are exactly 1/cols x 1/rows of the atlas, even when that is not a whole
+	// number of texels: every output texel takes all the atlas texels it touches in each frame.
+	cellW = (width + cols - 1) / cols;
+	cellH = (height + rows - 1) / rows;
 	std::vector<unsigned char> u((size_t)cellW * cellH, 0);
-	for (int y = 0; y < height; ++y) {
-		const int cy = std::min(y % cellH, cellH - 1);
-		for (int x = 0; x < width; ++x) {
-			unsigned char &d = u[(size_t)cy * cellW + std::min(x % cellW, cellW - 1)];
-			d = std::max(d, alpha[(size_t)y * width + x]);
+	const long long totalW = (long long)cols * cellW;
+	const long long totalH = (long long)rows * cellH;
+	for (long long gy = 0; gy < totalH; ++gy) {
+		const int y0 = (int)(gy * height / totalH);
+		const int y1 = (int)(((gy + 1) * height + totalH - 1) / totalH);
+		for (long long gx = 0; gx < totalW; ++gx) {
+			const int x0 = (int)(gx * width / totalW);
+			const int x1 = (int)(((gx + 1) * width + totalW - 1) / totalW);
+			unsigned char &d = u[(size_t)(gy % cellH) * cellW + (size_t)(gx % cellW)];
+			for (int y = y0; y < y1; ++y) {
+				for (int x = x0; x < x1; ++x) {
+					d = std::max(d, alpha[(size_t)y * width + x]);
+				}
+			}
 		}
 	}
 	return u;

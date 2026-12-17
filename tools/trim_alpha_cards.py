@@ -132,6 +132,62 @@ def bilinear(c, s, t):
     return lerp(lerp(c[0], c[1], s), lerp(c[3], c[2], s), t)
 
 
+class CardCorners(object):
+    """Dados dos 4 cantos de um card, para interpolar no que for criado dentro dele: posicao, pesos
+    dos grupos de vertices, shape keys, todas as UVs e cores de vertice."""
+
+    def __init__(self, bm, face):
+        loops = list(face.loops)
+        verts = [l.vert for l in loops]
+        self.co = [v.co.copy() for v in verts]
+        self.deform = bm.verts.layers.deform.active
+        self.weights = [dict(v[self.deform].items()) for v in verts] if self.deform else None
+        self.shapes = [(layer, [v[layer].copy() for v in verts]) for layer in bm.verts.layers.shape.values()]
+        layers = list(bm.loops.layers.uv.values())
+        self.uvs = [(layer, [l[layer].uv.copy() for l in loops]) for layer in layers]
+        self.colors = [(layer, [l[layer].copy() for l in loops]) for layer in bm.loops.layers.color.values()]
+
+    def new_vert(self, bm, s, t):
+        v = bm.verts.new(bilinear(self.co, s, t))
+        if self.weights is not None:
+            for group in set().union(*self.weights):
+                w = bilinear([c.get(group, 0.0) for c in self.weights], s, t)
+                if w > 0.0:
+                    v[self.deform][group] = w
+        for layer, cos in self.shapes:
+            v[layer] = bilinear(cos, s, t)
+        return v
+
+    def set_loop(self, loop, s, t):
+        for layer, uvs in self.uvs:
+            loop[layer].uv = bilinear(uvs, s, t)
+        for layer, colors in self.colors:
+            loop[layer] = bilinear(colors, s, t)
+
+
+def weld_equal(bm, verts):
+    """Solda so os vertices iguais em tudo (posicao, pesos, shape keys): cards sobrepostos com
+    pesos diferentes continuam separados."""
+    deform = bm.verts.layers.deform.active
+    shapes = list(bm.verts.layers.shape.values())
+
+    def quant(values):
+        return tuple(int(round(x * 1e5)) for x in values)
+
+    first = {}
+    targets = {}
+    for v in verts:
+        key = [quant(v.co)]
+        if deform:
+            key.append(tuple(sorted((g, int(round(w * 1e5))) for g, w in v[deform].items())))
+        key.extend(quant(v[layer]) for layer in shapes)
+        other = first.setdefault(tuple(key), v)
+        if other is not v:
+            targets[v] = other
+    if targets:
+        bmesh.ops.weld_verts(bm, targetmap=targets)
+
+
 def card_outline(mask, uvs, limit, margin, corners):
     """Poligono do contorno em (s, t) do card (0..1 na ordem dos loops), ou None.
 
@@ -203,9 +259,8 @@ def trim_object(ob, opts):
         if mask is None:
             continue
 
-        loops = list(face.loops)
-        cos = [l.vert.co.copy() for l in loops]
-        uvs = [l[uv_layer].uv.copy() for l in loops]
+        uvs = [l[uv_layer].uv.copy() for l in face.loops]
+        card = CardCorners(bm, face)
 
         if opts["shape"] == "outline":
             poly, usable = card_outline(mask, uvs, limit, margin, opts["corners"])
@@ -218,17 +273,16 @@ def trim_object(ob, opts):
                 n_ = len(poly)
                 stats["kept"] += abs(sum(poly[i][0] * poly[(i + 1) % n_][1] - poly[(i + 1) % n_][0] * poly[i][1]
                                          for i in range(n_))) / 2.0
-                vs_ = [bm.verts.new(bilinear(cos, s, t)) for s, t in poly]
+                vs_ = [card.new_vert(bm, s, t) for s, t in poly]
                 new_verts.extend(vs_)
                 f = bm.faces.new(vs_, face)
                 for l, (s, t) in zip(f.loops, poly):
-                    l[uv_layer].uv = bilinear(uvs, s, t)
+                    card.set_loop(l, s, t)
                 stats["new_faces"] += 1
                 old_faces.append(face)
                 continue
 
-        # grade de pontos (posicao, uv) compartilhada entre as celulas
-        grid_co = [[bilinear(cos, i / n, j / n) for i in range(n + 1)] for j in range(n + 1)]
+        # grade de UVs compartilhada entre as celulas
         grid_uv = [[bilinear(uvs, i / n, j / n) for i in range(n + 1)] for j in range(n + 1)]
 
         keep = []
@@ -268,7 +322,7 @@ def trim_object(ob, opts):
         def vert(j, i):
             v = verts.get((j, i))
             if v is None:
-                v = bm.verts.new(grid_co[j][i])
+                v = card.new_vert(bm, i / n, j / n)
                 verts[(j, i)] = v
                 new_verts.append(v)
             return v
@@ -277,13 +331,13 @@ def trim_object(ob, opts):
             corners = [(j, a), (j, b), (j + 1, b), (j + 1, a)]
             f = bm.faces.new([vert(*c) for c in corners], face)
             for l, (cj, ci) in zip(f.loops, corners):
-                l[uv_layer].uv = grid_uv[cj][ci]
+                card.set_loop(l, ci / n, cj / n)
             stats["new_faces"] += 1
         old_faces.append(face)
 
     if old_faces:
         bmesh.ops.delete(bm, geom=old_faces, context=5)  # DEL_FACES (nesta API o contexto e um int)
-        bmesh.ops.remove_doubles(bm, verts=[v for v in new_verts if v.is_valid], dist=1e-5)
+        weld_equal(bm, [v for v in new_verts if v.is_valid])
         bm.normal_update()
         bm.to_mesh(me)
         me.update()

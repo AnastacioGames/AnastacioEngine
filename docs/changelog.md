@@ -33,6 +33,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Não faz: trocar Alpha Blend por Clip (a sombra do impostor antigo continua sólida; refazer o bake); recortar
   colisão separada; objetos com modificadores. Não compilado no Windows/MSVC nem na Web.
 
+## 2026-12-17 — Recorte de cards e de partículas: correções da revisão
+
+- `tools/trim_alpha_cards.py`: os vértices novos interpolam pesos de grupos, shape keys, UVs e cores; a solda final só junta vértices iguais em tudo.
+- `RAS_SpriteAlphaUnion`: a união do flipbook segue as células fracionárias do shader quando a textura não divide exato pela grade; grade mais fina que a textura usa o quad inteiro.
+- Testado: interpolação conferida num card (contorno e grade) e build no Windows. Flipbook não divisível não testado em cena.
+
 ## 2026-12-17 — Partículas GPU: sprite recortado no contorno (menos overdraw) e emissores no Mesa
 
 - `RAS_ParticleBuffer::RebuildShape`: cada partícula é desenhada como leque (`GL_TRIANGLE_FAN`) com a forma do
