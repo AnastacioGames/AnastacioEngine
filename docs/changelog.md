@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Editor de nós: abas de organização em um segundo grupo
+
+- `space_node.c`: na barra flutuante, Group, Presets e Layout ficam em uma segunda cápsula depois do Output.
+- O botão ≡ abre três modos (`node_tabs_mode`): abas na lateral, barra flutuante sem organização e barra com os dois grupos.
+
 ## 2026-12-17 — Editor de nós: barra de cima mais limpa e abas em ordem de fluxo
 
 - `space_node.py`: botão das abas e filtros de entrada/saída logo depois dos menus; botões de copiar/colar saem

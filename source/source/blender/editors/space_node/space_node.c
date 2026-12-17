@@ -725,6 +725,27 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 		return;
 	}
 
+	/* the organization tabs go last, as a second capsule (or are left out) */
+	int main_len = 0;
+	{
+		PanelType *organization[ARRAY_SIZE(categories)];
+		int organization_len = 0;
+		for (int i = 0; i < categories_len; i++) {
+			const char *category = categories[i]->category;
+			if (STREQ(category, "Group") || STREQ(category, "Presets") || STREQ(category, "Layout")) {
+				organization[organization_len++] = categories[i];
+			}
+			else {
+				categories[main_len++] = categories[i];
+			}
+		}
+		if (U.uiflag2 & USER_HORIZONTAL_TABS_NO_ORG) {
+			organization_len = 0;
+		}
+		memcpy(&categories[main_len], organization, sizeof(*organization) * organization_len);
+		categories_len = main_len + organization_len;
+	}
+
 	const float dpi_fac = UI_DPI_FAC;
 	const int cell = round_fl_to_int(UI_UNIT_Y * 1.45f);
 	const int pad = round_fl_to_int(4.0f * dpi_fac);
@@ -745,6 +766,8 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 	int icons_len = 0;
 	rcti tabs[ARRAY_SIZE(categories)];
 	int tabs_len = 0;
+	/* space between the two capsules */
+	const int group_gap = pad * 2 + round_fl_to_int(8.0f * dpi_fac);
 
 	/* flat items with a hover highlight (Blender 5 header look), no box per tab */
 	uiBlock *block = UI_block_begin(C, ar, "node_tabs_bar", UI_EMBOSS_PULLDOWN);
@@ -759,7 +782,24 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 		const int text_w = UI_fontstyle_string_width(fstyle, name);
 		const int w = (icon != ICON_NONE) ? cell + text_w + pad * 3 : text_w + pad * 4;
 
-		if (x != xstart && x + w > xend) {
+		if (i == main_len && i > 0) {
+			/* the second capsule stays whole: same row if it all fits, or else a row below */
+			int rest = 0;
+			for (int j = i; j < categories_len; j++) {
+				const char *next = categories[j]->category;
+				const int next_text_w = UI_fontstyle_string_width(fstyle, IFACE_(next));
+				rest += (UI_panel_category_icon(next) != ICON_NONE) ? cell + next_text_w + pad * 3 :
+				                                                     next_text_w + pad * 4;
+			}
+			if (top == ytop && x + group_gap + rest <= xend) {
+				x += group_gap;
+			}
+			else {
+				x = xstart;
+				top -= cell + group_gap;
+			}
+		}
+		else if (x != xstart && x + w > xend) {
 			x = xstart;
 			top -= cell;
 		}
@@ -798,11 +838,21 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 			interp_v3_v3v3(col, col, tint, 0.12f);
 		}
 		add_v3_fl(col, 0.02f);
-		const float x1 = (float)(xstart + shift) - pad, x2 = (float)(xmax_used + shift) + pad;
-		const float y1 = (float)(top - cell) - 1.0f, y2 = (float)ytop + 1.0f;
+		UI_draw_roundbox_corner_set(UI_CNR_ALL);
+		for (int group = 0; group < 2; group++) {
+		const int first = group ? main_len : 0;
+		const int end = group ? tabs_len : main_len;
+		if (first >= end) {
+			continue;
+		}
+		rcti bounds = tabs[first];
+		for (int i = first + 1; i < end; i++) {
+			BLI_rcti_union(&bounds, &tabs[i]);
+		}
+		const float x1 = (float)(bounds.xmin + shift - inset) - pad, x2 = (float)(bounds.xmax + shift + inset) + pad;
+		const float y1 = (float)(bounds.ymin - inset) - 1.0f, y2 = (float)(bounds.ymax + inset) + 1.0f;
 		const float radius = min_ff(0.5f * U.widget_unit, 0.5f * (y2 - y1));
 
-		UI_draw_roundbox_corner_set(UI_CNR_ALL);
 		/* shadow: growing translucent boxes, dropped a little (roundbox turns blending off) */
 		for (int i = 4; i > 0; i--) {
 			const float grow = i * 1.5f * dpi_fac;
@@ -818,6 +868,9 @@ static void node_draw_tabs_bar(const bContext *C, ARegion *ar)
 		glEnable(GL_BLEND);
 		glColor4f(1.0f, 1.0f, 1.0f, 0.14f);
 		UI_draw_roundbox_gl_mode(GL_LINE_LOOP, x1, y1, x2, y2, radius);
+		}
+		glEnable(GL_LINE_SMOOTH);
+		glEnable(GL_BLEND);
 		/* colored chip behind each icon */
 		const float half = 0.5f * icon_size + 3.0f * dpi_fac;
 		for (int i = 0; i < icons_len; i++) {

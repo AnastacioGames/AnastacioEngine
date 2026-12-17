@@ -205,6 +205,21 @@ static void rna_userdef_update(Main *UNUSED(bmain), Scene *UNUSED(scene), Pointe
 }
 
 /* also used by buffer swap switching */
+/* node editor category tabs: sidebar, floating bar, or floating bar with the organization group */
+static int rna_userdef_node_tabs_mode_get(PointerRNA *UNUSED(ptr))
+{
+	if (!(U.uiflag2 & USER_HORIZONTAL_TABS)) {
+		return 0;
+	}
+	return (U.uiflag2 & USER_HORIZONTAL_TABS_NO_ORG) ? 1 : 2;
+}
+
+static void rna_userdef_node_tabs_mode_set(PointerRNA *UNUSED(ptr), int value)
+{
+	SET_FLAG_FROM_TEST(U.uiflag2, value != 0, USER_HORIZONTAL_TABS);
+	SET_FLAG_FROM_TEST(U.uiflag2, value == 1, USER_HORIZONTAL_TABS_NO_ORG);
+}
+
 static void rna_userdef_dpi_update(Main *bmain, Scene *UNUSED(scene), PointerRNA *UNUSED(ptr))
 {
 	/* font's are stored at each DPI level, without this we can easy load 100's of fonts */
@@ -3753,6 +3768,19 @@ static void rna_def_userdef_view(BlenderRNA *brna)
 	RNA_def_property_boolean_sdna(prop, NULL, "uiflag2", USER_HORIZONTAL_TABS);
 	RNA_def_property_ui_text(prop, "Horizontal Tabs",
 	                         "Show the tool shelf and sidebar category tabs as a horizontal icon bar at the top");
+	RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+	static const EnumPropertyItem node_tabs_mode_items[] = {
+		{0, "SIDEBAR", 0, "Sidebar Tabs", "Category tabs in the tool shelf"},
+		{1, "FLOATING", 0, "Floating Bar", "Floating icon bar without Group, Presets and Layout"},
+		{2, "FLOATING_ALL", 0, "Floating Bar with Organization",
+		 "Floating icon bar with Group, Presets and Layout in a second group"},
+		{0, NULL, 0, NULL, NULL}
+	};
+	prop = RNA_def_property(srna, "node_tabs_mode", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_items(prop, node_tabs_mode_items);
+	RNA_def_property_enum_funcs(prop, "rna_userdef_node_tabs_mode_get", "rna_userdef_node_tabs_mode_set", NULL);
+	RNA_def_property_ui_text(prop, "Node Tabs", "How the node editor shows its category tabs");
 	RNA_def_property_update(prop, 0, "rna_userdef_update");
 
 	prop = RNA_def_property(srna, "show_splash", PROP_BOOLEAN, PROP_NONE);

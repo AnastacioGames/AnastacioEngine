@@ -101,6 +101,13 @@ class NODE_MT_tree_type(Menu):
             self.layout.prop_enum(snode, "tree_type", idname, text=label, icon=icon)
 
 
+class NODE_MT_tabs_mode(Menu):
+    bl_label = "Node Tabs"
+
+    def draw(self, context):
+        self.layout.prop(context.user_preferences.view, "node_tabs_mode", expand=True)
+
+
 class NODE_HT_header(Header):
     bl_space_type = 'NODE_EDITOR'
 
@@ -120,7 +127,7 @@ class NODE_HT_header(Header):
             NODE_MT_editor_menus.draw_collapsible(context, layout)
 
         # Category tabs of the tool shelf/sidebar as a horizontal icon bar
-        layout.prop(context.user_preferences.view, "use_horizontal_tabs", text="", icon='COLLAPSEMENU')
+        layout.menu("NODE_MT_tabs_mode", text="", icon='COLLAPSEMENU')
 
         # Compatibility filter of the add buttons, only with a selected node
         node = nodeitems_utils.filter_source_node(context)
@@ -550,6 +557,7 @@ def node_draw_tree_view(layout, context):
 
 classes = (
     NODE_MT_tree_type,
+    NODE_MT_tabs_mode,
     NODE_HT_header,
     NODE_MT_editor_menus,
     NODE_MT_add,
