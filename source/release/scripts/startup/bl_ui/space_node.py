@@ -105,7 +105,13 @@ class NODE_MT_tabs_mode(Menu):
     bl_label = "Node Tabs"
 
     def draw(self, context):
-        self.layout.prop(context.user_preferences.view, "node_tabs_mode", expand=True)
+        layout = self.layout
+        view = context.user_preferences.view
+
+        layout.prop(view, "use_horizontal_tabs", text="Floating Bar")
+        col = layout.column()
+        col.active = view.use_horizontal_tabs
+        col.prop(view, "show_node_tabs_organization")
 
 
 class NODE_HT_header(Header):

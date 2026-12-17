@@ -3,15 +3,11 @@
 # es/ru pedem revisao nativa.
 
 TABLE = (
-    # Editor de nodes: modos das abas
+    # Editor de nodes: menu das abas
     ('Node Tabs', 'Abas de nodes', 'Pestañas de nodos', 'Вкладки нодов'),
-    ('How the node editor shows its category tabs', 'Como o editor de nodes mostra as abas de categoria', 'Cómo muestra el editor de nodos las pestañas de categoría', 'Как редактор нодов показывает вкладки категорий'),
-    ('Sidebar Tabs', 'Abas na lateral', 'Pestañas laterales', 'Вкладки сбоку'),
-    ('Category tabs in the tool shelf', 'Abas de categoria na barra de ferramentas', 'Pestañas de categoría en la barra de herramientas', 'Вкладки категорий на панели инструментов'),
     ('Floating Bar', 'Barra flutuante', 'Barra flotante', 'Плавающая панель'),
-    ('Floating icon bar without Group, Presets and Layout', 'Barra de ícones flutuante sem Group, Presets e Layout', 'Barra flotante de iconos sin Group, Presets y Layout', 'Плавающая панель значков без Group, Presets и Layout'),
-    ('Floating Bar with Organization', 'Barra flutuante com organização', 'Barra flotante con organización', 'Плавающая панель с организацией'),
-    ('Floating icon bar with Group, Presets and Layout in a second group', 'Barra de ícones flutuante com Group, Presets e Layout em um segundo grupo', 'Barra flotante de iconos con Group, Presets y Layout en un segundo grupo', 'Плавающая панель значков с Group, Presets и Layout во второй группе'),
+    ('Organization Tabs', 'Abas de organização', 'Pestañas de organización', 'Вкладки организации'),
+    ('Show Group, Presets and Layout in a second group of the floating bar', 'Mostra Group, Presets e Layout em um segundo grupo da barra flutuante', 'Muestra Group, Presets y Layout en un segundo grupo de la barra flotante', 'Показывает Group, Presets и Layout во второй группе плавающей панели'),
     # Material: Retroreflection
     ('Retroreflection Mask', 'Máscara de retrorreflexão', 'Máscara de retrorreflexión', 'Маска световозвращения'),
     ('Retroreflection', 'Retrorreflexão', 'Retrorreflexión', 'Световозвращение'),
