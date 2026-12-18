@@ -1167,6 +1167,8 @@ PyAttributeDef KX_WorldInfo::Attributes[] = {
 	EXP_PYATTRIBUTE_BOOL_RO("envLightEnabled", KX_WorldInfo, m_hasEnvLight),
 	EXP_PYATTRIBUTE_SHORT_RO("envLightColor", KX_WorldInfo, m_envLightColor),
 	EXP_PYATTRIBUTE_FLOAT_RW("sunSize", 0.0f, 1.0f, KX_WorldInfo, m_sunSize),
+	EXP_PYATTRIBUTE_RW_FUNCTION("environmentRotation", KX_WorldInfo, pyattr_get_environment, pyattr_set_environment),
+	EXP_PYATTRIBUTE_RW_FUNCTION("environmentStrength", KX_WorldInfo, pyattr_get_environment, pyattr_set_environment),
 	EXP_PYATTRIBUTE_RW_FUNCTION("skyType", KX_WorldInfo, pyattr_get_sky, pyattr_set_sky),
 	EXP_PYATTRIBUTE_RW_FUNCTION("useSkyStars", KX_WorldInfo, pyattr_get_sky, pyattr_set_sky),
 	EXP_PYATTRIBUTE_RW_FUNCTION("starStyle", KX_WorldInfo, pyattr_get_sky, pyattr_set_sky),
@@ -1261,6 +1263,42 @@ PyObject *KX_WorldInfo::pyattr_get_sky(EXP_PyObjectPlus *self_v, const EXP_PYATT
 		}
 	}
 	Py_RETURN_NONE;
+}
+
+PyObject *KX_WorldInfo::pyattr_get_environment(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef)
+{
+	KX_WorldInfo *self = static_cast<KX_WorldInfo *>(self_v);
+	if (!self->m_hasworld) {
+		Py_RETURN_NONE;
+	}
+	const World *world = self->m_scene->world;
+	if (attrdef->m_name == "environmentRotation") {
+		return PyFloat_FromDouble(world->env_rotation);
+	}
+	return PyFloat_FromDouble(1.0f + world->env_gain); /* stored as strength - 1, like rna_World_env_strength_get */
+}
+
+int KX_WorldInfo::pyattr_set_environment(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)
+{
+	KX_WorldInfo *self = static_cast<KX_WorldInfo *>(self_v);
+	const std::string& name = attrdef->m_name;
+	if (!self->m_hasworld) {
+		PyErr_Format(PyExc_AttributeError, "world.%s: KX_WorldInfo, the scene has no World", name.c_str());
+		return PY_SET_ATTR_FAIL;
+	}
+	const double v = PyFloat_AsDouble(value);
+	if (v == -1.0 && PyErr_Occurred()) {
+		PyErr_Format(PyExc_TypeError, "world.%s = float: KX_WorldInfo, expected a float", name.c_str());
+		return PY_SET_ATTR_FAIL;
+	}
+	World *world = self->m_scene->world;
+	if (name == "environmentRotation") {
+		world->env_rotation = (float)v;
+	}
+	else {
+		world->env_gain = CLAMPIS((float)v, 0.0f, 1000.0f) - 1.0f;
+	}
+	return PY_SET_ATTR_SUCCESS;
 }
 
 int KX_WorldInfo::pyattr_set_sky(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value)

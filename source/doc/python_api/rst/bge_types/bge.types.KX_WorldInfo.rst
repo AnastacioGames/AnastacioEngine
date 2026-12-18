@@ -259,6 +259,20 @@ base class --- :class:`EXP_PyObjectPlus`
 
       :type: string
 
+   .. attribute:: environmentRotation
+
+      Rotation in radians around Z of the World image (HDRI) used as background, reflections and ambient light.
+      Same as the World tab Rotation, but it can be animated while the game runs. Only affects an Image texture
+      with Equirectangular coordinates. No shader rebuild. ``None`` when the scene has no World.
+
+      :type: float
+
+   .. attribute:: environmentStrength
+
+      Brightness of the World image (HDRI), 0 .. 1000 (1 = unchanged). No shader rebuild.
+
+      :type: float
+
    .. attribute:: atmosphereIntensity
 
       Intensity of the atmosphere, 0 .. 1000. Setting it rebuilds the world shader, one compile on the next frame.

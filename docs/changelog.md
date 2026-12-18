@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-18 — API Python: girar e clarear o HDRI do World durante o jogo
+
+`KX_WorldInfo` ganhou `environmentRotation` (radianos, em Z) e `environmentStrength` (1 = normal), leitura e escrita. São uniforms lidos a cada frame, sem recompilar shader; só valem para Image com coordenada Equirectangular. Documentado em `bge.types.KX_WorldInfo.rst`. Teste: `jogo_world_rotacao_api`.
+
 ## 2026-12-18 — Blur do World também volta a viewport para Scene World
 
 O Blur (`lod_bias`) do slot de imagem do World agora faz o mesmo que Rotation/Strength: devolve as 3D Views a "Scene World" (`rna_World_blur_update`). Antes a prévia sobrepunha o valor editado. Teste: `editor_ambiente_rotacao_world`.

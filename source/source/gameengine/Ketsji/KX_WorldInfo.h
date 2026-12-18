@@ -193,6 +193,9 @@ public:
 	/* sky settings (World > Sky panel), one pair dispatched on the attribute name */
 	static PyObject *pyattr_get_sky(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef);
 	static int pyattr_set_sky(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value);
+	/* image environment (HDRI): rotation in radians around Z, strength; live uniforms, no shader rebuild */
+	static PyObject *pyattr_get_environment(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef);
+	static int pyattr_set_environment(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef, PyObject *value);
 #endif
 };
 
