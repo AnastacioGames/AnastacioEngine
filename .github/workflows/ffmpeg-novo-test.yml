@@ -22,7 +22,7 @@ jobs:
       - name: Git para o checkout
         run: apt-get update && apt-get install -y git
       - uses: actions/checkout@v4
-      - name: Dependencias (sem Cycles/OIIO/OCIO: nao usam FFmpeg)
+      - name: Dependencias (sem Cycles, OIIO e OCIO, que nao usam FFmpeg)
         run: |
           export DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC
           apt-get install -y tzdata build-essential ninja-build cmake pkg-config wget ccache \
