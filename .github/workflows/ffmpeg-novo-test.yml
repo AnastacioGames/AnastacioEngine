@@ -25,7 +25,7 @@ jobs:
       - name: Dependencias (sem Cycles, OIIO e OCIO, que nao usam FFmpeg)
         run: |
           export DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC
-          apt-get install -y tzdata build-essential ninja-build cmake pkg-config wget ccache \
+          apt-get install -y sudo tzdata build-essential ninja-build cmake pkg-config wget ccache \
             libx11-dev libxi-dev libxinerama-dev libxxf86vm-dev libxfixes-dev \
             libgl1-mesa-dev libglu1-mesa-dev libglew-dev libsdl2-dev libopenal-dev libsndfile1-dev \
             libfreetype6-dev libpng-dev libjpeg-dev zlib1g-dev libtbb-dev libboost-all-dev libfftw3-dev \
