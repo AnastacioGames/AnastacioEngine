@@ -286,6 +286,25 @@ static void rna_World_env_update(Main *bmain, Scene *scene, PointerRNA *ptr)
 	rna_World_draw_update(bmain, scene, ptr);
 }
 
+/* Blur of the World image: same as rna_World_env_update (the preview view overrides it), but the
+ * texture sampler bias changes, so the World is tagged like any other texture slot edit. */
+static void rna_World_blur_update(Main *bmain, Scene *scene, PointerRNA *ptr)
+{
+	bScreen *sc;
+	ScrArea *sa;
+	SpaceLink *sl;
+	for (sc = bmain->screen.first; sc; sc = sc->id.next) {
+		for (sa = sc->areabase.first; sa; sa = sa->next) {
+			for (sl = sa->spacedata.first; sl; sl = sl->next) {
+				if (sl->spacetype == SPACE_VIEW3D) {
+					((View3D *)sl)->env_preview = 0;
+				}
+			}
+		}
+	}
+	rna_World_update(bmain, scene, ptr);
+}
+
 /* Same as rna_World_draw_update, for settings that change which code the shaders get
  * (aurora, environment lighting, mist on/off and falloff): those still rebuild them. */
 static void rna_World_shader_draw_update(Main *bmain, Scene *scene, PointerRNA *ptr)
@@ -446,7 +465,7 @@ static void rna_def_world_mtex(BlenderRNA *brna)
 	RNA_def_property_float_sdna(prop, NULL, "lodbias");
 	RNA_def_property_ui_range(prop, -FLT_MAX, FLT_MAX, 10, 3);
 	RNA_def_property_ui_text(prop, "Lod Bias", "Amount bias on mipmapping");
-	RNA_def_property_update(prop, 0, "rna_World_update");
+	RNA_def_property_update(prop, 0, "rna_World_blur_update");
 
 	prop = RNA_def_property(srna, "texture_coords", PROP_ENUM, PROP_NONE);
 	RNA_def_property_enum_sdna(prop, NULL, "texco");

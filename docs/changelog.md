@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-18 — Blur do World também volta a viewport para Scene World
+
+O Blur (`lod_bias`) do slot de imagem do World agora faz o mesmo que Rotation/Strength: devolve as 3D Views a "Scene World" (`rna_World_blur_update`). Antes a prévia sobrepunha o valor editado. Teste: `editor_ambiente_rotacao_world`.
+
 ## 2026-12-18 — Linux liga o FFmpeg; HDRI do World gira na viewport
 
 - **Video Player no Linux** (Fumangy no Ubuntu 26.04, musikai no Mint 22.3): os pacotes saíam com `WITH_CODEC_FFMPEG=OFF`,
