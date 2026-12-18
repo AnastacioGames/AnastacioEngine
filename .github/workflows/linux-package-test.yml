@@ -60,7 +60,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           xvfb-run -a -s "-screen 0 1280x800x24" "$root/AnastacioEngine" -b --factory-startup \
             --python-expr "import bpy; bpy.ops.wm.save_as_mainfile(filepath='/tmp/vid/vazia.range')"
-          VID_DIR=/tmp/vid xvfb-run -a -s "-screen 0 1280x800x24" timeout 120 \
+          VID_FILES="mjpeg.avi h264.mp4 mpeg4.avi vp9.webm mjpeg.avi" VID_DIR=/tmp/vid xvfb-run -a -s "-screen 0 1280x800x24" timeout 120 \
             "$root/AnastacioRuntime" -p tools/linux/video_texture_test.py /tmp/vid/vazia.range | tee /tmp/vidtest.txt
           test "$(grep -c 'seq=RGB$' /tmp/vidtest.txt)" -ge 4
       - uses: actions/upload-artifact@v4
