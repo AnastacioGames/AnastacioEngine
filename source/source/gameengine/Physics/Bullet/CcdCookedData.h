@@ -52,6 +52,14 @@ void AddMesh(unsigned long long key, const std::vector<char>& data);
  */
 const std::vector<char> *FindBvh(unsigned long long key);
 void AddBvh(unsigned long long key, const std::vector<char>& data);
+
+/** Outline of one alpha card (BL_TrimAlphaCards), as x, y pairs in image UV, keyed by a hash of the image file,
+ *  the UV rectangle and the atlas grid. An empty outline is also a result: the card stays whole.
+ */
+bool FindOutline(unsigned long long key, std::vector<float>& points);
+void AddOutline(unsigned long long key, const std::vector<float>& points);
+/// Something was cooked or will be: only then the image is worth hashing.
+bool UsesOutlines();
 }
 
 #endif  // __CCD_COOKED_DATA_H__

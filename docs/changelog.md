@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-17 — Cook grava o contorno dos alpha cards
+
+- Com "Trim Alpha Cards" ligado, o Cook grava no `.cooked` o contorno de cada desenho de card (chave: arquivo da imagem, retângulo UV, grade do atlas). Na carga seguinte o alfa não é lido nem o contorno recalculado; imagem alterada muda a chave. Players antigos param de ler antes desses registros.
+- Malha sem quad elegível (ex.: já recortada por `tools/trim_alpha_cards.py`) sai antes de virar BMesh.
+- Testado no Windows: 90 cards, 1 contorno gravado e usado nos 90; cena já recortada carrega sem recorte. Imagem alterada e Web/Android não testados.
+
 ## 2026-12-17 — Web: partículas GPU invisíveis (profundidade lida como zero)
 
 - Textura de profundidade sem compare era criada com `MAG_FILTER` linear: no WebGL2 ela fica incompleta, lê 0 e o soft particles apagava todo sprite. Na Web passa a `NEAREST` (`gpu_texture.c`); sombras (compare) e desktop sem mudança.

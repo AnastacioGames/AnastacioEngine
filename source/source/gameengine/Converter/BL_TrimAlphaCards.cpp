@@ -31,12 +31,19 @@
 
 #include "RAS_SpriteOutline.h"
 
+#ifdef WITH_BULLET
+#  include "CcdCookedData.h"
+#endif
+
 extern "C" {
 #include "BKE_DerivedMesh.h"
 #include "BKE_cdderivedmesh.h"
 }
 #include "BKE_customdata.h"
+#include "BKE_global.h"
 #include "BKE_image.h"
+#include "BKE_library.h"
+#include "BKE_main.h"
 #include "BKE_material.h"
 
 #include "DNA_customdata_types.h"
@@ -45,17 +52,23 @@ extern "C" {
 #include "DNA_mesh_types.h"
 #include "DNA_meshdata_types.h"
 #include "DNA_object_types.h"
+#include "DNA_packedFile_types.h"
 #include "DNA_texture_types.h"
 
 #include "IMB_imbuf_types.h"
 
+#include "BLI_fileops.h"
 #include "BLI_math.h"
+#include "BLI_path_util.h"
+#include "MEM_guardedalloc.h"
 #include "BLI_string.h"
 
 #include "bmesh.h"
 
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <tuple>
 #include <vector>
@@ -70,9 +83,10 @@ struct AlphaImage {
 struct Cache {
 	const void *owner = nullptr;
 	std::map<Image *, AlphaImage> images;
+	std::map<Image *, uint64_t> hashes;  // image file, for the cooked outlines
 	std::map<std::tuple<Image *, int, int>, AlphaImage> unions;  // multi-angle atlas: union of the cells
 	// outline (in 0..1 of the sub-rectangle) per image and texel rectangle
-	std::map<std::tuple<Image *, int, int, int, int>, std::vector<float> > outlines;
+	std::map<std::tuple<const AlphaImage *, int, int, int, int>, std::vector<float> > outlines;
 	int trimmed = 0;
 	int cards = 0;
 	double ms = 0.0;
@@ -112,6 +126,123 @@ const AlphaImage *ImageAlpha(Cache &cache, Image *ima)
 	}
 	BKE_image_release_ibuf(ima, ibuf, nullptr);
 	return a.w ? &a : nullptr;
+}
+
+#ifdef WITH_BULLET
+uint64_t HashBytes(uint64_t hash, const void *data, size_t size)
+{
+	const unsigned char *bytes = (const unsigned char *)data;
+	for (size_t i = 0; i < size; i += 8) {
+		uint64_t word = 0;
+		memcpy(&word, bytes + i, (size - i < 8) ? size - i : 8);
+		hash = (hash ^ word) * 1099511628211ULL;
+		hash ^= hash >> 29;
+	}
+	return (hash ^ size) * 1099511628211ULL;
+}
+
+/** Hash of the file the image is loaded from (not of the pixels: hashing avoids decoding it).
+ *  0: generated, sequence, movie or unreadable image, its outlines are not cooked. */
+uint64_t ImageHash(Cache &cache, Image *ima)
+{
+	auto it = cache.hashes.find(ima);
+	if (it != cache.hashes.end()) {
+		return it->second;
+	}
+	uint64_t &result = cache.hashes[ima];
+	result = 0;
+	if (ima->source != IMA_SRC_FILE) {
+		return result;
+	}
+	const uint64_t seed = HashBytes(14695981039346656037ULL, &ima->alpha_mode, sizeof(ima->alpha_mode)) ^
+	                      (uint64_t)(ima->flag & IMA_IGNORE_ALPHA);
+	const ImagePackedFile *packed = (const ImagePackedFile *)ima->packedfiles.first;
+	if (packed && packed->packedfile) {
+		result = HashBytes(seed, packed->packedfile->data, packed->packedfile->size);
+		return result;
+	}
+	char path[FILE_MAX];
+	BLI_strncpy(path, ima->name, sizeof(path));
+	BLI_path_abs(path, ID_BLEND_PATH(G.main, &ima->id));
+	size_t size = 0;
+	void *data = BLI_file_read_binary_as_mem(path, 0, &size);
+	if (data) {
+		result = HashBytes(seed, data, size);
+		MEM_freeN(data);
+	}
+	return result;
+}
+#endif
+
+/** Outline of the opaque texels inside the UV rectangle, as x, y pairs in image UV.
+ *  \return false when the image has no readable alpha; an empty outline keeps the card whole. */
+bool CardOutline(Cache &cache, Image *ima, float umin, float vmin, float umax, float vmax, std::vector<float> &result)
+{
+	result.clear();
+#ifdef WITH_BULLET
+	uint64_t key = 0;
+	if (CcdCookedData::UsesOutlines()) {
+		const uint64_t hash = ImageHash(cache, ima);
+		if (hash) {
+			// Bump the version when the outline computation changes.
+			const uint32_t version = 1;
+			const float rect[4] = {umin, vmin, umax, vmax};
+			const int grid[2] = {atlasCols, atlasRows};
+			key = HashBytes(HashBytes(HashBytes(hash, &version, sizeof(version)), rect, sizeof(rect)), grid, sizeof(grid));
+			if (CcdCookedData::FindOutline(key, result)) {
+				return true;
+			}
+		}
+	}
+#endif
+	const AlphaImage *img = ImageAlpha(cache, ima);
+	if (!img) {
+		return false;
+	}
+	const AlphaImage *source = img;
+	if (atlasCols * atlasRows > 1) {
+		// The runtime shows any cell of the atlas on this face (KX_ImpostorAtlasDeformer maps
+		// its 0..1 UV into the cell): trim to the union of every cell.
+		const auto ukey = std::make_tuple(ima, atlasCols, atlasRows);
+		auto uit = cache.unions.find(ukey);
+		if (uit == cache.unions.end()) {
+			AlphaImage u;
+			u.alpha = RAS_SpriteAlphaUnion(img->alpha.data(), img->w, img->h, atlasCols, atlasRows, u.w, u.h);
+			uit = cache.unions.emplace(ukey, std::move(u)).first;
+		}
+		source = &uit->second;
+	}
+	const int w = source->w, h = source->h;
+	const int x0 = max_ii(0, (int)floorf(umin * w)), x1 = min_ii(w, (int)ceilf(umax * w));
+	const int y0 = max_ii(0, (int)floorf(vmin * h)), y1 = min_ii(h, (int)ceilf(vmax * h));
+	const int sw = x1 - x0, sh = y1 - y0;
+	if (sw >= 2 && sh >= 2) {
+		const auto okey = std::make_tuple((const AlphaImage *)source, x0, y0, x1, y1);
+		auto oit = cache.outlines.find(okey);
+		if (oit == cache.outlines.end()) {
+			std::vector<unsigned char> sub((size_t)sw * sh);
+			for (int y = 0; y < sh; ++y) {
+				memcpy(&sub[(size_t)y * sw], &source->alpha[(size_t)(y0 + y) * w + x0], sw);
+			}
+			// Any alpha counts (blended cards add up faint texels); mipmaps spread it a bit more.
+			const int margin = max_ii(1, min_ii(sw, sh) / 128);
+			oit = cache.outlines.emplace(okey, RAS_SpriteOutline(sub.data(), sw, sh, 8, margin, 0, 0.05f)).first;
+		}
+		const std::vector<float> &poly = oit->second;
+		if (poly.size() >= 6) {
+			result.resize(poly.size());
+			for (size_t k = 0; k + 1 < poly.size(); k += 2) {
+				result[k] = (x0 + poly[k] * sw) / (float)w;
+				result[k + 1] = (y0 + poly[k + 1] * sh) / (float)h;
+			}
+		}
+	}
+#ifdef WITH_BULLET
+	if (key) {
+		CcdCookedData::AddOutline(key, result);
+	}
+#endif
+	return true;
 }
 
 /// The image whose alpha is the whole alpha of the material, or nullptr when anything else can
@@ -189,6 +320,16 @@ DerivedMesh *BL_TrimAlphaCards(DerivedMesh *dm, Mesh *me, Object *ob, const void
 	if (!any) {
 		return nullptr;
 	}
+	// Already trimmed (tools/trim_alpha_cards.py leaves polygons) or never made of quads: nothing to do.
+	const MPoly *mpoly = dm->getPolyArray(dm);
+	bool quad = false;
+	for (int i = 0, num = dm->getNumPolys(dm); i < num && !quad; ++i) {
+		const int mat = mpoly[i].mat_nr;
+		quad = mpoly[i].totloop == 4 && mat < totmat && matUv[mat] >= 0;
+	}
+	if (!quad) {
+		return nullptr;
+	}
 
 	Cache &cache = GetCache(cacheOwner);
 	const auto start = std::chrono::steady_clock::now();
@@ -243,42 +384,8 @@ DerivedMesh *BL_TrimAlphaCards(DerivedMesh *dm, Mesh *me, Object *ob, const void
 		if (umin < -1e-4f || vmin < -1e-4f || umax > 1.0001f || vmax > 1.0001f) {
 			continue;  // repeated texture
 		}
-		const AlphaImage *img = ImageAlpha(cache, ima);
-		if (!img) {
-			continue;
-		}
-		if (atlasCols * atlasRows > 1) {
-			// The runtime shows any cell of the atlas on this face (KX_ImpostorAtlasDeformer maps
-			// its 0..1 UV into the cell): trim to the union of every cell.
-			const auto ukey = std::make_tuple(ima, atlasCols, atlasRows);
-			auto uit = cache.unions.find(ukey);
-			if (uit == cache.unions.end()) {
-				AlphaImage u;
-				u.alpha = RAS_SpriteAlphaUnion(img->alpha.data(), img->w, img->h, atlasCols, atlasRows, u.w, u.h);
-				uit = cache.unions.emplace(ukey, std::move(u)).first;
-			}
-			img = &uit->second;
-			ima = nullptr;  // outline key below: the union, not the whole image
-		}
-		const int x0 = max_ii(0, (int)floorf(umin * img->w)), x1 = min_ii(img->w, (int)ceilf(umax * img->w));
-		const int y0 = max_ii(0, (int)floorf(vmin * img->h)), y1 = min_ii(img->h, (int)ceilf(vmax * img->h));
-		const int sw = x1 - x0, sh = y1 - y0;
-		if (sw < 2 || sh < 2) {
-			continue;
-		}
-		const auto key = std::make_tuple(ima ? ima : (Image *)img, x0, y0, x1, y1);
-		auto oit = cache.outlines.find(key);
-		if (oit == cache.outlines.end()) {
-			std::vector<unsigned char> sub((size_t)sw * sh);
-			for (int y = 0; y < sh; ++y) {
-				memcpy(&sub[(size_t)y * sw], &img->alpha[(size_t)(y0 + y) * img->w + x0], sw);
-			}
-			// Any alpha counts (blended cards add up faint texels); mipmaps spread it a bit more.
-			const int margin = max_ii(1, min_ii(sw, sh) / 128);
-			oit = cache.outlines.emplace(key, RAS_SpriteOutline(sub.data(), sw, sh, 8, margin, 0, 0.05f)).first;
-		}
-		const std::vector<float> &poly = oit->second;
-		if (poly.size() < 6) {
+		std::vector<float> poly;
+		if (!CardOutline(cache, ima, umin, vmin, umax, vmax, poly) || poly.size() < 6) {
 			continue;
 		}
 
@@ -288,8 +395,8 @@ DerivedMesh *BL_TrimAlphaCards(DerivedMesh *dm, Mesh *me, Object *ob, const void
 		std::vector<float> st(n * 2);
 		float area = 0.0f;
 		for (int k = 0; k < n; ++k) {
-			const float du = (x0 + poly[k * 2] * sw) / (float)img->w - uv[0][0];
-			const float dv = (y0 + poly[k * 2 + 1] * sh) / (float)img->h - uv[0][1];
+			const float du = poly[k * 2] - uv[0][0];
+			const float dv = poly[k * 2 + 1] - uv[0][1];
 			const float s = CLAMPIS((du * ev[1] - dv * ev[0]) / det, 0.0f, 1.0f);
 			const float t = CLAMPIS((eu[0] * dv - eu[1] * du) / det, 0.0f, 1.0f);
 			st[k * 2] = s;

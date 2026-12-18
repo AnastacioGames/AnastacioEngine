@@ -63,6 +63,8 @@ static const uint32_t kindMesh = 3;
 static const uint32_t kindBvh = 4;
 // User cache shader record that also keeps the open (see userOpens) it was last used in.
 static const uint32_t kindShaderIdle = 5;
+// Written last: older players stop reading at a kind they don't know.
+static const uint32_t kindOutline = 6;
 static const char userMagic[8] = {'A', 'N', 'A', 'S', 'H', 'A', 'D', '2'};
 static const char userMagicOld[8] = {'A', 'N', 'A', 'S', 'H', 'A', 'D', '1'};
 /* A shader left unused for this many opens leaves the user cache (it grew forever: binaries of old shader
@@ -106,6 +108,7 @@ struct Blob
 static std::map<uint64_t, Shader> shaders;
 static std::map<uint64_t, Blob> meshes;
 static std::map<uint64_t, Blob> bvhs;
+static std::map<uint64_t, std::vector<float> > outlines;
 static std::string filePath;
 static bool record = false;
 // Cook button: the file is rewritten even with nothing in it (removed then).
@@ -122,6 +125,7 @@ static unsigned int numLoaded = 0, numHits = 0, numAdded = 0;
 static unsigned int numShadersLoaded = 0, numShaderHits = 0, numShadersAdded = 0;
 static unsigned int numMeshesLoaded = 0, numMeshHits = 0, numMeshesAdded = 0;
 static unsigned int numBvhsLoaded = 0, numBvhHits = 0, numBvhsAdded = 0;
+static unsigned int numOutlinesLoaded = 0, numOutlineHits = 0, numOutlinesAdded = 0;
 
 static_assert(sizeof(btScalar) == sizeof(uint32_t), "the vertex hash reads floats");
 
@@ -299,6 +303,18 @@ static bool ReadRecords(FILE *file, bool user)
 			blob.size = count2;
 			lazy = true;
 			++((kind == kindMesh) ? numMeshesLoaded : numBvhsLoaded);
+		}
+		else if (kind == kindOutline && !user) {
+			// count2: number of floats.
+			if (count2 > 4096) {
+				break;
+			}
+			std::vector<float> points(count2);
+			if (fread(points.data(), sizeof(float), points.size(), file) != points.size()) {
+				break;
+			}
+			outlines[hash] = std::move(points);
+			++numOutlinesLoaded;
 		}
 		else {
 			break;
@@ -493,6 +509,8 @@ void Open(const std::string& mainFile, unsigned long long deviceKey)
 	shaders.clear();
 	meshes.clear();
 	bvhs.clear();
+	outlines.clear();
+	numOutlinesLoaded = numOutlineHits = numOutlinesAdded = 0;
 	numLoaded = numHits = numAdded = 0;
 	numShadersLoaded = numShaderHits = numShadersAdded = 0;
 	numMeshesLoaded = numMeshHits = numMeshesAdded = 0;
@@ -599,6 +617,15 @@ static bool WriteFile(const std::string& path, bool user)
 			     fwrite(&size, 4, 1, file) == 1 && (!user || fwrite(&lastOpen, 4, 1, file) == 1) &&
 			     fwrite(item.second.data.data(), 1, size, file) == size;
 		}
+		if (!user) {
+			const uint32_t zero = 0;
+			for (const auto& item : outlines) {
+				const uint32_t size = (uint32_t)item.second.size();
+				ok = ok && fwrite(&kindOutline, 4, 1, file) == 1 && fwrite(&item.first, 8, 1, file) == 1 &&
+				     fwrite(&zero, 4, 1, file) == 1 && fwrite(&size, 4, 1, file) == 1 &&
+				     fwrite(item.second.data(), sizeof(float), size, file) == size;
+			}
+		}
 		ok = (fclose(file) == 0) && ok;
 	}
 	if (ok) {
@@ -645,13 +672,14 @@ static void WriteUserOpens()
 void Close()
 {
 	std::lock_guard<std::mutex> lock(mutex);
-	const bool added = numAdded || numShadersAdded || numMeshesAdded || numBvhsAdded;
-	if (!filePath.empty() && (numLoaded || numShadersLoaded || numMeshesLoaded || numBvhsLoaded || added)) {
+	const bool added = numAdded || numShadersAdded || numMeshesAdded || numBvhsAdded || numOutlinesAdded;
+	if (!filePath.empty() && (numLoaded || numShadersLoaded || numMeshesLoaded || numBvhsLoaded || numOutlinesLoaded || added)) {
 		CM_Message("[Cooked] " << filePath << ": hulls " << numLoaded << " loaded, " << numHits << " used, "
 		           << numAdded << " new; shaders " << numShadersLoaded << " loaded, " << numShaderHits << " used, "
 		           << numShadersAdded << " new; meshes " << numMeshesLoaded << " loaded, " << numMeshHits << " used, "
 		           << numMeshesAdded << " new; bvh " << numBvhsLoaded << " loaded, " << numBvhHits << " used, "
-		           << numBvhsAdded << " new" << (userPath.empty() ? "" : " (user cache " + userPath + ")"));
+		           << numBvhsAdded << " new; card outlines " << numOutlinesLoaded << " loaded, " << numOutlineHits
+		           << " used, " << numOutlinesAdded << " new" << (userPath.empty() ? "" : " (user cache " + userPath + ")"));
 	}
 	if (cooking && !added) {
 		if (BLI_exists(filePath.c_str())) {
@@ -682,6 +710,7 @@ void Close()
 	shaders.clear();
 	meshes.clear();
 	bvhs.clear();
+	outlines.clear();
 	filePath.clear();
 	userPath.clear();
 	record = cooking = warmUp = false;
@@ -834,5 +863,30 @@ void AddBvh(unsigned long long key, const std::vector<char>& data)
 		it.first->second.offset = -1;
 		++numBvhsAdded;
 	}
+}
+bool FindOutline(unsigned long long key, std::vector<float>& points)
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	const auto it = outlines.find(key);
+	if (it == outlines.end()) {
+		return false;
+	}
+	points = it->second;
+	++numOutlineHits;
+	return true;
+}
+
+void AddOutline(unsigned long long key, const std::vector<float>& points)
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	if (record && outlines.emplace(key, points).second) {
+		++numOutlinesAdded;
+	}
+}
+
+bool UsesOutlines()
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	return record || !outlines.empty();
 }
 }
