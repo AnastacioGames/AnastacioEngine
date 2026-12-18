@@ -40,7 +40,7 @@ sudo apt install -y \
   build-essential gdb lcov pkg-config \
   libbz2-dev libffi-dev libgdbm-dev libgdbm-compat-dev liblzma-dev \
   libncurses-dev libreadline-dev libsqlite3-dev libssl-dev \
-  lzma lzma-dev tk-dev uuid-dev zlib1g-dev wget
+  tk-dev uuid-dev zlib1g-dev wget
 
 step "2/5 - Preparando diretorio de instalacao ($PREFIX)"
 if [ ! -d "$PREFIX" ]; then
