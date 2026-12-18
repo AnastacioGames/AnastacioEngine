@@ -32,6 +32,10 @@ grep -q "$pkg/AnastacioEngine" /tmp/pkg-list.txt
 grep -q "$pkg/AnastacioRuntime" /tmp/pkg-list.txt
 if grep -q "$pkg/RangeEngine$\|$pkg/RangeRuntime$" /tmp/pkg-list.txt; then exit 1; fi
 grep -q "$pkg/lib/libOpenColorIO.so.1" /tmp/pkg-list.txt
+# FFmpeg ligado (Video Player): o pacote leva as bibliotecas dele e o decodificador existe no Python.
+grep -q "$pkg/lib/libavcodec.so" /tmp/pkg-list.txt
+grep -q "$pkg/lib/libavformat.so" /tmp/pkg-list.txt
+grep -q "$pkg/lib/libswscale.so" /tmp/pkg-list.txt
 grep -q "$pkg/2.79/datafiles/colormanagement/config.ocio" /tmp/pkg-list.txt
 # Arquivos novos da 0.5.0: bibliotecas do bake (UV atlas e denoise), atlas de icones e modulo de rede.
 grep -q "$pkg/libae_uvatlas.so" /tmp/pkg-list.txt

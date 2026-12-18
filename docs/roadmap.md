@@ -387,7 +387,7 @@ Editor compilado com i18n e painel Web traduzido no Windows (ver changelog de 20
 - **Cycles OpenCL no Linux com GPU AMD:** sem máquina para testar (WSL não serve). Roteiro: Preferences > System >
   Cycles Compute Device = OpenCL, Render Device = GPU Compute, renderizar a cena padrão e bake de AO comparando com
   a CPU. Cubins CUDA sm_75/86/89/120 no release, só sm_120 testado em hardware. OSL desligado.
-- **FFmpeg 5+/OpenColorIO 2.x (2026-10-13):** compila no Ubuntu 24.04 e no Windows; falta decidir se o pacote Linux liga o FFmpeg (`WITH_CODEC_FFMPEG=OFF` hoje).
+- **FFmpeg 5+/OpenColorIO 2.x (2026-10-13):** compila no Ubuntu 24.04 e no Windows; o pacote Linux liga o FFmpeg desde 2026-12-18 (Video Player não rodava no Linux); falta o CI/Linux compilar e testar com `tools/linux/video_texture_test.py`.
 
 ### Cutscene nativo
 

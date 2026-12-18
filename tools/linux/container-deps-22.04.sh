@@ -18,7 +18,7 @@ apt-get install -y tzdata sudo python3-pip build-essential ninja-build git pkg-c
   libflac-dev libopus-dev libmpg123-dev libmp3lame-dev ccache
 pip3 install 'cmake>=3.28,<4'
 hash -r
-# A libsndfile do 22.04 (1.0.31) nao le MP3 (so a partir da 1.1.0) e o FFmpeg fica desligado no Linux:
+# A libsndfile do 22.04 (1.0.31) nao le MP3 (so a partir da 1.1.0) e o FFmpeg (ligado so para video) nao le MP3 pelo aud no pacote:
 # sem isto o aud/Sound actuator falha em todo .mp3. Compila a 1.2.2 em /usr/local, que o ld.so.cache
 # resolve antes da do sistema; o package-runtime.sh empacota esta.
 if ! [ -e /usr/local/lib/libsndfile.so.1 ]; then

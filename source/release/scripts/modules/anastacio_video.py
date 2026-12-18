@@ -199,6 +199,10 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         try:
             if not os.path.isfile(self.path):
                 raise FileNotFoundError("Video Player: file not found: %r" % args.get("File", ""))
+            if not hasattr(texture, "VideoFFmpeg"):
+                # builds without FFmpeg (the Linux packages today) have no video decoder
+                raise RuntimeError("Video Player: this build has no FFmpeg, so it cannot decode video "
+                                   "(Linux packages do not include it yet)")
             self._video = texture.VideoFFmpeg(self.path)
             self._video.repeat = -1 if self.loop else 0
             self._video.framerate = self.speed

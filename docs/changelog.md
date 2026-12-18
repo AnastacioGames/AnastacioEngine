@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-18 — Linux liga o FFmpeg; HDRI do World gira na viewport
+
+- **Video Player no Linux** (Fumangy no Ubuntu 26.04, musikai no Mint 22.3): os pacotes saíam com `WITH_CODEC_FFMPEG=OFF`,
+  então `texture.VideoFFmpeg` não existia (`module 'VideoTexture' has no attribute 'VideoFFmpeg'`). Presets `linux-runtime` e
+  `linux-editor` agora ligam o FFmpeg (o port 4.x/6.x já existia); `container-build-22.04.sh` confere que `lib/` leva
+  libavcodec/libavformat/libswscale. `anastacio_video.py` avisa com clareza quando o build não tem FFmpeg. NÃO testado
+  no Linux ainda.
+- **Rotação do HDRI**: com a prévia da 3D View em outro HDRI, a viewport usava a rotação da própria view e ignorava o World; girar
+  Rotation/Strength na aba World (ou escolher imagem ali) agora volta as views para "Scene World". Teste novo `jogo_world_rotacao`.
+
 ## 2026-12-17 — Cook grava o contorno dos alpha cards
 
 - Com "Trim Alpha Cards" ligado, o Cook grava no `.cooked` o contorno de cada desenho de card (chave: arquivo da imagem, retângulo UV, grade do atlas). Na carga seguinte o alfa não é lido nem o contorno recalculado; imagem alterada muda a chave. Players antigos param de ler antes desses registros.

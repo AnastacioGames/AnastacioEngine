@@ -28,7 +28,10 @@
 
 #include "DNA_material_types.h"
 #include "DNA_property_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_space_types.h"
 #include "DNA_texture_types.h"
+#include "DNA_view3d_types.h"
 #include "DNA_world_types.h"
 
 #include "WM_types.h"
@@ -262,6 +265,25 @@ static void rna_World_draw_update(Main *bmain, Scene *UNUSED(scene), PointerRNA 
 	if (bmain->wm.first) {
 		ED_view3d_realtime_viewport_update((wmWindowManager *)bmain->wm.first);
 	}
+}
+
+/* Rotation / Strength of the World image: a 3D View that previews another HDRI draws that one with its
+ * own rotation, so the edit would not show. Editing the World puts the views back on the Scene World. */
+static void rna_World_env_update(Main *bmain, Scene *scene, PointerRNA *ptr)
+{
+	bScreen *sc;
+	ScrArea *sa;
+	SpaceLink *sl;
+	for (sc = bmain->screen.first; sc; sc = sc->id.next) {
+		for (sa = sc->areabase.first; sa; sa = sa->next) {
+			for (sl = sa->spacedata.first; sl; sl = sl->next) {
+				if (sl->spacetype == SPACE_VIEW3D) {
+					((View3D *)sl)->env_preview = 0;
+				}
+			}
+		}
+	}
+	rna_World_draw_update(bmain, scene, ptr);
 }
 
 /* Same as rna_World_draw_update, for settings that change which code the shaders get
@@ -1906,14 +1928,14 @@ void RNA_def_world(BlenderRNA *brna)
 	RNA_def_property_range(prop, -6.2831853, 6.2831853);
 	RNA_def_property_ui_text(prop, "Environment Rotation",
 	                         "Rotation of the image environment (background, reflections and ambient light) around Z");
-	RNA_def_property_update(prop, 0, "rna_World_draw_update");
+	RNA_def_property_update(prop, 0, "rna_World_env_update");
 
 	prop = RNA_def_property(srna, "environment_strength", PROP_FLOAT, PROP_NONE);
 	RNA_def_property_float_funcs(prop, "rna_World_env_strength_get", "rna_World_env_strength_set", NULL);
 	RNA_def_property_range(prop, 0.0f, 1000.0f);
 	RNA_def_property_ui_range(prop, 0.0f, 10.0f, 0.1, 2);
 	RNA_def_property_ui_text(prop, "Environment Strength", "Brightness of the image environment");
-	RNA_def_property_update(prop, 0, "rna_World_draw_update");
+	RNA_def_property_update(prop, 0, "rna_World_env_update");
 
 	/* exp, range */
 	prop = RNA_def_property(srna, "exposure", PROP_FLOAT, PROP_NONE);

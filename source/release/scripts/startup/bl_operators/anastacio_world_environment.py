@@ -93,6 +93,11 @@ def apply_environment(context, path, rotation=None, strength=None, blur=None):
     if strength is not None:
         world.environment_strength = strength
     world.horizon_color = average_color(path, is_srgb_file(path))
+    # a 3D View still previewing another HDRI would hide this one
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type == 'VIEW_3D':
+                area.spaces.active.environment_preview = 'SCENE'
     return world
 
 

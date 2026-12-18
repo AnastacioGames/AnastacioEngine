@@ -183,7 +183,7 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
 ### Build e pacotes
 
 - Mudança em DNA exige clean rebuild ([build-notes.md](docs/build-notes.md)).
-- Pacote Linux: FFmpeg desligado (`WITH_CODEC_FFMPEG=OFF`); o `aud` lê áudio pela libsndfile 1.2.2 compilada no
+- Pacote Linux: FFmpeg ligado (2026-12-18; Video Player e export de vídeo; as `.so` vão em `lib/`); o `aud` lê áudio pela libsndfile 1.2.2 compilada no
   container (a do apt não lê MP3). `WITH_OPENCOLORIO` ligado com a OCIO 1.1.1 do Ubuntu 22.04.
 - RangeArmor gera runtimes Windows/Linux x86_64 (`.zip`/`.tar.xz`), sem alvos 32-bit; campos 32-bit antigos só são lidos.
 - O complemento Steam é opcional e separado: a engine comum não depende de Steamworks, e o Web exclui o carregador.

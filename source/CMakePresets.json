@@ -66,7 +66,7 @@
         "WITH_OPENIMAGEDENOISE": "OFF",
         "WITH_OPENCOLORIO": "ON",
         "WITH_CODEC_AVI": "ON",
-        "WITH_CODEC_FFMPEG": "OFF",
+        "WITH_CODEC_FFMPEG": "ON",
         "WITH_CODEC_SNDFILE": "ON",
         "WITH_INPUT_NDOF": "OFF",
         "WITH_JACK": "OFF"
@@ -75,7 +75,7 @@
     {
       "name": "linux-editor",
       "displayName": "AnastacioEngine Editor (Linux x86_64)",
-      "description": "Editor completo (RangeEngine); validado em Linux real 2026-09-15 (ver docs/linux-build.md). Espelha os WITH_* que o editor Windows (v142-ninja) realmente usa por padrao: Compositor/OpenImageIO ligados, Alembic/OpenVDB desligados; RangeRuntime compilado junto (botao Standalone); Cycles ligado com CPU (Embree 4 do sistema), CUDA e OpenCL (OSL desligado, ver docs/linux-build.md). OpenColorIO e FFmpeg (export de video) desligados nesta plataforma: ambos os wrappers (intern/opencolorio/ocio_impl.cc e source/blender/blenkernel/intern/writeffmpeg.c) usam APIs antigas (OpenColorIO v1 e FFmpeg pre-3.1) que o Ubuntu 24.04 nao tem mais (libopencolorio-dev 2.1+, libavcodec60+); portar exigiria reescrever varias dezenas de chamadas, fora do escopo desta validacao de build.",
+      "description": "Editor completo (RangeEngine); validado em Linux real 2026-09-15 (ver docs/linux-build.md). Espelha os WITH_* que o editor Windows (v142-ninja) realmente usa por padrao: Compositor/OpenImageIO ligados, Alembic/OpenVDB desligados; RangeRuntime compilado junto (botao Standalone); Cycles ligado com CPU (Embree 4 do sistema), CUDA e OpenCL (OSL desligado, ver docs/linux-build.md). FFmpeg ligado desde 2026-12-18 (Video Player e export de video; os wrappers ja suportam FFmpeg 4.x a 6.x, ver docs/changelog.md 2026-10-13). OpenColorIO v1 ou 2.x conforme o sistema.",
       "generator": "Ninja",
       "condition": {
         "type": "equals",
@@ -114,7 +114,7 @@
         "WITH_OPENIMAGEDENOISE": "OFF",
         "WITH_OPENCOLORIO": "ON",
         "WITH_CODEC_AVI": "ON",
-        "WITH_CODEC_FFMPEG": "OFF",
+        "WITH_CODEC_FFMPEG": "ON",
         "WITH_CODEC_SNDFILE": "ON",
         "WITH_INPUT_NDOF": "OFF",
         "WITH_JACK": "OFF"
