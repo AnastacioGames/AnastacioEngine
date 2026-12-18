@@ -1,0 +1,48 @@
+# Compila so os arquivos que usam o FFmpeg (Video Player, anim_movie, writeffmpeg, indexer, bpy.app.ffmpeg)
+# contra o FFmpeg 7+ das distros novas (Ubuntu 25.10: 7.1; 26.04: o que vier). O build completo levaria horas;
+# o pacote oficial leva o FFmpeg 4.4 do 22.04, entao isto so protege quem compila da fonte numa distro nova.
+name: FFmpeg novo (compila)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compila:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        imagem: ["ubuntu:25.10", "ubuntu:26.04"]
+    container: ${{ matrix.imagem }}
+    steps:
+      - name: Git para o checkout
+        run: apt-get update && apt-get install -y git
+      - uses: actions/checkout@v4
+      - name: Dependencias (sem Cycles/OIIO/OCIO: nao usam FFmpeg)
+        run: |
+          export DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC
+          apt-get install -y tzdata build-essential ninja-build cmake pkg-config wget ccache \
+            libx11-dev libxi-dev libxinerama-dev libxxf86vm-dev libxfixes-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libglew-dev libsdl2-dev libopenal-dev libsndfile1-dev \
+            libfreetype6-dev libpng-dev libjpeg-dev zlib1g-dev libtbb-dev libboost-all-dev libfftw3-dev \
+            libopenexr-dev libtiff-dev \
+            libavformat-dev libavcodec-dev libavdevice-dev libavutil-dev libswscale-dev libswresample-dev \
+            libtheora-dev libvorbis-dev libogg-dev libvpx-dev libx264-dev \
+            libflac-dev libopus-dev libmpg123-dev libmp3lame-dev
+          pkg-config --modversion libavcodec libavformat libavutil libswscale
+          bash tools/linux/install-python311.sh
+      - name: Configure
+        run: >
+          cmake --preset linux-editor -S source
+          -DWITH_CYCLES=OFF -DWITH_OPENIMAGEIO=OFF -DWITH_OPENCOLORIO=OFF -DWITH_CYCLES_EMBREE=OFF
+      - name: Compila os arquivos do FFmpeg
+        run: |
+          cd build-linux-editor
+          ninja -t targets all | grep -E '(VideoFFmpeg\.cpp|anim_movie\.c|writeffmpeg\.c|indexer\.c|imbuf/intern/util\.c|bpy_app_ffmpeg\.c)\.o:' | cut -d: -f1 > /tmp/alvos.txt
+          cat /tmp/alvos.txt
+          test "$(wc -l < /tmp/alvos.txt)" -ge 6
+          ninja -k 0 $(cat /tmp/alvos.txt)
