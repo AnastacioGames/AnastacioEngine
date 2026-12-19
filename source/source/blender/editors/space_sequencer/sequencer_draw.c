@@ -81,7 +81,7 @@
 #define SEQ_LEFTHANDLE   1
 #define SEQ_RIGHTHANDLE  2
 
-#define SEQ_HANDLE_SIZE_MIN  7.0f
+#define SEQ_HANDLE_SIZE_MIN 12.0f
 #define SEQ_HANDLE_SIZE_MAX 40.0f
 
 

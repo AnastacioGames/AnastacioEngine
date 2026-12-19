@@ -87,11 +87,11 @@ Tamanho: P pequeno, M médio, G grande. Cada fase termina com build, teste autom
 | 1. Snap e fade (**feito**, aguarda aceite) | snap magnético com linha-guia; alças de fade | M | 10 cortes encaixados sem Ctrl; fade aplicado sem abrir painel |
 | 2. Cache por dependência | cache por strip, comparação de imagens e medição | G | 30 FPS mantidos com animação na cena; pixels iguais aos de sem cache |
 | 3. API mínima para IA (**feito**; falta `seq_folha` e `seq_exportar`) | estado, frame composto, poucas operações seguras | M | IA lê a timeline, muda um corte e confere pelo frame |
-| 4. Arraste completo (**feito em botões**, aguarda aceite; faltam alças maiores e escolha ao soltar) | inserir/sobrescrever, ripple, lâmina, balão | G | reordenar 10 cortes sem buraco nem sobreposição |
+| 4. Arraste completo (**feito em botões**, aguarda aceite; alças maiores feitas; falta escolha ao soltar) | inserir/sobrescrever, ripple, lâmina, balão | G | reordenar 10 cortes sem buraco nem sobreposição |
 | 5. Botões flutuantes (**feito**, em Python; aguarda aceite) | handlers nas regiões e barras | G | tarefas das fases 1 e 4 sem menus nem atalhos |
 | 6. Transições e zoom lento (**feito**; aguarda aceite) | botão de transição, zoom lento com o efeito Transform | M | 5 transições com desempenho medido |
 | 7. Preview direta (**mover feito**, aguarda aceite; falta escalar e decidir o DNA) | protótipo, decisão sobre DNA, selecionar/mover/escalar | G | posicionar a legenda só pelo preview |
-| 8. Galeria e miniaturas na timeline (**feitas**, aguardam aceite; faltam estilos de legenda) | prévia de efeitos, miniaturas, estilos | G | escolher efeito vendo o resultado, sem travar a UI |
+| 8. Galeria e miniaturas na timeline (**feitas**, aguardam aceite; estilos de legenda feitos) | prévia de efeitos, miniaturas, estilos | G | escolher efeito vendo o resultado, sem travar a UI |
 | 9. Fluxo completo (**parte feita**: lote de imagens, `.srt`, exportar; falta soltar vários arquivos) | lote de mídia, soltar vários, batidas, `.srt`, exportar | G | roteiro 1 a 5 inteiro no clipe |
 
 A API da IA cresce junto: cada fase a partir da 3 entrega também suas operações em lote.

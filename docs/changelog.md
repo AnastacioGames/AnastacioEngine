@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: estilos de texto e alças maiores
+
+- Strips de texto ganham o botão **Estilo** (legenda, título, legenda no alto, crédito) e "Usar este estilo em todos os textos" (travadas ficam de fora).
+- Alças das pontas passam de 7 para 12 px no mínimo. Em strips estreitas continuam limitadas a um terço da largura.
+
 ## 2026-12-19 - Sequencer: miniaturas na timeline
 
 - Strips de imagem e vídeo mostram uma miniatura no começo (liga/desliga em View > Show Thumbnails). Novo `sequencer_thumbs.c`.

@@ -406,7 +406,7 @@ Sequence *find_nearest_seq(Scene *scene, View2D *v2d, int *hand, const int mval[
 							handsize = displen / 3;
 						}
 						else {
-							CLAMP(handsize, 7 * pixelx, 30 * pixelx);
+							CLAMP(handsize, 12 * pixelx, 30 * pixelx);
 						}
 
 						if (handsize + seq->startdisp >= x)

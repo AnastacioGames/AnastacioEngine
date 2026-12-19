@@ -456,7 +456,9 @@ def button_rects(context):
     right = v2d.view_to_region(seq.frame_final_end, seq.channel, clip=False)[0]
     if right < 0 or left > region.width or above < 0 or above > region.height:
         return rects
-    bar = layout_bar(context, BAR_STRIP, 0, 0, scale)
+    # texto troca "Efeitos" (so de imagem e video) por "Estilo"
+    labels = BAR_STRIP if seq.type != 'TEXT' else BAR_STRIP[:-1] + (("Estilo", "style"),)
+    bar = layout_bar(context, labels, 0, 0, scale)
     width = bar[-1][0] + bar[-1][2]
     x = max(margin, min(int(left), region.width - width - margin))
     y = int(above) + int(6 * scale)
@@ -552,10 +554,89 @@ def run_action(context, action):
         ops.fade_set(fade_in=15, fade_out=15)
     elif action == "transition":
         ops.transition_add()
+    elif action == "style":
+        ops.text_style_popup('INVOKE_DEFAULT')
+        return {'CANCELLED'}  # o estilo escolhido cria o proprio passo de desfazer
     elif action == "effects":
         ops.effect_gallery('INVOKE_DEFAULT')
         return {'CANCELLED'}  # cada efeito escolhido cria o proprio passo de desfazer
     return {'FINISHED'}
+
+
+TEXT_STYLES = (
+    ('SUBTITLE', "Legenda (embaixo)", dict(font=0.055, location=(0.5, 0.08), align_x='CENTER', align_y='BOTTOM')),
+    ('TITLE', "Título (no centro)", dict(font=0.11, location=(0.5, 0.5), align_x='CENTER', align_y='CENTER')),
+    ('TOP', "Legenda no alto", dict(font=0.055, location=(0.5, 0.92), align_x='CENTER', align_y='TOP')),
+    ('CORNER', "Crédito no canto", dict(font=0.035, location=(0.04, 0.05), align_x='LEFT', align_y='BOTTOM')),
+)
+STYLE_PROPS = ("font_size", "location", "align_x", "align_y", "wrap_width", "use_shadow", "color", "shadow_color",
+               "font")
+
+
+class SequencerTextStyle(Operator):
+    """Apply a text style to the active text, or copy the style of the active text to all the others"""
+
+    bl_idname = "sequencer.text_style"
+    bl_label = "Text Style"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    style: EnumProperty(items=[(key, label, "") for key, label, _values in TEXT_STYLES] +
+                        [('COPY_ALL', "Usar este estilo em todos os textos", "")])
+
+    @classmethod
+    def poll(cls, context):
+        ed = context.scene.sequence_editor
+        return ed is not None and ed.active_strip is not None and ed.active_strip.type == 'TEXT'
+
+    def execute(self, context):
+        scene = context.scene
+        seq = scene.sequence_editor.active_strip
+        if self.style == 'COPY_ALL':
+            others = [s for s in scene.sequence_editor.sequences_all if s.type == 'TEXT' and s != seq and not s.lock]
+            for other in others:
+                for name in STYLE_PROPS:
+                    if hasattr(seq, name):
+                        setattr(other, name, getattr(seq, name))
+            self.report({'INFO'}, "Style copied to %d texts" % len(others))
+            return {'FINISHED'}
+        if seq.lock:
+            self.report({'ERROR'}, "The strip is locked")
+            return {'CANCELLED'}
+        values = next(v for key, _label, v in TEXT_STYLES if key == self.style)
+        seq.font_size = max(8, min(1000, int(round(scene.render.resolution_y * values['font']))))
+        for name in ("location", "align_x", "align_y"):
+            setattr(seq, name, values[name])
+        seq.wrap_width = 0.9
+        seq.use_shadow = True
+        return {'FINISHED'}
+
+
+class SequencerTextStylePopup(Operator):
+    """Choose a style for the active text"""
+
+    bl_idname = "sequencer.text_style_popup"
+    bl_label = "Text Styles"
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        return SequencerTextStyle.poll(context)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text="Estilo do texto", icon='FONT_DATA')
+        column = layout.column(align=True)
+        column.operator_context = 'EXEC_DEFAULT'
+        for key, label, _values in TEXT_STYLES:
+            column.operator("sequencer.text_style", text=label).style = key
+        layout.operator_context = 'EXEC_DEFAULT'
+        layout.operator("sequencer.text_style", text="Usar este estilo em todos os textos").style = 'COPY_ALL'
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_popup(self, width=260)
+
+    def execute(self, context):
+        return {'FINISHED'}
 
 
 class SequencerFloatingClick(Operator):
@@ -619,5 +700,7 @@ classes = (
     SequencerBlade,
     SequencerRippleDelete,
     SequencerTransition,
+    SequencerTextStyle,
+    SequencerTextStylePopup,
     SequencerFloatingClick,
 )
