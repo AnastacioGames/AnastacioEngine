@@ -416,7 +416,7 @@ class SequencerEffectPreviews(Operator):
             self.report({'ERROR'}, str(ex))
             return {'CANCELLED'}
         for area in context.screen.areas:
-            if area.type == 'SEQUENCE_EDITOR':
+            if area.type in {'SEQUENCE_EDITOR', 'PROPERTIES'}:
                 area.tag_redraw()
         return {'FINISHED'}
 

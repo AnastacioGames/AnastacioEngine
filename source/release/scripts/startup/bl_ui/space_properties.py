@@ -80,6 +80,9 @@ bpy.types.WindowManager.ae_video_section = bpy.props.EnumProperty(
     items=(
         ('PROJECT', "Projeto", "Resolução, FPS, duração e exportação", 'SCENE_DATA', 0),
         ('STRIP', "Strip", "Ajustes da strip selecionada", 'SEQUENCE', 1),
+        ('LOOK', "Aparência", "Efeitos, cor e modificadores", 'COLOR', 2),
+        ('AUDIO', "Áudio", "Som da strip selecionada", 'SOUND', 3),
+        ('PERFORMANCE', "Desempenho", "Proxy e timecode", 'TIME', 4),
     ),
 )
 
@@ -89,6 +92,15 @@ bpy.types.WindowManager.ae_video_strip_tab = bpy.props.EnumProperty(
         ('GENERAL', "Geral", "Nome, posição na timeline, mistura e opções do tipo", 0),
         ('FILE', "Arquivo", "Arquivo de origem e aparo", 1),
         ('POSITION', "Posição", "Posição, recorte e transformação", 2),
+    ),
+)
+
+bpy.types.WindowManager.ae_video_look_tab = bpy.props.EnumProperty(
+    name="Aba de aparência",
+    items=(
+        ('EFFECTS', "Efeitos", "Galeria de efeitos e zoom", 0),
+        ('COLOR', "Cor", "Cor, espelhamento e filtros da strip", 1),
+        ('MODIFIERS', "Modificadores", "Correções empilhadas sobre a strip", 2),
     ),
 )
 

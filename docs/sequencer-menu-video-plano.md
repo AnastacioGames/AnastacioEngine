@@ -1,6 +1,6 @@
 # Plano: menu de Vídeo separado, no formato do Properties
 
-2026-12-19. Base: leitura do código no commit `171d4d545`. Fases 1 e 2 feitas (fase 2 aguardando aceite); 3 e 4 não começaram.
+2026-12-19. Base: leitura do código no commit `171d4d545`. Fases 1 e 2 aceitas; 3 feita (aguardando aceite); 4 não começou.
 
 **Mudança de rumo (mesmo dia, a pedido):** em vez de uma aba dentro do Properties, é um editor separado, **Video Properties**, no menu de editores. O texto abaixo que fala em "aba no Properties" vale para o desenho interno desse editor; o Properties fica só para jogo.
 

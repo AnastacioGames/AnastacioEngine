@@ -986,7 +986,8 @@ class SEQUENCER_PT_sound(SequencerButtonsPanel, Panel):
             layout.operator("sequencer.bake_sound_strip", icon='FILE_TICK')
             layout.operator("sound.select_microphone", text="Select Microphone...", icon='SOUND')
 
-        if st.waveform_draw_type == 'DEFAULT_WAVEFORMS':
+        # na aba Video do Properties nao ha a opcao de desenho do Sequencer
+        if getattr(st, "waveform_draw_type", 'DEFAULT_WAVEFORMS') == 'DEFAULT_WAVEFORMS':
             layout.prop(strip, "show_waveform")
 
         col = layout.column(align=True)
