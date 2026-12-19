@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: barra que quebra, guias de terços, editar texto e inserir ao soltar
+
+Os botões flutuantes passam para novas linhas em área estreita. View Settings ganhou "Rule of Thirds"; duplo clique num texto no preview abre a caixa de edição; Video Properties > Projeto ganhou "Insert on Drop" (o que vem depois é empurrado; com strip travada, entra em canal livre e avisa).
+Testes: roteiro completo de um vídeo (30 passos, exportar MP4, salvar e reabrir), 99 combinações de strip e aba na janela em russo, e o projeto novo aberto no 0.7.4 (a área Video Properties abre como Properties).
+
 ## 2026-12-19 - Sequencer e Video Properties: tradução (pt_BR, es, ru)
 
 Catálogo novo `range_web/translations_sequencer.py`: menus, botões flutuantes, galeria de efeitos, avisos, barra de status, navegador de mídia e textos nativos do Sequencer que faltavam. Os textos que estavam escritos em português no código passaram para inglês (o português continua igual pela tradução); mensagens montadas em código agora usam `iface_`. Conferido na engine nos três idiomas e, na janela, em português. es/ru precisam de revisão nativa.

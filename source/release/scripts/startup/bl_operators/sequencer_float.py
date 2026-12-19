@@ -479,6 +479,24 @@ def ui_scale(context):
     return system.dpi * system.pixel_size / 72.0
 
 
+def wrap_bar(rects, max_width):
+    """Divide uma barra em linhas que cabem em max_width; cada linha comeca no x da primeira."""
+    rows = []
+    for x, y, w, h, label, action in rects:
+        if not rows or rows[-1][-1][0] + rows[-1][-1][2] + 2 + w - rows[0][0][0] > max_width:
+            rows.append([(rects[0][0], y, w, h, label, action)])
+        else:
+            last = rows[-1][-1]
+            rows[-1].append((last[0] + last[2] + 2, y, w, h, label, action))
+    return rows
+
+
+def _place(rows, x, y, step):
+    """Poe as linhas de baixo para cima a partir de x, y (a primeira linha fica em cima)."""
+    return [(x + bx - row[0][0], y + (len(rows) - 1 - number) * step, w, h, label, action)
+            for number, row in enumerate(rows) for bx, _by, w, h, label, action in row]
+
+
 def layout_bar(context, labels, x, y, scale):
     """Retangulos (x, y, largura, altura, rotulo, acao) de uma barra com canto inferior esquerdo em x, y."""
     blf.size(0, int(11 * scale), 72)
@@ -504,7 +522,11 @@ def button_rects(context):
     scale = ui_scale(context)
     margin = int(8 * scale)
     top = region.height - int(26 * scale)
-    rects = layout_bar(context, BAR_TIMELINE, int(30 * scale), top, scale)
+    left_edge = int(30 * scale)
+    rows = wrap_bar(layout_bar(context, BAR_TIMELINE, left_edge, top, scale), region.width - left_edge - margin)
+    step = int(20 * scale) + 2
+    top -= (len(rows) - 1) * step  # as linhas extras descem
+    rects = _place(rows, left_edge, top, step)
 
     seq = scene.sequence_editor.active_strip
     if seq is None or not seq.select or seq not in list(fades.current_strips(scene)):
@@ -516,18 +538,17 @@ def button_rects(context):
         return rects
     # texto troca "Effects" (so de imagem e video) por "Style"
     labels = BAR_STRIP if seq.type != 'TEXT' else BAR_STRIP[:-1] + (("Style", "style"),)
-    bar = layout_bar(context, labels, 0, 0, scale)
-    width = bar[-1][0] + bar[-1][2]
+    bar = wrap_bar(layout_bar(context, labels, 0, 0, scale), region.width - 2 * margin)
+    arrange = wrap_bar(layout_bar(context, BAR_ARRANGE, 0, 0, scale), region.width - 2 * margin)
+    width = max(row[-1][0] + row[-1][2] for row in bar + arrange)
     x = max(margin, min(int(left), region.width - width - margin))
     y = int(above) + int(6 * scale)
-    y = min(y, top - int(70 * scale))
-    step = bar[0][3] + 2
-    arrange = layout_bar(context, BAR_ARRANGE, x, y + step, scale)
+    y = min(y, top - (len(bar) + len(arrange) + 1) * step - int(4 * scale))
     fps = scene.render.fps / scene.render.fps_base
     info = iface_("%s  lasts %.1f s") % (_clock(seq.frame_final_start - scene.frame_start, fps),
                                seq.frame_final_duration / fps)
-    label = layout_bar(context, ((info, ""),), x, y + 2 * step, scale)
-    return rects + [(bx + x, y, w, h, text, action) for bx, _by, w, h, text, action in bar] + arrange + label
+    label = layout_bar(context, ((info, ""),), x, y + (len(bar) + len(arrange)) * step, scale)
+    return rects + _place(bar, x, y, step) + _place(arrange, x, y + len(bar) * step, step) + label
 
 
 def draw_buttons():

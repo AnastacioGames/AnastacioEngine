@@ -1235,6 +1235,7 @@ class SEQUENCER_PT_view(SequencerButtonsPanel_Output, Panel):
 
         col = layout.column()
         if st.display_mode == 'IMAGE':
+            col.prop(context.window_manager, "sequencer_show_thirds")
             col.prop(st, "draw_overexposed")
             col.separator(factor=1)
 

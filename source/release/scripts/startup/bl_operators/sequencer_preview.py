@@ -21,6 +21,7 @@ import bpy
 import bgl
 from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator
+from bpy.props import BoolProperty, StringProperty
 
 from bl_operators import sequencer_fade as fades
 from bl_operators import sequencer_effects as effects
@@ -350,6 +351,12 @@ def draw_overlay():
     if (region is None or region.type != 'PREVIEW' or scene.sequence_editor is None or
             context.space_data.display_mode != 'IMAGE' or context.screen.is_animation_playing):
         return
+    if context.window_manager.sequencer_show_thirds:
+        bgl.glColor4f(0.75, 0.75, 0.75, 1.0)
+        for value in (1.0 / 3.0, 2.0 / 3.0):
+            _lines(bgl.GL_LINES, [to_region_pixels(context, p) for p in ((value, 0.0), (value, 1.0))])
+            _lines(bgl.GL_LINES, [to_region_pixels(context, p) for p in ((0.0, value), (1.0, value))])
+        bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
     seq = _active(scene)
     if seq is None or seq not in visible_strips(scene):
         return
@@ -378,15 +385,51 @@ def _lines(mode, points):
     bgl.glEnd()
 
 
+class SequencerPreviewText(Operator):
+    """Double click a text in the preview to edit it"""
+
+    bl_idname = "sequencer.preview_text"
+    bl_label = "Edit Text"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    text: StringProperty(name="Text", options={'SKIP_SAVE'})
+    strip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene.sequence_editor is not None
+
+    def invoke(self, context, event):
+        seq = strip_at(context.scene, *to_frame(context, event.mouse_region_x, event.mouse_region_y))
+        if seq is None or seq.type != 'TEXT' or seq.lock:
+            return {'PASS_THROUGH'}
+        self.strip = seq.name
+        self.text = seq.text
+        return context.window_manager.invoke_props_dialog(self, width=400)
+
+    def draw(self, context):
+        self.layout.prop(self, "text", text="")
+
+    def execute(self, context):
+        seq = context.scene.sequence_editor.sequences_all.get(self.strip)
+        if seq is None or seq.type != 'TEXT' or seq.lock:
+            return {'CANCELLED'}
+        seq.text = self.text
+        return {'FINISHED'}
+
+
 _keymaps = []
 _draw_handle = []
 
 
 def register_extra():
+    bpy.types.WindowManager.sequencer_show_thirds = BoolProperty(
+        name="Rule of Thirds", description="Show composition guides over the preview", default=False)
     _draw_handle.append(bpy.types.SpaceSequenceEditor.draw_handler_add(draw_overlay, (), 'PREVIEW', 'POST_PIXEL'))
     keyconfig = bpy.context.window_manager.keyconfigs.addon
     if keyconfig:
         km = keyconfig.keymaps.new(name="SequencerPreview", space_type='SEQUENCE_EDITOR')
+        _keymaps.append((km, km.keymap_items.new("sequencer.preview_text", 'LEFTMOUSE', 'DOUBLE_CLICK')))
         _keymaps.append((km, km.keymap_items.new("sequencer.preview_move", 'LEFTMOUSE', 'PRESS')))
 
 
@@ -397,8 +440,10 @@ def unregister_extra():
     for km, kmi in _keymaps:
         km.keymap_items.remove(kmi)
     _keymaps.clear()
+    del bpy.types.WindowManager.sequencer_show_thirds
 
 
 classes = (
     SequencerPreviewMove,
+    SequencerPreviewText,
 )

@@ -22,7 +22,7 @@ import os
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator, OperatorFileListElement
-from bpy.props import CollectionProperty, EnumProperty, IntProperty
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty
 
 from .sequencer_flow import IMAGE_EXT, _fps, _free_channel, _natural
 
@@ -219,6 +219,20 @@ class SequencerAddDropped(Operator):
         start = max(self.frame_start, scene.frame_start)
         previous = scene.frame_current
         scene.frame_current = start
+        # "inserir": o que comeca dali em diante sai do caminho e volta depois do que foi solto
+        later, far = [], 0
+        ed = scene.sequence_editor
+        if scene.sequencer_drop_insert and ed is not None and not ed.meta_stack:
+            later = sorted((s for s in ed.sequences if s.frame_final_start >= start and not getattr(s, "input_count", 0)),
+                           key=lambda s: s.frame_final_start, reverse=True)
+            if any(s.lock for s in later):
+                self.report({'WARNING'}, iface_("A later strip is locked: added without inserting"))
+                later = []
+            if later:
+                far = max(s.frame_final_end for s in ed.sequences) - start + 100000
+                for s in later:
+                    s.frame_start += far
+        end = start
         added, problems, strips = 0, [], []
         for path in [p for p in paths if p not in sounds] + [None] + sounds:
             if path is None:
@@ -232,6 +246,9 @@ class SequencerAddDropped(Operator):
             if message:
                 problems.append("%s: %s" % (os.path.basename(path), message))
         scene.frame_current = max([end] + [s.frame_final_end for s in strips]) if added else previous
+        length = scene.frame_current - start if added else 0
+        for s in reversed(later):
+            s.frame_start -= far - length
         for seq in strips:
             seq.select = True
         if problems:
@@ -296,6 +313,16 @@ class SequencerMediaAddFolder(Operator):
             self.report({'ERROR'}, iface_("No image in this folder"))
             return {'CANCELLED'}
         return bpy.ops.sequencer.add_images(directory=folder, files=[{"name": n} for n in names])
+
+
+def register_extra():
+    bpy.types.Scene.sequencer_drop_insert = BoolProperty(
+        name="Insert on Drop", default=False,
+        description="Dropped files push the following strips forward instead of going to a free channel")
+
+
+def unregister_extra():
+    del bpy.types.Scene.sequencer_drop_insert
 
 
 classes = (

@@ -390,6 +390,7 @@ class VideoProjectDraw:
         col = layout.column(align=True)
         col.prop(scene, "frame_start", text="Start")
         col.prop(scene, "frame_end", text="End")
+        layout.prop(scene, "sequencer_drop_insert")
         layout.operator("sequencer.import_cuts", text="Import Cut List", icon='TEXT')
         layout.operator("sequencer.export_video", text="Export Video", icon='RENDER_ANIMATION')
 

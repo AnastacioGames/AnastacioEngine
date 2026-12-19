@@ -2,6 +2,13 @@
 # Order: English, pt_BR, es, ru. An empty text keeps the English one. es/ru need a native review.
 
 TABLE = (
+    ('Insert on Drop', 'Inserir ao soltar', 'Insertar al soltar', 'Вставлять при перетаскивании'),
+    ('Dropped files push the following strips forward instead of going to a free channel', 'Os arquivos soltos empurram as strips seguintes, em vez de irem para um canal livre', 'Los archivos soltados empujan los clips siguientes en lugar de ir a un canal libre', 'Перетащенные файлы сдвигают следующие клипы, а не попадают на свободный канал'),
+    ('A later strip is locked: added without inserting', 'Uma strip posterior está travada: adicionado sem inserir', 'Un clip posterior está bloqueado: añadido sin insertar', 'Один из следующих клипов заблокирован: добавлено без вставки'),
+    ('Rule of Thirds', 'Regra dos terços', 'Regla de los tercios', 'Правило третей'),
+    ('Show composition guides over the preview', 'Mostra guias de composição sobre o preview', 'Muestra guías de composición sobre la vista previa', 'Показывать направляющие композиции поверх превью'),
+    ('Edit Text', 'Editar texto', 'Editar texto', 'Редактировать текст'),
+    ('Double click a text in the preview to edit it', 'Dê um duplo clique em um texto no preview para editá-lo', 'Haga doble clic en un texto de la vista previa para editarlo', 'Дважды щёлкните по тексту в превью, чтобы изменить его'),
     # Video Properties
     ('Video Properties', 'Propriedades de vídeo', 'Propiedades de vídeo', 'Свойства видео'),
     ('Show the video editing properties instead of the game ones', 'Mostra as propriedades de edição de vídeo no lugar das de jogo', 'Muestra las propiedades de edición de vídeo en lugar de las del juego', 'Показывать свойства видеомонтажа вместо игровых'),
