@@ -1845,6 +1845,9 @@ typedef struct {
 	const int subtype;
 } EditorTypeItem;
 
+/* SPACE_BUTS with SB_VIDEO_EDITOR */
+#define EDITOR_SUBTYPE_VIDEO 1
+
 #define EDITOR_TYPE_VALUE(space_type, subtype) ((space_type) | ((subtype) << 8))
 
 static const EditorTypeItem general_editors[] = {
@@ -1861,6 +1864,7 @@ static const EditorTypeItem animation_editors[] = {
 	{SPACE_ACTION, "Dope Sheet", ICON_ACTION},
 	{SPACE_NLA, "NLA Editor", ICON_NLA},
 	{SPACE_SEQ, "Video Sequencer", ICON_SEQUENCE},
+	{SPACE_BUTS, "Video Properties", ICON_RENDER_ANIMATION, EDITOR_SUBTYPE_VIDEO},
 	{0, NULL, 0}
 };
 
@@ -1892,6 +1896,16 @@ static void ui_area_type_set_cb(bContext *C, void *arg1, void *arg2)
 	if (sa->spacetype != space_type) {
 		sa->butspacetype = space_type;
 		ED_area_newspace(C, sa, space_type, true);
+	}
+
+	/* Properties and Video Properties share SPACE_BUTS. */
+	if (sa->spacetype == SPACE_BUTS) {
+		SpaceButs *sbuts = sa->spacedata.first;
+		if (sbuts) {
+			SET_FLAG_FROM_TEST(sbuts->flag, subtype == EDITOR_SUBTYPE_VIDEO, SB_VIDEO_EDITOR);
+			ED_area_tag_refresh(sa);
+			ED_area_tag_redraw(sa);
+		}
 	}
 
 	/* File Browser and Asset Browser share SPACE_FILE, switching between them only changes its mode. */
@@ -1964,6 +1978,9 @@ static int ui_area_type_icon(const ScrArea *sa)
 
 	if (space_type == SPACE_FILE && ED_fileselect_is_asset_browser(sa->spacedata.first)) {
 		subtype = FILE_BROWSE_MODE_ASSETS;
+	}
+	else if (space_type == SPACE_BUTS && (((const SpaceButs *)sa->spacedata.first)->flag & SB_VIDEO_EDITOR)) {
+		subtype = EDITOR_SUBTYPE_VIDEO;
 	}
 
 	const EditorTypeItem *editor_groups[] = {

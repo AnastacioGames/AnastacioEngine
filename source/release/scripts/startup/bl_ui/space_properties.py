@@ -32,10 +32,14 @@ class PROPERTIES_HT_header(Header):
         row = layout.row()
         row.template_header()
 
+        # Video Properties nao mostra os contextos de jogo
+        if view.use_video_editor:
+            return
+
         top_row = layout.row(align=True)
         top_row.scale_x = 1.3
         top_row.scale_y = 1.3
-        top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT', 'VIDEO')
+        top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT')
         valid_flag = view.context_valid_flag
         for item in view.bl_rna.properties["context"].enum_items:
             if item.identifier in top_context and (valid_flag & (1 << item.value)):
@@ -57,11 +61,11 @@ class PROPERTIES_PT_navigation_bar(Panel):
 
         col = layout.column(align=True)
 
-        top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT', 'VIDEO')
+        top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT')
         valid_flag = view.context_valid_flag
 
-        # A aba Video tem as proprias secoes na barra lateral
-        if view.context == 'VIDEO':
+        # Video Properties tem as proprias secoes na barra lateral
+        if view.use_video_editor:
             col.prop(context.window_manager, "ae_video_section", expand=True, icon_only=True)
             return
 
@@ -75,6 +79,16 @@ bpy.types.WindowManager.ae_video_section = bpy.props.EnumProperty(
     name="Seção do vídeo",
     items=(
         ('PROJECT', "Projeto", "Resolução, FPS, duração e exportação", 'SCENE_DATA', 0),
+        ('STRIP', "Strip", "Ajustes da strip selecionada", 'SEQUENCE', 1),
+    ),
+)
+
+bpy.types.WindowManager.ae_video_strip_tab = bpy.props.EnumProperty(
+    name="Aba da strip",
+    items=(
+        ('GENERAL', "Geral", "Nome, posição na timeline, mistura e opções do tipo", 0),
+        ('FILE', "Arquivo", "Arquivo de origem e aparo", 1),
+        ('POSITION', "Posição", "Posição, recorte e transformação", 2),
     ),
 )
 

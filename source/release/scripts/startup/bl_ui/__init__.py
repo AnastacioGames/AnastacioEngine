@@ -68,6 +68,7 @@ _modules = [
     "properties_android",
     "properties_input",
     "properties_texture",
+    "properties_video",
     "properties_world",
     "properties_world_sound",
     "properties_video_player",

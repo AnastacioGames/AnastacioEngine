@@ -1152,6 +1152,11 @@ static void rna_SpaceProperties_pin_id_update(Main *UNUSED(bmain), Scene *UNUSED
 }
 
 
+static void rna_SpaceProperties_use_video_editor_update(Main *UNUSED(bmain), Scene *UNUSED(scene), PointerRNA *UNUSED(ptr))
+{
+	WM_main_add_notifier(NC_SPACE | ND_SPACE_PROPERTIES, NULL);
+}
+
 static void rna_SpaceProperties_context_set(PointerRNA *ptr, int value)
 {
 	SpaceButs *sbuts = (SpaceButs *)(ptr->data);
@@ -3415,6 +3420,11 @@ static void rna_def_space_buttons(BlenderRNA *brna)
 	srna = RNA_def_struct(brna, "SpaceProperties", "Space");
 	RNA_def_struct_sdna(srna, "SpaceButs");
 	RNA_def_struct_ui_text(srna, "Properties Space", "Properties space data");
+
+	prop = RNA_def_property(srna, "use_video_editor", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", SB_VIDEO_EDITOR);
+	RNA_def_property_ui_text(prop, "Video Properties", "Show the video editing properties instead of the game ones");
+	RNA_def_property_update(prop, 0, "rna_SpaceProperties_use_video_editor_update");
 
 	prop = RNA_def_property(srna, "context", PROP_ENUM, PROP_NONE);
 	RNA_def_property_enum_sdna(prop, NULL, "mainb");

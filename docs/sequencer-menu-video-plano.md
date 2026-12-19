@@ -1,6 +1,8 @@
 # Plano: menu de Vídeo separado, no formato do Properties
 
-2026-12-19. Base: leitura do código no commit `171d4d545`. Fase 1 feita (aguardando aceite); as demais não começaram.
+2026-12-19. Base: leitura do código no commit `171d4d545`. Fases 1 e 2 feitas (fase 2 aguardando aceite); 3 e 4 não começaram.
+
+**Mudança de rumo (mesmo dia, a pedido):** em vez de uma aba dentro do Properties, é um editor separado, **Video Properties**, no menu de editores. O texto abaixo que fala em "aba no Properties" vale para o desenho interno desse editor; o Properties fica só para jogo.
 
 ## Problema
 
@@ -77,6 +79,6 @@ Cada fase termina com build, teste na janela, seu aceite, changelog e commit.
 
 ## Decisões para você
 
-1. Aba no Properties, como acima?
+1. ~~Aba no Properties?~~ Decidido: editor separado.
 2. Depois de aprovada, tirar do N os painéis repetidos (recomendado) ou manter nos dois lugares?
 3. Nomes das seções e dos painéis todos em português? Hoje estão misturados.

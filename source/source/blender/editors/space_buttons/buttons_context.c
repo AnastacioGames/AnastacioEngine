@@ -548,24 +548,6 @@ static bool buttons_context_linestyle_pinnable(const bContext *C)
 }
 #endif
 
-/* The Video tab only shows up for video work: the scene has strips, or a Sequencer is open. */
-static bool buttons_context_has_video(const bContext *C, const Scene *scene)
-{
-	bScreen *screen = CTX_wm_screen(C);
-
-	if (scene && scene->ed && !BLI_listbase_is_empty(&scene->ed->seqbase))
-		return true;
-
-	if (screen) {
-		for (ScrArea *sa = screen->areabase.first; sa; sa = sa->next) {
-			if (sa->spacetype == SPACE_SEQ)
-				return true;
-		}
-	}
-
-	return false;
-}
-
 static int buttons_context_path(const bContext *C, ButsContextPath *path, int mainb, int flag)
 {
 	SpaceButs *sbuts = CTX_wm_space_buts(C);
@@ -599,11 +581,8 @@ static int buttons_context_path(const bContext *C, ButsContextPath *path, int ma
 		case BCONTEXT_CUTSCENE:
 		case BCONTEXT_EXPORT:
 		case BCONTEXT_INPUT:
-			found = buttons_context_path_scene(path);
-			break;
 		case BCONTEXT_VIDEO:
-			found = (buttons_context_path_scene(path) &&
-			         buttons_context_has_video(C, path->ptr[path->len - 1].data));
+			found = buttons_context_path_scene(path);
 			break;
 		case BCONTEXT_RENDER_LAYER:
 #ifdef WITH_FREESTYLE
@@ -710,10 +689,18 @@ void buttons_context_compute(const bContext *C, SpaceButs *sbuts)
 
 	buttons_texture_context_compute(C, sbuts);
 
+	/* Video Properties has a single context; mainbuser is kept for when the area is Properties again. */
+	if (sbuts->flag & SB_VIDEO_EDITOR) {
+		sbuts->mainb = BCONTEXT_VIDEO;
+		buttons_context_path(C, path, sbuts->mainb, pflag);
+		sbuts->pathflag = (1 << BCONTEXT_VIDEO);
+		return;
+	}
+
 	/* for each context, see if we can compute a valid path to it, if
 	 * this is the case, we know we have to display the button */
 	for (a = 0; a < BCONTEXT_TOT; a++) {
-		if (buttons_context_path(C, path, a, pflag)) {
+		if (a != BCONTEXT_VIDEO && buttons_context_path(C, path, a, pflag)) {
 			flag |= (1 << a);
 
 			/* setting icon for data context */
@@ -1174,6 +1161,14 @@ static void buttons_panel_context(const bContext *C, Panel *pa)
 	buttons_context_draw(C, pa->layout);
 }
 
+/* The breadcrumb and pin only make sense in the game Properties editor. */
+static bool buttons_panel_context_poll(const bContext *C, PanelType *UNUSED(pt))
+{
+	SpaceButs *sbuts = CTX_wm_space_buts(C);
+
+	return (sbuts->flag & SB_VIDEO_EDITOR) == 0;
+}
+
 void buttons_context_register(ARegionType *art)
 {
 	PanelType *pt;
@@ -1183,6 +1178,7 @@ void buttons_context_register(ARegionType *art)
 	strcpy(pt->label, N_("Context"));  /* XXX C panels unavailable through RNA bpy.types! */
 	strcpy(pt->translation_context, BLT_I18NCONTEXT_DEFAULT_BPYRNA);
 	pt->draw = buttons_panel_context;
+	pt->poll = buttons_panel_context_poll;
 	pt->flag = PNL_NO_HEADER;
 	BLI_addtail(&art->paneltypes, pt);
 }

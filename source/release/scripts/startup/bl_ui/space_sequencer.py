@@ -553,7 +553,9 @@ class SequencerButtonsPanel:
 
     @staticmethod
     def has_sequencer(context):
-        return (context.space_data.view_type in {'SEQUENCER', 'SEQUENCER_PREVIEW'})
+        st = context.space_data
+        # A aba Video do Properties reaproveita estes paineis
+        return st.type != 'SEQUENCE_EDITOR' or st.view_type in {'SEQUENCER', 'SEQUENCER_PREVIEW'}
 
     @classmethod
     def poll(cls, context):
@@ -842,6 +844,11 @@ class SEQUENCER_PT_input(SequencerButtonsPanel, Panel):
         }
 
     def draw(self, context):
+        self.draw_source(context)
+        self.draw_placement(context)
+        self.draw_trim(context)
+
+    def draw_source(self, context):
         layout = self.layout
         scene = context.scene
 
@@ -885,6 +892,10 @@ class SEQUENCER_PT_input(SequencerButtonsPanel, Panel):
             layout.prop(strip, "mpeg_preseek")
             layout.prop(strip, "stream_index")
 
+    def draw_placement(self, context):
+        layout = self.layout
+        strip = act_strip(context)
+
         layout.prop(strip, "use_translation", text="Image Offset")
         if strip.use_translation:
             row = layout.row(align=True)
@@ -899,6 +910,12 @@ class SEQUENCER_PT_input(SequencerButtonsPanel, Panel):
             row.prop(strip.crop, "min_x")
             row.prop(strip.crop, "max_x")
             col.prop(strip.crop, "min_y")
+
+    def draw_trim(self, context):
+        layout = self.layout
+        scene = context.scene
+        strip = act_strip(context)
+        seq_type = strip.type
 
         if not isinstance(strip, bpy.types.EffectSequence):
             layout.label(text="Trim Duration (hard):")
