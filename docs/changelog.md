@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Sequencer: funções para IA (estado, quadro e edição em lote)
+
+- Controle por IA: `seq_estado` (timeline e revisão), `seq_quadro` (frame composto pelo caminho do render final) e `seq_editar` (lote com simulação).
+- O lote é validado antes de mexer: strip travada, arquivo ausente, sobreposição no mesmo canal ou revisão antiga recusam tudo. Um desfazer reverte o lote.
+- Mover ou aparar pelo lote leva o fade junto.
+- Ferramentas no servidor MCP (repositório AnastacioDocs); o add-on da engine é cópia de `tools/criador`.
+
 ## 2026-12-19 — Sequencer: fade arrastando o canto da strip
 
 - Alças amarelas nos cantos de cima: arrastar cria o fade de entrada ou de saída, com a rampa desenhada na strip; ESC desfaz. No menu Strip, "Fade In and Out".
