@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: lâmina, aparar no cursor, inserir e sobrescrever
+
+- Botão **Lâmina** (clique na strip; gruda no cursor e nos marcadores; Esc ou botão direito sai).
+- Segunda linha na barra da strip: trocar com a vizinha, começar/terminar no cursor (fecha o buraco), inserir e sobrescrever no cursor, e um balão com tempo e duração.
+- Corrigido: **Cortar** numa imagem com zoom lento deixava a metade direita preta. O zoom agora vale para as duas metades, mas reinicia em cada uma.
+- Apagar/aparar e fechar mantém o buraco quando puxar uma strip a faria colidir com outra (a engine a trocaria de canal).
+- Testado em segundo plano (posições, pixels, desfazer/refazer) e com cliques na janela.
+
 ## 2026-12-19 - Sequencer: galeria de efeitos, zoom lento e painel Vídeo
 
 - Botão "Efeitos" e painel lateral com miniaturas feitas do quadro da própria strip (imagem e vídeo): preto e branco, vivo, quente, frio, escuro, claro, espelhar, zoom lento.
