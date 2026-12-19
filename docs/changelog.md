@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: lista de cortes e aparar com música
+
+- **Importar lista de cortes** (painel Vídeo): um `.txt` com `tempo | imagem | nota` monta a faixa de imagens, repetindo arquivos; o `cortes_v1.txt` do clipe monta os 54 planos.
+- Com música no trecho, aparar ou apagar e fechar deixa as legendas no tempo da música e puxa só as imagens (antes o buraco ficava).
+
 ## 2026-12-19 - Sequencer: roteiro no clipe e correções
 
 - Transição e zoom lento deixavam a legenda escondida atrás da imagem; as legendas do trecho agora sobem de canal.

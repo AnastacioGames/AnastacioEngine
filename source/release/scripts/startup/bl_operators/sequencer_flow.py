@@ -23,6 +23,8 @@ import bpy
 from bpy.types import Operator, OperatorFileListElement, Panel
 from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
+from bl_operators import sequencer_effects as effects
+
 IMAGE_EXT = set(bpy.path.extensions_image) | {".webp"}
 
 
@@ -191,6 +193,105 @@ class SequencerImportSubtitles(Operator):
         return {'FINISHED'}
 
 
+def parse_cuts(text):
+    """[(tempo em s, arquivo)] de linhas "tempo | arquivo | nota"; tempo em segundos ou min:s; # e comentario."""
+    cuts = []
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = [f.strip() for f in line.split("|")]
+        if len(fields) < 2 or not fields[1]:
+            raise ValueError("Line %d: expected \"time | file\"" % number)
+        try:
+            seconds = 0.0
+            for part in fields[0].replace(",", ".").split(":"):
+                seconds = seconds * 60 + float(part)
+        except ValueError:
+            raise ValueError("Line %d: invalid time %r" % (number, fields[0]))
+        if not 0.0 <= seconds < 1e6 or (cuts and seconds <= cuts[-1][0]):
+            raise ValueError("Line %d: times must grow" % number)
+        cuts.append((seconds, fields[1]))
+    return cuts
+
+
+class SequencerImportCuts(Operator):
+    """Build the image track from a list of cuts, one "time | image file" per line; images can repeat"""
+
+    bl_idname = "sequencer.import_cuts"
+    bl_label = "Import Cut List (.txt)"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    filepath: StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
+    filter_glob: StringProperty(default="*.txt;*.csv", options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        scene = context.scene
+        if scene.sequence_editor and scene.sequence_editor.meta_stack:
+            self.report({'ERROR'}, "Leave the meta strip first")
+            return {'CANCELLED'}
+        path = bpy.path.abspath(self.filepath)
+        try:
+            with open(path, "rb") as handle:
+                data = handle.read()
+            try:
+                text = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                text = data.decode("cp1252", "replace")
+            cuts = parse_cuts(text)
+        except (OSError, ValueError) as ex:
+            self.report({'ERROR'}, str(ex))
+            return {'CANCELLED'}
+        if not cuts:
+            self.report({'ERROR'}, "The list is empty")
+            return {'CANCELLED'}
+
+        # as imagens ficam ao lado da lista ou na subpasta "imagens"/"images"
+        folder = os.path.dirname(path)
+        files = []
+        for _seconds, name in cuts:
+            found = next((p for p in (os.path.join(folder, sub, name) for sub in ("", "imagens", "images"))
+                          if os.path.isfile(p)), None)
+            if found is None or os.path.splitext(found)[1].lower() not in IMAGE_EXT:
+                self.report({'ERROR'}, "Image not found: %s" % name)
+                return {'CANCELLED'}
+            files.append(found)
+
+        fps = _fps(scene)
+        starts = [scene.frame_start + int(round(seconds * fps)) for seconds, _name in cuts]
+        if len(set(starts)) != len(starts):
+            self.report({'ERROR'}, "Two cuts fall on the same frame")
+            return {'CANCELLED'}
+        # a ultima vai ate o fim da musica; sem musica, dura 3 s
+        ed = scene.sequence_editor_create()
+        last = max((s.frame_final_end for s in ed.sequences if s.type == 'SOUND'), default=0)
+        if last <= starts[-1]:
+            last = starts[-1] + int(round(3 * fps))
+        ends = starts[1:] + [last]
+        channel = _free_channel(ed, starts[0], last)
+        if channel is None:
+            self.report({'ERROR'}, "No channel free for the whole range")
+            return {'CANCELLED'}
+        for seq in ed.sequences_all:
+            seq.select = False
+        for image, start, end in zip(files, starts, ends):
+            seq = ed.sequences.new_image(os.path.basename(image)[:60], image, channel, start)
+            seq.frame_final_duration = end - start
+            seq.blend_type = 'ALPHA_OVER'
+            seq.select = True
+        ed.active_strip = seq
+        scene.frame_end = max(scene.frame_end, last - 1)
+        # as legendas do trecho ficam por cima das imagens
+        if not all([effects.texts_on_top(scene, s) for s in ed.sequences if s.type == 'IMAGE' and s.channel == channel]):
+            self.report({'WARNING'}, "A text stayed below the images: no free channel above")
+        self.report({'INFO'}, "%d cuts on channel %d" % (len(files), channel))
+        return {'FINISHED'}
+
+
 class SequencerExportVideo(Operator):
     """Render the sequencer to an MP4 file (H.264 and AAC)"""
 
@@ -295,6 +396,7 @@ class SequencerVideoPanel(Panel):
         col = layout.column(align=True)
         col.prop(scene, "frame_start", text="Início")
         col.prop(scene, "frame_end", text="Fim")
+        layout.operator("sequencer.import_cuts", text="Importar lista de cortes", icon='TEXT')
         layout.operator("sequencer.export_video", text="Exportar vídeo", icon='RENDER_ANIMATION')
 
 
@@ -302,5 +404,6 @@ classes = (
     SequencerVideoPanel,
     SequencerAddImages,
     SequencerImportSubtitles,
+    SequencerImportCuts,
     SequencerExportVideo,
 )

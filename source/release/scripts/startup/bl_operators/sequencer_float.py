@@ -40,11 +40,15 @@ BAR_ARRANGE = (("◀ Trocar", "swap_left"), ("Trocar ▶", "swap_right"), ("Move
 
 def close_gap(scene, start, end):
     """Puxa para tras o que vem depois de um trecho que ficou vazio. Devolve o motivo se o buraco ficou."""
-    strips = fades.current_strips(scene)
+    strips = list(fades.current_strips(scene))
+    # com musica no trecho, a legenda segue a musica: fica no lugar e nao impede fechar
+    music = any(s.type == 'SOUND' and s.frame_final_start < end and start < s.frame_final_end for s in strips)
+    still = {'SOUND', 'TEXT'} if music else {'SOUND'}
     # so fecha se nada de imagem continua usando esse trecho (a musica nao conta)
-    if any(s.type != 'SOUND' and s.frame_final_start < end and start < s.frame_final_end for s in strips):
+    if any(s.type not in still and s.frame_final_start < end and start < s.frame_final_end for s in strips):
         return "another strip still covers that range, gap kept"
-    later = sorted((s for s in strips if s.frame_final_start >= end and not getattr(s, "input_count", 0)),
+    later = sorted((s for s in strips if s.frame_final_start >= end and not getattr(s, "input_count", 0) and
+                    not (music and s.type == 'TEXT')),
                    key=lambda s: s.frame_final_start)
     if any(s.lock for s in later):
         return "a later strip is locked, gap kept"
