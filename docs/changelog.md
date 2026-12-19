@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Compila no GCC 14/15 e no ld novo (Ubuntu 25.10 e 26.04), sem contornos
+
+Corrigido no código o que o CI só passava com `-fpermissive` e libs X11 no fim do link: `normalize`/`getNormalized` de `intern/elbeem/intern/ntl_vector3dim.h` e `intern/smoke/intern/VEC3.h` (são funções livres, não métodos); assinatura dos listeners em `space_userpref.c`; `float *` de matriz em `drawobject.c`; tipos trocados de `datatoc_forkawesome_icon_font_ttf(_size)` em `ED_datafiles.h`; `intern/ghost/CMakeLists.txt` põe as libs X11 como dependência de `bf_intern_ghost` (o ld novo, com `--as-needed`, descartava a libX11 posta antes). `ffmpeg-novo-build.yml` agora roda sem contornos: verde nas duas distros, com H.264, MPEG-4, VP9 e MJPEG tocando. Windows compila (link final pendente por processo aberto).
+
 ## 2026-12-19 — Build completo e Video Player com FFmpeg 7.1 e 8.0 (CI)
 
 Workflow manual `ffmpeg-novo-build.yml`: build completo (editor + player, sem Cycles/OIIO/OCIO) no Ubuntu 25.10 (FFmpeg 7.1) e 26.04 (8.0), com o FFmpeg do sistema, e teste do Video Player (`video_texture_test.py`): H.264, MPEG-4, VP9 e MJPEG tocam RGB nas duas. Achou e corrigiu mais um trecho: o plugin FFmpeg do audaspace (`FFMPEGReader/Writer.cpp`, `ch_layout`, `AV_INPUT_BUFFER_MIN_SIZE`). Para o build passar o CI usa contornos que NÃO estão no código: `-fpermissive` (o GCC 14/15 recusa código antigo em `intern/elbeem`, `intern/smoke`, `space_userpref.c`, `drawobject.c`, `creator.c`) e `-lX11 -lXi -lXinerama -lXxf86vm -lXfixes -lXrender -lXext` no fim do link (o ld novo descarta as libs X postas antes do `libbf_intern_ghost.a`). Consertar isso no código fica para outra manutenção. O pacote oficial continua com o FFmpeg 4.4 do container 22.04. Não testado: gravar vídeo (Render Animation) com o FFmpeg novo.
