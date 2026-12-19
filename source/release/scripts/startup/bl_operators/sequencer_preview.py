@@ -14,7 +14,7 @@
 
 # <pep8 compliant>
 
-# Mover texto e imagem arrastando direto no preview do Sequencer.
+# Mover texto e imagem, e mudar o tamanho do texto, arrastando direto no preview do Sequencer.
 # As posicoes aqui sao em fracao do quadro: (0, 0) embaixo a esquerda, (1, 1) em cima a direita.
 
 import bpy
@@ -25,6 +25,7 @@ from bl_operators import sequencer_fade as fades
 from bl_operators import sequencer_effects as effects
 
 SNAP = 0.012
+HANDLE = 7  # pixels
 
 
 def _view_size(context):
@@ -115,6 +116,15 @@ def move_strip(scene, seq, x, y):
         seq.transform.offset_y = int(round(y * scene.render.resolution_y))
 
 
+def on_handle(context, seq, mx, my):
+    """O mouse esta na alca de tamanho (canto de cima a direita) do texto?"""
+    if seq is None or seq.type != 'TEXT' or not seq.select or seq.lock or seq not in visible_strips(context.scene):
+        return False
+    _x1, _y1, x2, y2 = box_of(context.scene, seq)
+    hx, hy = to_region(context, x2, y2)
+    return abs(mx - hx) <= HANDLE and abs(my - hy) <= HANDLE
+
+
 def _can_move(scene, seq):
     # sem translacao a imagem e esticada no quadro: ligar so e igual quando o tamanho ja bate
     if seq.type == 'TEXT' or seq.use_translation:
@@ -129,7 +139,7 @@ _guides = []  # linhas do snap em uso: ('X' ou 'Y', fracao)
 
 
 class SequencerPreviewMove(Operator):
-    """Drag a text or image in the preview; it snaps to the center"""
+    """Drag a text or image in the preview (it snaps to the center), or the corner of a text to resize it"""
 
     bl_idname = "sequencer.preview_move"
     bl_label = "Move in Preview"
@@ -143,7 +153,19 @@ class SequencerPreviewMove(Operator):
 
     def invoke(self, context, event):
         scene = context.scene
-        x, y = to_frame(context, event.mouse_region_x, event.mouse_region_y)
+        mx, my = event.mouse_region_x, event.mouse_region_y
+        active = scene.sequence_editor.active_strip
+        if on_handle(context, active, mx, my):
+            # o texto cresce em volta do ponto dele (location), que fica parado
+            ax, ay = to_region(context, *active.location)
+            self.strip = active.name
+            self.anchor = (ax, ay)
+            self.reach = max(1.0, ((mx - ax) ** 2 + (my - ay) ** 2) ** 0.5)
+            self.size = active.font_size
+            context.window_manager.modal_handler_add(self)
+            return {'RUNNING_MODAL'}
+        self.size = 0
+        x, y = to_frame(context, mx, my)
         seq = strip_at(scene, x, y)
         if seq is None:
             return {'PASS_THROUGH'}
@@ -175,6 +197,8 @@ class SequencerPreviewMove(Operator):
         seq = scene.sequence_editor.sequences_all.get(self.strip)
         if seq is None:
             return self.finish(context, {'CANCELLED'})
+        if self.size:
+            return self.resize(context, event, seq)
         if event.type in {'RIGHTMOUSE', 'ESC'}:
             if self.moved:
                 move_strip(scene, seq, *self.origin)
@@ -213,6 +237,23 @@ class SequencerPreviewMove(Operator):
         return {'RUNNING_MODAL'}
 
 
+    def resize(self, context, event, seq):
+        if event.type in {'RIGHTMOUSE', 'ESC'}:
+            seq.font_size = self.size
+            return self.finish(context, {'CANCELLED'})
+        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            return self.finish(context, {'FINISHED'})
+        if event.type == 'MOUSEMOVE':
+            region = context.region
+            dx = event.mouse_x - region.x - self.anchor[0]
+            dy = event.mouse_y - region.y - self.anchor[1]
+            size = self.size * (dx * dx + dy * dy) ** 0.5 / self.reach
+            seq.font_size = max(8, min(1000, int(round(size))))
+            context.area.header_text_set("Tamanho do texto: %d  |  Botão direito: cancelar" % seq.font_size)
+            context.area.tag_redraw()
+        return {'RUNNING_MODAL'}
+
+
 def draw_overlay():
     context = bpy.context
     region = context.region
@@ -226,6 +267,9 @@ def draw_overlay():
     x1, y1, x2, y2 = box_of(scene, seq)
     bgl.glColor4f(1.0, 0.65, 0.2, 1.0)
     _lines(bgl.GL_LINE_LOOP, [to_region_pixels(context, p) for p in ((x1, y1), (x2, y1), (x2, y2), (x1, y2))])
+    if seq.type == 'TEXT' and not seq.lock:
+        hx, hy = to_region_pixels(context, (x2, y2))
+        bgl.glRecti(int(hx) - HANDLE, int(hy) - HANDLE, int(hx) + HANDLE, int(hy) + HANDLE)
     bgl.glColor4f(0.3, 0.8, 1.0, 1.0)
     for axis, value in _guides:
         ends = ((value, 0.0), (value, 1.0)) if axis == 'X' else ((0.0, value), (1.0, value))

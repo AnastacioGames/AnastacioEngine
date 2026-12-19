@@ -11,6 +11,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 ## 2026-12-19 - Sequencer: mover texto e imagem no preview
 
 - Clicar no preview seleciona o texto ou a imagem; arrastar move, com encaixe no centro (Ctrl desliga) e botão direito para cancelar. A strip ativa ganha um contorno.
+- Arrastar o quadrado no canto do texto muda o tamanho da fonte.
 - A caixa de texto é aproximada; crop, espelhamento e strips de outros tipos por cima não são considerados. Imagem de tamanho diferente do vídeo só se move com Offset já ligado.
 - Navegador Mídia: canal e cursor corretos quando o som é mais longo que o vídeo, e "Todas as imagens" usa a mesma lista de formatos do lote.
 
