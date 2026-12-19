@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Build completo e Video Player com FFmpeg 7.1 e 8.0 (CI)
+
+Workflow manual `ffmpeg-novo-build.yml`: build completo (editor + player, sem Cycles/OIIO/OCIO) no Ubuntu 25.10 (FFmpeg 7.1) e 26.04 (8.0), com o FFmpeg do sistema, e teste do Video Player (`video_texture_test.py`): H.264, MPEG-4, VP9 e MJPEG tocam RGB nas duas. Achou e corrigiu mais um trecho: o plugin FFmpeg do audaspace (`FFMPEGReader/Writer.cpp`, `ch_layout`, `AV_INPUT_BUFFER_MIN_SIZE`). Para o build passar o CI usa contornos que NÃO estão no código: `-fpermissive` (o GCC 14/15 recusa código antigo em `intern/elbeem`, `intern/smoke`, `space_userpref.c`, `drawobject.c`, `creator.c`) e `-lX11 -lXi -lXinerama -lXxf86vm -lXfixes -lXrender -lXext` no fim do link (o ld novo descarta as libs X postas antes do `libbf_intern_ghost.a`). Consertar isso no código fica para outra manutenção. O pacote oficial continua com o FFmpeg 4.4 do container 22.04. Não testado: gravar vídeo (Render Animation) com o FFmpeg novo.
+
 ## 2026-12-19 — FFmpeg 7 e 8 compilam (CI)
 
 Workflow manual `ffmpeg-novo-test.yml` compila só os 6 arquivos que usam o FFmpeg (Video Player, `anim_movie`, `writeffmpeg`, `indexer`, `util` do imbuf, `bpy_app_ffmpeg`) no Ubuntu 25.10 (FFmpeg 7.1) e 26.04 (8.0). Achou que `writeffmpeg.c` (gravação de vídeo do Render Animation) quebrava o build inteiro por usar `channels`, `channel_layout`, `top_field_first`, `AV_CODEC_CAP_AUTO_THREADS` e `FF_MIN_BUFFER_SIZE`; portado com atalhos em `ffmpeg_compat.h` (`FFMPEG_CTX_CHANNELS` etc.), sem mudar o comportamento no FFmpeg 4.4. Verde nas duas distros; o Windows compila. Não testado: tocar vídeo e gravar com o FFmpeg novo (exigiria build completo). `install-python311.sh` não pede mais `lzma`/`lzma-dev` (sumiram do apt novo).
