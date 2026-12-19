@@ -341,7 +341,8 @@ static void file_draw_preview(
 	if (((ui_imbx > layout->prv_w) || (ui_imby > layout->prv_h)) ||
 	    (!is_icon && ((ui_imbx < layout->prv_w) || (ui_imby < layout->prv_h))))
 	{
-		if (imb->x > imb->y) {
+		/* fit both sides: tiles may be wider than tall */
+		if ((float)imb->x * layout->prv_h > (float)imb->y * layout->prv_w) {
 			scaledx = (float)layout->prv_w;
 			scaledy = ((float)imb->y / (float)imb->x) * layout->prv_w;
 			scale = scaledx / imb->x;

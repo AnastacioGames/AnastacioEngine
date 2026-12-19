@@ -757,9 +757,23 @@ void ED_fileselect_init_layout(struct SpaceFile *sfile, ARegion *ar)
 		layout->prv_border_x = 0.3f * UI_UNIT_X;
 		layout->prv_border_y = 0.3f * UI_UNIT_Y;
 		layout->tile_w = layout->prv_w + 2 * layout->prv_border_x;
-		layout->tile_h = layout->prv_h + 2 * layout->prv_border_y + textheight;
 		layout->width = (int)(BLI_rctf_size_x(&v2d->cur) - 2 * layout->tile_border_x);
 		layout->columns = layout->width / (layout->tile_w + 2 * layout->tile_border_x);
+		/* grow the tiles so the columns fill the whole width */
+		if (layout->columns > 0) {
+			const int extra = layout->width / layout->columns - (layout->tile_w + 2 * layout->tile_border_x);
+			layout->tile_w += extra;
+			layout->prv_w += extra;
+			layout->prv_h += extra;
+		}
+		/* folders of media only (no .blend/.range): wide tiles, images are rarely square */
+		if ((params->flag & FILE_FILTER) &&
+		    (params->filter & (FILE_TYPE_IMAGE | FILE_TYPE_MOVIE | FILE_TYPE_SOUND)) &&
+		    !(params->filter & (FILE_TYPE_BLENDER | FILE_TYPE_BLENDERLIB)))
+		{
+			layout->prv_h = (layout->prv_w * 5) / 8;
+		}
+		layout->tile_h = layout->prv_h + 2 * layout->prv_border_y + textheight;
 		if (layout->columns > 0)
 			layout->rows = numfiles / layout->columns + 1;  // XXX dirty, modulo is zero
 		else {

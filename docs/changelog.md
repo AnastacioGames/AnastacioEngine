@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Navegador de arquivos: miniaturas aproveitam a largura
+
+Os blocos crescem até preencher a linha; em pastas filtradas só com mídia ficam baixos (5:8) e a imagem cabe por largura e altura. Testado na janela.
+
 ## 2026-12-19 - Sequencer: miniaturas de efeito sem faixas
 
 `template_icon_view` ganhou `image_aspect` (altura/largura): a galeria de efeitos usa blocos no formato do vídeo. Testado na janela.
