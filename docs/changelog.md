@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: exportação mais rápida
+
+- O render de animação limpava o cache inteiro duas vezes por quadro, e cada imagem parada era reescalada a cada quadro (0,11 s em 1080p). Agora só o que depende do quadro é descartado.
+- Trecho de 1080p com imagem parada e legenda: 0,176 para 0,08 s por quadro; 63 quadros com fade, transição, zoom e texto idênticos aos de antes.
+- Não medido: o clipe inteiro depois da mudança; projetos feitos só de vídeo não devem ganhar.
+
 ## 2026-12-19 - Sequencer: lista de cortes e aparar com música
 
 - **Importar lista de cortes** (painel Vídeo): um `.txt` com `tempo | imagem | nota` monta a faixa de imagens, repetindo arquivos; o `cortes_v1.txt` do clipe monta os 54 planos.

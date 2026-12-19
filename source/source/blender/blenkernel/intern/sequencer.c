@@ -3977,6 +3977,11 @@ static ImBuf *seq_render_strip_stack(
 /* ---- Prefetch de fundo (preview): prepara strips de imagem parada antes do corte ---- */
 
 /* -1: nao se aplica, 0: fora do cache, 1: pronta no cache */
+bool BKE_sequencer_is_still_image(const SeqRenderData *context, const Sequence *seq)
+{
+	return seq_still_cacheable(context, seq);
+}
+
 int BKE_sequencer_still_cache_state(const SeqRenderData *context, Sequence *seq)
 {
 	ImBuf *ibuf;
@@ -4361,7 +4366,12 @@ void BKE_sequencer_free_imbuf(Scene *scene, ListBase *seqbase, bool for_render)
 {
 	Sequence *seq;
 
-	BKE_sequencer_cache_cleanup();
+	if (for_render) {
+		BKE_sequencer_cache_cleanup_moving();
+	}
+	else {
+		BKE_sequencer_cache_cleanup();
+	}
 
 	for (seq = seqbase->first; seq; seq = seq->next) {
 		if (for_render && CFRA >= seq->startdisp && CFRA <= seq->enddisp) {
@@ -5938,7 +5948,8 @@ static void sequencer_all_free_anim_ibufs(ListBase *seqbase, int cfra)
 
 void BKE_sequencer_all_free_anim_ibufs(Main *bmain, int cfra)
 {
-	BKE_sequencer_cache_cleanup();
+	/* chamada a cada quadro do render */
+	BKE_sequencer_cache_cleanup_moving();
 	for (Scene *scene = bmain->scene.first;
 	     scene != NULL;
 	     scene = scene->id.next)

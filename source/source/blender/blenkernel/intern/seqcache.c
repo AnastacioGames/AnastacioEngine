@@ -45,6 +45,8 @@ typedef struct SeqCacheKey {
 	SeqRenderData context;
 	float cfra;
 	eSeqStripElemIBuf type;
+	/* imagem parada: atravessa os quadros do render. Nao entra no hash nem na comparacao. */
+	bool keep;
 } SeqCacheKey;
 
 typedef struct SeqPreprocessCacheElem {
@@ -146,6 +148,26 @@ void BKE_sequencer_cache_cleanup(void)
 	BKE_sequencer_preprocessed_cache_cleanup();
 }
 
+static bool seqcache_key_check_moving(ImBuf *UNUSED(ibuf), void *userkey, void *UNUSED(userdata))
+{
+	const SeqCacheKey *key = userkey;
+
+	return !key->keep;
+}
+
+/* Entre um quadro e outro do render: joga fora o que e do quadro anterior e mantem so as imagens
+ * paradas (ja escaladas, servem a strip inteira). */
+void BKE_sequencer_cache_cleanup_moving(void)
+{
+	BLI_mutex_lock(&seqcache_lock);
+	seqcache_generation++;
+	if (moviecache)
+		IMB_moviecache_cleanup(moviecache, seqcache_key_check_moving, NULL);
+	BLI_mutex_unlock(&seqcache_lock);
+
+	BKE_sequencer_preprocessed_cache_cleanup();
+}
+
 static bool seqcache_key_check_seq(ImBuf *UNUSED(ibuf), void *userkey, void *userdata)
 {
 	SeqCacheKey *key = (SeqCacheKey *) userkey;
@@ -184,7 +206,7 @@ struct ImBuf *BKE_sequencer_cache_get(const SeqRenderData *context, Sequence *se
 }
 
 static void seqcache_put_locked(
-        const SeqRenderData *context, Sequence *seq, float cfra, eSeqStripElemIBuf type, ImBuf *i)
+        const SeqRenderData *context, Sequence *seq, float cfra, eSeqStripElemIBuf type, ImBuf *i, bool keep)
 {
 	SeqCacheKey key;
 
@@ -196,6 +218,7 @@ static void seqcache_put_locked(
 	key.context = *context;
 	key.cfra = cfra - seq->start;
 	key.type = type;
+	key.keep = keep;
 
 	IMB_moviecache_put(moviecache, &key, i);
 }
@@ -206,8 +229,12 @@ void BKE_sequencer_cache_put(const SeqRenderData *context, Sequence *seq, float 
 		return;
 	}
 
+	/* antes da trava: so le a strip */
+	const bool keep = (type == SEQ_STRIPELEM_IBUF && cfra == (float)seq->start &&
+	                   BKE_sequencer_is_still_image(context, seq));
+
 	BLI_mutex_lock(&seqcache_lock);
-	seqcache_put_locked(context, seq, cfra, type, i);
+	seqcache_put_locked(context, seq, cfra, type, i, keep);
 	BLI_mutex_unlock(&seqcache_lock);
 }
 
@@ -232,7 +259,8 @@ void BKE_sequencer_cache_put_if_current(
 
 	BLI_mutex_lock(&seqcache_lock);
 	if (generation == seqcache_generation) {
-		seqcache_put_locked(context, seq, cfra, type, i);
+		/* prefetch do preview: nao precisa atravessar um render */
+		seqcache_put_locked(context, seq, cfra, type, i, false);
 	}
 	BLI_mutex_unlock(&seqcache_lock);
 }

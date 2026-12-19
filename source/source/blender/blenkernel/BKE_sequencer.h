@@ -283,6 +283,8 @@ typedef enum {
 
 void BKE_sequencer_cache_destruct(void);
 void BKE_sequencer_cache_cleanup(void);
+void BKE_sequencer_cache_cleanup_moving(void);
+bool BKE_sequencer_is_still_image(const SeqRenderData *context, const struct Sequence *seq);
 
 /* returned ImBuf is properly refed and has to be freed */
 struct ImBuf *BKE_sequencer_cache_get(const SeqRenderData *context, struct Sequence *seq, float cfra, eSeqStripElemIBuf type);
