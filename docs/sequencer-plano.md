@@ -92,7 +92,7 @@ Tamanho: P pequeno, M médio, G grande. Cada fase termina com build, teste autom
 | 6. Transições (**feito** com fade entre canais) e movimento | botão de transição, zoom lento com o efeito Transform | M | 5 transições com desempenho medido |
 | 7. Preview direta | protótipo, decisão sobre DNA, selecionar/mover/escalar | G | posicionar a legenda só pelo preview |
 | 8. Galeria e miniaturas | prévia de efeitos, miniaturas, estilos | G | escolher efeito vendo o resultado, sem travar a UI |
-| 9. Fluxo completo | lote de mídia, soltar vários, batidas, `.srt`, exportar | G | roteiro 1 a 5 inteiro no clipe |
+| 9. Fluxo completo (**parte feita**: lote de imagens, `.srt`, exportar; falta soltar vários arquivos) | lote de mídia, soltar vários, batidas, `.srt`, exportar | G | roteiro 1 a 5 inteiro no clipe |
 
 A API da IA cresce junto: cada fase a partir da 3 entrega também suas operações em lote.
 

@@ -77,6 +77,7 @@ _modules = [
     "sequencer",
     "sequencer_fade",
     "sequencer_float",
+    "sequencer_flow",
     "uvcalc_follow_active",
     "uvcalc_lightmap",
     "uvcalc_smart_project",

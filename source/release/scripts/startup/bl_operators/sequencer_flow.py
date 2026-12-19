@@ -1,0 +1,273 @@
+# ##### BEGIN GPL LICENSE BLOCK #####
+#
+#  This program is free software; you can redistribute it and/or
+#  modify it under the terms of the GNU General Public License
+#  as published by the Free Software Foundation; either version 2
+#  of the License, or (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+# ##### END GPL LICENSE BLOCK #####
+
+# <pep8 compliant>
+
+# Fluxo de criacao no Sequencer: varias imagens de uma vez, legendas .srt e exportar o video.
+
+import os
+import re
+
+import bpy
+from bpy.types import Operator, OperatorFileListElement
+from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
+
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".tga", ".tif", ".tiff", ".exr", ".webp", ".dds"}
+
+
+def _natural(name):
+    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", name)]
+
+
+def _free_channel(ed, start, end, first=1):
+    for channel in range(first, 33):
+        if not any(s.channel == channel and s.frame_final_start < end and start < s.frame_final_end
+                   for s in ed.sequences):
+            return channel
+    return None
+
+
+def _fps(scene):
+    return scene.render.fps / scene.render.fps_base
+
+
+class SequencerAddImages(Operator):
+    """Add many images as separate strips, one after the other, starting at the current frame"""
+
+    bl_idname = "sequencer.add_images"
+    bl_label = "Add Images as Strips"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    directory: StringProperty(subtype='DIR_PATH', options={'SKIP_SAVE'})
+    files: CollectionProperty(type=OperatorFileListElement, options={'SKIP_SAVE'})
+    seconds: FloatProperty(name="Seconds per Image", min=0.1, default=3.0)
+    use_markers: BoolProperty(
+        name="Cut at Markers",
+        description="Change image at each marker after the current frame; after the last one, use the duration",
+        default=False,
+    )
+    filter_image: BoolProperty(default=True, options={'HIDDEN'})
+    filter_folder: BoolProperty(default=True, options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        scene = context.scene
+        folder = bpy.path.abspath(self.directory)
+        names = sorted((f.name for f in self.files
+                        if os.path.splitext(f.name)[1].lower() in IMAGE_EXT and
+                        os.path.isfile(os.path.join(folder, f.name))), key=_natural)
+        if not names:
+            self.report({'ERROR'}, "No image selected")
+            return {'CANCELLED'}
+
+        length = max(1, int(round(self.seconds * _fps(scene))))
+        markers = sorted({m.frame for m in scene.timeline_markers if m.frame > scene.frame_current})
+        ranges = []
+        start = scene.frame_current
+        for _name in names:
+            end = start + length
+            if self.use_markers:
+                end = next((m for m in markers if m > start), end)
+            ranges.append((start, end))
+            start = end
+
+        ed = scene.sequence_editor_create()
+        channel = _free_channel(ed, ranges[0][0], ranges[-1][1])
+        if channel is None:
+            self.report({'ERROR'}, "No channel free for the whole range")
+            return {'CANCELLED'}
+        for seq in ed.sequences_all:
+            seq.select = False
+        for name, (start, end) in zip(names, ranges):
+            seq = ed.sequences.new_image(name[:60], os.path.join(folder, name), channel, start)
+            seq.frame_final_duration = end - start
+            seq.blend_type = 'ALPHA_OVER'
+            seq.select = True
+        ed.active_strip = seq
+        scene.frame_end = max(scene.frame_end, ranges[-1][1] - 1)
+        self.report({'INFO'}, "%d images on channel %d" % (len(names), channel))
+        return {'FINISHED'}
+
+
+_SRT_TIME = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d{1,3})\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d{1,3})")
+
+
+def parse_srt(text):
+    """[(inicio em s, fim em s, texto)]"""
+    cues = []
+    for block in re.split(r"\n\s*\n", text.replace("\r\n", "\n").replace("\r", "\n")):
+        lines = block.strip().split("\n")
+        for i, line in enumerate(lines):
+            match = _SRT_TIME.search(line)
+            if not match:
+                continue
+            h1, m1, s1, ms1, h2, m2, s2, ms2 = match.groups()
+            start = int(h1) * 3600 + int(m1) * 60 + int(s1) + int(ms1.ljust(3, "0")) / 1000.0
+            end = int(h2) * 3600 + int(m2) * 60 + int(s2) + int(ms2.ljust(3, "0")) / 1000.0
+            words = re.sub(r"<[^>]+>|\{[^}]+\}", "", "\n".join(lines[i + 1:])).strip()
+            if words and end > start:
+                cues.append((start, end, words))
+            break
+    return cues
+
+
+class SequencerImportSubtitles(Operator):
+    """Create a text strip for each entry of a .srt subtitle file"""
+
+    bl_idname = "sequencer.import_subtitles"
+    bl_label = "Import Subtitles (.srt)"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    filepath: StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
+    filter_glob: StringProperty(default="*.srt", options={'HIDDEN'})
+    height: FloatProperty(name="Height", description="Vertical position, 0 is the bottom", min=0.0, max=1.0,
+                          default=0.08)
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        scene = context.scene
+        try:
+            with open(bpy.path.abspath(self.filepath), "rb") as handle:
+                data = handle.read()
+        except OSError as ex:
+            self.report({'ERROR'}, str(ex))
+            return {'CANCELLED'}
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode("cp1252", "replace")
+        cues = parse_srt(text)
+        if not cues:
+            self.report({'ERROR'}, "No subtitle found in the file")
+            return {'CANCELLED'}
+
+        ed = scene.sequence_editor_create()
+        base = max((s.channel for s in ed.sequences), default=0) + 1
+        if base > 32:
+            self.report({'ERROR'}, "No free channel for the subtitles")
+            return {'CANCELLED'}
+        fps = _fps(scene)
+        size = max(12, int(scene.render.resolution_y * 0.055))
+        done = 0
+        for number, (start, end, words) in enumerate(cues, 1):
+            first = scene.frame_start + int(round(start * fps))
+            last = max(first + 1, scene.frame_start + int(round(end * fps)))
+            channel = _free_channel(ed, first, last, base)
+            if channel is None:
+                continue
+            seq = ed.sequences.new_effect("legenda_%03d" % number, 'TEXT', channel, first, frame_end=last)
+            seq.text = words.replace("\n", " ")[:511]
+            seq.blend_type = 'ALPHA_OVER'
+            seq.font_size = min(size, 1000)
+            seq.location = (0.5, self.height)
+            seq.align_x, seq.align_y = 'CENTER', 'BOTTOM'
+            seq.wrap_width = 0.9
+            seq.use_shadow = True
+            done += 1
+        self.report({'INFO'}, "%d subtitles imported" % done)
+        return {'FINISHED'}
+
+
+class SequencerExportVideo(Operator):
+    """Render the sequencer to an MP4 file (H.264 and AAC)"""
+
+    bl_idname = "sequencer.export_video"
+    bl_label = "Export Video"
+    bl_options = {'REGISTER'}
+
+    filepath: StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
+    filter_glob: StringProperty(default="*.mp4", options={'HIDDEN'})
+    percentage: IntProperty(name="Size %", description="Percentage of the scene resolution", min=10, max=100,
+                            default=100, subtype='PERCENTAGE')
+
+    @classmethod
+    def poll(cls, context):
+        ed = context.scene.sequence_editor
+        return ed is not None and len(ed.sequences) > 0
+
+    def invoke(self, context, event):
+        self.use_window = True
+        if not self.filepath:
+            name = os.path.splitext(bpy.path.basename(bpy.data.filepath))[0] or "video"
+            self.filepath = os.path.join(os.path.dirname(bpy.data.filepath), name + ".mp4")
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    use_window: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        scene = context.scene
+        render = scene.render
+        path = bpy.path.abspath(self.filepath)
+        if not path.lower().endswith(".mp4"):
+            path += ".mp4"
+        if not os.path.isdir(os.path.dirname(path)):
+            self.report({'ERROR'}, "Folder not found: %s" % os.path.dirname(path))
+            return {'CANCELLED'}
+
+        # as configuracoes de render da cena voltam ao que eram quando o render termina ou e cancelado
+        saved = []
+
+        def keep(owner, prop, value):
+            saved.append((owner, prop, getattr(owner, prop)))
+            setattr(owner, prop, value)
+
+        keep(render, "filepath", path)
+        keep(render, "resolution_percentage", self.percentage)
+        keep(render, "use_sequencer", True)
+        keep(render.image_settings, "file_format", 'FFMPEG')
+        keep(render.ffmpeg, "format", 'MPEG4')
+        keep(render.ffmpeg, "codec", 'H264')
+        keep(render.ffmpeg, "constant_rate_factor", 'HIGH')
+        keep(render.ffmpeg, "audio_codec", 'AAC')
+        keep(render.ffmpeg, "audio_bitrate", 192)
+        keep(render, "use_file_extension", False)
+        # H.264 pede largura e altura pares
+        for axis in ("resolution_x", "resolution_y"):
+            size = getattr(render, axis) * self.percentage // 100
+            if size % 2:
+                keep(render, axis, getattr(render, axis) - 1)
+
+        def restore(*_args):
+            for owner, prop, value in reversed(saved):
+                setattr(owner, prop, value)
+            for handlers in (bpy.app.handlers.render_complete, bpy.app.handlers.render_cancel):
+                if restore in handlers:
+                    handlers.remove(restore)
+
+        if self.use_window and not bpy.app.background:
+            bpy.app.handlers.render_complete.append(restore)
+            bpy.app.handlers.render_cancel.append(restore)
+            if 'CANCELLED' in bpy.ops.render.render('INVOKE_DEFAULT', animation=True):
+                restore()
+                return {'CANCELLED'}
+        else:
+            try:
+                bpy.ops.render.render(animation=True, scene=scene.name)
+            finally:
+                restore()
+        return {'FINISHED'}
+
+
+classes = (
+    SequencerAddImages,
+    SequencerImportSubtitles,
+    SequencerExportVideo,
+)

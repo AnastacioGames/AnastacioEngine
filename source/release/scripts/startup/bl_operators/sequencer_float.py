@@ -25,8 +25,9 @@ from bpy.props import BoolProperty, IntProperty, StringProperty
 from bl_operators import sequencer_fade as fades
 
 # (rotulo, acao)
-BAR_TIMELINE = (("+ Imagem", "image"), ("+ Som", "sound"), ("+ Texto", "text"), ("Marcar", "marker"),
-                ("Fechar buraco", "gap"))
+BAR_TIMELINE = (("+ Imagem", "image"), ("+ Várias imagens", "images"), ("+ Som", "sound"), ("+ Texto", "text"), ("Marcar", "marker"),
+                ("Fechar buraco", "gap"),
+                ("Legendas", "subtitles"), ("Exportar vídeo", "export"))
 BAR_STRIP = (("Cortar", "cut"), ("Duplicar", "duplicate"), ("Apagar", "delete"), ("Apagar e fechar", "ripple"),
              ("Mudo", "mute"), ("Fade", "fade"), ("Transição", "transition"))
 
@@ -197,6 +198,12 @@ def run_action(context, action):
     scene = context.scene
     if action == "image":
         ops.image_strip_add('INVOKE_DEFAULT')
+    elif action == "images":
+        ops.add_images('INVOKE_DEFAULT')
+    elif action == "subtitles":
+        ops.import_subtitles('INVOKE_DEFAULT')
+    elif action == "export":
+        ops.export_video('INVOKE_DEFAULT')
     elif action == "sound":
         ops.sound_strip_add('INVOKE_DEFAULT')
     elif action == "text":
@@ -253,7 +260,7 @@ class SequencerFloatingClick(Operator):
                 except RuntimeError as ex:
                     self.report({'ERROR'}, str(ex).replace("Error: ", "").strip())
                     return {'CANCELLED'}
-                if done == {'FINISHED'} and action not in {"image", "sound", "duplicate"}:
+                if done == {'FINISHED'} and action not in {"image", "images", "sound", "duplicate", "subtitles", "export"}:
                     bpy.ops.ed.undo_push(message="Sequencer: " + action)
                 context.area.tag_redraw()
                 return {'FINISHED'}

@@ -379,6 +379,12 @@ class SEQUENCER_MT_add(Menu):
         layout.menu("SEQUENCER_MT_add_generate")
         layout.menu("SEQUENCER_MT_add_effect")
 
+        layout.separator(factor=1)
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        layout.operator("sequencer.add_images", text="Várias imagens")
+        layout.operator("sequencer.import_subtitles", text="Legendas (.srt)")
+        layout.operator("sequencer.export_video", text="Exportar vídeo")
+
 
 class SEQUENCER_MT_add_generate(Menu):
     bl_label = "Generate"

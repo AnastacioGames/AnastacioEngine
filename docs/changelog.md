@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Sequencer: várias imagens, legendas .srt e exportar vídeo
+
+- `sequencer.add_images`: várias imagens viram strips em sequência, em ordem numérica, por duração ou trocando nos marcadores.
+- `sequencer.import_subtitles`: cada entrada do `.srt` (UTF-8 ou cp1252) vira uma strip de texto; sobrepostas vão para outro canal.
+- `sequencer.export_video`: MP4 H.264/AAC pelo render do Sequencer; as configurações da cena voltam depois. Lado ímpar perde 1 px.
+- Os três estão na barra flutuante e no menu Add.
+
 ## 2026-12-19 — Sequencer: botões flutuantes, apagar fechando o buraco e transição
 
 - Barra fixa na timeline (imagem, som, texto, marcar batida, fechar buraco) e barra sobre a strip ativa (cortar, duplicar, apagar, apagar e fechar, mudo, fade, transição). Botão "Botões" no cabeçalho esconde.
