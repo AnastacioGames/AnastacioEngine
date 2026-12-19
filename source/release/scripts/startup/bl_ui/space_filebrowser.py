@@ -56,8 +56,18 @@ class FILEBROWSER_HT_header(Header):
         if st.active_operator is None:
             layout.template_header()
 
+        # In a video screen (one with a Sequencer) the file browser is a media browser.
+        video = (st.active_operator is None and
+                 any(area.type == 'SEQUENCE_EDITOR' for area in context.screen.areas))
+
         if _is_asset_browser(st):
+            if video:
+                layout.operator("sequencer.media_filter", text="Mídia", icon='SEQUENCE').kind = 'ALL'
             self.draw_asset_browser(context)
+            return
+
+        if video and params:
+            self.draw_media(context)
             return
 
         layout.menu("FILEBROWSER_MT_view")
@@ -114,6 +124,33 @@ class FILEBROWSER_HT_header(Header):
 
             row.separator()
             row.prop(params, "filter_search", text="", icon='VIEWZOOM')
+
+    def draw_media(self, context):
+        # The area is narrow: icons only. Folder and file name fields are in the bar below the header.
+        layout = self.layout
+        params = context.space_data.params
+        shown = (params.use_filter_image, params.use_filter_movie, params.use_filter_sound)
+        configured = params.use_filter and params.display_type == 'THUMBNAIL' and not params.use_filter_blender
+
+        layout.operator("sequencer.media_add", text="", icon='ZOOMIN')
+
+        row = layout.row(align=True)
+        for kind, text, icon, state in (('ALL', "Tudo", 'NONE', (True, True, True)),
+                                        ('IMAGE', "", 'FILE_IMAGE', (True, False, False)),
+                                        ('MOVIE', "", 'FILE_MOVIE', (False, True, False)),
+                                        ('SOUND', "", 'FILE_SOUND', (False, False, True))):
+            row.operator("sequencer.media_filter", text=text, icon=icon,
+                         depress=configured and shown == state).kind = kind
+
+        row = layout.row(align=True)
+        row.operator("file.parent", text="", icon='FILE_PARENT')
+        row.operator("file.refresh", text="", icon='FILE_REFRESH')
+        row.operator("sequencer.media_project_folder", text="", icon='FILE_BLEND')
+        layout.operator("sequencer.media_add_folder", text="", icon='IMASEL')
+
+        layout.prop(params, "filter_search", text="", icon='VIEWZOOM')
+        layout.separator_spacer()
+        layout.template_running_jobs()
 
     def draw_asset_browser(self, context):
         layout = self.layout

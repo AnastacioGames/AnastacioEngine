@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: navegador Mídia no lugar do Asset Browser
+
+Nas telas com Sequencer, o File Browser vira navegador de mídia (imagens, vídeos e áudio com miniatura),
+com abas por tipo, "pôr na timeline" no cursor, "todas as imagens da pasta" e arraste nativo
+(`sequencer_media.py`, `space_filebrowser.py`). O Asset Browser ganha um botão "Mídia" nessas telas.
+O primeiro vídeo de uma timeline vazia leva a cena ao FPS dele, como o arraste já fazia.
+
 ## 2026-12-19 - Sequencer: lâmina, aparar no cursor, inserir e sobrescrever
 
 - Botão **Lâmina** (clique na strip; gruda no cursor e nos marcadores; Esc ou botão direito sai).
