@@ -305,6 +305,8 @@ int av_sample_fmt_is_planar(enum AVSampleFormat sample_fmt)
 #ifndef FF_MIN_BUFFER_SIZE
 #  ifdef AV_INPUT_BUFFER_MIN_SIZE
 #    define FF_MIN_BUFFER_SIZE AV_INPUT_BUFFER_MIN_SIZE
+#  else
+#    define FF_MIN_BUFFER_SIZE 16384 /* both macros are gone in FFmpeg 8 */
 #  endif
 #endif
 
@@ -510,8 +512,22 @@ void avcodec_free_frame(AVFrame **frame)
 #  define FFMPEG_HAVE_AVFRAME_SAMPLE_RATE
 #endif
 
-#if ((LIBAVCODEC_VERSION_MAJOR > 54) || (LIBAVCODEC_VERSION_MAJOR == 54 && LIBAVCODEC_VERSION_MINOR >= 13))
+/* AVCodecContext/AVFrame .channels and .channel_layout were removed in FFmpeg 7.0 (libavcodec 61). */
+#if ((LIBAVCODEC_VERSION_MAJOR > 54) || (LIBAVCODEC_VERSION_MAJOR == 54 && LIBAVCODEC_VERSION_MINOR >= 13)) && \
+    (LIBAVCODEC_VERSION_MAJOR < 61)
 #  define FFMPEG_HAVE_FRAME_CHANNEL_LAYOUT
+#endif
+
+/* Channel count of a codec context: ch_layout from FFmpeg 5.1, .channels before. */
+#ifdef FFMPEG_HAVE_CH_LAYOUT
+#  define FFMPEG_CTX_CHANNELS(c) ((c)->ch_layout.nb_channels)
+#else
+#  define FFMPEG_CTX_CHANNELS(c) ((c)->channels)
+#endif
+
+/* Renamed in FFmpeg 6/7: the encoder runs its own threads. */
+#ifndef AV_CODEC_CAP_AUTO_THREADS
+#  define AV_CODEC_CAP_AUTO_THREADS AV_CODEC_CAP_OTHER_THREADS
 #endif
 
 #ifndef FFMPEG_HAVE_AVIO

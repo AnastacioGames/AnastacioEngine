@@ -152,10 +152,10 @@ static int write_audio_frame(FFMpegContext *context)
 
 	if (context->audio_read) {
 		/* Interleaved float from the live source, converted to the packed encoder format. */
-		const int count = context->audio_input_samples * c->channels;
+		const int count = context->audio_input_samples * FFMPEG_CTX_CHANNELS(c);
 		const enum AVSampleFormat packed = av_get_packed_sample_fmt(c->sample_fmt);
 		float *dst = (packed == AV_SAMPLE_FMT_FLT) ? (float *)context->audio_input_buffer : context->audio_float_buffer;
-		if (!context->audio_read(context->audio_read_data, dst, context->audio_input_samples, c->channels,
+		if (!context->audio_read(context->audio_read_data, dst, context->audio_input_samples, FFMPEG_CTX_CHANNELS(c),
 		                         context->audio_flush))
 		{
 			return 1;  /* not captured yet: try again with the next video frame */
@@ -194,10 +194,10 @@ static int write_audio_frame(FFMpegContext *context)
 		int channel, i;
 		uint8_t *temp;
 
-		for (channel = 0; channel < c->channels; channel++) {
+		for (channel = 0; channel < FFMPEG_CTX_CHANNELS(c); channel++) {
 			for (i = 0; i < frame->nb_samples; i++) {
 				memcpy(context->audio_deinterleave_buffer + (i + channel * frame->nb_samples) * context->audio_sample_size,
-				       context->audio_input_buffer + (c->channels * i + channel) * context->audio_sample_size, context->audio_sample_size);
+				       context->audio_input_buffer + (FFMPEG_CTX_CHANNELS(c) * i + channel) * context->audio_sample_size, context->audio_sample_size);
 			}
 		}
 
@@ -206,8 +206,8 @@ static int write_audio_frame(FFMpegContext *context)
 		context->audio_input_buffer = temp;
 	}
 
-	avcodec_fill_audio_frame(frame, c->channels, c->sample_fmt, context->audio_input_buffer,
-	                         context->audio_input_samples * c->channels * context->audio_sample_size, 1);
+	avcodec_fill_audio_frame(frame, FFMPEG_CTX_CHANNELS(c), c->sample_fmt, context->audio_input_buffer,
+	                         context->audio_input_samples * FFMPEG_CTX_CHANNELS(c) * context->audio_sample_size, 1);
 
 	if (avcodec_encode_audio2(c, &pkt, frame, &got_output) < 0) {
 		// XXX error("Error writing audio packet");
@@ -365,7 +365,12 @@ static int write_video_frame(FFMpegContext *context, RenderData *rd, int cfra, A
 	frame->pts = cfra;
 
 	if (rd->mode & R_FIELDS) {
+#ifdef AV_FRAME_FLAG_TOP_FIELD_FIRST /* FFmpeg 7.1+ deprecates top_field_first, 8.0 removes it */
+		if (rd->mode & R_ODDFIELD) frame->flags |= AV_FRAME_FLAG_TOP_FIELD_FIRST;
+		else frame->flags &= ~AV_FRAME_FLAG_TOP_FIELD_FIRST;
+#else
 		frame->top_field_first = ((rd->mode & R_ODDFIELD) != 0);
+#endif
 	}
 
 	ret = avcodec_encode_video2(c, &packet, frame, &got_output);
@@ -811,9 +816,33 @@ static AVStream *alloc_audio_stream(FFMpegContext *context, RenderData *rd, int 
 	c->sample_rate = rd->ffcodecdata.audio_mixrate;
 	c->bit_rate = context->ffmpeg_audio_bitrate * 1000;
 	c->sample_fmt = AV_SAMPLE_FMT_S16;
+#ifdef FFMPEG_HAVE_CH_LAYOUT
+	/* FFmpeg 5.1+: ch_layout is the one the encoder reads (.channels/.channel_layout are gone in 7.0). */
+	switch (rd->ffcodecdata.audio_channels) {
+		case FFM_CHANNELS_MONO:
+			av_channel_layout_from_mask(&c->ch_layout, AV_CH_LAYOUT_MONO);
+			break;
+		case FFM_CHANNELS_STEREO:
+			av_channel_layout_from_mask(&c->ch_layout, AV_CH_LAYOUT_STEREO);
+			break;
+		case FFM_CHANNELS_SURROUND4:
+			av_channel_layout_from_mask(&c->ch_layout, AV_CH_LAYOUT_QUAD);
+			break;
+		case FFM_CHANNELS_SURROUND51:
+			av_channel_layout_from_mask(&c->ch_layout, AV_CH_LAYOUT_5POINT1_BACK);
+			break;
+		case FFM_CHANNELS_SURROUND71:
+			av_channel_layout_from_mask(&c->ch_layout, AV_CH_LAYOUT_7POINT1);
+			break;
+		default:
+			av_channel_layout_default(&c->ch_layout, rd->ffcodecdata.audio_channels);
+			break;
+	}
+#else
 	c->channels = rd->ffcodecdata.audio_channels;
+#endif
 
-#ifdef FFMPEG_HAVE_FRAME_CHANNEL_LAYOUT
+#if defined(FFMPEG_HAVE_FRAME_CHANNEL_LAYOUT) && !defined(FFMPEG_HAVE_CH_LAYOUT)
 	switch (rd->ffcodecdata.audio_channels) {
 		case FFM_CHANNELS_MONO:
 			c->channel_layout = AV_CH_LAYOUT_MONO;
@@ -908,12 +937,12 @@ static AVStream *alloc_audio_stream(FFMpegContext *context, RenderData *rd, int 
 		// used to be if ((c->codec_id >= CODEC_ID_PCM_S16LE) && (c->codec_id <= CODEC_ID_PCM_DVD))
 		// not sure if that is needed anymore, so let's try out if there are any
 		// complaints regarding some ffmpeg versions users might have
-		context->audio_input_samples = FF_MIN_BUFFER_SIZE * 8 / c->bits_per_coded_sample / c->channels;
+		context->audio_input_samples = FF_MIN_BUFFER_SIZE * 8 / c->bits_per_coded_sample / FFMPEG_CTX_CHANNELS(c);
 	else {
 		context->audio_input_samples = c->frame_size;
 #ifndef FFMPEG_HAVE_ENCODE_AUDIO2
-		if (c->frame_size * c->channels * sizeof(int16_t) * 4 > context->audio_outbuf_size)
-			context->audio_outbuf_size = c->frame_size * c->channels * sizeof(int16_t) * 4;
+		if (c->frame_size * FFMPEG_CTX_CHANNELS(c) * sizeof(int16_t) * 4 > context->audio_outbuf_size)
+			context->audio_outbuf_size = c->frame_size * FFMPEG_CTX_CHANNELS(c) * sizeof(int16_t) * 4;
 #endif
 	}
 
@@ -921,18 +950,18 @@ static AVStream *alloc_audio_stream(FFMpegContext *context, RenderData *rd, int 
 
 	context->audio_sample_size = av_get_bytes_per_sample(c->sample_fmt);
 
-	context->audio_input_buffer = (uint8_t *) av_malloc(context->audio_input_samples * c->channels * context->audio_sample_size);
+	context->audio_input_buffer = (uint8_t *) av_malloc(context->audio_input_samples * FFMPEG_CTX_CHANNELS(c) * context->audio_sample_size);
 #ifndef FFMPEG_HAVE_ENCODE_AUDIO2
 	context->audio_output_buffer = (uint8_t *) av_malloc(context->audio_outbuf_size);
 #endif
 
 	if (context->audio_deinterleave)
-		context->audio_deinterleave_buffer = (uint8_t *) av_malloc(context->audio_input_samples * c->channels * context->audio_sample_size);
+		context->audio_deinterleave_buffer = (uint8_t *) av_malloc(context->audio_input_samples * FFMPEG_CTX_CHANNELS(c) * context->audio_sample_size);
 
 	context->audio_time = 0.0f;
 
 	if (context->audio_read) {
-		context->audio_float_buffer = MEM_mallocN(sizeof(float) * context->audio_input_samples * c->channels, __func__);
+		context->audio_float_buffer = MEM_mallocN(sizeof(float) * context->audio_input_samples * FFMPEG_CTX_CHANNELS(c), __func__);
 	}
 
 	return st;
@@ -1310,7 +1339,7 @@ int BKE_ffmpeg_start(void *context_v, struct Scene *scene, RenderData *rd, int r
 	if (context->audio_stream) {
 		AVCodecContext *c = context->audio_codec;
 		AUD_DeviceSpecs specs;
-		specs.channels = c->channels;
+		specs.channels = FFMPEG_CTX_CHANNELS(c);
 
 		switch (av_get_packed_sample_fmt(c->sample_fmt)) {
 			case AV_SAMPLE_FMT_U8:
