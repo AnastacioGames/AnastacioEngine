@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Sequencer: correções da revisão do Codex
+
+- Lote da IA: valores de propriedade são validados antes de mexer (antes, um erro tardio deixava o lote pela metade); som novo exige o canal livre dali em diante; a revisão cobre todas as propriedades editáveis; meta aberta é recusada; apagar não remove animação própria.
+- Fade: curva manual (Bezier ou com modificador) não é mais tratada como fade.
+- Transição recusa strip com blend que seria trocado; avisa quando o filme não tem material antes do corte.
+- Exportar garante lados pares em qualquer porcentagem. Imagens e legendas recusam meta aberta.
+
 ## 2026-12-19 — Sequencer: várias imagens, legendas .srt e exportar vídeo
 
 - `sequencer.add_images`: várias imagens viram strips em sequência, em ordem numérica, por duração ou trocando nos marcadores.

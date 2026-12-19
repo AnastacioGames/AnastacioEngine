@@ -66,6 +66,9 @@ class SequencerAddImages(Operator):
 
     def execute(self, context):
         scene = context.scene
+        if scene.sequence_editor and scene.sequence_editor.meta_stack:
+            self.report({'ERROR'}, "Leave the meta strip first")
+            return {'CANCELLED'}
         folder = bpy.path.abspath(self.directory)
         names = sorted((f.name for f in self.files
                         if os.path.splitext(f.name)[1].lower() in IMAGE_EXT and
@@ -143,6 +146,9 @@ class SequencerImportSubtitles(Operator):
 
     def execute(self, context):
         scene = context.scene
+        if scene.sequence_editor and scene.sequence_editor.meta_stack:
+            self.report({'ERROR'}, "Leave the meta strip first")
+            return {'CANCELLED'}
         try:
             with open(bpy.path.abspath(self.filepath), "rb") as handle:
                 data = handle.read()
@@ -241,9 +247,11 @@ class SequencerExportVideo(Operator):
         keep(render, "use_file_extension", False)
         # H.264 pede largura e altura pares
         for axis in ("resolution_x", "resolution_y"):
-            size = getattr(render, axis) * self.percentage // 100
-            if size % 2:
-                keep(render, axis, getattr(render, axis) - 1)
+            size = getattr(render, axis)
+            while size > 4 and (size * self.percentage // 100) % 2:
+                size -= 1
+            if size != getattr(render, axis):
+                keep(render, axis, size)
 
         def restore(*_args):
             for owner, prop, value in reversed(saved):

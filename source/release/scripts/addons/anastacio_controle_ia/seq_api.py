@@ -52,6 +52,45 @@ def _descrever(scene, s):
     return d
 
 
+def _valor(s, prop):
+    for parte in prop.split('.'):
+        s = getattr(s, parte, None)
+    if s is None or isinstance(s, (bool, int, float, str)):
+        return s
+    return list(s)
+
+
+_TIPOS = {'add_imagem': 'ImageSequence', 'add_som': 'SoundSequence', 'add_texto': 'TextSequence'}
+
+
+def _validar_valor(rna, prop, valor):
+    """None se o valor serve para a propriedade desse tipo de strip; senao, o motivo."""
+    if '.' in prop:
+        parte, prop = prop.split('.', 1)
+        if parte not in rna.properties:
+            return 'esta strip não tem "%s"' % parte
+        rna = rna.properties[parte].fixed_type
+    p = rna.properties.get(prop)
+    if p is None or p.is_readonly:
+        return 'esta strip não tem "%s"' % prop
+    if p.type == 'ENUM':
+        return None if valor in [e.identifier for e in p.enum_items] else 'valor fora das opções'
+    if p.type == 'STRING':
+        return None if isinstance(valor, str) else 'deve ser texto'
+    tamanho = getattr(p, 'array_length', 0)
+    if tamanho and (not isinstance(valor, (list, tuple)) or len(valor) != tamanho):
+        return 'deve ser uma lista com %d números' % tamanho
+    for v in (valor if tamanho else [valor]):
+        if p.type == 'BOOLEAN':
+            if not isinstance(v, (bool, int)):
+                return 'deve ser verdadeiro ou falso'
+        elif isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+            return 'deve ser um número'
+        elif p.type == 'INT' and v != int(v):
+            return 'deve ser um número inteiro'
+    return None
+
+
 def estado():
     scene = cena()
     r = scene.render
@@ -61,6 +100,8 @@ def estado():
          'marcadores': sorted([m.frame, m.name] for m in scene.timeline_markers), 'strips': strips}
     base = dict(d)
     base.pop('frame_atual')
+    # a revisao cobre tambem o que o lote altera e o resumo nao mostra
+    base['props'] = [[s.name] + [_valor(s, p) for p in sorted(PROPRIEDADES)] for s in _strips(scene)]
     d['revisao'] = hashlib.sha1(json.dumps(base, sort_keys=True).encode()).hexdigest()[:12]
     return d
 
@@ -102,6 +143,8 @@ def _inteiro(op, chave, padrao=None):
 
 def _planejar(scene, operacoes):
     """Monta como a timeline ficaria, sem tocar na cena. Devolve (modelo, novas, apagadas)."""
+    if scene.sequence_editor and scene.sequence_editor.meta_stack:
+        raise ValueError('há uma meta strip aberta; saia dela antes de editar')
     atual = {s.name: s for s in _strips(scene)}
     modelo = {n: {'tipo': s.type, 'canal': s.channel, 'inicio': s.frame_final_start, 'fim': s.frame_final_end,
                   'travada': s.lock, 'entradas': getattr(s, 'input_count', 0), 'mexida': False, 'fade': None,
@@ -122,7 +165,7 @@ def _planejar(scene, operacoes):
             if inicio is None or canal is None:
                 erro('informe "inicio" e "canal"')
             if tipo == 'add_som':
-                duracao = duracao or 1  # a duração real vem do arquivo
+                duracao = 10 ** 7  # a duração real vem do arquivo: o canal precisa estar livre daí em diante
             if not duracao or duracao < 1:
                 erro('informe "duracao" maior que zero')
             if tipo != 'add_texto' and not os.path.isfile(bpy.path.abspath(str(op.get('arquivo', '')))):
@@ -181,6 +224,11 @@ def _planejar(scene, operacoes):
             prop = op.get('propriedade')
             if prop not in PROPRIEDADES:
                 erro('propriedade não permitida; use uma de: %s' % ', '.join(sorted(PROPRIEDADES)))
+            classe = _TIPOS.get(m['tipo'])
+            rna = getattr(bpy.types, classe).bl_rna if classe else atual[nome].bl_rna
+            motivo = _validar_valor(rna, prop, op.get('valor'))
+            if motivo:
+                erro(motivo)
             m['props'][prop] = op.get('valor')
         else:
             erro('operação desconhecida; use add_imagem, add_som, add_texto, mover, aparar, apagar, fade ou definir')
@@ -191,8 +239,7 @@ def _planejar(scene, operacoes):
         if not 1 <= m['canal'] <= CANAIS:
             raise ValueError('a strip "%s" iria para o canal %d (vale de 1 a %d)' % (nome, m['canal'], CANAIS))
         for outro, o in modelo.items():
-            if (outro != nome and o['canal'] == m['canal'] and m['tipo'] != 'add_som' and o['tipo'] != 'add_som'
-                    and m['inicio'] < o['fim'] and o['inicio'] < m['fim']):
+            if (outro != nome and o['canal'] == m['canal'] and m['inicio'] < o['fim'] and o['inicio'] < m['fim']):
                 raise ValueError('"%s" (%d a %d) ficaria em cima de "%s" (%d a %d) no canal %d' %
                                  (nome, m['inicio'], m['fim'], outro, o['inicio'], o['fim'], m['canal']))
     return modelo, novas, apagadas
@@ -231,7 +278,7 @@ def editar(operacoes, revisao=None, simular=False):
     # o fade antigo é guardado e refeito nas bordas novas
     antigos = {}
     for nome, m in modelo.items():
-        if nome in atual and (m['mexida'] or m['fade']):
+        if nome in atual and (m['aparada'] or m['fade']):
             fade = fades.fade_read(scene, atual[nome])
             if fade is not None:
                 antigos[nome] = fade
@@ -240,7 +287,7 @@ def editar(operacoes, revisao=None, simular=False):
 
     for nome in apagadas:
         fcu = fades.fade_curve(scene, atual[nome])
-        if fcu is not None:
+        if fcu is not None and fades.fade_read(scene, atual[nome]) is not None:
             scene.animation_data.action.fcurves.remove(fcu)
         ed.sequences.remove(atual.pop(nome))
 

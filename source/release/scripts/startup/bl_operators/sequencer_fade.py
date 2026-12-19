@@ -48,6 +48,8 @@ def fade_read(scene, seq):
     fcu = fade_curve(scene, seq)
     if fcu is None:
         return 0, 0, getattr(seq, fade_prop(seq))
+    if len(fcu.modifiers) or any(k.interpolation != 'LINEAR' for k in fcu.keyframe_points):
+        return None
     pts = [tuple(k.co) for k in fcu.keyframe_points]
     peak = max((y for _x, y in pts), default=0.0)
     if not 2 <= len(pts) <= 4 or peak <= 0.0:

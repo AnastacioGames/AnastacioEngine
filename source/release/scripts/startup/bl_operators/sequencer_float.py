@@ -66,12 +66,7 @@ class SequencerRippleDelete(Operator):
             self.report({'INFO'}, "Deleted; a later strip is locked, gap kept")
             return {'FINISHED'}
         for s in later:
-            fade = fades.fade_read(scene, s)
-            if fade and (fade[0] or fade[1]):
-                fades.fade_write(scene, s, 0, 0, fade[2])
-            s.frame_start -= end - start
-            if fade and (fade[0] or fade[1]):
-                fades.fade_write(scene, s, *fade)
+            s.frame_start -= end - start  # os keyframes da strip vao junto
         return {'FINISHED'}
 
 
@@ -102,6 +97,9 @@ class SequencerTransition(Operator):
         if not any(s != seq and s.type != 'SOUND' and s.frame_final_end == start for s in strips):
             self.report({'ERROR'}, "No strip ends where this one starts")
             return {'CANCELLED'}
+        if seq.blend_type not in {'CROSS', 'ALPHA_OVER', 'REPLACE'}:
+            self.report({'ERROR'}, "The transition would replace this strip's blend mode")
+            return {'CANCELLED'}
         fade = fades.fade_read(scene, seq)
         if fade is None:
             self.report({'ERROR'}, "This strip already has its own animation")
@@ -120,6 +118,8 @@ class SequencerTransition(Operator):
 
         if fade[0] or fade[1]:
             fades.fade_write(scene, seq, 0, 0, fade[2])
+        if seq.type == 'MOVIE' and seq.frame_offset_start < frames:
+            self.report({'INFO'}, "Not enough footage before the cut: the first frame is held")
         seq.channel = channel
         seq.frame_final_start = first
         seq.blend_type = 'ALPHA_OVER'
