@@ -20,7 +20,7 @@ import os
 import re
 
 import bpy
-from bpy.types import Operator, OperatorFileListElement
+from bpy.types import Operator, OperatorFileListElement, Panel
 from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".tga", ".tif", ".tiff", ".exr", ".webp", ".dds"}
@@ -274,7 +274,32 @@ class SequencerExportVideo(Operator):
         return {'FINISHED'}
 
 
+class SequencerVideoPanel(Panel):
+    bl_idname = "SEQUENCER_PT_video_project"
+    bl_label = "Vídeo"
+    bl_space_type = 'SEQUENCE_EDITOR'
+    bl_region_type = 'UI'
+
+    @classmethod
+    def poll(cls, context):
+        return context.space_data.view_type in {'SEQUENCER', 'SEQUENCER_PREVIEW'}
+
+    def draw(self, context):
+        layout = self.layout
+        scene = context.scene
+        render = scene.render
+        col = layout.column(align=True)
+        col.prop(render, "resolution_x", text="Largura")
+        col.prop(render, "resolution_y", text="Altura")
+        col.prop(render, "fps", text="FPS")
+        col = layout.column(align=True)
+        col.prop(scene, "frame_start", text="Início")
+        col.prop(scene, "frame_end", text="Fim")
+        layout.operator("sequencer.export_video", text="Exportar vídeo", icon='RENDER_ANIMATION')
+
+
 classes = (
+    SequencerVideoPanel,
     SequencerAddImages,
     SequencerImportSubtitles,
     SequencerExportVideo,
