@@ -97,7 +97,6 @@ typedef struct SeqRenderData {
 	float motion_blur_shutter;
 	bool skip_cache;
 	bool is_proxy_render;
-	bool is_prefetch;  /* thread de fundo: nao usa o cache preprocessado (sem trava) */
 	int view_id;
 
 	/* special case for OpenGL render */
@@ -200,7 +199,9 @@ typedef struct SeqPerfStats {
 } SeqPerfStats;
 int BKE_sequencer_still_cache_state(const SeqRenderData *context, struct Sequence *seq);
 void BKE_sequencer_prefetch_wait_set(void (*wait_cb)(void));
-void BKE_sequencer_prefetch_strip(const SeqRenderData *context, struct Sequence *seq);
+struct SeqPrefetchItem *BKE_sequencer_prefetch_item_new(const SeqRenderData *context, struct Sequence *seq);
+void BKE_sequencer_prefetch_item_render(const SeqRenderData *context, struct SeqPrefetchItem *item);
+void BKE_sequencer_prefetch_item_free(struct SeqPrefetchItem *item);
 void BKE_sequencer_perf_begin_frame(void);
 void BKE_sequencer_perf_end_frame(SeqPerfStats *r_stats);
 
@@ -292,6 +293,10 @@ struct ImBuf *BKE_sequencer_cache_get(const SeqRenderData *context, struct Seque
  */
 
 void BKE_sequencer_cache_put(const SeqRenderData *context, struct Sequence *seq, float cfra, eSeqStripElemIBuf type, struct ImBuf *nval);
+unsigned int BKE_sequencer_cache_generation(void);
+void BKE_sequencer_cache_put_if_current(
+        const SeqRenderData *context, struct Sequence *seq, float cfra, eSeqStripElemIBuf type, struct ImBuf *i,
+        unsigned int generation);
 
 void BKE_sequencer_cache_cleanup_sequence(struct Sequence *seq);
 

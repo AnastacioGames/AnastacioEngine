@@ -944,7 +944,7 @@ static void sequencer_preview_context(struct Main *bmain, Scene *scene, SpaceSeq
 
 typedef struct SeqPrefetchJob {
 	SeqRenderData context;
-	Sequence *seqs[SEQ_PREFETCH_MAX];
+	struct SeqPrefetchItem *items[SEQ_PREFETCH_MAX];
 	int tot;
 } SeqPrefetchJob;
 
@@ -961,7 +961,7 @@ static void *sequencer_prefetch_thread(void *UNUSED(arg))
 {
 	int i;
 	for (i = 0; i < seq_pf.job.tot; i++) {
-		BKE_sequencer_prefetch_strip(&seq_pf.job.context, seq_pf.job.seqs[i]);
+		BKE_sequencer_prefetch_item_render(&seq_pf.job.context, seq_pf.job.items[i]);
 	}
 	BLI_mutex_lock(&seq_pf.lock);
 	seq_pf.done = true;
@@ -971,8 +971,13 @@ static void *sequencer_prefetch_thread(void *UNUSED(arg))
 
 static void sequencer_prefetch_join(void)
 {
+	int i;
 	BLI_threadpool_end(&seq_pf.threads);
 	seq_pf.active = false;
+	for (i = 0; i < seq_pf.job.tot; i++) {
+		BKE_sequencer_prefetch_item_free(seq_pf.job.items[i]);
+	}
+	seq_pf.job.tot = 0;
 }
 
 static void sequencer_prefetch_wait(void)
@@ -986,8 +991,9 @@ void sequencer_prefetch_update(struct Main *bmain, Scene *scene, SpaceSeq *sseq,
 {
 	Editing *ed;
 	Sequence *seq;
+	Sequence *seqs[SEQ_PREFETCH_MAX];
 	SeqPrefetchJob *job = &seq_pf.job;
-	int lookahead;
+	int lookahead, i, tot = 0;
 	bool done;
 
 	if (!seq_pf.inited) {
@@ -1015,7 +1021,6 @@ void sequencer_prefetch_update(struct Main *bmain, Scene *scene, SpaceSeq *sseq,
 	}
 
 	sequencer_preview_context(bmain, scene, sseq, &job->context);
-	job->context.is_prefetch = true;
 	job->tot = 0;
 	lookahead = 2 * (int)(scene->r.frs_sec / scene->r.frs_sec_base + 0.5f);
 
@@ -1028,12 +1033,20 @@ void sequencer_prefetch_update(struct Main *bmain, Scene *scene, SpaceSeq *sseq,
 			continue;
 		}
 		/* mantem as mais proximas, em ordem */
-		for (pos = job->tot; pos > 0 && job->seqs[pos - 1]->startdisp > seq->startdisp; pos--) {
-			if (pos < SEQ_PREFETCH_MAX) job->seqs[pos] = job->seqs[pos - 1];
+		for (pos = tot; pos > 0 && seqs[pos - 1]->startdisp > seq->startdisp; pos--) {
+			if (pos < SEQ_PREFETCH_MAX) seqs[pos] = seqs[pos - 1];
 		}
 		if (pos < SEQ_PREFETCH_MAX) {
-			job->seqs[pos] = seq;
-			if (job->tot < SEQ_PREFETCH_MAX) job->tot++;
+			seqs[pos] = seq;
+			if (tot < SEQ_PREFETCH_MAX) tot++;
+		}
+	}
+
+	/* copia as strips aqui, na thread principal */
+	for (i = 0; i < tot; i++) {
+		struct SeqPrefetchItem *item = BKE_sequencer_prefetch_item_new(&job->context, seqs[i]);
+		if (item) {
+			job->items[job->tot++] = item;
 		}
 	}
 

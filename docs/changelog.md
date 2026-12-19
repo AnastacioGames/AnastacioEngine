@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Sequencer: prefetch não lê mais a strip em edição
+
+- Editar uma strip durante o play podia deixar no preview a imagem antiga: a thread lia a strip enquanto ela mudava e guardava o resultado depois da invalidação.
+- A thread agora trabalha numa cópia da strip feita na thread principal, e o cache tem um número de geração: o que foi preparado antes de uma invalidação é descartado.
+- Multiview e proxy em arquivo próprio ficam sem prefetch.
+- Teste no editor: sete strips editadas no início do prefetch, mais uma apagada, duas rodadas, nenhum pixel antigo.
+
 ## 2026-12-19 — Sequencer: preview a 30 FPS, debug por etapa e prefetch
 
 Play de um vídeo clipe 1080p (54 strips de imagem PNG) subiu de ~11 para 30 FPS. A imagem parada era guardada sem escala e reescalada (34 ms) a cada frame; agora o resultado escalado fica no cache. Com "Show FPS" ligado, o preview mostra durante o play o tempo de cada etapa; strips de imagem ganham uma linha de cache (verde pronta, laranja não). Uma thread prepara até 3 strips de imagem dos próximos 2 s, e os cortes deixaram de travar (frames 4900–5300: média 33,3 ms, p95 34,7, nenhum acima de 45).

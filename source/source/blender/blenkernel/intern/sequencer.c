@@ -655,7 +655,6 @@ void BKE_sequencer_new_render_data(
 	r_context->motion_blur_shutter = 0;
 	r_context->skip_cache = false;
 	r_context->is_proxy_render = false;
-	r_context->is_prefetch = false;
 	r_context->view_id = 0;
 	r_context->gpu_offscreen = NULL;
 	r_context->gpu_samples = (scene->r.mode & R_OSA) ? scene->r.osa : 0;
@@ -3670,7 +3669,7 @@ static ImBuf *seq_render_strip(
 
 	ibuf = BKE_sequencer_cache_get(context, seq, cache_cfra, SEQ_STRIPELEM_IBUF);
 
-	if (seq_perf.on && !context->is_prefetch) {
+	if (seq_perf.on) {
 		if (ibuf) seq_perf.st.cache_hits++; else seq_perf.st.strips_rendered++;
 	}
 
@@ -3678,9 +3677,7 @@ static ImBuf *seq_render_strip(
 		ibuf = copy_from_ibuf_still(context, seq, nr);
 
 		if (ibuf == NULL) {
-			if (!context->is_prefetch) {
-				ibuf = BKE_sequencer_preprocessed_cache_get(context, seq, cfra, SEQ_STRIPELEM_IBUF);
-			}
+			ibuf = BKE_sequencer_preprocessed_cache_get(context, seq, cfra, SEQ_STRIPELEM_IBUF);
 
 			if (ibuf == NULL) {
 				/* MOVIECLIPs have their own proxy management */
@@ -3696,9 +3693,7 @@ static ImBuf *seq_render_strip(
 					if (ELEM(seq->type, SEQ_TYPE_MOVIE, SEQ_TYPE_MOVIECLIP)) {
 						is_proxy_image = (context->preview_render_size != 100);
 					}
-					if (!context->is_prefetch) {
-						BKE_sequencer_preprocessed_cache_put(context, seq, cfra, SEQ_STRIPELEM_IBUF, ibuf);
-					}
+					BKE_sequencer_preprocessed_cache_put(context, seq, cfra, SEQ_STRIPELEM_IBUF, ibuf);
 				}
 			}
 		}
@@ -3964,20 +3959,89 @@ int BKE_sequencer_still_cache_state(const SeqRenderData *context, Sequence *seq)
 	return 0;
 }
 
-/* Roda em outra thread: decodifica e escala a imagem e guarda no cache. */
-void BKE_sequencer_prefetch_strip(const SeqRenderData *context, Sequence *seq)
-{
-	SeqRenderState state;
-	ImBuf *ibuf;
+/* A thread de prefetch trabalha numa copia da strip: nao le nada que uma edicao esteja mudando.
+ * O ponteiro original so serve de chave do cache. */
+typedef struct SeqPrefetchItem {
+	Sequence seq;
+	Strip strip;
+	StripElem elem;
+	StripCrop crop;
+	StripTransform transform;
+	StripProxy proxy;
+	Sequence *orig;
+	unsigned int generation;
+} SeqPrefetchItem;
 
-	if (BKE_sequencer_still_cache_state(context, seq) != 0) {
+/* Chamar na thread principal. */
+SeqPrefetchItem *BKE_sequencer_prefetch_item_new(const SeqRenderData *context, Sequence *seq)
+{
+	SeqPrefetchItem *item;
+	Strip *strip = seq->strip;
+
+	/* multiview e proxy em arquivo proprio escrevem na strip durante o render */
+	if (!strip || !strip->stripdata || (seq->flag & SEQ_USE_VIEWS) ||
+	    (strip->proxy && strip->proxy->storage == SEQ_STORAGE_PROXY_CUSTOM_FILE) ||
+	    BKE_sequencer_still_cache_state(context, seq) != 0)
+	{
+		return NULL;
+	}
+
+	item = MEM_callocN(sizeof(SeqPrefetchItem), "seq prefetch item");
+	item->orig = seq;
+	item->generation = BKE_sequencer_cache_generation();
+	item->seq = *seq;
+	item->strip = *strip;
+	item->elem = *strip->stripdata;
+	item->seq.strip = &item->strip;
+	item->strip.stripdata = &item->elem;
+	BLI_path_abs(item->strip.dir, BKE_main_blendfile_path(context->bmain));
+	if (strip->crop) {
+		item->crop = *strip->crop;
+		item->strip.crop = &item->crop;
+	}
+	if (strip->transform) {
+		item->transform = *strip->transform;
+		item->strip.transform = &item->transform;
+	}
+	if (strip->proxy) {
+		item->proxy = *strip->proxy;
+		item->proxy.anim = NULL;
+		item->strip.proxy = &item->proxy;
+	}
+	return item;
+}
+
+/* Roda em outra thread: decodifica e escala a imagem e guarda no cache. */
+void BKE_sequencer_prefetch_item_render(const SeqRenderData *context, SeqPrefetchItem *item)
+{
+	Sequence *seq = &item->seq;
+	const float cfra = (float)seq->start;
+	ImBuf *ibuf = seq_proxy_fetch(context, seq, cfra);
+	const bool is_proxy_image = (ibuf != NULL);
+
+	if (ibuf == NULL) {
+		ibuf = seq_render_image_strip(context, seq, give_stripelem_index(seq, cfra), cfra);
+		if (ibuf) {
+			sequencer_imbuf_assign_spaces(context->scene, ibuf);
+		}
+	}
+	if (ibuf == NULL) {
 		return;
 	}
-	sequencer_state_init(&state);
-	ibuf = seq_render_strip(context, &state, seq, (float)seq->start);
-	if (ibuf) {
-		IMB_freeImBuf(ibuf);
+
+	if (BKE_sequencer_input_have_to_preprocess(context, seq, cfra) ||
+	    ibuf->x != context->rectx || ibuf->y != context->recty)
+	{
+		ibuf = input_preprocess(context, seq, cfra, ibuf, is_proxy_image, false);
 	}
+
+	BKE_sequencer_cache_put_if_current(context, item->orig, cfra, SEQ_STRIPELEM_IBUF, ibuf, item->generation);
+	IMB_freeImBuf(ibuf);
+}
+
+void BKE_sequencer_prefetch_item_free(SeqPrefetchItem *item)
+{
+	MEM_freeN(item);
 }
 
 ImBuf *BKE_sequencer_give_ibuf(const SeqRenderData *context, float cfra, int chanshown)

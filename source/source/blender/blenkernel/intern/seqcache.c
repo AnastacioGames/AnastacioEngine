@@ -66,6 +66,8 @@ static struct MovieCache *moviecache = NULL;
 /* O prefetch de fundo do preview usa o cache de outra thread. */
 static ThreadMutex seqcache_lock = BLI_MUTEX_INITIALIZER;
 static struct SeqPreprocessCache *preprocess_cache = NULL;
+/* Muda a cada invalidacao: o prefetch so guarda o resultado se nada foi invalidado desde que comecou. */
+static unsigned int seqcache_generation = 0;
 
 static void preprocessed_cache_destruct(void);
 
@@ -122,6 +124,7 @@ static bool seqcache_hashcmp(const void *a_, const void *b_)
 void BKE_sequencer_cache_destruct(void)
 {
 	BLI_mutex_lock(&seqcache_lock);
+	seqcache_generation++;
 	if (moviecache)
 		IMB_moviecache_free(moviecache);
 	moviecache = NULL;
@@ -133,6 +136,7 @@ void BKE_sequencer_cache_destruct(void)
 void BKE_sequencer_cache_cleanup(void)
 {
 	BLI_mutex_lock(&seqcache_lock);
+	seqcache_generation++;
 	if (moviecache) {
 		IMB_moviecache_free(moviecache);
 		moviecache = IMB_moviecache_create("seqcache", sizeof(SeqCacheKey), seqcache_hashhash, seqcache_hashcmp);
@@ -153,6 +157,7 @@ static bool seqcache_key_check_seq(ImBuf *UNUSED(ibuf), void *userkey, void *use
 void BKE_sequencer_cache_cleanup_sequence(Sequence *seq)
 {
 	BLI_mutex_lock(&seqcache_lock);
+	seqcache_generation++;
 	if (moviecache)
 		IMB_moviecache_cleanup(moviecache, seqcache_key_check_seq, seq);
 	BLI_mutex_unlock(&seqcache_lock);
@@ -178,15 +183,11 @@ struct ImBuf *BKE_sequencer_cache_get(const SeqRenderData *context, Sequence *se
 	return r;
 }
 
-void BKE_sequencer_cache_put(const SeqRenderData *context, Sequence *seq, float cfra, eSeqStripElemIBuf type, ImBuf *i)
+static void seqcache_put_locked(
+        const SeqRenderData *context, Sequence *seq, float cfra, eSeqStripElemIBuf type, ImBuf *i)
 {
 	SeqCacheKey key;
 
-	if (i == NULL || context->skip_cache) {
-		return;
-	}
-
-	BLI_mutex_lock(&seqcache_lock);
 	if (!moviecache) {
 		moviecache = IMB_moviecache_create("seqcache", sizeof(SeqCacheKey), seqcache_hashhash, seqcache_hashcmp);
 	}
@@ -197,6 +198,42 @@ void BKE_sequencer_cache_put(const SeqRenderData *context, Sequence *seq, float 
 	key.type = type;
 
 	IMB_moviecache_put(moviecache, &key, i);
+}
+
+void BKE_sequencer_cache_put(const SeqRenderData *context, Sequence *seq, float cfra, eSeqStripElemIBuf type, ImBuf *i)
+{
+	if (i == NULL || context->skip_cache) {
+		return;
+	}
+
+	BLI_mutex_lock(&seqcache_lock);
+	seqcache_put_locked(context, seq, cfra, type, i);
+	BLI_mutex_unlock(&seqcache_lock);
+}
+
+unsigned int BKE_sequencer_cache_generation(void)
+{
+	unsigned int r;
+
+	BLI_mutex_lock(&seqcache_lock);
+	r = seqcache_generation;
+	BLI_mutex_unlock(&seqcache_lock);
+
+	return r;
+}
+
+void BKE_sequencer_cache_put_if_current(
+        const SeqRenderData *context, Sequence *seq, float cfra, eSeqStripElemIBuf type, ImBuf *i,
+        unsigned int generation)
+{
+	if (i == NULL || context->skip_cache) {
+		return;
+	}
+
+	BLI_mutex_lock(&seqcache_lock);
+	if (generation == seqcache_generation) {
+		seqcache_put_locked(context, seq, cfra, type, i);
+	}
 	BLI_mutex_unlock(&seqcache_lock);
 }
 
