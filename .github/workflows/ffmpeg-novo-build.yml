@@ -50,7 +50,7 @@ jobs:
           -DWITH_CYCLES=OFF -DWITH_OPENIMAGEIO=OFF -DWITH_OPENCOLORIO=OFF -DWITH_CYCLES_EMBREE=OFF
           -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build editor e player
-        run: cmake --build build-linux-editor --target RangeEngine RangeRuntime -j"$(nproc)"
+        run: cmake --build build-linux-editor --target RangeEngine RangeRuntime -j"$(nproc)" -- -k 0
       - uses: actions/cache/save@v4
         if: always()
         with:

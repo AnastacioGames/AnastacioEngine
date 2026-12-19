@@ -27,6 +27,21 @@ extern "C" {
 
 AUD_NAMESPACE_BEGIN
 
+/* FFmpeg 5.1+ describes channels with ch_layout; .channels and .channel_layout are gone in 7.0 */
+#if LIBAVUTIL_VERSION_INT >= AV_VERSION_INT(57, 24, 100)
+#  define AUD_FFMPEG_CH_LAYOUT
+#endif
+#ifdef AUD_FFMPEG_CH_LAYOUT
+#  define AUD_FFMPEG_CHANNELS(c) ((c)->ch_layout.nb_channels)
+#else
+#  define AUD_FFMPEG_CHANNELS(c) ((c)->channels)
+#endif
+
+/* removed in FFmpeg 8 */
+#ifndef AV_INPUT_BUFFER_MIN_SIZE
+#  define AV_INPUT_BUFFER_MIN_SIZE 16384
+#endif
+
 #if LIBAVCODEC_VERSION_MAJOR < 58
 #  define FFMPEG_OLD_CODE
 #endif
@@ -53,7 +68,7 @@ int FFMPEGReader::decode(AVPacket& packet, Buffer& buffer)
 
 		if(got_frame)
 		{
-			int data_size = av_samples_get_buffer_size(nullptr, m_codecCtx->channels, m_frame->nb_samples, m_codecCtx->sample_fmt, 1);
+			int data_size = av_samples_get_buffer_size(nullptr, AUD_FFMPEG_CHANNELS(m_codecCtx), m_frame->nb_samples, m_codecCtx->sample_fmt, 1);
 
 			if(buf_size - buf_pos < data_size)
 			{
@@ -63,12 +78,12 @@ int FFMPEGReader::decode(AVPacket& packet, Buffer& buffer)
 
 			if(m_tointerleave)
 			{
-				int single_size = data_size / m_codecCtx->channels / m_frame->nb_samples;
-				for(int channel = 0; channel < m_codecCtx->channels; channel++)
+				int single_size = data_size / AUD_FFMPEG_CHANNELS(m_codecCtx) / m_frame->nb_samples;
+				for(int channel = 0; channel < AUD_FFMPEG_CHANNELS(m_codecCtx); channel++)
 				{
 					for(int i = 0; i < m_frame->nb_samples; i++)
 					{
-						std::memcpy(((data_t*)buffer.getBuffer()) + buf_pos + ((m_codecCtx->channels * i) + channel) * single_size,
+						std::memcpy(((data_t*)buffer.getBuffer()) + buf_pos + ((AUD_FFMPEG_CHANNELS(m_codecCtx) * i) + channel) * single_size,
 							   m_frame->data[channel] + i * single_size, single_size);
 					}
 				}
@@ -94,7 +109,7 @@ int FFMPEGReader::decode(AVPacket& packet, Buffer& buffer)
 		if(ret != 0)
 			break;
 
-		int data_size = av_samples_get_buffer_size(nullptr, m_codecCtx->channels, m_frame->nb_samples, m_codecCtx->sample_fmt, 1);
+		int data_size = av_samples_get_buffer_size(nullptr, AUD_FFMPEG_CHANNELS(m_codecCtx), m_frame->nb_samples, m_codecCtx->sample_fmt, 1);
 
 		if(buf_size - buf_pos < data_size)
 		{
@@ -104,12 +119,12 @@ int FFMPEGReader::decode(AVPacket& packet, Buffer& buffer)
 
 		if(m_tointerleave)
 		{
-			int single_size = data_size / m_codecCtx->channels / m_frame->nb_samples;
-			for(int channel = 0; channel < m_codecCtx->channels; channel++)
+			int single_size = data_size / AUD_FFMPEG_CHANNELS(m_codecCtx) / m_frame->nb_samples;
+			for(int channel = 0; channel < AUD_FFMPEG_CHANNELS(m_codecCtx); channel++)
 			{
 				for(int i = 0; i < m_frame->nb_samples; i++)
 				{
-					std::memcpy(((data_t*)buffer.getBuffer()) + buf_pos + ((m_codecCtx->channels * i) + channel) * single_size,
+					std::memcpy(((data_t*)buffer.getBuffer()) + buf_pos + ((AUD_FFMPEG_CHANNELS(m_codecCtx) * i) + channel) * single_size,
 						   m_frame->data[channel] + i * single_size, single_size);
 				}
 			}
@@ -184,7 +199,7 @@ void FFMPEGReader::init()
 	if(avcodec_open2(m_codecCtx, aCodec, nullptr) < 0)
 		AUD_THROW(FileException, "File couldn't be read, ffmpeg codec couldn't be opened.");
 
-	m_specs.channels = (Channels) m_codecCtx->channels;
+	m_specs.channels = (Channels) AUD_FFMPEG_CHANNELS(m_codecCtx);
 	m_tointerleave = av_sample_fmt_is_planar(m_codecCtx->sample_fmt);
 
 	switch(av_get_packed_sample_fmt(m_codecCtx->sample_fmt))
