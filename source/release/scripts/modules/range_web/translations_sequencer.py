@@ -2,6 +2,8 @@
 # Order: English, pt_BR, es, ru. An empty text keeps the English one. es/ru need a native review.
 
 TABLE = (
+    ('Turn on Offset in this strip to crop it (its size differs from the video)', 'Ligue o Offset nesta strip para recortá-la (o tamanho dela difere do vídeo)', 'Active Offset en este clip para recortarlo (su tamaño difiere del vídeo)', 'Включите Offset у этого клипа, чтобы обрезать его (размер отличается от видео)'),
+    ('Crop: left %d, right %d, bottom %d, top %d  |  Right click: cancel', 'Recorte: esquerda %d, direita %d, baixo %d, cima %d  |  Botão direito: cancelar', 'Recorte: izquierda %d, derecha %d, abajo %d, arriba %d  |  Clic derecho: cancelar', 'Обрезка: слева %d, справа %d, снизу %d, сверху %d  |  Правая кнопка: отмена'),
     ('Insert on Drop', 'Inserir ao soltar', 'Insertar al soltar', 'Вставлять при перетаскивании'),
     ('Dropped files push the following strips forward instead of going to a free channel', 'Os arquivos soltos empurram as strips seguintes, em vez de irem para um canal livre', 'Los archivos soltados empujan los clips siguientes en lugar de ir a un canal libre', 'Перетащенные файлы сдвигают следующие клипы, а не попадают на свободный канал'),
     ('A later strip is locked: added without inserting', 'Uma strip posterior está travada: adicionado sem inserir', 'Un clip posterior está bloqueado: añadido sin insertar', 'Один из следующих клипов заблокирован: добавлено без вставки'),

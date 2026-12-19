@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: recorte direto no preview
+
+Imagem ou vídeo ativo ganha quatro alças no meio das bordas. Arrastar recorta só aquele lado, liga o Offset e compensa a posição, para o resto não sair do lugar; botão direito ou Esc desfaz. Sem Offset e com tamanho diferente do vídeo, a engine avisa em vez de mexer. A caixa do preview passou a considerar o recorte. Testado por pixel renderizado e com arraste real.
+
 ## 2026-12-19 - Sequencer: barra que quebra, guias de terços, editar texto e inserir ao soltar
 
 Os botões flutuantes passam para novas linhas em área estreita. View Settings ganhou "Rule of Thirds"; duplo clique num texto no preview abre a caixa de edição; Video Properties > Projeto ganhou "Insert on Drop" (o que vem depois é empurrado; com strip travada, entra em canal livre e avisa).

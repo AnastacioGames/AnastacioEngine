@@ -84,6 +84,9 @@ def _source_box(scene, seq):
         element = seq.elements[0] if seq.type == 'IMAGE' else None
         w = (element.orig_width if element and element.orig_width else width) / width
         h = (element.orig_height if element and element.orig_height else height) / height
+        if seq.use_crop:
+            w -= (seq.crop.min_x + seq.crop.max_x) / width
+            h -= (seq.crop.min_y + seq.crop.max_y) / height
         x, y = seq.transform.offset_x / width, seq.transform.offset_y / height
         return x, y, x + w, y + h
     return None
@@ -160,6 +163,74 @@ def _can_move(scene, seq):
     return (element.orig_width, element.orig_height) == (scene.render.resolution_x, scene.render.resolution_y)
 
 
+def crop_handles(scene, seq):
+    """Meio de cada borda, (lado, x, y) em fracao do quadro; so imagem e video."""
+    if seq is None or seq.lock or seq.type not in {'IMAGE', 'MOVIE'} or seq not in visible_strips(scene):
+        return []
+    x1, y1, x2, y2 = box_of(scene, seq)
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    return [('min_x', x1, cy), ('max_x', x2, cy), ('min_y', cx, y1), ('max_y', cx, y2)]
+
+
+def crop_at(context, seq, mx, my):
+    for side, x, y in crop_handles(context.scene, seq):
+        hx, hy = to_region(context, x, y)
+        if abs(mx - hx) <= HANDLE and abs(my - hy) <= HANDLE:
+            return side
+    return None
+
+
+def source_size(scene, seq):
+    element = seq.elements[0] if seq.type == 'IMAGE' else None
+    if element is not None and element.orig_width:
+        return element.orig_width, element.orig_height
+    return scene.render.resolution_x, scene.render.resolution_y
+
+
+def can_crop(scene, seq):
+    # sem Offset o recorte estica o que sobra no quadro inteiro; ligar o Offset so nao muda nada no mesmo tamanho
+    return seq.use_translation or source_size(scene, seq) == (scene.render.resolution_x, scene.render.resolution_y)
+
+
+def crop_state(seq):
+    """Tudo que o recorte mexe, para poder desfazer no cancelamento."""
+    crop = (seq.crop.min_x, seq.crop.max_x, seq.crop.min_y, seq.crop.max_y) if seq.use_crop else None
+    offset = (seq.transform.offset_x, seq.transform.offset_y) if seq.use_translation else None
+    return crop, offset
+
+
+def apply_crop(scene, seq, state, side, pixels):
+    """Recorta `pixels` a mais (negativo devolve) no lado `side`, partindo de `state`; o resto nao sai do lugar."""
+    values = list(state[0] or (0, 0, 0, 0))
+    offset = list(state[1] or (0, 0))
+    index = ('min_x', 'max_x', 'min_y', 'max_y').index(side)
+    width, height = source_size(scene, seq)
+    limit = (width if index < 2 else height) - values[index ^ 1] - 1
+    value = max(0, min(limit, values[index] + int(round(pixels))))
+    if side == 'min_x':
+        offset[0] += value - values[index]
+    elif side == 'min_y':
+        offset[1] += value - values[index]
+    values[index] = value
+    seq.use_translation = True
+    seq.use_crop = True
+    seq.crop.min_x, seq.crop.max_x, seq.crop.min_y, seq.crop.max_y = values
+    seq.transform.offset_x, seq.transform.offset_y = offset
+
+
+def restore_crop(seq, state):
+    if state[0] is None:
+        seq.use_crop = False
+    else:
+        seq.use_crop = True
+        seq.crop.min_x, seq.crop.max_x, seq.crop.min_y, seq.crop.max_y = state[0]
+    if state[1] is None:
+        seq.use_translation = False
+    else:
+        seq.use_translation = True
+        seq.transform.offset_x, seq.transform.offset_y = state[1]
+
+
 _guides = []  # linhas do snap em uso: ('X' ou 'Y', fracao)
 
 
@@ -200,6 +271,17 @@ class SequencerPreviewMove(Operator):
             context.window_manager.modal_handler_add(self)
             return {'RUNNING_MODAL'}
         self.size = 0
+        self.side = crop_at(context, active, mx, my)
+        if self.side:
+            if not can_crop(scene, active):
+                self.report({'INFO'}, iface_("Turn on Offset in this strip to crop it (its size differs from the video)"))
+                return {'FINISHED'}
+            self.strip = active.name
+            self.start = to_frame(context, mx, my)
+            self.before = crop_state(active)
+            self.moved = False
+            context.window_manager.modal_handler_add(self)
+            return {'RUNNING_MODAL'}
         x, y = to_frame(context, mx, my)
         seq = strip_at(scene, x, y)
         if seq is None:
@@ -232,6 +314,8 @@ class SequencerPreviewMove(Operator):
         seq = scene.sequence_editor.sequences_all.get(self.strip)
         if seq is None:
             return self.finish(context, {'CANCELLED'})
+        if self.side:
+            return self.crop(context, event, seq)
         if self.size:
             return self.resize(context, event, seq)
         if event.type in {'RIGHTMOUSE', 'ESC'}:
@@ -271,6 +355,35 @@ class SequencerPreviewMove(Operator):
         context.area.tag_redraw()
         return {'RUNNING_MODAL'}
 
+
+    def crop(self, context, event, seq):
+        if event.type in {'RIGHTMOUSE', 'ESC'}:
+            if self.moved:
+                restore_crop(seq, self.before)
+            return self.finish(context, {'CANCELLED'})
+        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            return self.finish(context, {'FINISHED'} if self.moved else {'CANCELLED'})
+        if event.type == 'MOUSEMOVE':
+            scene = context.scene
+            region = context.region
+            x, y = to_frame(context, event.mouse_x - region.x, event.mouse_y - region.y)
+            zoom = _zoom(scene, seq)
+            scale = zoom.scale_start_x if zoom is not None else 1.0
+            if self.side.endswith('x'):
+                pixels = (x - self.start[0]) * scene.render.resolution_x / scale
+            else:
+                pixels = (y - self.start[1]) * scene.render.resolution_y / scale
+            if self.side.startswith('max'):
+                pixels = -pixels  # arrastar para dentro recorta
+            if not self.moved and abs(pixels) < 2:
+                return {'RUNNING_MODAL'}
+            self.moved = True
+            apply_crop(scene, seq, self.before, self.side, pixels)
+            crop = seq.crop
+            context.area.header_text_set(iface_("Crop: left %d, right %d, bottom %d, top %d  |  Right click: cancel") %
+                                         (crop.min_x, crop.max_x, crop.min_y, crop.max_y))
+            context.area.tag_redraw()
+        return {'RUNNING_MODAL'}
 
     def resize(self, context, event, seq):
         if seq.type != 'TEXT':
@@ -366,6 +479,10 @@ def draw_overlay():
     if not seq.lock:
         hx, hy = to_region_pixels(context, (x2, y2))
         bgl.glRecti(int(hx) - HANDLE, int(hy) - HANDLE, int(hx) + HANDLE, int(hy) + HANDLE)
+    half = HANDLE // 2
+    for _side, x, y in crop_handles(scene, seq):
+        hx, hy = to_region_pixels(context, (x, y))
+        bgl.glRecti(int(hx) - half, int(hy) - half, int(hx) + half, int(hy) + half)
     bgl.glColor4f(0.3, 0.8, 1.0, 1.0)
     for axis, value in _guides:
         ends = ((value, 0.0), (value, 1.0)) if axis == 'X' else ((0.0, value), (1.0, value))
