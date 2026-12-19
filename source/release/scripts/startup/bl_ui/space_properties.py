@@ -79,6 +79,7 @@ bpy.types.WindowManager.ae_video_section = bpy.props.EnumProperty(
     name="Video Section",
     items=(
         ('PROJECT', "Video Project", "Resolution, FPS, length and export", 'SCENE_DATA', 0),
+        ('MEDIA', "Media", "Images, videos and sounds of a folder", 'FILE_MOVIE', 5),
         ('STRIP', "Strip", "Settings of the selected strip", 'SEQUENCE', 1),
         ('LOOK', "Appearance", "Effects, color and modifiers", 'COLOR', 2),
         ('AUDIO', "Audio", "Sound of the selected strip", 'SOUND', 3),

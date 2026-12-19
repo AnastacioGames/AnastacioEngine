@@ -132,6 +132,9 @@ class FILEBROWSER_HT_header(Header):
         shown = (params.use_filter_image, params.use_filter_movie, params.use_filter_sound)
         configured = params.use_filter and params.display_type == 'THUMBNAIL' and not params.use_filter_blender
 
+        # Back to the Asset Browser (the "Media" button of its header comes here).
+        layout.prop_enum(context.space_data, "browse_mode", 'ASSETS', text="", icon='ASSET_MANAGER')
+
         layout.operator("sequencer.media_add", text="", icon='ZOOMIN')
 
         row = layout.row(align=True)

@@ -2,6 +2,17 @@
 # Order: English, pt_BR, es, ru. An empty text keeps the English one. es/ru need a native review.
 
 TABLE = (
+    ('Media', 'Mídia', 'Medios', 'Медиа'),
+    ('Images, videos and sounds of a folder', 'Imagens, vídeos e áudios de uma pasta', 'Imágenes, videos y audios de una carpeta', 'Изображения, видео и звуки из папки'),
+    ('Media Folder', 'Pasta de mídia', 'Carpeta de medios', 'Папка с медиа'),
+    ('Folder listed in the Media section', 'Pasta listada na seção Mídia', 'Carpeta que muestra la sección Medios', 'Папка, показываемая в разделе «Медиа»'),
+    ('Choose a folder or save the project', 'Escolha uma pasta ou salve o projeto', 'Elige una carpeta o guarda el proyecto', 'Выберите папку или сохраните проект'),
+    ('Showing the project folder', 'Mostrando a pasta do projeto', 'Mostrando la carpeta del proyecto', 'Показана папка проекта'),
+    ('No media in this folder', 'Nenhuma mídia nesta pasta', 'No hay medios en esta carpeta', 'В этой папке нет медиафайлов'),
+    ('Put all the listed images on the timeline, one after the other', 'Põe na timeline todas as imagens listadas, uma depois da outra', 'Pone en la línea de tiempo todas las imágenes de la lista, una tras otra', 'Поместить на таймлайн все изображения из списка одно за другим'),
+    ('Put this file on the timeline at the playhead; the playhead moves to its end', 'Põe o arquivo na timeline no cursor; o cursor vai para o fim dele', 'Pone el archivo en el cursor de la línea de tiempo; el cursor pasa a su final', 'Поместить файл на таймлайн в позиции курсора; курсор переходит в его конец'),
+    ('of %d', 'de %d', 'de %d', 'из %d'),
+    ('Page', 'Página', 'Página', 'Страница'),
     ('Turn on Offset in this strip to crop it (its size differs from the video)', 'Ligue o Offset nesta strip para recortá-la (o tamanho dela difere do vídeo)', 'Active Offset en este clip para recortarlo (su tamaño difiere del vídeo)', 'Включите Offset у этого клипа, чтобы обрезать его (размер отличается от видео)'),
     ('Crop: left %d, right %d, bottom %d, top %d  |  Right click: cancel', 'Recorte: esquerda %d, direita %d, baixo %d, cima %d  |  Botão direito: cancelar', 'Recorte: izquierda %d, derecha %d, abajo %d, arriba %d  |  Clic derecho: cancelar', 'Обрезка: слева %d, справа %d, снизу %d, сверху %d  |  Правая кнопка: отмена'),
     ('Insert on Drop', 'Inserir ao soltar', 'Insertar al soltar', 'Вставлять при перетаскивании'),
