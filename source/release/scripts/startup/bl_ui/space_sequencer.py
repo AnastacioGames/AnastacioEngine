@@ -492,6 +492,9 @@ class SEQUENCER_MT_strip(Menu):
         layout.operator("sequencer.delete", text="Delete...")
 
         layout.separator(factor=1)
+        layout.operator("sequencer.fade_set", text="Fade In and Out")
+
+        layout.separator(factor=1)
         layout.operator("sequencer.cut", text="Cut (Hard) at frame").type = 'HARD'
         layout.operator("sequencer.cut", text="Cut (Soft) at frame").type = 'SOFT'
 

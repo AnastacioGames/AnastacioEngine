@@ -127,14 +127,47 @@ static void seq_perf_push(int cat)
 	}
 }
 
+/* Ha fcurve (ou driver) que mude a imagem desta strip? Opacidade so entra na imagem preparada no modo
+ * Replace; nos outros ela e aplicada na composicao, entao um fade nao impede o cache. */
+static bool seq_curves_change_image(const ListBase *curves, const Sequence *seq, const char *path, size_t path_len)
+{
+	const FCurve *fcu;
+
+	for (fcu = curves->first; fcu; fcu = fcu->next) {
+		if (fcu->rna_path && STREQLEN(fcu->rna_path, path, path_len)) {
+			if (!(seq->blend_mode != SEQ_BLEND_REPLACE && STREQ(fcu->rna_path + path_len, ".blend_alpha"))) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 /* Imagem parada (1 elemento): o resultado ja escalado/preparado e igual em todos os frames da strip,
  * entao usa uma unica chave de cache em vez de reescalar a cada frame. Fica de fora quem pode variar
- * por frame: modificadores e animacao na cena (fcurves de opacidade, saturacao etc.). */
+ * por frame: modificadores e animacao da propria strip (NLA na cena desliga tudo, por seguranca). */
 static bool seq_still_cacheable(const SeqRenderData *context, const Sequence *seq)
 {
-	const Scene *scene = context->scene;
-	return (seq->type == SEQ_TYPE_IMAGE && seq->len == 1 && BLI_listbase_is_empty(&seq->modifiers) &&
-	        (scene->adt == NULL || (scene->adt->action == NULL && scene->adt->nla_tracks.first == NULL)));
+	const AnimData *adt = context->scene->adt;
+	char name_esc[(sizeof(seq->name) - 2) * 2];
+	char path[sizeof(name_esc) + 64];
+	size_t path_len;
+
+	if (!(seq->type == SEQ_TYPE_IMAGE && seq->len == 1 && BLI_listbase_is_empty(&seq->modifiers))) {
+		return false;
+	}
+	if (adt == NULL) {
+		return true;
+	}
+	if (adt->nla_tracks.first) {
+		return false;
+	}
+
+	BLI_strescape(name_esc, seq->name + 2, sizeof(name_esc));
+	path_len = BLI_snprintf_rlen(path, sizeof(path), "sequence_editor.sequences_all[\"%s\"]", name_esc);
+
+	return !((adt->action && seq_curves_change_image(&adt->action->curves, seq, path, path_len)) ||
+	         seq_curves_change_image(&adt->drivers, seq, path, path_len));
 }
 
 static void seq_perf_pop(void)

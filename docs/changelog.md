@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Sequencer: fade arrastando o canto da strip
+
+- Alças amarelas nos cantos de cima: arrastar cria o fade de entrada ou de saída, com a rampa desenhada na strip; ESC desfaz. No menu Strip, "Fade In and Out".
+- Operador `sequencer.fade_set(strip, fade_in, fade_out)` para scripts e IA. São keyframes comuns em `blend_alpha` (volume no áudio). Recusa strip travada ou com animação própria.
+- O cache de imagem parada agora olha só a animação da própria strip: antes qualquer animação na cena o desligava. Fade em modo que não seja Replace não impede o cache.
+- Limite conhecido: aparar a strip depois não move os keyframes do fade; refazer o fade.
+
 ## 2026-12-19 — Sequencer: snap magnético no arraste
 
 - O arraste de strips e alças encaixa sozinho em bordas de outras strips, playhead, marcadores e início/fim da cena (10 px), com linha-guia amarela. Ctrl inverte; botão de ímã no cabeçalho (`SpaceSequenceEditor.use_snap`).

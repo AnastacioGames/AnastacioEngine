@@ -75,6 +75,7 @@ _modules = [
     "rigidbody",
     "screen_play_rendered_anim",
     "sequencer",
+    "sequencer_fade",
     "uvcalc_follow_active",
     "uvcalc_lightmap",
     "uvcalc_smart_project",
@@ -99,6 +100,8 @@ def register():
     for mod in _modules_loaded:
         for cls in mod.classes:
             register_class(cls)
+        if hasattr(mod, "register_extra"):
+            mod.register_extra()
         # properties that need the classes above (e.g. a PointerProperty to a PropertyGroup)
         if hasattr(mod, "register_props"):
             mod.register_props()
@@ -107,6 +110,8 @@ def register():
 def unregister():
     from bpy.utils import unregister_class
     for mod in reversed(_modules_loaded):
+        if hasattr(mod, "unregister_extra"):
+            mod.unregister_extra()
         if hasattr(mod, "unregister_props"):
             mod.unregister_props()
         for cls in reversed(mod.classes):
