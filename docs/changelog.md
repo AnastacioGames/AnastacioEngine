@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Sequencer: snap magnético no arraste
+
+- O arraste de strips e alças encaixa sozinho em bordas de outras strips, playhead, marcadores e início/fim da cena (10 px), com linha-guia amarela. Ctrl inverte; botão de ímã no cabeçalho (`SpaceSequenceEditor.use_snap`).
+- Antes o snap só existia segurando Ctrl. Trocar só de canal não puxa a strip no tempo.
+- Testado no editor arrastando com o mouse: ligado, com Ctrl, desligado e desligado com Ctrl.
+
 ## 2026-12-19 — Sequencer: prefetch não lê mais a strip em edição
 
 - Editar uma strip durante o play podia deixar no preview a imagem antiga: a thread lia a strip enquanto ela mudava e guardava o resultado depois da invalidação.

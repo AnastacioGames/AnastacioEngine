@@ -96,6 +96,9 @@ class SEQUENCER_HT_header(Header):
 
         layout.prop(st, "view_type", expand=True, text="")
 
+        if st.view_type != 'PREVIEW':
+            layout.prop(st, "use_snap", text="", icon='SNAP_ON')
+
         if st.view_type in {'PREVIEW', 'SEQUENCER_PREVIEW'}:
             layout.prop(st, "display_mode", expand=True, text="")
 

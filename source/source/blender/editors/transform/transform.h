@@ -175,6 +175,8 @@ typedef struct TransSeq {
 	int min;
 	int max;
 	bool snap_left;
+	bool snapped;      /* snap magnetico ativo neste passo (para a linha-guia) */
+	int snap_frame;
 } TransSeq;
 
 /* for NLA transform (stored in td->extra pointer) */
@@ -687,6 +689,7 @@ void snapGridIncrement(TransInfo *t, float *val);
 void snapGridIncrementAction(TransInfo *t, float *val, GearsType action);
 
 void snapSequenceBounds(TransInfo *t, const int mval[2]);
+void drawSequenceSnap(TransInfo *t);
 
 bool activeSnap(const TransInfo *t);
 bool validSnap(const TransInfo *t);

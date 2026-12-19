@@ -1463,26 +1463,95 @@ void snapGridIncrement(TransInfo *t, float *val)
 	snapGridIncrementAction(t, val, action);
 }
 
+#define SEQ_SNAP_PIXELS 10
+
+/* Testa um alvo contra as duas bordas do que esta sendo arrastado e guarda o mais proximo. */
+static void seq_snap_test(const TransSeq *ts, float delta, int target, float *best_dist, float *best_delta, int *best_frame)
+{
+	const int edges[2] = {ts->min, ts->max};
+	int i;
+
+	for (i = 0; i < 2; i++) {
+		const float dist = fabsf((float)target - ((float)edges[i] + delta));
+		if (dist < *best_dist) {
+			*best_dist = dist;
+			*best_delta = (float)(target - edges[i]);
+			*best_frame = target;
+		}
+	}
+}
+
+/* Snap magnetico do Sequencer: ligado por padrao, Ctrl inverte. */
 void snapSequenceBounds(TransInfo *t, const int mval[2])
 {
-	float xmouse, ymouse;
-	int frame;
-	int mframe;
+	SpaceSeq *sseq = t->sa->spacedata.first;
 	TransSeq *ts = t->custom.type.data;
-	/* reuse increment, strictly speaking could be another snap mode, but leave as is */
-	if (!(t->modifiers & MOD_SNAP_INVERT))
+	Editing *ed = BKE_sequencer_editing_get(t->scene, false);
+	View2D *v2d = &t->ar->v2d;
+	Sequence *seq;
+	TimeMarker *marker;
+	const bool enabled = ((sseq->flag & SEQ_NO_SNAP) == 0) != ((t->modifiers & MOD_SNAP_INVERT) != 0);
+	float delta, limit, best_dist, best_delta;
+	int best_frame = 0;
+
+	if (ts == NULL || ed == NULL) {
 		return;
+	}
+	ts->snapped = false;
 
-	/* convert to frame range */
-	UI_view2d_region_to_view(&t->ar->v2d, mval[0], mval[1], &xmouse, &ymouse);
-	mframe = round_fl_to_int(xmouse);
-	/* now find the closest sequence */
-	frame = BKE_sequencer_find_next_prev_edit(t->scene, mframe, SEQ_SIDE_BOTH, true, false, true);
+	/* so arraste horizontal de verdade: trocar de canal nao deve puxar a strip no tempo */
+	if (!enabled || hasNumInput(&t->num) || abs(mval[0] - t->mouse.imval[0]) <= 3) {
+		return;
+	}
 
-	if (!ts->snap_left)
-		frame = frame - (ts->max - ts->min);
+	delta = t->values[0];
+	limit = SEQ_SNAP_PIXELS * BLI_rctf_size_x(&v2d->cur) / (float)(BLI_rcti_size_x(&v2d->mask) + 1);
+	best_dist = limit;
+	best_delta = delta;
 
-	t->values[0] = frame - ts->min;
+	for (seq = ed->seqbasep->first; seq; seq = seq->next) {
+		bool moving = false;
+		int i;
+		for (i = 0; i < t->total && !moving; i++) {
+			Sequence *other = ts->tdseq[i].seq;
+			moving = (other == seq) || BKE_sequence_check_depend(other, seq);
+		}
+		if (!moving) {
+			seq_snap_test(ts, delta, seq->startdisp, &best_dist, &best_delta, &best_frame);
+			seq_snap_test(ts, delta, seq->enddisp, &best_dist, &best_delta, &best_frame);
+		}
+	}
+	for (marker = t->scene->markers.first; marker; marker = marker->next) {
+		seq_snap_test(ts, delta, marker->frame, &best_dist, &best_delta, &best_frame);
+	}
+	seq_snap_test(ts, delta, t->scene->r.cfra, &best_dist, &best_delta, &best_frame);
+	seq_snap_test(ts, delta, t->scene->r.sfra, &best_dist, &best_delta, &best_frame);
+	seq_snap_test(ts, delta, t->scene->r.efra + 1, &best_dist, &best_delta, &best_frame);
+
+	if (best_dist < limit) {
+		t->values[0] = best_delta;
+		ts->snapped = true;
+		ts->snap_frame = best_frame;
+	}
+}
+
+/* Linha-guia no frame onde o arraste encaixou. */
+void drawSequenceSnap(TransInfo *t)
+{
+	TransSeq *ts = t->custom.type.data;
+	const View2D *v2d = &t->ar->v2d;
+
+	if (ts == NULL || !ts->snapped) {
+		return;
+	}
+
+	glColor4ub(255, 220, 60, 255);
+	glLineWidth(2.0f);
+	glBegin(GL_LINES);
+	glVertex2f((float)ts->snap_frame, v2d->cur.ymin);
+	glVertex2f((float)ts->snap_frame, v2d->cur.ymax);
+	glEnd();
+	glLineWidth(1.0f);
 }
 
 static void applyGridIncrement(TransInfo *t, float *val, int max_index, const float fac[3], GearsType action)

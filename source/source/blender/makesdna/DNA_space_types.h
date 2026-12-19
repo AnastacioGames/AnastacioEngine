@@ -599,6 +599,7 @@ typedef enum eSpaceSeq_Flag {
 	SEQ_NO_WAVEFORMS            = (1 << 8), /* draw no waveforms */
 	SEQ_SHOW_SAFE_CENTER        = (1 << 9),
 	SEQ_SHOW_METADATA           = (1 << 10),
+	SEQ_NO_SNAP                 = (1 << 11), /* desliga o snap magnetico do arraste */
 } eSpaceSeq_Flag;
 
 /* SpaceSeq.view */

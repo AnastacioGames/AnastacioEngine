@@ -1796,6 +1796,15 @@ static void drawHelpline(bContext *UNUSED(C), int x, int y, void *customdata)
 	}
 }
 
+static void drawSequencerSnapView(const struct bContext *UNUSED(C), ARegion *UNUSED(ar), void *arg)
+{
+	TransInfo *t = arg;
+
+	if (t->mode == TFM_SEQ_SLIDE) {
+		drawSequenceSnap(t);
+	}
+}
+
 static void drawTransformView(const struct bContext *C, ARegion *UNUSED(ar), void *arg)
 {
 	TransInfo *t = arg;
@@ -2179,6 +2188,11 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 		t->draw_handle_view = ED_region_draw_cb_activate(t->ar->type, drawTransformView, t, REGION_DRAW_POST_VIEW);
 		//t->draw_handle_pixel = ED_region_draw_cb_activate(t->ar->type, drawTransformPixel, t, REGION_DRAW_POST_PIXEL);
 		t->draw_handle_cursor = WM_paint_cursor_activate(CTX_wm_manager(C), helpline_poll, drawHelpline, t);
+	}
+
+	/* Sequencer: so a linha-guia do snap (sem os desenhos genericos do transform) */
+	if (t->spacetype == SPACE_SEQ) {
+		t->draw_handle_view = ED_region_draw_cb_activate(t->ar->type, drawSequencerSnapView, t, REGION_DRAW_POST_VIEW);
 	}
 
 	createTransData(C, t);          // make TransData structs from selection
