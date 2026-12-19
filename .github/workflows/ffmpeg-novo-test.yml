@@ -42,7 +42,7 @@ jobs:
       - name: Compila os arquivos do FFmpeg
         run: |
           cd build-linux-editor
-          ninja -t targets all | grep -E '(VideoFFmpeg\.cpp|anim_movie\.c|writeffmpeg\.c|indexer\.c|imbuf/intern/util\.c|bpy_app_ffmpeg\.c)\.o:' | cut -d: -f1 > /tmp/alvos.txt
+          ninja -t targets all | grep -E '(VideoFFmpeg\.cpp|anim_movie\.c|writeffmpeg\.c|indexer\.c|bf_imbuf\.dir/intern/util\.c|bpy_app_ffmpeg\.c)\.o:' | cut -d: -f1 > /tmp/alvos.txt
           cat /tmp/alvos.txt
           test "$(wc -l < /tmp/alvos.txt)" -ge 6
           ninja -k 0 $(cat /tmp/alvos.txt)
