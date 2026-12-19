@@ -195,6 +195,7 @@ typedef enum eSpaceButtons_Context {
 	BCONTEXT_EXPORT = 17,
 	BCONTEXT_INPUT = 18,
 	BCONTEXT_WORLD_SOUND = 19,
+	BCONTEXT_VIDEO = 20,
 
 	/* always as last... */
 	BCONTEXT_TOT

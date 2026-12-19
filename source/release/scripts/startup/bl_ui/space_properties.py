@@ -35,7 +35,7 @@ class PROPERTIES_HT_header(Header):
         top_row = layout.row(align=True)
         top_row.scale_x = 1.3
         top_row.scale_y = 1.3
-        top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT')
+        top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT', 'VIDEO')
         valid_flag = view.context_valid_flag
         for item in view.bl_rna.properties["context"].enum_items:
             if item.identifier in top_context and (valid_flag & (1 << item.value)):
@@ -57,14 +57,27 @@ class PROPERTIES_PT_navigation_bar(Panel):
 
         col = layout.column(align=True)
 
-        top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT')
+        top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT', 'VIDEO')
         valid_flag = view.context_valid_flag
+
+        # A aba Video tem as proprias secoes na barra lateral
+        if view.context == 'VIDEO':
+            col.prop(context.window_manager, "ae_video_section", expand=True, icon_only=True)
+            return
 
         for item in view.bl_rna.properties["context"].enum_items:
             if item.identifier in top_context:
                 continue
             if valid_flag & (1 << item.value):
                 col.prop_enum(view, "context", item.identifier, text="")
+
+bpy.types.WindowManager.ae_video_section = bpy.props.EnumProperty(
+    name="Seção do vídeo",
+    items=(
+        ('PROJECT', "Projeto", "Resolução, FPS, duração e exportação", 'SCENE_DATA', 0),
+    ),
+)
+
 
 classes = (
     PROPERTIES_HT_header,

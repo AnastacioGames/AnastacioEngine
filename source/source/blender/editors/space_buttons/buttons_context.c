@@ -548,6 +548,24 @@ static bool buttons_context_linestyle_pinnable(const bContext *C)
 }
 #endif
 
+/* The Video tab only shows up for video work: the scene has strips, or a Sequencer is open. */
+static bool buttons_context_has_video(const bContext *C, const Scene *scene)
+{
+	bScreen *screen = CTX_wm_screen(C);
+
+	if (scene && scene->ed && !BLI_listbase_is_empty(&scene->ed->seqbase))
+		return true;
+
+	if (screen) {
+		for (ScrArea *sa = screen->areabase.first; sa; sa = sa->next) {
+			if (sa->spacetype == SPACE_SEQ)
+				return true;
+		}
+	}
+
+	return false;
+}
+
 static int buttons_context_path(const bContext *C, ButsContextPath *path, int mainb, int flag)
 {
 	SpaceButs *sbuts = CTX_wm_space_buts(C);
@@ -582,6 +600,10 @@ static int buttons_context_path(const bContext *C, ButsContextPath *path, int ma
 		case BCONTEXT_EXPORT:
 		case BCONTEXT_INPUT:
 			found = buttons_context_path_scene(path);
+			break;
+		case BCONTEXT_VIDEO:
+			found = (buttons_context_path_scene(path) &&
+			         buttons_context_has_video(C, path->ptr[path->len - 1].data));
 			break;
 		case BCONTEXT_RENDER_LAYER:
 #ifdef WITH_FREESTYLE

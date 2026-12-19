@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Properties: aba Vídeo (fase 1)
+
+Novo contexto `BCONTEXT_VIDEO` (20, no fim da lista) com barra lateral própria e a seção Projeto (resolução, FPS, início, fim, lista de cortes, exportar). Aparece quando a cena tem strips ou a tela tem um Sequencer. O painel N não mudou. Testado na janela; falta abrir numa versão 0.7.4 um arquivo salvo com a aba ativa. Plano: [sequencer-menu-video-plano.md](sequencer-menu-video-plano.md).
+
 ## 2026-12-19 - Navegador de arquivos: miniaturas aproveitam a largura
 
 Os blocos crescem até preencher a linha; em pastas filtradas só com mídia ficam baixos (5:8) e a imagem cabe por largura e altura. Testado na janela.

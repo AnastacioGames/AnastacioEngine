@@ -170,6 +170,9 @@ static void buttons_main_region_draw(const bContext *C, ARegion *ar)
 	case BCONTEXT_INPUT:
 		contexts[0] = "input";
 		break;
+	case BCONTEXT_VIDEO:
+		contexts[0] = "video";
+		break;
 	case BCONTEXT_OBJECT:
 		contexts[0] = "object";
 		break;
@@ -290,6 +293,7 @@ static void buttons_area_listener(bScreen *UNUSED(sc), ScrArea *sa, wmNotifier *
 				case ND_RENDER_OPTIONS:
 					buttons_area_redraw(sa, BCONTEXT_RENDER);
 					buttons_area_redraw(sa, BCONTEXT_RENDER_LAYER);
+					buttons_area_redraw(sa, BCONTEXT_VIDEO);
 					break;
 				case ND_WORLD:
 					buttons_area_redraw(sa, BCONTEXT_WORLD);
