@@ -251,8 +251,20 @@ static void seq_free_strip(Strip *strip)
 }
 
 /* only give option to skip cache locally (static func) */
+/* O preview registra aqui a espera da thread de prefetch: a strip so pode ser liberada depois dela. */
+static void (*seq_prefetch_wait_cb)(void) = NULL;
+
+void BKE_sequencer_prefetch_wait_set(void (*wait_cb)(void))
+{
+	seq_prefetch_wait_cb = wait_cb;
+}
+
 static void BKE_sequence_free_ex(Scene *scene, Sequence *seq, const bool do_cache, const bool do_id_user)
 {
+	if (seq_prefetch_wait_cb && BLI_thread_is_main()) {
+		seq_prefetch_wait_cb();
+	}
+
 	if (seq->strip)
 		seq_free_strip(seq->strip);
 
@@ -643,6 +655,7 @@ void BKE_sequencer_new_render_data(
 	r_context->motion_blur_shutter = 0;
 	r_context->skip_cache = false;
 	r_context->is_proxy_render = false;
+	r_context->is_prefetch = false;
 	r_context->view_id = 0;
 	r_context->gpu_offscreen = NULL;
 	r_context->gpu_samples = (scene->r.mode & R_OSA) ? scene->r.osa : 0;
@@ -3657,7 +3670,7 @@ static ImBuf *seq_render_strip(
 
 	ibuf = BKE_sequencer_cache_get(context, seq, cache_cfra, SEQ_STRIPELEM_IBUF);
 
-	if (seq_perf.on) {
+	if (seq_perf.on && !context->is_prefetch) {
 		if (ibuf) seq_perf.st.cache_hits++; else seq_perf.st.strips_rendered++;
 	}
 
@@ -3665,7 +3678,9 @@ static ImBuf *seq_render_strip(
 		ibuf = copy_from_ibuf_still(context, seq, nr);
 
 		if (ibuf == NULL) {
-			ibuf = BKE_sequencer_preprocessed_cache_get(context, seq, cfra, SEQ_STRIPELEM_IBUF);
+			if (!context->is_prefetch) {
+				ibuf = BKE_sequencer_preprocessed_cache_get(context, seq, cfra, SEQ_STRIPELEM_IBUF);
+			}
 
 			if (ibuf == NULL) {
 				/* MOVIECLIPs have their own proxy management */
@@ -3681,7 +3696,9 @@ static ImBuf *seq_render_strip(
 					if (ELEM(seq->type, SEQ_TYPE_MOVIE, SEQ_TYPE_MOVIECLIP)) {
 						is_proxy_image = (context->preview_render_size != 100);
 					}
-					BKE_sequencer_preprocessed_cache_put(context, seq, cfra, SEQ_STRIPELEM_IBUF, ibuf);
+					if (!context->is_prefetch) {
+						BKE_sequencer_preprocessed_cache_put(context, seq, cfra, SEQ_STRIPELEM_IBUF, ibuf);
+					}
 				}
 			}
 		}

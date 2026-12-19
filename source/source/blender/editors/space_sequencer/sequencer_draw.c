@@ -957,19 +957,11 @@ static struct {
 	SeqPrefetchJob job;
 } seq_pf = {{NULL}};
 
-static bool seq_pf_log = false;
-
 static void *sequencer_prefetch_thread(void *UNUSED(arg))
 {
 	int i;
 	for (i = 0; i < seq_pf.job.tot; i++) {
-		const double t0 = PIL_check_seconds_timer();
 		BKE_sequencer_prefetch_strip(&seq_pf.job.context, seq_pf.job.seqs[i]);
-		if (seq_pf_log) {
-			fprintf(stderr, "SEQ-PF: pronta '%s' em %.0f ms, no cache agora: %d (t=%.3f)\n", seq_pf.job.seqs[i]->name + 2,
-			        (PIL_check_seconds_timer() - t0) * 1000.0,
-			        BKE_sequencer_still_cache_state(&seq_pf.job.context, seq_pf.job.seqs[i]), PIL_check_seconds_timer());
-		}
 	}
 	BLI_mutex_lock(&seq_pf.lock);
 	seq_pf.done = true;
@@ -983,12 +975,19 @@ static void sequencer_prefetch_join(void)
 	seq_pf.active = false;
 }
 
+static void sequencer_prefetch_wait(void)
+{
+	if (seq_pf.active) {
+		sequencer_prefetch_join();
+	}
+}
+
 void sequencer_prefetch_update(struct Main *bmain, Scene *scene, SpaceSeq *sseq, int cfra, bool playing)
 {
 	Editing *ed;
 	Sequence *seq;
 	SeqPrefetchJob *job = &seq_pf.job;
-	int lookahead, i;
+	int lookahead;
 	bool done;
 
 	if (!seq_pf.inited) {
@@ -1016,6 +1015,7 @@ void sequencer_prefetch_update(struct Main *bmain, Scene *scene, SpaceSeq *sseq,
 	}
 
 	sequencer_preview_context(bmain, scene, sseq, &job->context);
+	job->context.is_prefetch = true;
 	job->tot = 0;
 	lookahead = 2 * (int)(scene->r.frs_sec / scene->r.frs_sec_base + 0.5f);
 
@@ -1036,18 +1036,11 @@ void sequencer_prefetch_update(struct Main *bmain, Scene *scene, SpaceSeq *sseq,
 			if (job->tot < SEQ_PREFETCH_MAX) job->tot++;
 		}
 	}
-	(void)i;
-
-	seq_pf_log = (U.uiflag & USER_SHOW_FPS) != 0;
-	if (seq_pf_log) {
-		fprintf(stderr, "SEQ-PF: frame %d agenda %d strip(s), primeira '%s' comeca em %d (t=%.3f)\n", cfra, job->tot,
-		        job->tot ? job->seqs[0]->name + 2 : "-", job->tot ? job->seqs[0]->startdisp : 0,
-		        PIL_check_seconds_timer());
-	}
 
 	if (job->tot > 0) {
 		seq_pf.done = false;
 		seq_pf.active = true;
+		BKE_sequencer_prefetch_wait_set(sequencer_prefetch_wait);
 		BLI_threadpool_init(&seq_pf.threads, sequencer_prefetch_thread, 1);
 		BLI_threadpool_insert(&seq_pf.threads, NULL);
 	}

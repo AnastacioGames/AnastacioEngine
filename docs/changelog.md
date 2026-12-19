@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Sequencer: preview a 30 FPS, debug por etapa e prefetch
+
+Play de um vídeo clipe 1080p (54 strips de imagem PNG) subiu de ~11 para 30 FPS. A imagem parada era guardada sem escala e reescalada (34 ms) a cada frame; agora o resultado escalado fica no cache. Com "Show FPS" ligado, o preview mostra durante o play o tempo de cada etapa; strips de imagem ganham uma linha de cache (verde pronta, laranja não). Uma thread prepara até 3 strips de imagem dos próximos 2 s, e os cortes deixaram de travar (frames 4900–5300: média 33,3 ms, p95 34,7, nenhum acima de 45).
+
+Também corrigido, para todos os caches de imagem e vídeo (`MEM_CacheLimiter.h`, `moviecache.c`): com o cache cheio, o item recém-guardado era o próximo descartado, e o limitador não tinha trava entre threads. Sem prefetch para filmes e Scene strips. Linux, Web e Android não compilados.
+
 ## 2026-12-19 — Compila no GCC 14/15 e no ld novo (Ubuntu 25.10 e 26.04), sem contornos
 
 Corrigido no código o que o CI só passava com `-fpermissive` e libs X11 no fim do link: `normalize`/`getNormalized` de `intern/elbeem/intern/ntl_vector3dim.h` e `intern/smoke/intern/VEC3.h` (são funções livres, não métodos); assinatura dos listeners em `space_userpref.c`; `float *` de matriz em `drawobject.c`; tipos trocados de `datatoc_forkawesome_icon_font_ttf(_size)` em `ED_datafiles.h`; `intern/ghost/CMakeLists.txt` põe as libs X11 como dependência de `bf_intern_ghost` (o ld novo, com `--as-needed`, descartava a libX11 posta antes). `ffmpeg-novo-build.yml` agora roda sem contornos: verde nas duas distros, com H.264, MPEG-4, VP9 e MJPEG tocando. Windows compila (link final pendente por processo aberto).

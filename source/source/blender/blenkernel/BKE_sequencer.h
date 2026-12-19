@@ -97,6 +97,7 @@ typedef struct SeqRenderData {
 	float motion_blur_shutter;
 	bool skip_cache;
 	bool is_proxy_render;
+	bool is_prefetch;  /* thread de fundo: nao usa o cache preprocessado (sem trava) */
 	int view_id;
 
 	/* special case for OpenGL render */
@@ -198,6 +199,7 @@ typedef struct SeqPerfStats {
 	int strips_rendered;
 } SeqPerfStats;
 int BKE_sequencer_still_cache_state(const SeqRenderData *context, struct Sequence *seq);
+void BKE_sequencer_prefetch_wait_set(void (*wait_cb)(void));
 void BKE_sequencer_prefetch_strip(const SeqRenderData *context, struct Sequence *seq);
 void BKE_sequencer_perf_begin_frame(void);
 void BKE_sequencer_perf_end_frame(SeqPerfStats *r_stats);

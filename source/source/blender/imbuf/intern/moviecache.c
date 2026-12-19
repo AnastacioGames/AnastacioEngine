@@ -51,7 +51,33 @@
 #endif
 
 static MEM_CacheLimiterC *limitor = NULL;
-static pthread_mutex_t limitor_lock = BLI_MUTEX_INITIALIZER;
+
+/* O limitador e um so para todos os caches, e guardar em um pode descartar itens de outro.
+ * Toda leitura ou mudanca da fila e de item->ibuf passa por esta trava (ha mais de uma thread:
+ * prefetch do sequencer). Recursiva, porque o descarte pode voltar a entrar pelo moviecache. */
+static pthread_mutex_t limitor_lock;
+static pthread_once_t limitor_lock_once = PTHREAD_ONCE_INIT;
+
+static void limitor_lock_init(void)
+{
+	pthread_mutexattr_t attr;
+
+	pthread_mutexattr_init(&attr);
+	pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+	pthread_mutex_init(&limitor_lock, &attr);
+	pthread_mutexattr_destroy(&attr);
+}
+
+static void limitor_acquire(void)
+{
+	pthread_once(&limitor_lock_once, limitor_lock_init);
+	BLI_mutex_lock(&limitor_lock);
+}
+
+static void limitor_release(void)
+{
+	BLI_mutex_unlock(&limitor_lock);
+}
 
 typedef struct MovieCache {
 	char name[64];
@@ -120,10 +146,12 @@ static void moviecache_valfree(void *val)
 
 	PRINT("%s: cache '%s' free item %p buffer %p\n", __func__, cache->name, item, item->ibuf);
 
+	limitor_acquire();
 	if (item->ibuf) {
 		MEM_CacheLimiter_unmanage(item->c_handle);
 		IMB_freeImBuf(item->ibuf);
 	}
+	limitor_release();
 
 	if (item->priority_data && cache->prioritydeleterfp) {
 		cache->prioritydeleterfp(item->priority_data);
@@ -326,13 +354,15 @@ void IMB_moviecache_set_priority_callback(struct MovieCache *cache, MovieCacheGe
 	cache->prioritydeleterfp = prioritydeleterfp;
 }
 
-static void do_moviecache_put(MovieCache *cache, void *userkey, ImBuf *ibuf, bool need_lock)
+static void do_moviecache_put(MovieCache *cache, void *userkey, ImBuf *ibuf)
 {
 	MovieCacheKey *key;
 	MovieCacheItem *item;
 
+	limitor_acquire();
 	if (!limitor)
 		IMB_moviecache_init();
+	limitor_release();
 
 	IMB_refImBuf(ibuf);
 
@@ -360,8 +390,7 @@ static void do_moviecache_put(MovieCache *cache, void *userkey, ImBuf *ibuf, boo
 		memcpy(cache->last_userkey, userkey, cache->keysize);
 	}
 
-	if (need_lock)
-		BLI_mutex_lock(&limitor_lock);
+	limitor_acquire();
 
 	item->c_handle = MEM_CacheLimiter_insert(limitor, item);
 
@@ -369,21 +398,22 @@ static void do_moviecache_put(MovieCache *cache, void *userkey, ImBuf *ibuf, boo
 	MEM_CacheLimiter_enforce_limits(limitor);
 	MEM_CacheLimiter_unref(item->c_handle);
 
-	if (need_lock)
-		BLI_mutex_unlock(&limitor_lock);
+	limitor_release();
 
 	/* cache limiter can't remove unused keys which points to destroyed values */
 	check_unused_keys(cache);
 
+	limitor_acquire();
 	if (cache->points) {
 		MEM_freeN(cache->points);
 		cache->points = NULL;
 	}
+	limitor_release();
 }
 
 void IMB_moviecache_put(MovieCache *cache, void *userkey, ImBuf *ibuf)
 {
-	do_moviecache_put(cache, userkey, ibuf, true);
+	do_moviecache_put(cache, userkey, ibuf);
 }
 
 bool IMB_moviecache_put_if_possible(MovieCache *cache, void *userkey, ImBuf *ibuf)
@@ -394,15 +424,17 @@ bool IMB_moviecache_put_if_possible(MovieCache *cache, void *userkey, ImBuf *ibu
 	elem_size = IMB_get_size_in_memory(ibuf);
 	mem_limit = MEM_CacheLimiter_get_maximum();
 
-	BLI_mutex_lock(&limitor_lock);
+	limitor_acquire();
+	if (!limitor)
+		IMB_moviecache_init();
 	mem_in_use = MEM_CacheLimiter_get_memory_in_use(limitor);
 
 	if (mem_in_use + elem_size <= mem_limit) {
-		do_moviecache_put(cache, userkey, ibuf, false);
+		do_moviecache_put(cache, userkey, ibuf);
 		result = true;
 	}
 
-	BLI_mutex_unlock(&limitor_lock);
+	limitor_release();
 
 	return result;
 }
@@ -417,15 +449,18 @@ ImBuf *IMB_moviecache_get(MovieCache *cache, void *userkey)
 	item = (MovieCacheItem *)BLI_ghash_lookup(cache->hash, &key);
 
 	if (item) {
-		if (item->ibuf) {
-			BLI_mutex_lock(&limitor_lock);
+		ImBuf *ibuf;
+
+		/* a referencia e tomada sob a trava, para outra thread nao descartar antes */
+		limitor_acquire();
+		ibuf = item->ibuf;
+		if (ibuf) {
 			MEM_CacheLimiter_touch(item->c_handle);
-			BLI_mutex_unlock(&limitor_lock);
-
-			IMB_refImBuf(item->ibuf);
-
-			return item->ibuf;
+			IMB_refImBuf(ibuf);
 		}
+		limitor_release();
+
+		return ibuf;
 	}
 
 	return NULL;

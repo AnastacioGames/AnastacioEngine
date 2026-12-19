@@ -157,9 +157,10 @@ public:
 
 	void unmanage(MEM_CacheLimiterHandle<T> *handle) {
 		int pos = handle->pos;
-		queue[pos] = queue.back();
-		queue[pos]->pos = pos;
-		queue.pop_back();
+		/* Mantem a ordem de uso: trocar pelo ultimo jogava o item mais novo
+		 * para a posicao do mais antigo, e ele era o proximo descartado. */
+		queue.erase(queue.begin() + pos);
+		renumber(pos);
 		delete handle;
 	}
 
@@ -221,17 +222,12 @@ public:
 	}
 
 	void touch(MEM_CacheLimiterHandle<T> * handle) {
-		/* If we're using custom priority callback re-arranging the queue
-		 * doesn't make much sense because we'll iterate it all to get
-		 * least priority element anyway.
-		 */
-		if (item_priority_func == NULL) {
-			queue[handle->pos] = queue.back();
-			queue[handle->pos]->pos = handle->pos;
-			queue.pop_back();
-			queue.push_back(handle);
-			handle->pos = queue.size() - 1;
-		}
+		/* Sempre reordena: mesmo com callback de prioridade, a prioridade
+		 * padrao vem da posicao na fila (mais antigo primeiro). */
+		int pos = handle->pos;
+		queue.erase(queue.begin() + pos);
+		queue.push_back(handle);
+		renumber(pos);
 	}
 
 	void set_item_priority_func(MEM_CacheLimiter_ItemPriority_Func item_priority_func) {
@@ -246,6 +242,12 @@ private:
 	typedef MEM_CacheLimiterHandle<T> *MEM_CacheElementPtr;
 	typedef std::vector<MEM_CacheElementPtr, MEM_Allocator<MEM_CacheElementPtr> > MEM_CacheQueue;
 	typedef typename MEM_CacheQueue::iterator iterator;
+
+	void renumber(int from) {
+		for (int i = from; i < (int)queue.size(); i++) {
+			queue[i]->pos = i;
+		}
+	}
 
 	/* Check whether element can be destroyed when enforcing cache limits */
 	bool can_destroy_element(MEM_CacheElementPtr &elem) {
