@@ -98,6 +98,7 @@ class SEQUENCER_HT_header(Header):
 
         if st.view_type != 'PREVIEW':
             layout.prop(st, "use_snap", text="", icon='SNAP_ON')
+            layout.prop(context.window_manager, "sequencer_show_floating", text="Botões", toggle=True)
 
         if st.view_type in {'PREVIEW', 'SEQUENCER_PREVIEW'}:
             layout.prop(st, "display_mode", expand=True, text="")

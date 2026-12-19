@@ -76,6 +76,7 @@ _modules = [
     "screen_play_rendered_anim",
     "sequencer",
     "sequencer_fade",
+    "sequencer_float",
     "uvcalc_follow_active",
     "uvcalc_lightmap",
     "uvcalc_smart_project",

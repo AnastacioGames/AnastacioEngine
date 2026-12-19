@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — Sequencer: botões flutuantes, apagar fechando o buraco e transição
+
+- Barra fixa na timeline (imagem, som, texto, marcar batida, fechar buraco) e barra sobre a strip ativa (cortar, duplicar, apagar, apagar e fechar, mudo, fade, transição). Botão "Botões" no cabeçalho esconde.
+- `sequencer.ripple_delete`: apaga e puxa as seguintes; a música não conta, e nada anda se outra strip ainda cobre o trecho ou há uma travada depois.
+- `sequencer.transition_add`: a strip sobe um canal, começa antes e entra com fade sobre a anterior.
+- Cada botão cria o próprio passo de desfazer (testado desfazendo cinco passos).
+
 ## 2026-12-19 — Sequencer: funções para IA (estado, quadro e edição em lote)
 
 - Controle por IA: `seq_estado` (timeline e revisão), `seq_quadro` (frame composto pelo caminho do render final) e `seq_editar` (lote com simulação).
