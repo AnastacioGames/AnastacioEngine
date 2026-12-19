@@ -47,6 +47,7 @@ set(SRC
 	sequencer_preview.c
 	sequencer_scopes.c
 	sequencer_select.c
+	sequencer_thumbs.c
 	sequencer_view.c
 	space_sequencer.c
 

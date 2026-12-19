@@ -817,6 +817,14 @@ static void draw_seq_strip(const bContext *C, SpaceSeq *sseq, Scene *scene, AReg
 		}
 	}
 
+	/* miniatura no comeco da strip */
+	float thumb_width = 0.0f;
+	if (!(sseq->draw_flag & SEQ_NO_THUMBNAILS)) {
+		const float pixely = BLI_rctf_size_y(&v2d->cur) / BLI_rcti_size_y(&v2d->mask);
+		thumb_width = sequencer_thumb_draw(CTX_data_main(C), seq, x1 + handsize_clamped, x2 - handsize_clamped,
+		                                   y1 + 0.14f * (y2 - y1), y2 - 2.0f * pixely, pixelx, pixely);
+	}
+
 	/* draw lock */
 	if (seq->flag & SEQ_LOCK) {
 		GPU_basic_shader_bind(GPU_SHADER_STIPPLE | GPU_SHADER_USE_COLOR);
@@ -878,7 +886,7 @@ static void draw_seq_strip(const bContext *C, SpaceSeq *sseq, Scene *scene, AReg
 	}
 
 	/* calculate if seq is long enough to print a name */
-	x1 = seq->startdisp + handsize_clamped;
+	x1 = seq->startdisp + handsize_clamped + thumb_width;
 	x2 = seq->enddisp   - handsize_clamped;
 
 	/* info text on the strip */
@@ -1784,6 +1792,7 @@ static void draw_seq_strips(const bContext *C, Editing *ed, ARegion *ar)
 
 	sequencer_preview_context(CTX_data_main(C), scene, sseq, &seq_cacheline_ctx);
 	seq_cacheline_ok = true;
+	sequencer_thumbs_begin(CTX_wm_screen(C)->animtimer != NULL || (G.moving & G_TRANSFORM_SEQ) != 0);
 
 	/* loop through twice, first unselected, then selected */
 	for (j = 0; j < 2; j++) {

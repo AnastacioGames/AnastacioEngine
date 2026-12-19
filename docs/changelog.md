@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: miniaturas na timeline
+
+- Strips de imagem e vídeo mostram uma miniatura no começo (liga/desliga em View > Show Thumbnails). Novo `sequencer_thumbs.c`.
+- Usa o mesmo cache em disco do navegador de arquivos; um arquivo novo por redesenho, nenhum durante o play ou o arraste. A primeira geração roda na thread da interface.
+- O vídeo mostra um quadro do arquivo, não o quadro do começo da strip. Se o arquivo mudar no disco, a miniatura atualiza ao reabrir o editor.
+
 ## 2026-12-19 - Sequencer: mover texto e imagem no preview
 
 - Clicar no preview seleciona o texto ou a imagem; arrastar move, com encaixe no centro (Ctrl desliga) e botão direito para cancelar. A strip ativa ganha um contorno.

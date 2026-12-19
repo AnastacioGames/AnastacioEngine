@@ -597,6 +597,7 @@ typedef enum eSpaceSeq_Flag {
 	SEQ_USE_ALPHA               = (1 << 6), /* use RGBA display mode for preview */
 	SEQ_ALL_WAVEFORMS           = (1 << 7), /* draw all waveforms */
 	SEQ_NO_WAVEFORMS            = (1 << 8), /* draw no waveforms */
+	SEQ_NO_THUMBNAILS           = (1 << 9), /* draw no thumbnails on image and movie strips */
 	SEQ_SHOW_SAFE_CENTER        = (1 << 9),
 	SEQ_SHOW_METADATA           = (1 << 10),
 	SEQ_NO_SNAP                 = (1 << 11), /* desliga o snap magnetico do arraste */

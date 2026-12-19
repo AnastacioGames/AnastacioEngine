@@ -105,6 +105,7 @@
 #include "ED_render.h"
 #include "ED_space_api.h"
 #include "ED_screen.h"
+#include "ED_sequencer.h"
 #include "ED_util.h"
 #include "ED_view3d.h"
 #include "ED_undo.h"
@@ -619,6 +620,7 @@ void WM_exit_ext(bContext *C, const bool do_python)
 	}
 
 	ED_file_exit(); /* for fsmenu */
+	ED_sequencer_thumbs_free();
 
 	UI_exit();
 	BKE_blender_userdef_data_free(&U, false);

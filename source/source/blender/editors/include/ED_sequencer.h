@@ -44,4 +44,7 @@ Sequence *ED_sequencer_special_preview_get(void);
 void      ED_sequencer_special_preview_set(struct bContext *C, const int mval[2]);
 void      ED_sequencer_special_preview_clear(void);
 
+/* miniaturas da timeline */
+void ED_sequencer_thumbs_free(void);
+
 #endif /*  __ED_SEQUENCER_H__ */
