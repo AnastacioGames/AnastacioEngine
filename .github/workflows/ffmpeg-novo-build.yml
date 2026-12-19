@@ -52,7 +52,7 @@ jobs:
           -DWITH_CYCLES=OFF -DWITH_OPENIMAGEIO=OFF -DWITH_OPENCOLORIO=OFF -DWITH_CYCLES_EMBREE=OFF
           -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           -DCMAKE_C_FLAGS=-fpermissive -DCMAKE_CXX_FLAGS=-fpermissive
-          -DCMAKE_CXX_STANDARD_LIBRARIES="-lX11 -lXi -lXinerama -lXxf86vm -lXfixes"
+          -DCMAKE_CXX_STANDARD_LIBRARIES="-lX11 -lXi -lXinerama -lXxf86vm -lXfixes -lXrender -lXext"
       - name: Build editor e player
         run: cmake --build build-linux-editor --target RangeEngine RangeRuntime -j"$(nproc)" -- -k 0
       - uses: actions/cache/save@v4
