@@ -1466,7 +1466,7 @@ static int ghost_event_proc(GHOST_EventHandle evt, GHOST_TUserDataPtr C_void_ptr
 
 						WM_event_start_drag(C, icon, WM_DRAG_PATH, stra->strings[a], 0.0, WM_DRAG_NOP);
 						/* void poin should point to string, it makes a copy */
-						break; /* only one drop element supported now */
+						/* dropboxes take the first one they accept; the Sequencer takes them all */
 					}
 				}
 

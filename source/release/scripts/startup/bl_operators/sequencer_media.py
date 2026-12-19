@@ -20,10 +20,10 @@
 import os
 
 import bpy
-from bpy.types import Operator
-from bpy.props import EnumProperty
+from bpy.types import Operator, OperatorFileListElement
+from bpy.props import CollectionProperty, EnumProperty, IntProperty
 
-from .sequencer_flow import IMAGE_EXT, _fps, _free_channel
+from .sequencer_flow import IMAGE_EXT, _fps, _free_channel, _natural
 
 IMAGE_SECONDS = 3.0
 
@@ -200,6 +200,46 @@ def add_media(scene, path):
     return seq, note
 
 
+class SequencerAddDropped(Operator):
+    """Put each dropped file on the timeline, one after the other"""
+
+    bl_idname = "sequencer.add_dropped"
+    bl_label = "Add Dropped Files"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    files: CollectionProperty(type=OperatorFileListElement, options={'SKIP_SAVE'})
+    frame_start: IntProperty(name="Start Frame", options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        scene = context.scene
+        # o audio fica no comeco do grupo, por baixo das imagens: entra por ultimo, voltando o cursor
+        paths = sorted((item.name for item in self.files), key=lambda p: _natural(os.path.basename(p)))
+        sounds = [p for p in paths if os.path.splitext(p)[1].lower() in bpy.path.extensions_audio]
+        start = max(self.frame_start, scene.frame_start)
+        previous = scene.frame_current
+        scene.frame_current = start
+        added, problems, strips = 0, [], []
+        for path in [p for p in paths if p not in sounds] + [None] + sounds:
+            if path is None:
+                end = scene.frame_current
+                scene.frame_current = start
+                continue
+            seq, message = add_media(scene, path)
+            if seq is not None:
+                added += 1
+                strips.extend(s for s in scene.sequence_editor.sequences if s.select)
+            if message:
+                problems.append("%s: %s" % (os.path.basename(path), message))
+        scene.frame_current = max([end] + [s.frame_final_end for s in strips]) if added else previous
+        for seq in strips:
+            seq.select = True
+        if problems:
+            self.report({'WARNING'}, "%d added. %s" % (added, "; ".join(problems[:3])))
+        elif added:
+            self.report({'INFO'}, "%d files added" % added)
+        return {'FINISHED'} if added else {'CANCELLED'}
+
+
 class SequencerMediaAdd(Operator):
     """Put the selected file on the timeline at the playhead; the playhead moves to its end"""
 
@@ -258,6 +298,7 @@ class SequencerMediaAddFolder(Operator):
 
 
 classes = (
+    SequencerAddDropped,
     SequencerMediaFilter,
     SequencerMediaProjectFolder,
     SequencerMediaAdd,

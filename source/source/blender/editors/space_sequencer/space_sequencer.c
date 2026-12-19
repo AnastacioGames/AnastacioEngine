@@ -22,6 +22,7 @@
  */
 
 
+#include <math.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -405,6 +406,39 @@ static bool sound_drop_poll(bContext *C, wmDrag *drag, const wmEvent *event)
 	return 0;
 }
 
+/* the dropbox copy callback has no event: the position comes from the poll */
+static float files_drop_frame;
+
+/* more than one file at once (only from outside the program) */
+static bool files_drop_poll(bContext *C, wmDrag *drag, const wmEvent *event)
+{
+	if (drag->prev == NULL && drag->next != NULL && drag->type == WM_DRAG_PATH) {
+		for (; drag; drag = drag->next) {
+			if (ELEM(drag->icon, ICON_FILE_IMAGE, ICON_FILE_MOVIE, ICON_FILE_SOUND)) {
+				ARegion *ar = CTX_wm_region(C);
+				float x, y;
+
+				UI_view2d_region_to_view(&ar->v2d, event->mval[0], event->mval[1], &x, &y);
+				files_drop_frame = x;
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+static void sequencer_files_drop_copy(wmDrag *drag, wmDropBox *drop)
+{
+	RNA_int_set(drop->ptr, "frame_start", (int)floorf(files_drop_frame));
+	RNA_collection_clear(drop->ptr, "files");
+	for (; drag && drag->type == WM_DRAG_PATH; drag = drag->next) {
+		PointerRNA itemptr;
+
+		RNA_collection_add(drop->ptr, "files", &itemptr);
+		RNA_string_set(&itemptr, "name", drag->path);
+	}
+}
+
 static void sequencer_drop_copy(wmDrag *drag, wmDropBox *drop)
 {
 	/* copy drag path to properties */
@@ -430,6 +464,7 @@ static void sequencer_dropboxes(void)
 {
 	ListBase *lb = WM_dropboxmap_find("Sequencer", SPACE_SEQ, RGN_TYPE_WINDOW);
 
+	WM_dropbox_add(lb, "SEQUENCER_OT_files_drop", files_drop_poll, sequencer_files_drop_copy);
 	WM_dropbox_add(lb, "SEQUENCER_OT_image_strip_add", image_drop_poll, sequencer_drop_copy);
 	WM_dropbox_add(lb, "SEQUENCER_OT_movie_strip_add", movie_drop_poll, sequencer_drop_copy);
 	WM_dropbox_add(lb, "SEQUENCER_OT_sound_strip_add", sound_drop_poll, sequencer_drop_copy);

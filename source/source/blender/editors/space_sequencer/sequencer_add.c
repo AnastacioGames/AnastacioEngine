@@ -1122,3 +1122,32 @@ void SEQUENCER_OT_effect_strip_add(struct wmOperatorType *ot)
 	RNA_def_float_vector(ot->srna, "color", 3, NULL, 0.0f, 1.0f, "Color",
 	                     "Initialize the strip with this color (only used when type='COLOR')", 0.0f, 1.0f);
 }
+
+/* add several dropped files operator */
+
+/* The work is done in Python (sequencer.add_dropped): one strip per file, one after the other.
+ * This operator exists because dropboxes are registered before the Python operators. */
+static int sequencer_files_drop_exec(bContext *C, wmOperator *op)
+{
+	const int result = WM_operator_name_call(C, "SEQUENCER_OT_add_dropped", WM_OP_EXEC_DEFAULT, op->ptr);
+
+	return (result & OPERATOR_FINISHED) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+void SEQUENCER_OT_files_drop(struct wmOperatorType *ot)
+{
+	/* identifiers */
+	ot->name = "Add Dropped Files";
+	ot->idname = "SEQUENCER_OT_files_drop";
+	ot->description = "Add each dropped image, video or sound to the sequencer";
+
+	/* api callbacks */
+	ot->exec = sequencer_files_drop_exec;
+	ot->poll = ED_operator_sequencer_active;
+
+	/* flags */
+	ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO | OPTYPE_INTERNAL;
+
+	RNA_def_collection_runtime(ot->srna, "files", &RNA_OperatorFileListElement, "Files", "Full paths");
+	RNA_def_int(ot->srna, "frame_start", 0, INT_MIN, INT_MAX, "Start Frame", "", INT_MIN, INT_MAX);
+}

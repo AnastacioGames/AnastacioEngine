@@ -349,6 +349,22 @@ void wm_drags_draw(bContext *C, wmWindow *win, rcti *rect)
 				UI_icon_draw_aspect(x, y, drag->icon, 1.0f / UI_DPI_FAC, 0.8, text_col);
 		}
 
+		/* several files: draw only the first one, with the count */
+		char name[FILE_MAX + 32];
+		wmDrag *other;
+		int others = 0;
+		if (drag->type == WM_DRAG_PATH) {
+			for (other = drag->next; other && other->type == WM_DRAG_PATH; other = other->next) {
+				others++;
+			}
+		}
+		if (others) {
+			BLI_snprintf(name, sizeof(name), "%s (+%d)", wm_drag_name(drag), others);
+		}
+		else {
+			BLI_strncpy(name, wm_drag_name(drag), sizeof(name));
+		}
+
 		/* item name */
 		if (drag->imb) {
 			x = cursorx - drag->sx / 2;
@@ -360,12 +376,12 @@ void wm_drags_draw(bContext *C, wmWindow *win, rcti *rect)
 		}
 
 		if (rect) {
-			int w =  UI_fontstyle_string_width(fstyle, wm_drag_name(drag));
+			int w =  UI_fontstyle_string_width(fstyle, name);
 			drag_rect_minmax(rect, x, y, x + w, y + iconsize);
 		}
 		else {
 			glColor4ub(255, 255, 255, 255);
-			UI_fontstyle_draw_simple(fstyle, x, y, wm_drag_name(drag)); // Range 2.0: Deprecated GL Calls, "(unsigned char*)text_col" (see 2832414)
+			UI_fontstyle_draw_simple(fstyle, x, y, name); // Range 2.0: Deprecated GL Calls, "(unsigned char*)text_col" (see 2832414)
 		}
 
 		/* operator name with roundbox */
@@ -396,6 +412,10 @@ void wm_drags_draw(bContext *C, wmWindow *win, rcti *rect)
 			else
 				wm_drop_operator_draw(drag->opname, x, y);
 
+		}
+
+		if (others) {
+			break;
 		}
 	}
 	glDisable(GL_BLEND);
