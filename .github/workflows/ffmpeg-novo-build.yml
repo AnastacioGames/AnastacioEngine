@@ -1,0 +1,86 @@
+# Build completo (editor + player, sem Cycles/OIIO/OCIO) em distros com FFmpeg 7+ e teste do Video Player
+# com o FFmpeg do sistema (Ubuntu 25.10: 7.1; 26.04: 8.0). O pacote oficial leva o FFmpeg 4.4; isto protege
+# quem compila da fonte numa distro nova. Manual. A primeira execucao e lenta; o ccache acelera as seguintes.
+name: FFmpeg novo (build completo)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        imagem: ["ubuntu:25.10", "ubuntu:26.04"]
+    container: ${{ matrix.imagem }}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache-ffnovo
+      CCACHE_MAXSIZE: 3G
+    steps:
+      - name: Git para o checkout
+        run: apt-get update && apt-get install -y git
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: |
+          export DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC
+          apt-get install -y sudo tzdata build-essential ninja-build cmake pkg-config wget ccache \
+            libx11-dev libxi-dev libxinerama-dev libxxf86vm-dev libxfixes-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libglew-dev libsdl2-dev libopenal-dev libsndfile1-dev \
+            libfreetype6-dev libpng-dev libjpeg-dev zlib1g-dev libtbb-dev libboost-all-dev libfftw3-dev \
+            libopenexr-dev libtiff-dev \
+            libavformat-dev libavcodec-dev libavdevice-dev libavutil-dev libswscale-dev libswresample-dev \
+            libtheora-dev libvorbis-dev libogg-dev libvpx-dev libx264-dev \
+            libflac-dev libopus-dev libmpg123-dev libmp3lame-dev \
+            xvfb libgl1-mesa-dri libglx-mesa0 libegl1 ffmpeg
+          pkg-config --modversion libavcodec libavformat libavutil libswscale
+          bash tools/linux/install-python311.sh
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache-ffnovo
+          key: ccache-ffnovo-${{ matrix.imagem }}-${{ github.sha }}
+          restore-keys: ccache-ffnovo-${{ matrix.imagem }}-
+      - name: Configure
+        run: >
+          cmake --preset linux-editor -S source
+          -DWITH_CYCLES=OFF -DWITH_OPENIMAGEIO=OFF -DWITH_OPENCOLORIO=OFF -DWITH_CYCLES_EMBREE=OFF
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build editor e player
+        run: cmake --build build-linux-editor --target RangeEngine RangeRuntime -j"$(nproc)"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache-ffnovo
+          key: ccache-ffnovo-${{ matrix.imagem }}-${{ github.sha }}
+      - name: Install
+        run: cmake --install build-linux-editor
+      - name: Video Player com o FFmpeg do sistema
+        run: |
+          bin="$GITHUB_WORKSPACE/build-linux-editor/bin"
+          ls "$bin" | head -20
+          ldd "$bin/AnastacioRuntime" | grep -E 'libav|libsw' | tee /tmp/ffmpeg-ldd.txt
+          test -s /tmp/ffmpeg-ldd.txt
+          mkdir -p /tmp/vid && cd /tmp/vid
+          mk() { ffmpeg -loglevel error -f lavfi -i color=c=red:s=160x120:d=1:r=25 -f lavfi -i color=c=lime:s=160x120:d=1:r=25 \
+            -f lavfi -i color=c=blue:s=160x120:d=1:r=25 -filter_complex "[0][1][2]concat=n=3:v=1[v]" -map "[v]" "$@"; }
+          mk -c:v libx264 -pix_fmt yuv420p h264.mp4
+          mk -c:v mpeg4 mpeg4.avi
+          mk -c:v libvpx-vp9 vp9.webm
+          mk -c:v mjpeg mjpeg.avi
+          cd "$GITHUB_WORKSPACE"
+          xvfb-run -a -s "-screen 0 1280x800x24" "$bin/AnastacioEngine" -b --factory-startup \
+            --python-expr "import bpy; bpy.ops.wm.save_as_mainfile(filepath='/tmp/vid/vazia.range')"
+          VID_FILES="mjpeg.avi h264.mp4 mpeg4.avi vp9.webm mjpeg.avi" VID_DIR=/tmp/vid xvfb-run -a -s "-screen 0 1280x800x24" timeout 120 \
+            "$bin/AnastacioRuntime" -p tools/linux/video_texture_test.py /tmp/vid/vazia.range | tee /tmp/vidtest.txt
+          test "$(grep -c 'seq=RGB$' /tmp/vidtest.txt)" -ge 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultado-${{ strategy.job-index }}
+          path: |
+            /tmp/vidtest.txt
+            /tmp/ffmpeg-ldd.txt
