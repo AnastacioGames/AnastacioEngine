@@ -21,10 +21,10 @@
 bl_info = {
     "name": "Import EDL",
     "author": "Campbell Barton",
-    "version": (1, 0),
+    "version": (1, 1),
     "blender": (2, 65, 0),
-    "location": "Sequencer -> Track View Properties",
-    "description": "Load a CMX formatted EDL into the sequencer",
+    "location": "Video Properties -> Project",
+    "description": "Load a CMX formatted EDL into the sequencer (updated for AGE)",
     "warning": "",
     "wiki_url": "http://wiki.blender.org/index.php/Extensions:2.6/Py/"
                 "Scripts/Import-Export/EDL_Import",
@@ -33,6 +33,7 @@ bl_info = {
 
 import bpy
 
+from bpy.app.translations import pgettext_iface as iface_
 
 from bpy.props import (
         StringProperty,
@@ -45,50 +46,52 @@ from bpy.types import Operator
 # Main Operators
 
 
+def refresh_reels(operator, scene):
+    """Read the EDL and rebuild the reel list; reports and returns False when it can't."""
+    import os
+    from . import parse_edl
+
+    edl_import_info = scene.edl_import_info
+    filepath = bpy.path.abspath(edl_import_info.filepath)
+
+    if not os.path.isfile(filepath):
+        operator.report({'ERROR'}, iface_("Choose the .edl file first"))
+        return False
+
+    elist = parse_edl.EditList()
+    try:
+        ok = elist.parse(filepath, scene.render.fps)
+    except (ValueError, KeyError, IndexError) as ex:
+        print("EDL:", repr(ex))
+        ok = False
+    if not ok or not elist.edits:
+        operator.report({'ERROR'}, iface_("Could not read this EDL file"))
+        return False
+
+    bl_reels = edl_import_info.reels
+    data_prev = {reel.name: (reel.filepath, reel.frame_offset) for reel in bl_reels}
+    reels = [k for k in elist.reels_as_dict() if k not in parse_edl.BLACK_ID]
+
+    # re-create reels collection, keeping old values
+    bl_reels.clear()
+    for k in sorted(reels):
+        reel = bl_reels.add()
+        reel.name = k
+        old_path, frame_offset = data_prev.get(k, (None, None))
+        if old_path is not None:
+            reel.filepath = old_path
+            reel.frame_offset = frame_offset
+
+    return True
+
+
 class ReloadEDL(Operator):
+    """Read the EDL file and list the reels it uses"""
     bl_idname = "sequencer.import_edl_refresh"
     bl_label = "Refresh Reels"
 
     def execute(self, context):
-        import os
-        from . import parse_edl
-
-        scene = context.scene
-        edl_import_info = scene.edl_import_info
-
-        filepath = edl_import_info.filepath
-        dummy_fps = 25
-
-        if not os.path.exists(filepath):
-            self.report({'ERROR'}, "File Not Found %r" % filepath)
-            return {'CANCELLED'}
-
-        elist = parse_edl.EditList()
-        if not elist.parse(filepath, dummy_fps):
-            self.report({'ERROR'}, "Failed to parse EDL %r" % filepath)
-            return {'CANCELLED'}
-
-        scene = context.scene
-        edl_import_info = scene.edl_import_info
-        bl_reels = edl_import_info.reels
-
-        data_prev = {reel.name: (reel.filepath, reel.frame_offset)
-                     for reel in edl_import_info.reels}
-
-        reels = elist.reels_as_dict()
-        reels = [k for k in reels.keys() if k not in parse_edl.BLACK_ID]
-
-        # re-create reels collection, keeping old values
-        bl_reels.clear()
-        for k in sorted(reels):
-            reel = bl_reels.add()
-            reel.name = k
-            filepath, frame_offset = data_prev.get(k, (None, None))
-            if filepath is not None:
-                reel.filepath = filepath
-                reel.frame_offset = frame_offset
-
-        return {'FINISHED'}
+        return {'FINISHED'} if refresh_reels(self, context.scene) else {'CANCELLED'}
 
 
 class FindReelsEDL(Operator):
@@ -106,7 +109,7 @@ class FindReelsEDL(Operator):
         scene = context.scene
         edl_import_info = scene.edl_import_info
         return [reel for reel in edl_import_info.reels
-                if not os.path.exists(reel.filepath)]
+                if not os.path.isfile(bpy.path.abspath(reel.filepath))]
 
     def execute(self, context):
         import os
@@ -162,16 +165,16 @@ class FindReelsEDL(Operator):
             print("Reel: %r --> (%s)" % (reel.name, " ".join(sorted(reel_names))))
         print()
 
-        for filename, fileonly in media_file_walker(self.directory):
+        for filename, fileonly in media_file_walker(bpy.path.abspath(self.directory)):
             for reel_names, reel_files_found, reel in bl_reels_search:
                 if fileonly.lower() in reel_names:
                     reel_files_found.append((0, filename))
                 else:
                     # check on partial match
                     for r in reel_names:
-                        if fileonly.startswith(r):
+                        if fileonly.lower().startswith(r):
                             reel_files_found.append((1, filename))
-                        if fileonly.endswith(r):
+                        if fileonly.lower().endswith(r):
                             reel_files_found.append((2, filename))
 
         # apply back and report
@@ -203,7 +206,7 @@ class FindReelsEDL(Operator):
 
         # default to the EDL path
         if not self.directory and edl_import_info.filepath:
-            self.directory = os.path.dirname(edl_import_info.filepath)
+            self.directory = os.path.dirname(bpy.path.abspath(edl_import_info.filepath))
 
         wm = context.window_manager
         wm.fileselect_add(self)
@@ -214,22 +217,28 @@ class ImportEDL(Operator):
     """Import an EDL into the sequencer"""
     bl_idname = "sequencer.import_edl"
     bl_label = "Import Video Sequence (.edl)"
+    bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        import os
         from . import import_edl
         scene = context.scene
         edl_import_info = scene.edl_import_info
 
-        filepath = edl_import_info.filepath
-        reel_filepaths = {reel.name: reel.filepath
+        # works without pressing "Refresh Reels" first
+        if not refresh_reels(self, scene):
+            return {'CANCELLED'}
+
+        missing = FindReelsEDL.missing_reels(context)
+        if missing:
+            self.report({'ERROR'}, iface_("Choose the video file of each reel: %s") %
+                        ", ".join(reel.name for reel in missing))
+            return {'CANCELLED'}
+
+        filepath = bpy.path.abspath(edl_import_info.filepath)
+        reel_filepaths = {reel.name: bpy.path.abspath(reel.filepath)
                           for reel in edl_import_info.reels}
         reel_offsets = {reel.name: reel.frame_offset
                         for reel in edl_import_info.reels}
-
-        if not os.path.exists(filepath):
-            self.report({'ERROR'}, "File Not Found %r" % filepath)
-            return {'CANCELLED'}
 
         msg = import_edl.load_edl(
                 scene, filepath,
@@ -275,8 +284,14 @@ class EDLImportInfo(bpy.types.PropertyGroup):
 
 class SEQUENCER_PT_import_edl(bpy.types.Panel):
     bl_label = "EDL Import"
-    bl_space_type = 'SEQUENCE_EDITOR'
-    bl_region_type = 'UI'
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = "video"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.window_manager.ae_video_section == 'PROJECT'
 
     def draw(self, context):
         layout = self.layout
@@ -300,7 +315,7 @@ class SEQUENCER_PT_import_edl(bpy.types.Panel):
             col.prop(reel, "frame_offset")
 
         if reel is None:
-            box.label("Empty (No EDL Data)")
+            box.label(text="Empty (No EDL Data)")
 
         box.operator(FindReelsEDL.bl_idname, icon='EXTERNAL_DATA')
 

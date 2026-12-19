@@ -12,7 +12,10 @@
 # Secao "Media" do Video Properties: os arquivos de uma pasta com miniatura, para por na timeline.
 # Um painel nao recebe arraste; para arrastar continua o modo Midia do navegador de arquivos.
 
+import json
 import os
+import sys
+import time
 
 import bpy
 import bpy.utils.previews
@@ -104,6 +107,117 @@ def _selected_items(self, context):
     return _items[1]
 
 
+# ---- lugares: volumes, pastas do sistema, favoritos e recentes ----
+
+_places = [0.0, None]  # hora, (volumes, sistema)
+RECENT = 10
+
+
+def _find_places():
+    volumes, system = [], []
+    names = ("Documents", "Desktop", "Pictures", "Videos", "Music")
+    if sys.platform == "win32":
+        import ctypes
+        mask = ctypes.windll.kernel32.GetLogicalDrives()
+        label = ctypes.create_unicode_buffer(261)
+        old = ctypes.windll.kernel32.SetErrorMode(1)  # sem aviso do Windows para leitor vazio
+        for i in range(26):
+            if mask & (1 << i):
+                root = "%s:\\" % chr(65 + i)
+                ok = ctypes.windll.kernel32.GetVolumeInformationW(root, label, 261, None, None, None, None, 0)
+                volumes.append(("%s (%s:)" % (label.value, chr(65 + i)) if ok and label.value else root, root))
+        ctypes.windll.kernel32.SetErrorMode(old)
+        path = ctypes.create_unicode_buffer(261)
+        for name, csidl in zip(names, (0x05, 0x10, 0x27, 0x0e, 0x0d)):
+            if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, path) == 0:
+                system.append((name, path.value))
+    else:
+        volumes.append(("/", "/"))
+        system = [(name, os.path.expanduser("~/" + name)) for name in names]
+    return volumes, [(name, path) for name, path in system if os.path.isdir(path)]
+
+
+def _system_places():
+    if _places[1] is None or time.time() - _places[0] > 10.0:
+        _places[0], _places[1] = time.time(), _find_places()
+    return _places[1]
+
+
+def _config(name):
+    return os.path.join(bpy.utils.user_resource('CONFIG'), name)
+
+
+def _load():
+    """Favoritos e recentes desta secao."""
+    try:
+        with open(_config("media_places.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        return {key: [p for p in data.get(key, []) if isinstance(p, str)] for key in ("favorites", "recent")}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {"favorites": [], "recent": []}
+
+
+def _save(data):
+    try:
+        os.makedirs(bpy.utils.user_resource('CONFIG'), exist_ok=True)
+        with open(_config("media_places.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1)
+    except OSError as ex:
+        print("Media places:", ex)
+
+
+def _browser_places(section):
+    """Pastas de [Bookmarks] ou [Recent] do navegador de arquivos (so leitura)."""
+    found, current, name = [], None, ""
+    try:
+        with open(_config("bookmarks.txt"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.rstrip("\r\n")
+                if line.startswith("["):
+                    current, name = line, ""
+                elif current == section and line.startswith("!"):
+                    name = line[1:]
+                elif current == section and line:
+                    found.append((name, line))
+                    name = ""
+    except OSError:
+        pass
+    return found
+
+
+def _norm(path):
+    return os.path.normcase(os.path.normpath(path))
+
+
+def _merge(own, browser):
+    seen, result = set(), []
+    for name, path in own + browser:
+        if _norm(path) not in seen and os.path.isdir(path):
+            seen.add(_norm(path))
+            result.append((name or os.path.basename(path.rstrip("/\\")) or path, path))
+    return result
+
+
+def _remember(folder):
+    if folder:
+        data = _load()
+        data["recent"] = ([folder] + [p for p in data["recent"] if _norm(p) != _norm(folder)])[:RECENT]
+        _save(data)
+
+
+def _draw_places(layout, context, places, icon, removable=()):
+    current = _folder(context)
+    col = layout.column(align=True)
+    for name, path in places:
+        row = col.row(align=True)
+        op = row.operator("wm.context_set_string", text=name, icon=icon, translate=icon == 'FILE_FOLDER',
+                          depress=bool(current) and _norm(current) == _norm(path))
+        op.data_path = "scene.ae_media_folder"
+        op.value = os.path.join(path, "")
+        if _norm(path) in removable:
+            row.operator("sequencer.library_favorite", text="", icon='ZOOMOUT').path = path
+
+
 def _first_page(self, context):
     self.ae_media_page = 1
 
@@ -119,6 +233,8 @@ class SequencerLibraryAdd(Operator):
 
     def execute(self, context):
         seq, message = add_media(context.scene, self.filepath)
+        if seq is not None:
+            _remember(os.path.dirname(self.filepath))
         if seq is None:
             self.report({'ERROR'}, message)
             return {'CANCELLED'}
@@ -140,6 +256,7 @@ class SequencerLibraryAddImages(Operator):
 
     def execute(self, context):
         names = [name for name, _, kind in _files(context) if kind == 'IMAGE']
+        _remember(_folder(context))
         return bpy.ops.sequencer.add_images(directory=_folder(context), files=[{"name": n} for n in names])
 
 
@@ -158,6 +275,72 @@ class SequencerLibraryFolderUp(Operator):
         parent = os.path.dirname(_folder(context).rstrip("/\\"))
         context.scene.ae_media_folder = os.path.join(parent, "")
         return {'FINISHED'}
+
+
+class SequencerLibraryFavorite(Operator):
+    """Add this folder to the favorites, or remove it"""
+
+    bl_idname = "sequencer.library_favorite"
+    bl_label = "Favorite Folder"
+    bl_options = {'INTERNAL'}
+
+    path = StringProperty(options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        path = self.path or _folder(context)
+        if not path:
+            return {'CANCELLED'}
+        data = _load()
+        kept = [p for p in data["favorites"] if _norm(p) != _norm(path)]
+        data["favorites"] = kept if self.path else kept + [path]
+        _save(data)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+class VideoPlacesPanel:
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = "video"
+
+    @classmethod
+    def poll(cls, context):
+        return context.window_manager.ae_video_section == 'MEDIA'
+
+
+class PROPERTIES_PT_video_volumes(VideoPlacesPanel, Panel):
+    bl_label = "Volumes"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        _draw_places(self.layout, context, _system_places()[0], 'DISK_DRIVE')
+
+
+class PROPERTIES_PT_video_system(VideoPlacesPanel, Panel):
+    bl_label = "System"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        _draw_places(self.layout, context, _system_places()[1], 'FILE_FOLDER')
+
+
+class PROPERTIES_PT_video_favorites(VideoPlacesPanel, Panel):
+    bl_label = "Favorites"
+
+    def draw(self, context):
+        own = _load()["favorites"]
+        places = _merge([("", p) for p in own], _browser_places("[Bookmarks]"))
+        _draw_places(self.layout, context, places, 'BOOKMARKS', {_norm(p) for p in own})
+        self.layout.operator("sequencer.library_favorite", text="Add Current Folder", icon='ZOOMIN')
+
+
+class PROPERTIES_PT_video_recent(VideoPlacesPanel, Panel):
+    bl_label = "Recents"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        places = _merge([("", p) for p in _load()["recent"]], _browser_places("[Recent]"))
+        _draw_places(self.layout, context, places[:RECENT], 'BOOKMARKS')
 
 
 class PROPERTIES_PT_video_media(Panel):
@@ -257,5 +440,10 @@ classes = (
     SequencerLibraryAdd,
     SequencerLibraryAddImages,
     SequencerLibraryFolderUp,
+    SequencerLibraryFavorite,
+    PROPERTIES_PT_video_volumes,
+    PROPERTIES_PT_video_system,
+    PROPERTIES_PT_video_favorites,
+    PROPERTIES_PT_video_recent,
     PROPERTIES_PT_video_media,
 )

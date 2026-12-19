@@ -30,7 +30,7 @@ from bl_operators import sequencer_effects as effects
 # (rotulo, acao)
 BAR_TIMELINE = (("+ Image", "image"), ("+ Several Images", "images"), ("+ Sound", "sound"), ("+ Text", "text"), ("Blade", "blade"), ("Add Mark", "marker"),
                 ("Close Gap", "gap"),
-                ("Subtitles", "subtitles"), ("Export Video", "export"))
+                ("Subtitles", "subtitles"))
 BAR_STRIP = (("Cut Strip", "cut"), ("Duplicate", "duplicate"), ("Delete", "delete"), ("Delete and Close Gap", "ripple"),
              ("Mute", "mute"), ("Fade", "fade"), ("Transition", "transition"),
              ("Effects", "effects"))
@@ -559,10 +559,17 @@ def draw_buttons():
     rects = button_rects(context)
     scale = ui_scale(context)
     bgl.glEnable(bgl.GL_BLEND)
-    for x, y, w, h, label, _action in rects:
-        bgl.glColor4f(0.12, 0.12, 0.13, 0.94)
+    for x, y, w, h, label, action in rects:
+        hover = _hover == [region.as_pointer(), action]
+        if hover:
+            bgl.glColor4f(0.30, 0.45, 0.68, 1.0)
+        else:
+            bgl.glColor4f(0.12, 0.12, 0.13, 0.94)
         bgl.glRecti(x, y, x + w, y + h)
-        bgl.glColor4f(0.45, 0.45, 0.48, 1.0)
+        if hover:
+            bgl.glColor4f(0.75, 0.83, 0.95, 1.0)
+        else:
+            bgl.glColor4f(0.45, 0.45, 0.48, 1.0)
         bgl.glBegin(bgl.GL_LINE_LOOP)
         for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
             bgl.glVertex2i(px, py)
@@ -584,8 +591,6 @@ def run_action(context, action):
         ops.add_images('INVOKE_DEFAULT')
     elif action == "subtitles":
         ops.import_subtitles('INVOKE_DEFAULT')
-    elif action == "export":
-        ops.export_video('INVOKE_DEFAULT')
     elif action == "sound":
         ops.sound_strip_add('INVOKE_DEFAULT')
     elif action == "text":
@@ -744,15 +749,43 @@ class SequencerFloatingClick(Operator):
                 except RuntimeError as ex:
                     self.report({'ERROR'}, str(ex).replace("Error: ", "").strip())
                     return {'CANCELLED'}
-                if done == {'FINISHED'} and action not in {"image", "images", "sound", "duplicate", "subtitles", "export"}:
+                if done == {'FINISHED'} and action not in {"image", "images", "sound", "duplicate", "subtitles"}:
                     bpy.ops.ed.undo_push(message="Sequencer: " + action)
                 context.area.tag_redraw()
                 return {'FINISHED'}
         return {'PASS_THROUGH'}
 
 
+class SequencerFloatingHover(Operator):
+    """Highlight the floating button under the mouse"""
+
+    bl_idname = "sequencer.floating_hover"
+    bl_label = "Sequencer Button Highlight"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        area, region = context.area, context.region
+        found = [0, ""]
+        if (area is not None and area.type == 'SEQUENCE_EDITOR' and region is not None and
+                region.type == 'WINDOW' and context.space_data.view_type != 'PREVIEW'):
+            mx, my = event.mouse_x - region.x, event.mouse_y - region.y
+            for x, y, w, h, _label, action in button_rects(context):
+                if action and x <= mx <= x + w and y <= my <= y + h:
+                    found = [region.as_pointer(), action]
+                    break
+        if found != _hover:
+            old = _hover[0]
+            _hover[:] = found
+            # redesenha a timeline que ganhou e a que perdeu o realce
+            for other in context.screen.areas:
+                if other.type == 'SEQUENCE_EDITOR' and any(r.as_pointer() in {old, found[0]} for r in other.regions):
+                    other.tag_redraw()
+        return {'PASS_THROUGH'}
+
+
 _keymaps = []
 _draw_handle = []
+_hover = [0, ""]  # regiao e acao do botao sob o mouse
 
 
 def register_extra():
@@ -763,6 +796,9 @@ def register_extra():
     if keyconfig:
         km = keyconfig.keymaps.new(name="View2D")
         _keymaps.append((km, km.keymap_items.new("sequencer.floating_click", 'LEFTMOUSE', 'PRESS')))
+        # no keymap da janela para ver tambem o mouse saindo da timeline
+        km = keyconfig.keymaps.new(name="Window")
+        _keymaps.append((km, km.keymap_items.new("sequencer.floating_hover", 'MOUSEMOVE', 'ANY')))
 
 
 def unregister_extra():
@@ -785,4 +821,5 @@ classes = (
     SequencerTextStyle,
     SequencerTextStylePopup,
     SequencerFloatingClick,
+    SequencerFloatingHover,
 )

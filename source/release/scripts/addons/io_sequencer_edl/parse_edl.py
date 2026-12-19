@@ -419,6 +419,8 @@ class EditDecision:
         if index < len(line):
             self.recOut = TimeCode(line[index], fps)
             index += 1
+        if self.recOut is None:
+            raise ValueError("edit %d without source and record times" % self.number)
 
     def renumber(self):
         self.edits.sort(key=lambda e: int(e.recIn))
@@ -485,7 +487,8 @@ class EditList:
 
     def parse(self, filename, fps):
         try:
-            file = open(filename, "r", encoding="utf-8")
+            # EDL from other editors is not always UTF-8
+            file = open(filename, "r", encoding="utf-8-sig", errors="replace")
         except:
             return False
 
@@ -493,6 +496,7 @@ class EditList:
         edits_m2 = []  # edits with m2's
 
         has_m2 = False
+        tot_m2 = -1
 
         for line in file:
             line = " ".join(line.split())

@@ -40,8 +40,6 @@ def scale_meta_speed(sequence_editor, strip_list, strip_movie, scale):
             channel=strip_movie.channel + 1)
     strip_list.append(strip_speed)
 
-    # not working in 2.6x :|
-    strip_speed.use_frame_blend = True
     # meta = sequence_editor.new([strip_movie, strip_speed], 199, strip_movie.channel)
 
     # XXX-Meta Operator Mess
@@ -70,6 +68,7 @@ def scale_meta_speed(sequence_editor, strip_list, strip_movie, scale):
 
 
 def apply_dissolve_fcurve(strip_movie, blendin):
+    """Fade the strip in during the transition (blendin, in frames)."""
     scene = strip_movie.id_data
     id_animdata_action_ensure(scene)
     action = scene.animation_data.action
@@ -77,7 +76,9 @@ def apply_dissolve_fcurve(strip_movie, blendin):
     data_path = strip_movie.path_from_id("blend_alpha")
     blend_alpha_fcurve = action.fcurves.new(data_path, index=0)
     blend_alpha_fcurve.keyframe_points.insert(strip_movie.frame_final_start, 0.0)
-    blend_alpha_fcurve.keyframe_points.insert(strip_movie.frame_final_end, 1.0)
+    start = strip_movie.frame_final_start
+    end = max(start + 1, min(start + int(blendin), strip_movie.frame_final_end))
+    blend_alpha_fcurve.keyframe_points.insert(end, 1.0)
 
     blend_alpha_fcurve.keyframe_points[0].interpolation = 'LINEAR'
     blend_alpha_fcurve.keyframe_points[1].interpolation = 'LINEAR'
@@ -144,7 +145,7 @@ def load_edl(scene, filename, reel_files, reel_offsets, global_offset):
 
         # print(src_length, rec_length, src_start)
 
-        if edit.m2 is not None:
+        if edit.m2 is not None and edit.m2.fps > 0.0:  # 0 is a freeze frame: kept as it is
             scale = fps / edit.m2.fps
         else:
             scale = 1.0
@@ -213,14 +214,15 @@ def load_edl(scene, filename, reel_files, reel_offsets, global_offset):
                 if edit.transition_type == parse_edl.TRANSITION_DISSOLVE:
                     apply_dissolve_fcurve(final_strip, edit.transition_duration)
 
-                if edit.transition_type == parse_edl.TRANSITION_WIPE:
+                if edit.transition_type == parse_edl.TRANSITION_WIPE and prev_edit:
                     other_track = track + 2
                     for other in prev_edit.custom_data:
                         if other.type != 'SOUND':
                             strip_wipe = sequence_editor.sequences.new_effect(
                                     name="Wipe",
                                     type='WIPE',
-                                    seq1=final_strip,
+                                    seq1=other,
+                                    seq2=final_strip,
                                     frame_start=dummy_frame,
                                     channel=other_track)
                             strip_list.append(strip_wipe)

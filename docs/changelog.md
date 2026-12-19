@@ -8,6 +8,23 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: realce nos botões flutuantes
+
+- O botão sob o mouse na barra flutuante da timeline muda de cor.
+
+## 2026-12-19 - EDL Import no Video Properties e revisão do add-on
+
+- Painel passou do painel N do Sequencer para a seção Projeto do Video Properties (recolhido).
+- Corrigido: importar sem "Refresh Reels" ou sem os arquivos dos rolos dava erro de Python; caminhos `//` não eram achados; dissolve durava a strip inteira; wipe e mudança de velocidade (M2) falhavam; EDL fora de UTF-8 ou com linha inválida dava erro.
+
+## 2026-12-19 - Sequencer: Export Video fora da barra flutuante
+
+- Usado só no fim do projeto; continua na seção Projeto do Video Properties e no menu Add.
+
+## 2026-12-19 - Seção Mídia: Volumes, System, Favorites e Recents
+
+- As listas de lugares do navegador de arquivos na seção Mídia; favoritos e recentes próprios ficam em `media_places.json` na pasta de configuração, e os do navegador aparecem junto.
+
 ## 2026-12-19 - Video Properties: seção Mídia
 
 - Lista imagens, vídeos e áudios de uma pasta com miniatura e põe na timeline pelo botão; arrastar continua no modo Mídia do navegador.

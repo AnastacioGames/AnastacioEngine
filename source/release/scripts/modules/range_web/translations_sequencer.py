@@ -2,6 +2,21 @@
 # Order: English, pt_BR, es, ru. An empty text keeps the English one. es/ru need a native review.
 
 TABLE = (
+    ('Choose the .edl file first', 'Escolha primeiro o arquivo .edl', 'Elige primero el archivo .edl', 'Сначала выберите файл .edl'),
+    ('Could not read this EDL file', 'Não foi possível ler este arquivo EDL', 'No se pudo leer este archivo EDL', 'Не удалось прочитать этот файл EDL'),
+    ('Choose the video file of each reel: %s', 'Escolha o arquivo de vídeo de cada rolo: %s', 'Elige el archivo de video de cada rollo: %s', 'Выберите видеофайл для каждой бобины: %s'),
+    ('Read the EDL file and list the reels it uses', 'Lê o arquivo EDL e lista os rolos que ele usa', 'Lee el archivo EDL y lista los rollos que usa', 'Читает файл EDL и показывает используемые бобины'),
+    ('Volumes', 'Volumes', 'Volúmenes', 'Диски'),
+    ('System', 'Sistema', 'Sistema', 'Система'),
+    ('Favorites', 'Favoritos', 'Favoritos', 'Избранное'),
+    ('Recents', 'Recentes', 'Recientes', 'Недавние'),
+    ('Documents', 'Documentos', 'Documentos', 'Документы'),
+    ('Desktop', 'Área de Trabalho', 'Escritorio', 'Рабочий стол'),
+    ('Pictures', 'Imagens', 'Imágenes', 'Изображения'),
+    ('Music', 'Músicas', 'Música', 'Музыка'),
+    ('Favorite Folder', 'Pasta favorita', 'Carpeta favorita', 'Избранная папка'),
+    ('Add Current Folder', 'Adicionar a pasta atual', 'Añadir la carpeta actual', 'Добавить текущую папку'),
+    ('Add this folder to the favorites, or remove it', 'Põe a pasta nos favoritos, ou tira', 'Añade la carpeta a favoritos o la quita', 'Добавить папку в избранное или убрать из него'),
     ('Media', 'Mídia', 'Medios', 'Медиа'),
     ('Images, videos and sounds of a folder', 'Imagens, vídeos e áudios de uma pasta', 'Imágenes, videos y audios de una carpeta', 'Изображения, видео и звуки из папки'),
     ('Media Folder', 'Pasta de mídia', 'Carpeta de medios', 'Папка с медиа'),
