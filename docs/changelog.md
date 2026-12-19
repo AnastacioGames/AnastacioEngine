@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 — FFmpeg 7 e 8 compilam (CI)
+
+Workflow manual `ffmpeg-novo-test.yml` compila só os 6 arquivos que usam o FFmpeg (Video Player, `anim_movie`, `writeffmpeg`, `indexer`, `util` do imbuf, `bpy_app_ffmpeg`) no Ubuntu 25.10 (FFmpeg 7.1) e 26.04 (8.0). Achou que `writeffmpeg.c` (gravação de vídeo do Render Animation) quebrava o build inteiro por usar `channels`, `channel_layout`, `top_field_first`, `AV_CODEC_CAP_AUTO_THREADS` e `FF_MIN_BUFFER_SIZE`; portado com atalhos em `ffmpeg_compat.h` (`FFMPEG_CTX_CHANNELS` etc.), sem mudar o comportamento no FFmpeg 4.4. Verde nas duas distros; o Windows compila. Não testado: tocar vídeo e gravar com o FFmpeg novo (exigiria build completo). `install-python311.sh` não pede mais `lzma`/`lzma-dev` (sumiram do apt novo).
+
 ## 2026-12-18 — API Python: girar e clarear o HDRI do World durante o jogo
 
 `KX_WorldInfo` ganhou `environmentRotation` (radianos, em Z) e `environmentStrength` (1 = normal), leitura e escrita. São uniforms lidos a cada frame, sem recompilar shader; só valem para Image com coordenada Equirectangular. Documentado em `bge.types.KX_WorldInfo.rst`. Teste: `jogo_world_rotacao_api`.
