@@ -20,6 +20,7 @@
 import bpy
 import bgl
 import blf
+from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 
@@ -27,15 +28,15 @@ from bl_operators import sequencer_fade as fades
 from bl_operators import sequencer_effects as effects
 
 # (rotulo, acao)
-BAR_TIMELINE = (("+ Imagem", "image"), ("+ Várias imagens", "images"), ("+ Som", "sound"), ("+ Texto", "text"), ("Lâmina", "blade"), ("Marcar", "marker"),
-                ("Fechar buraco", "gap"),
-                ("Legendas", "subtitles"), ("Exportar vídeo", "export"))
-BAR_STRIP = (("Cortar", "cut"), ("Duplicar", "duplicate"), ("Apagar", "delete"), ("Apagar e fechar", "ripple"),
-             ("Mudo", "mute"), ("Fade", "fade"), ("Transição", "transition"),
-             ("Efeitos", "effects"))
-BAR_ARRANGE = (("◀ Trocar", "swap_left"), ("Trocar ▶", "swap_right"), ("Mover corte para cá", "roll"), ("Começar no cursor", "trim_start"),
-               ("Terminar no cursor", "trim_end"), ("Inserir no cursor", "insert"),
-               ("Sobrescrever no cursor", "overwrite"))
+BAR_TIMELINE = (("+ Image", "image"), ("+ Several Images", "images"), ("+ Sound", "sound"), ("+ Text", "text"), ("Blade", "blade"), ("Add Mark", "marker"),
+                ("Close Gap", "gap"),
+                ("Subtitles", "subtitles"), ("Export Video", "export"))
+BAR_STRIP = (("Cut Strip", "cut"), ("Duplicate", "duplicate"), ("Delete", "delete"), ("Delete and Close Gap", "ripple"),
+             ("Mute", "mute"), ("Fade", "fade"), ("Transition", "transition"),
+             ("Effects", "effects"))
+BAR_ARRANGE = (("◀ Swap", "swap_left"), ("Swap ▶", "swap_right"), ("Move Cut Here", "roll"), ("Start at Cursor", "trim_start"),
+               ("End at Cursor", "trim_end"), ("Insert at Cursor", "insert"),
+               ("Overwrite at Cursor", "overwrite"))
 
 
 def close_gap(scene, start, end):
@@ -141,10 +142,10 @@ class SequencerTrim(Operator):
                   if s.select and not s.lock and not getattr(s, "input_count", 0) and
                   s.frame_final_start < frame < s.frame_final_end]
         if not strips:
-            self.report({'ERROR'}, "Put the playhead inside the selected strip")
+            self.report({'ERROR'}, iface_("Put the playhead inside the selected strip"))
             return {'CANCELLED'}
         if _zoom_in_meta(scene, strips):
-            self.report({'ERROR'}, "Leave the meta strip to trim a strip with zoom")
+            self.report({'ERROR'}, iface_("Leave the meta strip to trim a strip with zoom"))
             return {'CANCELLED'}
         if self.side == 'START':
             start, end = min(s.frame_final_start for s in strips), frame
@@ -160,7 +161,7 @@ class SequencerTrim(Operator):
         if self.ripple:
             kept = close_gap(scene, start, end)
             if kept:
-                self.report({'INFO'}, "Trimmed; " + kept)
+                self.report({'INFO'}, iface_("Trimmed; %s") % iface_(kept))
             elif self.side == 'START':
                 scene.frame_current = start
         return {'FINISHED'}
@@ -183,7 +184,7 @@ class SequencerCutToCursor(Operator):
         seq = ed.active_strip
         strips = list(fades.current_strips(scene))
         if seq is None or seq not in strips or seq.lock or getattr(seq, "input_count", 0):
-            self.report({'ERROR'}, "Select an unlocked strip")
+            self.report({'ERROR'}, iface_("Select an unlocked strip"))
             return {'CANCELLED'}
         frame = scene.frame_current
         at_start = abs(frame - seq.frame_final_start) <= abs(frame - seq.frame_final_end)
@@ -195,22 +196,22 @@ class SequencerCutToCursor(Operator):
         if frame == edge:
             return {'CANCELLED'}
         if other is not None and other.lock:
-            self.report({'ERROR'}, "The neighbor strip is locked")
+            self.report({'ERROR'}, iface_("The neighbor strip is locked"))
             return {'CANCELLED'}
         if ((left is not None and frame <= left.frame_final_start) or
                 (right is not None and frame >= right.frame_final_end)):
-            self.report({'ERROR'}, "Put the playhead between the start of one strip and the end of the next")
+            self.report({'ERROR'}, iface_("Put the playhead between the start of one strip and the end of the next"))
             return {'CANCELLED'}
         if other is None:
             # sem vizinha: a ponta anda sozinha, se o caminho estiver livre
             low, high = (frame, edge) if at_start else (edge, frame)
             if any(s != seq and s.channel == seq.channel and s.frame_final_start < high and low < s.frame_final_end
                    for s in strips):
-                self.report({'ERROR'}, "Another strip is in the way")
+                self.report({'ERROR'}, iface_("Another strip is in the way"))
                 return {'CANCELLED'}
         changing = [s for s in (left, right) if s is not None]
         if _zoom_in_meta(scene, changing):
-            self.report({'ERROR'}, "Leave the meta strip to move the cut of a strip with zoom")
+            self.report({'ERROR'}, iface_("Leave the meta strip to move the cut of a strip with zoom"))
             return {'CANCELLED'}
         saved = [_bare(scene, s) for s in changing]
         # primeiro encolhe, depois cresce: sobrepostas, a engine trocaria uma de canal
@@ -244,7 +245,7 @@ class SequencerPlace(Operator):
         seq = ed.active_strip
         strips = list(fades.current_strips(scene))
         if seq is None or seq not in strips or seq.lock or getattr(seq, "input_count", 0):
-            self.report({'ERROR'}, "Select an unlocked strip")
+            self.report({'ERROR'}, iface_("Select an unlocked strip"))
             return {'CANCELLED'}
         frame = scene.frame_current
         old_start, old_end = seq.frame_final_start, seq.frame_final_end
@@ -253,18 +254,18 @@ class SequencerPlace(Operator):
         if frame == old_start:
             return {'CANCELLED'}
         if _zoom_in_meta(scene, strips):
-            self.report({'ERROR'}, "Leave the meta strip first: a strip in it has zoom")
+            self.report({'ERROR'}, iface_("Leave the meta strip first: a strip in it has zoom"))
             return {'CANCELLED'}
 
         if self.mode == 'INSERT':
             if old_start < frame < old_end:
-                self.report({'ERROR'}, "The playhead is inside the strip being moved")
+                self.report({'ERROR'}, iface_("The playhead is inside the strip being moved"))
                 return {'CANCELLED'}
             if any(s.channel == seq.channel and s.frame_final_start < frame < s.frame_final_end for s in others):
-                self.report({'ERROR'}, "Put the playhead on a cut (or cut there first)")
+                self.report({'ERROR'}, iface_("Put the playhead on a cut (or cut there first)"))
                 return {'CANCELLED'}
             if any(s.lock and s.frame_final_end > min(frame, old_start) for s in others):
-                self.report({'ERROR'}, "A locked strip is in the way")
+                self.report({'ERROR'}, iface_("A locked strip is in the way"))
                 return {'CANCELLED'}
             # a strip espera no fim enquanto o lugar antigo fecha e o novo abre
             seq.frame_start += max(s.frame_final_end for s in strips) + length - old_start
@@ -278,14 +279,14 @@ class SequencerPlace(Operator):
             hit = [s for s in others
                    if s.channel == seq.channel and s.frame_final_start < end and frame < s.frame_final_end]
             if any(s.lock for s in hit):
-                self.report({'ERROR'}, "A locked strip is in the way")
+                self.report({'ERROR'}, iface_("A locked strip is in the way"))
                 return {'CANCELLED'}
             if any(s.frame_final_start < frame and s.frame_final_end > end for s in hit):
-                self.report({'ERROR'}, "It would land in the middle of a longer strip; cut it first")
+                self.report({'ERROR'}, iface_("It would land in the middle of a longer strip; cut it first"))
                 return {'CANCELLED'}
             covered = [s for s in hit if s.frame_final_start >= frame and s.frame_final_end <= end]
             if any(_feeds_effect(scene, s) for s in covered):
-                self.report({'ERROR'}, "A strip to be replaced is used by an effect; remove the effect first")
+                self.report({'ERROR'}, iface_("A strip to be replaced is used by an effect; remove the effect first"))
                 return {'CANCELLED'}
             # a strip sai do caminho antes: sobreposta, a engine trocaria de canal a que esta sendo aparada
             seq.frame_start += max(s.frame_final_end for s in strips) + length - old_start
@@ -324,7 +325,7 @@ class SequencerBlade(Operator):
 
     def invoke(self, context, event):
         context.window.cursor_modal_set('KNIFE')
-        context.area.header_text_set("Lâmina: clique na strip para cortar  |  Esc ou botão direito: sair")
+        context.area.header_text_set(iface_("Blade: click a strip to cut it  |  Esc or right click: leave"))
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
@@ -362,7 +363,7 @@ class SequencerBlade(Operator):
                          s.frame_final_start < frame < s.frame_final_end), None)
             seq = effects.source_of(zoom) if zoom is not None else None
         if seq is not None and _zoom_in_meta(scene, [seq]):
-            self.report({'ERROR'}, "Leave the meta strip to cut a strip with zoom")
+            self.report({'ERROR'}, iface_("Leave the meta strip to cut a strip with zoom"))
         elif seq is not None:
             try:
                 if cut_at(scene, seq, frame) is not None:
@@ -389,7 +390,7 @@ class SequencerRippleDelete(Operator):
         strips = fades.current_strips(scene)
         selected = [s for s in strips if s.select and not s.lock]
         if not selected:
-            self.report({'ERROR'}, "No unlocked strip selected")
+            self.report({'ERROR'}, iface_("No unlocked strip selected"))
             return {'CANCELLED'}
         start = min(s.frame_final_start for s in selected)
         end = max(s.frame_final_end for s in selected)
@@ -398,7 +399,7 @@ class SequencerRippleDelete(Operator):
 
         kept = close_gap(scene, start, end)
         if kept:
-            self.report({'INFO'}, "Deleted; " + kept)
+            self.report({'INFO'}, iface_("Deleted; %s") % iface_(kept))
         return {'FINISHED'}
 
 
@@ -422,26 +423,26 @@ class SequencerTransition(Operator):
         ed = scene.sequence_editor
         seq = ed.sequences_all.get(self.strip) if self.strip else ed.active_strip
         if seq is None or seq.type not in {'IMAGE', 'MOVIE', 'TEXT', 'COLOR'} or seq.lock:
-            self.report({'ERROR'}, "Select an unlocked image, movie, text or color strip")
+            self.report({'ERROR'}, iface_("Select an unlocked image, movie, text or color strip"))
             return {'CANCELLED'}
         strips = fades.current_strips(scene)
         start = seq.frame_final_start
         if not any(s != seq and s.type != 'SOUND' and s.frame_final_end == start for s in strips):
-            self.report({'ERROR'}, "No strip ends where this one starts")
+            self.report({'ERROR'}, iface_("No strip ends where this one starts"))
             return {'CANCELLED'}
         if seq.blend_type not in {'CROSS', 'ALPHA_OVER', 'REPLACE'}:
-            self.report({'ERROR'}, "The transition would replace this strip's blend mode")
+            self.report({'ERROR'}, iface_("The transition would replace this strip's blend mode"))
             return {'CANCELLED'}
         # o zoom sai durante a transicao e volta depois, no canal certo
         zoom = effects.zoom_of(scene, seq)
         zoom_key = effects.zoom_state(scene, seq)
         fade = fades.fade_read(scene, seq)
         if fade is None:
-            self.report({'ERROR'}, "This strip already has its own animation")
+            self.report({'ERROR'}, iface_("This strip already has its own animation"))
             return {'CANCELLED'}
         frames = min(self.frames, seq.frame_final_end - start - 1 - fade[1])
         if frames < 2:
-            self.report({'ERROR'}, "Strip too short for a transition")
+            self.report({'ERROR'}, iface_("Strip too short for a transition"))
             return {'CANCELLED'}
         first, end = start - frames, seq.frame_final_end
         channel = next((c for c in range(seq.channel + 1, 33)
@@ -453,7 +454,7 @@ class SequencerTransition(Operator):
                                for s in strips) for c in range(channel + 1, 33)):
                 channel = None
         if channel is None:
-            self.report({'ERROR'}, "No free channel above this strip")
+            self.report({'ERROR'}, iface_("No free channel above this strip"))
             return {'CANCELLED'}
 
         if zoom_key:
@@ -461,7 +462,7 @@ class SequencerTransition(Operator):
         if fade[0] or fade[1]:
             fades.fade_write(scene, seq, 0, 0, fade[2])
         if seq.type == 'MOVIE' and seq.frame_offset_start < frames:
-            self.report({'INFO'}, "Not enough footage before the cut: the first frame is held")
+            self.report({'INFO'}, iface_("Not enough footage before the cut: the first frame is held"))
         seq.channel = channel
         seq.frame_final_start = first
         seq.blend_type = 'ALPHA_OVER'
@@ -469,7 +470,7 @@ class SequencerTransition(Operator):
         if zoom_key:
             effects.put_zoom(scene, seq, zoom_key)
         if not effects.texts_on_top(scene, effects.zoom_of(scene, seq) or seq):
-            self.report({'WARNING'}, "A text stayed below the image: no free channel above")
+            self.report({'WARNING'}, iface_("A text stayed below the image: no free channel above"))
         return {'FINISHED'}
 
 
@@ -484,6 +485,7 @@ def layout_bar(context, labels, x, y, scale):
     height = int(20 * scale)
     rects = []
     for label, action in labels:
+        label = iface_(label)
         width = int(blf.dimensions(0, label)[0] + 14 * scale)
         rects.append((x, y, width, height, label, action))
         x += width + 2
@@ -512,8 +514,8 @@ def button_rects(context):
     right = v2d.view_to_region(seq.frame_final_end, seq.channel, clip=False)[0]
     if right < 0 or left > region.width or above < 0 or above > region.height:
         return rects
-    # texto troca "Efeitos" (so de imagem e video) por "Estilo"
-    labels = BAR_STRIP if seq.type != 'TEXT' else BAR_STRIP[:-1] + (("Estilo", "style"),)
+    # texto troca "Effects" (so de imagem e video) por "Style"
+    labels = BAR_STRIP if seq.type != 'TEXT' else BAR_STRIP[:-1] + (("Style", "style"),)
     bar = layout_bar(context, labels, 0, 0, scale)
     width = bar[-1][0] + bar[-1][2]
     x = max(margin, min(int(left), region.width - width - margin))
@@ -522,7 +524,7 @@ def button_rects(context):
     step = bar[0][3] + 2
     arrange = layout_bar(context, BAR_ARRANGE, x, y + step, scale)
     fps = scene.render.fps / scene.render.fps_base
-    info = "%s  dura %.1f s" % (_clock(seq.frame_final_start - scene.frame_start, fps),
+    info = iface_("%s  lasts %.1f s") % (_clock(seq.frame_final_start - scene.frame_start, fps),
                                seq.frame_final_duration / fps)
     label = layout_bar(context, ((info, ""),), x, y + 2 * step, scale)
     return rects + [(bx + x, y, w, h, text, action) for bx, _by, w, h, text, action in bar] + arrange + label
@@ -577,7 +579,7 @@ def run_action(context, action):
     elif action == "cut":
         chosen = [s for s in fades.current_strips(scene) if s.select]
         if _zoom_in_meta(scene, chosen):
-            raise RuntimeError("Leave the meta strip to cut a strip with zoom")
+            raise RuntimeError(iface_("Leave the meta strip to cut a strip with zoom"))
         cut = [cut_at(scene, s, scene.frame_current) for s in chosen]
         if not any(cut):
             return {'CANCELLED'}
@@ -622,10 +624,10 @@ def run_action(context, action):
 
 
 TEXT_STYLES = (
-    ('SUBTITLE', "Legenda (embaixo)", dict(font=0.055, location=(0.5, 0.08), align_x='CENTER', align_y='BOTTOM')),
-    ('TITLE', "Título (no centro)", dict(font=0.11, location=(0.5, 0.5), align_x='CENTER', align_y='CENTER')),
-    ('TOP', "Legenda no alto", dict(font=0.055, location=(0.5, 0.92), align_x='CENTER', align_y='TOP')),
-    ('CORNER', "Crédito no canto", dict(font=0.035, location=(0.04, 0.05), align_x='LEFT', align_y='BOTTOM')),
+    ('SUBTITLE', "Subtitle (bottom)", dict(font=0.055, location=(0.5, 0.08), align_x='CENTER', align_y='BOTTOM')),
+    ('TITLE', "Title (center)", dict(font=0.11, location=(0.5, 0.5), align_x='CENTER', align_y='CENTER')),
+    ('TOP', "Subtitle at the top", dict(font=0.055, location=(0.5, 0.92), align_x='CENTER', align_y='TOP')),
+    ('CORNER', "Credit in the corner", dict(font=0.035, location=(0.04, 0.05), align_x='LEFT', align_y='BOTTOM')),
 )
 STYLE_PROPS = ("font_size", "location", "align_x", "align_y", "wrap_width", "use_shadow", "color", "shadow_color",
                "font")
@@ -639,7 +641,7 @@ class SequencerTextStyle(Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     style: EnumProperty(items=[(key, label, "") for key, label, _values in TEXT_STYLES] +
-                        [('COPY_ALL', "Usar este estilo em todos os textos", "")])
+                        [('COPY_ALL', "Use this style in all texts", "")])
 
     @classmethod
     def poll(cls, context):
@@ -655,10 +657,10 @@ class SequencerTextStyle(Operator):
                 for name in STYLE_PROPS:
                     if hasattr(seq, name):
                         setattr(other, name, getattr(seq, name))
-            self.report({'INFO'}, "Style copied to %d texts" % len(others))
+            self.report({'INFO'}, iface_("Style copied to %d texts") % len(others))
             return {'FINISHED'}
         if seq.lock:
-            self.report({'ERROR'}, "The strip is locked")
+            self.report({'ERROR'}, iface_("The strip is locked"))
             return {'CANCELLED'}
         values = next(v for key, _label, v in TEXT_STYLES if key == self.style)
         seq.font_size = max(8, min(1000, int(round(scene.render.resolution_y * values['font']))))
@@ -682,13 +684,13 @@ class SequencerTextStylePopup(Operator):
 
     def draw(self, context):
         layout = self.layout
-        layout.label(text="Estilo do texto", icon='FONT_DATA')
+        layout.label(text="Text Style", icon='FONT_DATA')
         column = layout.column(align=True)
         column.operator_context = 'EXEC_DEFAULT'
         for key, label, _values in TEXT_STYLES:
             column.operator("sequencer.text_style", text=label).style = key
         layout.operator_context = 'EXEC_DEFAULT'
-        layout.operator("sequencer.text_style", text="Usar este estilo em todos os textos").style = 'COPY_ALL'
+        layout.operator("sequencer.text_style", text="Use this style in all texts").style = 'COPY_ALL'
 
     def invoke(self, context, event):
         return context.window_manager.invoke_popup(self, width=260)

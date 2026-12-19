@@ -19,6 +19,7 @@
 
 import bpy
 import bgl
+from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator
 
 from bl_operators import sequencer_fade as fades
@@ -186,7 +187,7 @@ class SequencerPreviewMove(Operator):
             else:
                 state = effects.zoom_state(scene, active)
                 if state is None and scene.sequence_editor.meta_stack:
-                    self.report({'INFO'}, "Leave the meta strip to resize")
+                    self.report({'INFO'}, iface_("Leave the meta strip to resize"))
                     return {'CANCELLED'}
                 x, y = _position(scene, active) if state else (0.0, 0.0)
                 ax, ay = to_region(context, 0.5 + x, 0.5 + y)
@@ -207,7 +208,7 @@ class SequencerPreviewMove(Operator):
         seq.select = True
         scene.sequence_editor.active_strip = seq
         if not _can_move(scene, seq):
-            self.report({'INFO'}, "Turn on Offset in this strip to move it (its size differs from the video)")
+            self.report({'INFO'}, iface_("Turn on Offset in this strip to move it (its size differs from the video)"))
             return {'FINISHED'}
         self.strip = seq.name
         self.start = (x, y)
@@ -264,7 +265,7 @@ class SequencerPreviewMove(Operator):
                 dy += 0.5 - center
                 _guides.append(('Y', 0.5))
         move_strip(scene, seq, self.origin[0] + dx, self.origin[1] + dy)
-        context.area.header_text_set("Posição %.3f, %.3f  |  Ctrl: sem encaixe  |  Botão direito: cancelar" %
+        context.area.header_text_set(iface_("Position %.3f, %.3f  |  Ctrl: no snap  |  Right click: cancel") %
                                      _position(scene, seq))
         context.area.tag_redraw()
         return {'RUNNING_MODAL'}
@@ -284,7 +285,7 @@ class SequencerPreviewMove(Operator):
             dy = event.mouse_y - region.y - self.anchor[1]
             size = self.size * (dx * dx + dy * dy) ** 0.5 / self.reach
             seq.font_size = max(8, min(1000, int(round(size))))
-            context.area.header_text_set("Tamanho do texto: %d  |  Botão direito: cancelar" % seq.font_size)
+            context.area.header_text_set(iface_("Text size: %d  |  Right click: cancel") % seq.font_size)
             context.area.tag_redraw()
         return {'RUNNING_MODAL'}
 
@@ -328,7 +329,7 @@ class SequencerPreviewMove(Operator):
                 scene.sequence_editor.active_strip = seq
                 seq.select = True
             effects.set_size(scene, zoom, size)
-            context.area.header_text_set("Tamanho: %d%%  |  Ctrl: sem encaixe em 100%%  |  Botão direito: cancelar" %
+            context.area.header_text_set(iface_("Size: %d%%  |  Ctrl: no snap at 100%%  |  Right click: cancel") %
                                          round(size * 100))
             context.area.tag_redraw()
         return {'RUNNING_MODAL'}

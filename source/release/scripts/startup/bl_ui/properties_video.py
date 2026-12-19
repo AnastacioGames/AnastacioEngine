@@ -44,7 +44,7 @@ def _in_section(context, section, tab=None, tab_prop=None):
 
 
 class PROPERTIES_PT_video_strip_tabs(VideoStripPanel, Panel):
-    bl_label = "Abas"
+    bl_label = "Tabs"
     bl_options = {'HIDE_HEADER'}
 
     @classmethod
@@ -59,18 +59,18 @@ class PROPERTIES_PT_video_strip_tabs(VideoStripPanel, Panel):
         tab = wm.ae_video_strip_tab
 
         if strip is None:
-            self.layout.label(text="Selecione uma strip na timeline", icon='INFO')
+            self.layout.label(text="Select a strip on the timeline", icon='INFO')
         elif tab == 'FILE' and strip.type not in _FILE_TYPES:
-            self.layout.label(text="Esta strip não tem arquivo de origem", icon='INFO')
+            self.layout.label(text="This strip has no source file", icon='INFO')
         elif tab == 'POSITION' and strip.type in {'SOUND', 'TEXT'}:
             if strip.type == 'TEXT':
-                self.layout.label(text="A posição do texto fica em Geral", icon='INFO')
+                self.layout.label(text="The text position is under General", icon='INFO')
             else:
-                self.layout.label(text="Áudio não tem posição na imagem", icon='INFO')
+                self.layout.label(text="Sound has no position in the picture", icon='INFO')
 
 
 class PROPERTIES_PT_video_look_tabs(VideoStripPanel, Panel):
-    bl_label = "Abas"
+    bl_label = "Tabs"
     bl_options = {'HIDE_HEADER'}
 
     @classmethod
@@ -83,15 +83,15 @@ class PROPERTIES_PT_video_look_tabs(VideoStripPanel, Panel):
 
         strip = seq.act_strip(context)
         if strip is None:
-            self.layout.label(text="Selecione uma strip na timeline", icon='INFO')
+            self.layout.label(text="Select a strip on the timeline", icon='INFO')
         elif strip.type == 'SOUND':
-            self.layout.label(text="Áudio não tem aparência", icon='INFO')
+            self.layout.label(text="Sound has no look", icon='INFO')
         elif wm.ae_video_look_tab == 'COLOR' and strip.type == 'TEXT':
-            self.layout.label(text="A cor do texto fica em Strip > Geral", icon='INFO')
+            self.layout.label(text="The text color is under Strip > General", icon='INFO')
 
 
 class PROPERTIES_PT_video_effects(VideoStripPanel, Panel):
-    bl_label = "Efeitos"
+    bl_label = "Effects"
 
     @classmethod
     def poll(cls, context):
@@ -105,7 +105,7 @@ class PROPERTIES_PT_video_effects(VideoStripPanel, Panel):
 
 class PROPERTIES_PT_video_notice(VideoStripPanel, Panel):
     """Aviso das secoes sem abas, quando nao ha o que mostrar."""
-    bl_label = "Aviso"
+    bl_label = "Notice"
     bl_options = {'HIDE_HEADER'}
 
     @classmethod
@@ -120,9 +120,9 @@ class PROPERTIES_PT_video_notice(VideoStripPanel, Panel):
 
     def draw(self, context):
         if context.window_manager.ae_video_section == 'AUDIO':
-            text = "Selecione uma strip de áudio"
+            text = "Select a sound strip"
         else:
-            text = "Selecione uma strip de vídeo ou imagem"
+            text = "Select a movie or image strip"
         self.layout.label(text=text, icon='INFO')
 
 
@@ -182,13 +182,13 @@ classes = (
     _strip_panel("PROPERTIES_PT_video_strip_transform", seq.SEQUENCER_PT_effect, 'POSITION',
                  label="Transform", strip_filter=_is_transform),
     _strip_panel("PROPERTIES_PT_video_strip_position", seq.SEQUENCER_PT_input, 'POSITION',
-                 label="Deslocamento e recorte", draw=_draw_position),
+                 label="Offset and Crop", draw=_draw_position),
     PROPERTIES_PT_video_look_tabs,
     PROPERTIES_PT_video_effects,
-    _strip_panel("PROPERTIES_PT_video_look_color", seq.SEQUENCER_PT_filter, 'COLOR', label="Cor e filtros",
+    _strip_panel("PROPERTIES_PT_video_look_color", seq.SEQUENCER_PT_filter, 'COLOR', label="Color and Filters",
                  section='LOOK', tab_prop="ae_video_look_tab"),
     _strip_panel("PROPERTIES_PT_video_look_modifiers", seq.SEQUENCER_PT_modifiers, 'MODIFIERS',
-                 label="Modificadores", strip_filter=lambda strip: strip.type != 'SOUND',
+                 label="Modifiers", strip_filter=lambda strip: strip.type != 'SOUND',
                  section='LOOK', tab_prop="ae_video_look_tab"),
     PROPERTIES_PT_video_notice,
     _strip_panel("PROPERTIES_PT_video_audio", seq.SEQUENCER_PT_sound, section='AUDIO'),

@@ -98,7 +98,7 @@ class SEQUENCER_HT_header(Header):
 
         if st.view_type != 'PREVIEW':
             layout.prop(st, "use_snap", text="", icon='SNAP_ON')
-            layout.prop(context.window_manager, "sequencer_show_floating", text="Botões", toggle=True)
+            layout.prop(context.window_manager, "sequencer_show_floating", text="Buttons", toggle=True)
 
         if st.view_type in {'PREVIEW', 'SEQUENCER_PREVIEW'}:
             layout.prop(st, "display_mode", expand=True, text="")
@@ -382,9 +382,9 @@ class SEQUENCER_MT_add(Menu):
 
         layout.separator(factor=1)
         layout.operator_context = 'INVOKE_REGION_WIN'
-        layout.operator("sequencer.add_images", text="Várias imagens")
-        layout.operator("sequencer.import_subtitles", text="Legendas (.srt)")
-        layout.operator("sequencer.export_video", text="Exportar vídeo")
+        layout.operator("sequencer.add_images", text="Several Images")
+        layout.operator("sequencer.import_subtitles", text="Subtitles (.srt)")
+        layout.operator("sequencer.export_video", text="Export Video")
 
 
 class SEQUENCER_MT_add_generate(Menu):

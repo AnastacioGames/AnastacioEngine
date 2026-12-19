@@ -20,6 +20,7 @@
 import os
 
 import bpy
+from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator, OperatorFileListElement
 from bpy.props import CollectionProperty, EnumProperty, IntProperty
 
@@ -112,11 +113,11 @@ def add_media(scene, path):
     elif ext in bpy.path.extensions_audio:
         kind = 'SOUND'
     else:
-        return None, "Choose an image, video or sound file"
+        return None, iface_("Choose an image, video or sound file")
     if scene.sequence_editor and scene.sequence_editor.meta_stack:
         return None, "Leave the meta strip first"
     if kind == 'IMAGE' and not _image_ok(path):
-        return None, "Could not open the file"
+        return None, iface_("Could not open the file")
 
     ed = scene.sequence_editor_create()
     start = scene.frame_current
@@ -128,7 +129,7 @@ def add_media(scene, path):
     # canal provisorio: a duracao de video e som so aparece depois de criar a strip
     probe = _free_channel(ed, start, 2 ** 30, first) or _free_channel(ed, start, start + 1, first)
     if probe is None:
-        return None, "No free channel"
+        return None, iface_("No free channel")
     try:
         if kind == 'IMAGE':
             seq = ed.sequences.new_image(name, path, probe, start)
@@ -141,12 +142,12 @@ def add_media(scene, path):
         return None, str(ex)
     if seq.frame_final_duration < 1:
         ed.sequences.remove(seq)
-        return None, "Could not open the file"
+        return None, iface_("Could not open the file")
 
     end = seq.frame_final_end
     if not _move_to_free_channel(ed, seq, first):
         ed.sequences.remove(seq)
-        return None, "No free channel"
+        return None, iface_("No free channel")
     if kind != 'SOUND':
         seq.blend_type = 'ALPHA_OVER'
 
@@ -182,18 +183,18 @@ def add_media(scene, path):
                                 sound = ed.sequences.new_sound(name, path, channel, start)
                             except RuntimeError:
                                 sound = None
-                                note = "Could not add the sound of the video"
+                                note = iface_("Could not add the sound of the video")
                             else:
                                 sound.select = True
                         else:
-                            note = "Video and sound have different lengths: check the scene FPS"
+                            note = iface_("Video and sound have different lengths: check the scene FPS")
                     if sound is not None:
                         # com a duracao real do som, o canal escolhido pelo fim do video pode nao servir
                         if _move_to_free_channel(ed, sound, 1):
                             end = max(end, sound.frame_final_end)
                         else:
                             ed.sequences.remove(sound)
-                            note = "No free channel for the sound of the video"
+                            note = iface_("No free channel for the sound of the video")
 
     scene.frame_end = max(scene.frame_end, end - 1)
     scene.frame_current = end
@@ -234,9 +235,9 @@ class SequencerAddDropped(Operator):
         for seq in strips:
             seq.select = True
         if problems:
-            self.report({'WARNING'}, "%d added. %s" % (added, "; ".join(problems[:3])))
+            self.report({'WARNING'}, iface_("%d added. %s") % (added, "; ".join(problems[:3])))
         elif added:
-            self.report({'INFO'}, "%d files added" % added)
+            self.report({'INFO'}, iface_("%d files added") % added)
         return {'FINISHED'} if added else {'CANCELLED'}
 
 
@@ -257,7 +258,7 @@ class SequencerMediaAdd(Operator):
         params = context.space_data.params
         path = os.path.join(bpy.path.abspath(params.directory), params.filename)
         if not os.path.isfile(path):
-            self.report({'ERROR'}, "Choose a file first")
+            self.report({'ERROR'}, iface_("Choose a file first"))
             return {'CANCELLED'}
         seq, message = add_media(context.scene, path)
         if seq is None:
@@ -292,7 +293,7 @@ class SequencerMediaAddFolder(Operator):
         names = [n for n in listed
                  if os.path.splitext(n)[1].lower() in IMAGE_EXT and not n.startswith(".") and search in n.lower()]
         if not names:
-            self.report({'ERROR'}, "No image in this folder")
+            self.report({'ERROR'}, iface_("No image in this folder"))
             return {'CANCELLED'}
         return bpy.ops.sequencer.add_images(directory=folder, files=[{"name": n} for n in names])
 

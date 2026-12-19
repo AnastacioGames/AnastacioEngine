@@ -23,6 +23,7 @@
 
 import bpy
 import bgl
+from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator
 from bpy.props import IntProperty, StringProperty
 
@@ -141,17 +142,17 @@ class SequencerFadeSet(Operator):
         else:
             strips = [s for s in current_strips(scene) if s.select]
         if not strips:
-            self.report({'ERROR'}, "No strip to fade")
+            self.report({'ERROR'}, iface_("No strip to fade"))
             return {'CANCELLED'}
 
         done = 0
         for seq in strips:
             if seq.lock:
-                self.report({'WARNING'}, "Strip %s is locked" % seq.name)
+                self.report({'WARNING'}, iface_("Strip %s is locked") % seq.name)
                 continue
             fade = fade_read(scene, seq)
             if fade is None:
-                self.report({'WARNING'}, "Strip %s already has its own animation" % seq.name)
+                self.report({'WARNING'}, iface_("Strip %s already has its own animation") % seq.name)
                 continue
             fade_write(scene, seq,
                        fade[0] if self.fade_in < 0 else self.fade_in,
@@ -211,7 +212,7 @@ class SequencerFadeDrag(Operator):
     def apply(self, context, fade_in, fade_out):
         seq = context.scene.sequence_editor.sequences_all[self.strip_name]
         fade_write(context.scene, seq, fade_in, fade_out, self.original[2])
-        context.area.header_text_set("Fade in: %d   Fade out: %d" % (fade_in, fade_out))
+        context.area.header_text_set(iface_("Fade in: %d   Fade out: %d") % (fade_in, fade_out))
         context.area.tag_redraw()
 
     def finish(self, context):

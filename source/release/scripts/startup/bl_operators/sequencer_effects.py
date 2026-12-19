@@ -21,6 +21,7 @@ import os
 
 import bpy
 import bpy.utils.previews
+from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator
 from bpy.app.handlers import persistent
 from bpy.props import EnumProperty, StringProperty
@@ -28,16 +29,16 @@ from bpy.props import EnumProperty, StringProperty
 from bl_operators import sequencer_fade as fades
 
 EFFECTS = (
-    ('NONE', "Original", "Remove os efeitos"),
-    ('BW', "Preto e branco", "Sem cor"),
-    ('VIVID', "Vivo", "Cores mais fortes"),
-    ('WARM', "Quente", "Tons de laranja"),
-    ('COLD', "Frio", "Tons de azul"),
-    ('DARK', "Escuro", "Menos luz"),
-    ('BRIGHT', "Claro", "Mais luz"),
-    ('MIRROR', "Espelhar", "Inverte na horizontal"),
-    ('ZOOM_IN', "Zoom lento (aproximar)", "Aproxima devagar do começo ao fim"),
-    ('ZOOM_OUT', "Zoom lento (afastar)", "Afasta devagar do começo ao fim"),
+    ('NONE', "Original", "Remove the effects"),
+    ('BW', "Black and White", "No color"),
+    ('VIVID', "Vivid", "Stronger colors"),
+    ('WARM', "Warm", "Orange tones"),
+    ('COLD', "Cold", "Blue tones"),
+    ('DARK', "Dark", "Less light"),
+    ('BRIGHT', "Brighter", "More light"),
+    ('MIRROR', "Mirror Picture", "Flip horizontally"),
+    ('ZOOM_IN', "Slow Zoom In", "Move closer slowly from start to end"),
+    ('ZOOM_OUT', "Slow Zoom Out", "Move away slowly from start to end"),
 )
 ZOOM = 1.15
 MODIFIER = "AGE cor"
@@ -122,7 +123,7 @@ def put_zoom(scene, seq, state):
 def resize_start(scene, seq):
     """O efeito que guarda o tamanho da strip, criado (tamanho 1) se ainda nao existe."""
     if scene.sequence_editor.meta_stack:
-        raise ValueError("Saia da meta strip antes de mudar o tamanho")
+        raise ValueError(iface_("Leave the meta strip before changing the size"))
     zoom = zoom_of(scene, seq)
     if zoom is None:
         zoom = put_zoom(scene, seq, (None, 1.0, 0.0, 0.0))
@@ -163,10 +164,10 @@ def _add_zoom(scene, seq, out, animate=True):
                     if not any(s.channel == c and s.frame_final_start < end and start < s.frame_final_end
                                for s in strips)), None)
     if channel is None:
-        raise ValueError("Não há canal livre acima da strip")
+        raise ValueError(iface_("No free channel above the strip"))
     fade = fades.fade_read(scene, seq)
     if fade is None:
-        raise ValueError("A strip já tem animação própria de opacidade")
+        raise ValueError(iface_("The strip already has its own opacity animation"))
     if fade[0] or fade[1]:
         fades.fade_write(scene, seq, 0, 0, fade[2])
     zoom = ed.sequences.new_effect((ZOOM_PREFIX + seq.name)[:60], 'TRANSFORM', channel, start,
@@ -215,7 +216,7 @@ def texts_on_top(scene, top):
 def apply_effect(scene, seq, effect, animate=True):
     """Aplica um efeito da galeria. Cor substitui cor; zoom substitui zoom; NONE tira os dois."""
     if scene.sequence_editor.meta_stack:
-        raise ValueError("Saia da meta strip antes de aplicar efeitos")
+        raise ValueError(iface_("Leave the meta strip before applying effects"))
     if effect in {'ZOOM_IN', 'ZOOM_OUT'}:
         old = zoom_state(scene, seq)  # o tamanho e a posicao escolhidos continuam valendo
         _remove_zoom(scene, seq)
@@ -289,7 +290,7 @@ class SequencerEffectApply(Operator):
         ed = scene.sequence_editor
         seq = source_of(ed.sequences_all.get(self.strip) if self.strip else ed.active_strip)
         if seq is None or seq.lock:
-            self.report({'ERROR'}, "Selecione uma strip de imagem ou vídeo, sem trava")
+            self.report({'ERROR'}, iface_("Select an unlocked image or movie strip"))
             return {'CANCELLED'}
         try:
             apply_effect(scene, seq, self.effect)
@@ -322,7 +323,7 @@ def render_previews(scene, seq):
     global _previews, _generation, _aspect
     path, offset = _preview_source(scene, seq)
     if not os.path.isfile(path):
-        raise ValueError("Arquivo da strip não encontrado")
+        raise ValueError(iface_("Strip file not found"))
     if _previews is not None:
         bpy.utils.previews.remove(_previews)
     _previews = bpy.utils.previews.new()
@@ -362,7 +363,7 @@ def render_previews(scene, seq):
             bpy.ops.render.render(write_still=True, scene=temp.name)
             name = "%d_%s" % (_generation, key)
             _previews.load(name, out, 'IMAGE')
-            _items.append((key, label, tip, _previews[name].icon_id, number))
+            _items.append((key, iface_(label), iface_(tip), _previews[name].icon_id, number))
     finally:
         for action in set(bpy.data.actions) - actions:
             bpy.data.actions.remove(action, do_unlink=True)
@@ -386,16 +387,16 @@ def draw_gallery(layout, context):
     ed = context.scene.sequence_editor
     seq = source_of(ed.active_strip) if ed else None
     if seq is None:
-        layout.label("Selecione uma imagem ou vídeo")
+        layout.label("Select an image or movie")
         return
-    layout.operator("sequencer.effect_previews", text="Ver efeitos nesta strip", icon='IMAGE_COL')
+    layout.operator("sequencer.effect_previews", text="See effects on this strip", icon='IMAGE_COL')
     if _items:
         layout.template_icon_view(context.window_manager, "sequencer_effect", show_labels=True, scale=8.0,
                                   image_aspect=_aspect)
     row = layout.row(align=True)
     row.operator("sequencer.effect_apply", text="Zoom +").effect = 'ZOOM_IN'
     row.operator("sequencer.effect_apply", text="Zoom -").effect = 'ZOOM_OUT'
-    layout.operator("sequencer.effect_apply", text="Tirar efeitos", icon='X').effect = 'NONE'
+    layout.operator("sequencer.effect_apply", text="Remove Effects", icon='X').effect = 'NONE'
 
 
 class SequencerEffectPreviews(Operator):
@@ -441,7 +442,7 @@ class SequencerEffectGallery(Operator):
 
 def register_extra():
     bpy.app.handlers.scene_update_post.append(_sync_handler)
-    bpy.types.WindowManager.sequencer_effect = EnumProperty(name="Efeito", items=_enum_items, update=_picked)
+    bpy.types.WindowManager.sequencer_effect = EnumProperty(name="Effect", items=_enum_items, update=_picked)
 
 
 def unregister_extra():

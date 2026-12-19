@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer e Video Properties: tradução (pt_BR, es, ru)
+
+Catálogo novo `range_web/translations_sequencer.py`: menus, botões flutuantes, galeria de efeitos, avisos, barra de status, navegador de mídia e textos nativos do Sequencer que faltavam. Os textos que estavam escritos em português no código passaram para inglês (o português continua igual pela tradução); mensagens montadas em código agora usam `iface_`. Conferido na engine nos três idiomas e, na janela, em português. es/ru precisam de revisão nativa.
+
 ## 2026-12-19 - Video Properties: editor próprio de vídeo (fases 1 a 4)
 
 - A aba Vídeo saiu do Properties e virou o editor **Video Properties** (menu de editores, coluna Animation). O Properties volta a mostrar só o que é de jogo.

@@ -20,6 +20,7 @@ import os
 import re
 
 import bpy
+from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator, OperatorFileListElement, Panel
 from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
@@ -69,14 +70,14 @@ class SequencerAddImages(Operator):
     def execute(self, context):
         scene = context.scene
         if scene.sequence_editor and scene.sequence_editor.meta_stack:
-            self.report({'ERROR'}, "Leave the meta strip first")
+            self.report({'ERROR'}, iface_("Leave the meta strip first"))
             return {'CANCELLED'}
         folder = bpy.path.abspath(self.directory)
         names = sorted((f.name for f in self.files
                         if os.path.splitext(f.name)[1].lower() in IMAGE_EXT and
                         os.path.isfile(os.path.join(folder, f.name))), key=_natural)
         if not names:
-            self.report({'ERROR'}, "No image selected")
+            self.report({'ERROR'}, iface_("No image selected"))
             return {'CANCELLED'}
 
         length = max(1, int(round(self.seconds * _fps(scene))))
@@ -93,7 +94,7 @@ class SequencerAddImages(Operator):
         ed = scene.sequence_editor_create()
         channel = _free_channel(ed, ranges[0][0], ranges[-1][1])
         if channel is None:
-            self.report({'ERROR'}, "No channel free for the whole range")
+            self.report({'ERROR'}, iface_("No channel free for the whole range"))
             return {'CANCELLED'}
         for seq in ed.sequences_all:
             seq.select = False
@@ -104,7 +105,7 @@ class SequencerAddImages(Operator):
             seq.select = True
         ed.active_strip = seq
         scene.frame_end = max(scene.frame_end, ranges[-1][1] - 1)
-        self.report({'INFO'}, "%d images on channel %d" % (len(names), channel))
+        self.report({'INFO'}, iface_("%d images on channel %d") % (len(names), channel))
         return {'FINISHED'}
 
 
@@ -149,7 +150,7 @@ class SequencerImportSubtitles(Operator):
     def execute(self, context):
         scene = context.scene
         if scene.sequence_editor and scene.sequence_editor.meta_stack:
-            self.report({'ERROR'}, "Leave the meta strip first")
+            self.report({'ERROR'}, iface_("Leave the meta strip first"))
             return {'CANCELLED'}
         try:
             with open(bpy.path.abspath(self.filepath), "rb") as handle:
@@ -163,13 +164,13 @@ class SequencerImportSubtitles(Operator):
             text = data.decode("cp1252", "replace")
         cues = parse_srt(text)
         if not cues:
-            self.report({'ERROR'}, "No subtitle found in the file")
+            self.report({'ERROR'}, iface_("No subtitle found in the file"))
             return {'CANCELLED'}
 
         ed = scene.sequence_editor_create()
         base = max((s.channel for s in ed.sequences), default=0) + 1
         if base > 32:
-            self.report({'ERROR'}, "No free channel for the subtitles")
+            self.report({'ERROR'}, iface_("No free channel for the subtitles"))
             return {'CANCELLED'}
         fps = _fps(scene)
         size = max(12, int(scene.render.resolution_y * 0.055))
@@ -189,7 +190,7 @@ class SequencerImportSubtitles(Operator):
             seq.wrap_width = 0.9
             seq.use_shadow = True
             done += 1
-        self.report({'INFO'}, "%d subtitles imported" % done)
+        self.report({'INFO'}, iface_("%d subtitles imported") % done)
         return {'FINISHED'}
 
 
@@ -202,15 +203,15 @@ def parse_cuts(text):
             continue
         fields = [f.strip() for f in line.split("|")]
         if len(fields) < 2 or not fields[1]:
-            raise ValueError("Line %d: expected \"time | file\"" % number)
+            raise ValueError(iface_("Line %d: expected \"time | file\"") % number)
         try:
             seconds = 0.0
             for part in fields[0].replace(",", ".").split(":"):
                 seconds = seconds * 60 + float(part)
         except ValueError:
-            raise ValueError("Line %d: invalid time %r" % (number, fields[0]))
+            raise ValueError(iface_("Line %d: invalid time %r") % (number, fields[0]))
         if not 0.0 <= seconds < 1e6 or (cuts and seconds <= cuts[-1][0]):
-            raise ValueError("Line %d: times must grow" % number)
+            raise ValueError(iface_("Line %d: times must grow") % number)
         cuts.append((seconds, fields[1]))
     return cuts
 
@@ -232,7 +233,7 @@ class SequencerImportCuts(Operator):
     def execute(self, context):
         scene = context.scene
         if scene.sequence_editor and scene.sequence_editor.meta_stack:
-            self.report({'ERROR'}, "Leave the meta strip first")
+            self.report({'ERROR'}, iface_("Leave the meta strip first"))
             return {'CANCELLED'}
         path = bpy.path.abspath(self.filepath)
         try:
@@ -247,7 +248,7 @@ class SequencerImportCuts(Operator):
             self.report({'ERROR'}, str(ex))
             return {'CANCELLED'}
         if not cuts:
-            self.report({'ERROR'}, "The list is empty")
+            self.report({'ERROR'}, iface_("The list is empty"))
             return {'CANCELLED'}
 
         # as imagens ficam ao lado da lista ou na subpasta "imagens"/"images"
@@ -257,14 +258,14 @@ class SequencerImportCuts(Operator):
             found = next((p for p in (os.path.join(folder, sub, name) for sub in ("", "imagens", "images"))
                           if os.path.isfile(p)), None)
             if found is None or os.path.splitext(found)[1].lower() not in IMAGE_EXT:
-                self.report({'ERROR'}, "Image not found: %s" % name)
+                self.report({'ERROR'}, iface_("Image not found: %s") % name)
                 return {'CANCELLED'}
             files.append(found)
 
         fps = _fps(scene)
         starts = [scene.frame_start + int(round(seconds * fps)) for seconds, _name in cuts]
         if len(set(starts)) != len(starts):
-            self.report({'ERROR'}, "Two cuts fall on the same frame")
+            self.report({'ERROR'}, iface_("Two cuts fall on the same frame"))
             return {'CANCELLED'}
         # a ultima vai ate o fim da musica; sem musica, dura 3 s
         ed = scene.sequence_editor_create()
@@ -274,7 +275,7 @@ class SequencerImportCuts(Operator):
         ends = starts[1:] + [last]
         channel = _free_channel(ed, starts[0], last)
         if channel is None:
-            self.report({'ERROR'}, "No channel free for the whole range")
+            self.report({'ERROR'}, iface_("No channel free for the whole range"))
             return {'CANCELLED'}
         for seq in ed.sequences_all:
             seq.select = False
@@ -287,8 +288,8 @@ class SequencerImportCuts(Operator):
         scene.frame_end = max(scene.frame_end, last - 1)
         # as legendas do trecho ficam por cima das imagens
         if not all([effects.texts_on_top(scene, s) for s in ed.sequences if s.type == 'IMAGE' and s.channel == channel]):
-            self.report({'WARNING'}, "A text stayed below the images: no free channel above")
-        self.report({'INFO'}, "%d cuts on channel %d" % (len(files), channel))
+            self.report({'WARNING'}, iface_("A text stayed below the images: no free channel above"))
+        self.report({'INFO'}, iface_("%d cuts on channel %d") % (len(files), channel))
         return {'FINISHED'}
 
 
@@ -326,7 +327,7 @@ class SequencerExportVideo(Operator):
         if not path.lower().endswith(".mp4"):
             path += ".mp4"
         if not os.path.isdir(os.path.dirname(path)):
-            self.report({'ERROR'}, "Folder not found: %s" % os.path.dirname(path))
+            self.report({'ERROR'}, iface_("Folder not found: %s") % os.path.dirname(path))
             return {'CANCELLED'}
 
         # as configuracoes de render da cena voltam ao que eram quando o render termina ou e cancelado
@@ -383,18 +384,18 @@ class VideoProjectDraw:
         scene = context.scene
         render = scene.render
         col = layout.column(align=True)
-        col.prop(render, "resolution_x", text="Largura")
-        col.prop(render, "resolution_y", text="Altura")
+        col.prop(render, "resolution_x", text="Width")
+        col.prop(render, "resolution_y", text="Height")
         col.prop(render, "fps", text="FPS")
         col = layout.column(align=True)
-        col.prop(scene, "frame_start", text="Início")
-        col.prop(scene, "frame_end", text="Fim")
-        layout.operator("sequencer.import_cuts", text="Importar lista de cortes", icon='TEXT')
-        layout.operator("sequencer.export_video", text="Exportar vídeo", icon='RENDER_ANIMATION')
+        col.prop(scene, "frame_start", text="Start")
+        col.prop(scene, "frame_end", text="End")
+        layout.operator("sequencer.import_cuts", text="Import Cut List", icon='TEXT')
+        layout.operator("sequencer.export_video", text="Export Video", icon='RENDER_ANIMATION')
 
 
 class PROPERTIES_PT_video_project(VideoProjectDraw, Panel):
-    bl_label = "Vídeo"
+    bl_label = "Video"
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
     bl_context = "video"
