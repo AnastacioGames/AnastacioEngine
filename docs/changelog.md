@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: redimensionar imagem no preview
+
+- A alça do canto muda o tamanho de imagem e vídeo (encaixa em 100%; Ctrl solta). Usa o mesmo efeito Transform do zoom lento, então tamanho e posição continuam valendo com zoom, corte e transição.
+
 ## 2026-12-19 - Controle por IA: folha de quadros do vídeo
 
 - `seq_folha` (até 36 quadros numa imagem, 12 por padrão) para a IA conferir a montagem de uma vez. O guia de vídeo ganhou a folha e a lista de cortes.

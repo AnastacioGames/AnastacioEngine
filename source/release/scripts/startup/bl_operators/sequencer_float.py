@@ -72,16 +72,9 @@ def _feeds_effect(scene, seq):
                for s in fades.current_strips(scene))
 
 
-def _zoom_key(scene, seq):
-    zoom = effects.zoom_of(scene, seq)
-    if zoom is None:
-        return None
-    return 'ZOOM_OUT' if effects.zoom_is_out(scene, zoom) else 'ZOOM_IN'
-
-
 def _bare(scene, seq):
     """Tira zoom e fade para a strip poder mudar de tamanho; devolve o que _dress recoloca."""
-    zoom = _zoom_key(scene, seq)
+    zoom = effects.zoom_state(scene, seq)
     if zoom:
         effects.apply_effect(scene, seq, 'NONE_ZOOM')
     fade = fades.fade_read(scene, seq)  # None: animacao propria, fica como esta
@@ -97,7 +90,7 @@ def _dress(scene, seq, zoom, fade, keep_in=True, keep_out=True):
         fade_out = min(fade[1], room - fade_in) if keep_out else 0
         fades.fade_write(scene, seq, fade_in, fade_out, fade[2])
     if zoom:
-        effects.apply_effect(scene, seq, zoom)
+        effects.put_zoom(scene, seq, zoom)
 
 
 def _select_only(scene, strips):
@@ -441,9 +434,7 @@ class SequencerTransition(Operator):
             return {'CANCELLED'}
         # o zoom sai durante a transicao e volta depois, no canal certo
         zoom = effects.zoom_of(scene, seq)
-        zoom_key = None
-        if zoom is not None:
-            zoom_key = 'ZOOM_OUT' if effects.zoom_is_out(scene, zoom) else 'ZOOM_IN'
+        zoom_key = effects.zoom_state(scene, seq)
         fade = fades.fade_read(scene, seq)
         if fade is None:
             self.report({'ERROR'}, "This strip already has its own animation")
@@ -476,7 +467,7 @@ class SequencerTransition(Operator):
         seq.blend_type = 'ALPHA_OVER'
         fades.fade_write(scene, seq, frames, fade[1], fade[2])
         if zoom_key:
-            effects.apply_effect(scene, seq, zoom_key)
+            effects.put_zoom(scene, seq, zoom_key)
         if not effects.texts_on_top(scene, effects.zoom_of(scene, seq) or seq):
             self.report({'WARNING'}, "A text stayed below the image: no free channel above")
         return {'FINISHED'}

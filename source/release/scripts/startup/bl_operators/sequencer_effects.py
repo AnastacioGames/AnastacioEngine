@@ -75,6 +75,64 @@ def zoom_is_out(scene, zoom):
     return curve is not None and curve.keyframe_points[0].co[1] > curve.keyframe_points[-1].co[1]
 
 
+def _scale_curve(scene, zoom):
+    adt = scene.animation_data
+    return adt.action.fcurves.find(zoom.path_from_id("scale_start_x")) if adt and adt.action else None
+
+
+def zoom_state(scene, seq):
+    """(tipo, tamanho, x, y) do efeito sobre a strip, ou None. O tipo e None quando so ha tamanho, sem zoom lento.
+    x e y sao o deslocamento do centro em porcentagem do quadro."""
+    zoom = zoom_of(scene, seq)
+    if zoom is None:
+        return None
+    curve = _scale_curve(scene, zoom)
+    if curve is None or not curve.keyframe_points:
+        kind, size = None, zoom.scale_start_x
+    else:
+        kind = 'ZOOM_OUT' if zoom_is_out(scene, zoom) else 'ZOOM_IN'
+        size = min(key.co[1] for key in curve.keyframe_points)
+    return kind, size, zoom.translate_start_x, zoom.translate_start_y
+
+
+def set_size(scene, zoom, size):
+    """Muda o tamanho do efeito mantendo o zoom lento, se houver."""
+    curve = _scale_curve(scene, zoom)
+    if curve is None or not curve.keyframe_points:
+        zoom.scale_start_x = size
+        return
+    ratio = size / max(min(key.co[1] for key in curve.keyframe_points), 1e-6)
+    for key in curve.keyframe_points:
+        for point in (key.co, key.handle_left, key.handle_right):
+            point[1] *= ratio
+    curve.update()
+    zoom.scale_start_x = curve.evaluate(scene.frame_current)
+
+
+def put_zoom(scene, seq, state):
+    """Recoloca o que zoom_state leu, numa strip que esta sem o efeito."""
+    kind, size, x, y = state
+    _add_zoom(scene, seq, kind == 'ZOOM_OUT', kind is not None)
+    zoom = zoom_of(scene, seq)
+    set_size(scene, zoom, size)
+    zoom.translate_start_x, zoom.translate_start_y = x, y
+    return zoom
+
+
+def resize_start(scene, seq):
+    """O efeito que guarda o tamanho da strip, criado (tamanho 1) se ainda nao existe."""
+    if scene.sequence_editor.meta_stack:
+        raise ValueError("Saia da meta strip antes de mudar o tamanho")
+    zoom = zoom_of(scene, seq)
+    if zoom is None:
+        zoom = put_zoom(scene, seq, (None, 1.0, 0.0, 0.0))
+    return zoom
+
+
+def remove_zoom(scene, seq):
+    _remove_zoom(scene, seq)
+
+
 def _remove_zoom(scene, seq):
     zoom = zoom_of(scene, seq)
     if zoom is None:
@@ -159,8 +217,13 @@ def apply_effect(scene, seq, effect, animate=True):
     if scene.sequence_editor.meta_stack:
         raise ValueError("Saia da meta strip antes de aplicar efeitos")
     if effect in {'ZOOM_IN', 'ZOOM_OUT'}:
+        old = zoom_state(scene, seq)  # o tamanho e a posicao escolhidos continuam valendo
         _remove_zoom(scene, seq)
         _add_zoom(scene, seq, effect == 'ZOOM_OUT', animate)
+        if old is not None:
+            zoom = zoom_of(scene, seq)
+            set_size(scene, zoom, old[1])
+            zoom.translate_start_x, zoom.translate_start_y = old[2], old[3]
         return
     if effect in {'NONE', 'NONE_ZOOM'}:
         _remove_zoom(scene, seq)

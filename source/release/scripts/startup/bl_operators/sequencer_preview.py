@@ -46,8 +46,24 @@ def to_region(context, fx, fy):
     return context.region.view2d.view_to_region((fx - 0.5) * width, (fy - 0.5) * height, clip=False)
 
 
+def _zoom(scene, seq):
+    return effects.zoom_of(scene, seq) if seq.type in effects.SOURCE_TYPES else None
+
+
 def box_of(scene, seq):
     """(x1, y1, x2, y2) aproximado do que a strip desenha, ou None se ela nao pode ser movida."""
+    box = _source_box(scene, seq)
+    zoom = _zoom(scene, seq)
+    if zoom is None:
+        return box
+    # o efeito Transform escala em volta do centro do quadro e depois desloca
+    size = zoom.scale_start_x
+    x, y = zoom.translate_start_x / 100.0, zoom.translate_start_y / 100.0
+    return (0.5 + (box[0] - 0.5) * size + x, 0.5 + (box[1] - 0.5) * size + y,
+            0.5 + (box[2] - 0.5) * size + x, 0.5 + (box[3] - 0.5) * size + y)
+
+
+def _source_box(scene, seq):
     render = scene.render
     width, height = float(render.resolution_x), float(render.resolution_y)
     if seq.type == 'TEXT':
@@ -81,7 +97,7 @@ def visible_strips(scene):
         target, channel = seq, seq.channel
         if seq.name.startswith(effects.ZOOM_PREFIX):
             target = effects.source_of(seq)  # a imagem fica muda debaixo do zoom
-            if target is None or seq.mute:
+            if target is None or seq.mute or seq.lock:
                 continue
         elif seq.mute:
             continue
@@ -99,6 +115,9 @@ def strip_at(scene, x, y):
 
 
 def _position(scene, seq):
+    zoom = _zoom(scene, seq)
+    if zoom is not None:
+        return zoom.translate_start_x / 100.0, zoom.translate_start_y / 100.0
     if seq.type == 'TEXT':
         return tuple(seq.location)
     if not seq.use_translation:
@@ -108,7 +127,11 @@ def _position(scene, seq):
 
 
 def move_strip(scene, seq, x, y):
-    if seq.type == 'TEXT':
+    zoom = _zoom(scene, seq)
+    if zoom is not None:
+        # mexer no deslocamento da imagem cortaria o que sai do quadro antes de escalar
+        zoom.translate_start_x, zoom.translate_start_y = x * 100.0, y * 100.0
+    elif seq.type == 'TEXT':
         seq.location = (x, y)
     else:
         seq.use_translation = True
@@ -117,8 +140,8 @@ def move_strip(scene, seq, x, y):
 
 
 def on_handle(context, seq, mx, my):
-    """O mouse esta na alca de tamanho (canto de cima a direita) do texto?"""
-    if seq is None or seq.type != 'TEXT' or not seq.select or seq.lock or seq not in visible_strips(context.scene):
+    """O mouse esta na alca de tamanho (canto de cima a direita)?"""
+    if seq is None or seq.lock or seq not in visible_strips(context.scene):
         return False
     _x1, _y1, x2, y2 = box_of(context.scene, seq)
     hx, hy = to_region(context, x2, y2)
@@ -127,7 +150,7 @@ def on_handle(context, seq, mx, my):
 
 def _can_move(scene, seq):
     # sem translacao a imagem e esticada no quadro: ligar so e igual quando o tamanho ja bate
-    if seq.type == 'TEXT' or seq.use_translation:
+    if seq.type == 'TEXT' or seq.use_translation or _zoom(scene, seq) is not None:
         return True
     if seq.type != 'IMAGE':
         return False
@@ -139,7 +162,7 @@ _guides = []  # linhas do snap em uso: ('X' ou 'Y', fracao)
 
 
 class SequencerPreviewMove(Operator):
-    """Drag a text or image in the preview (it snaps to the center), or the corner of a text to resize it"""
+    """Drag a text or image in the preview (it snaps to the center), or its corner to resize it"""
 
     bl_idname = "sequencer.preview_move"
     bl_label = "Move in Preview"
@@ -154,14 +177,24 @@ class SequencerPreviewMove(Operator):
     def invoke(self, context, event):
         scene = context.scene
         mx, my = event.mouse_region_x, event.mouse_region_y
-        active = scene.sequence_editor.active_strip
+        active = _active(scene)
         if on_handle(context, active, mx, my):
-            # o texto cresce em volta do ponto dele (location), que fica parado
-            ax, ay = to_region(context, *active.location)
+            # o texto cresce em volta do ponto dele (location) e a imagem em volta do centro; o ponto fica parado
+            if active.type == 'TEXT':
+                ax, ay = to_region(context, *active.location)
+                self.size = active.font_size
+            else:
+                state = effects.zoom_state(scene, active)
+                if state is None and scene.sequence_editor.meta_stack:
+                    self.report({'INFO'}, "Leave the meta strip to resize")
+                    return {'CANCELLED'}
+                x, y = _position(scene, active) if state else (0.0, 0.0)
+                ax, ay = to_region(context, 0.5 + x, 0.5 + y)
+                self.size = state[1] if state else 1.0
+                self.created = False
             self.strip = active.name
             self.anchor = (ax, ay)
             self.reach = max(1.0, ((mx - ax) ** 2 + (my - ay) ** 2) ** 0.5)
-            self.size = active.font_size
             context.window_manager.modal_handler_add(self)
             return {'RUNNING_MODAL'}
         self.size = 0
@@ -180,7 +213,7 @@ class SequencerPreviewMove(Operator):
         self.start = (x, y)
         self.origin = _position(scene, seq)
         self.box = box_of(scene, seq)
-        self.translated = seq.type == 'TEXT' or seq.use_translation
+        self.translated = seq.type == 'TEXT' or seq.use_translation or _zoom(scene, seq) is not None
         self.moved = False
         context.window_manager.modal_handler_add(self)
         context.area.tag_redraw()
@@ -238,6 +271,8 @@ class SequencerPreviewMove(Operator):
 
 
     def resize(self, context, event, seq):
+        if seq.type != 'TEXT':
+            return self.resize_image(context, event, seq)
         if event.type in {'RIGHTMOUSE', 'ESC'}:
             seq.font_size = self.size
             return self.finish(context, {'CANCELLED'})
@@ -253,6 +288,59 @@ class SequencerPreviewMove(Operator):
             context.area.tag_redraw()
         return {'RUNNING_MODAL'}
 
+    def resize_image(self, context, event, seq):
+        scene = context.scene
+        cancel = event.type in {'RIGHTMOUSE', 'ESC'}
+        if cancel or (event.type == 'LEFTMOUSE' and event.value == 'RELEASE'):
+            zoom = effects.zoom_of(scene, seq)
+            if zoom is not None:
+                if cancel and not self.created:
+                    effects.set_size(scene, zoom, self.size)
+                # sem zoom, sem deslocamento e no tamanho original, o efeito nao serve para nada
+                state = effects.zoom_state(scene, seq)
+                if (cancel and self.created) or (not cancel and state[0] is None and state[2:] == (0.0, 0.0) and
+                                                 abs(state[1] - 1.0) < 1e-4):
+                    effects.remove_zoom(scene, seq)
+                if cancel and self.created:
+                    for name, channel in sorted(self.texts, key=lambda item: item[1]):
+                        scene.sequence_editor.sequences_all[name].channel = channel
+            return self.finish(context, {'CANCELLED'} if cancel else {'FINISHED'})
+        if event.type == 'MOUSEMOVE':
+            region = context.region
+            dx = event.mouse_x - region.x - self.anchor[0]
+            dy = event.mouse_y - region.y - self.anchor[1]
+            size = self.size * (dx * dx + dy * dy) ** 0.5 / self.reach
+            if not event.ctrl and abs(size - 1.0) < 0.03:
+                size = 1.0
+            size = max(0.05, min(10.0, size))
+            zoom = effects.zoom_of(scene, seq)
+            if zoom is None:
+                if abs(size - self.size) < 0.01:
+                    return {'RUNNING_MODAL'}
+                # criar o efeito pode subir legendas: cancelar devolve cada uma ao canal dela
+                self.texts = [(s.name, s.channel) for s in scene.sequence_editor.sequences if s.type == 'TEXT']
+                try:
+                    zoom = effects.resize_start(scene, seq)
+                except ValueError as ex:
+                    self.report({'ERROR'}, str(ex))
+                    return self.finish(context, {'CANCELLED'})
+                self.created = True
+                scene.sequence_editor.active_strip = seq
+                seq.select = True
+            effects.set_size(scene, zoom, size)
+            context.area.header_text_set("Tamanho: %d%%  |  Ctrl: sem encaixe em 100%%  |  Botão direito: cancelar" %
+                                         round(size * 100))
+            context.area.tag_redraw()
+        return {'RUNNING_MODAL'}
+
+
+def _active(scene):
+    """A strip ativa; quando e o efeito de tamanho ou zoom, a imagem debaixo dele."""
+    seq = scene.sequence_editor.active_strip
+    if seq is None or not seq.select:
+        return None
+    return effects.source_of(seq) if seq.name.startswith(effects.ZOOM_PREFIX) else seq
+
 
 def draw_overlay():
     context = bpy.context
@@ -261,13 +349,13 @@ def draw_overlay():
     if (region is None or region.type != 'PREVIEW' or scene.sequence_editor is None or
             context.space_data.display_mode != 'IMAGE' or context.screen.is_animation_playing):
         return
-    seq = scene.sequence_editor.active_strip
-    if seq is None or not seq.select or seq not in visible_strips(scene):
+    seq = _active(scene)
+    if seq is None or seq not in visible_strips(scene):
         return
     x1, y1, x2, y2 = box_of(scene, seq)
     bgl.glColor4f(1.0, 0.65, 0.2, 1.0)
     _lines(bgl.GL_LINE_LOOP, [to_region_pixels(context, p) for p in ((x1, y1), (x2, y1), (x2, y2), (x1, y2))])
-    if seq.type == 'TEXT' and not seq.lock:
+    if not seq.lock:
         hx, hy = to_region_pixels(context, (x2, y2))
         bgl.glRecti(int(hx) - HANDLE, int(hy) - HANDLE, int(hx) + HANDLE, int(hy) + HANDLE)
     bgl.glColor4f(0.3, 0.8, 1.0, 1.0)
