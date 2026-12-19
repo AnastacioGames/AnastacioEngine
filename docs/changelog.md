@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: roteiro no clipe e correções
+
+- Transição e zoom lento deixavam a legenda escondida atrás da imagem; as legendas do trecho agora sobem de canal.
+- Novo botão **Mover corte para cá**: leva o corte entre duas imagens até o cursor sem mexer no resto (10 cortes do clipe sem buraco, legendas no mesmo tempo).
+- Efeito Transform (zoom lento) passa a usar todos os núcleos: play do zoom em 1080p de 8 para 25 FPS, imagem idêntica.
+- Faltas vistas no roteiro: o lote de imagens não repete arquivo (o clipe usa 26 imagens em 54 planos); "Terminar no cursor" deixa o buraco quando há legenda sobre o trecho.
+
 ## 2026-12-19 - Sequencer: estilos de texto e alças maiores
 
 - Strips de texto ganham o botão **Estilo** (legenda, título, legenda no alto, crédito) e "Usar este estilo em todos os textos" (travadas ficam de fora).

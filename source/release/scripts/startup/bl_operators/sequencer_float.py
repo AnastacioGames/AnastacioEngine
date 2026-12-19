@@ -33,7 +33,7 @@ BAR_TIMELINE = (("+ Imagem", "image"), ("+ Várias imagens", "images"), ("+ Som"
 BAR_STRIP = (("Cortar", "cut"), ("Duplicar", "duplicate"), ("Apagar", "delete"), ("Apagar e fechar", "ripple"),
              ("Mudo", "mute"), ("Fade", "fade"), ("Transição", "transition"),
              ("Efeitos", "effects"))
-BAR_ARRANGE = (("◀ Trocar", "swap_left"), ("Trocar ▶", "swap_right"), ("Começar no cursor", "trim_start"),
+BAR_ARRANGE = (("◀ Trocar", "swap_left"), ("Trocar ▶", "swap_right"), ("Mover corte para cá", "roll"), ("Começar no cursor", "trim_start"),
                ("Terminar no cursor", "trim_end"), ("Inserir no cursor", "insert"),
                ("Sobrescrever no cursor", "overwrite"))
 
@@ -166,6 +166,65 @@ class SequencerTrim(Operator):
                 self.report({'INFO'}, "Trimmed; " + kept)
             elif self.side == 'START':
                 scene.frame_current = start
+        return {'FINISHED'}
+
+
+class SequencerCutToCursor(Operator):
+    """Move the nearest cut of the active strip to the current frame; the neighbor follows, nothing else moves"""
+
+    bl_idname = "sequencer.cut_to_cursor"
+    bl_label = "Move Cut Here"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene.sequence_editor is not None
+
+    def execute(self, context):
+        scene = context.scene
+        ed = scene.sequence_editor
+        seq = ed.active_strip
+        strips = list(fades.current_strips(scene))
+        if seq is None or seq not in strips or seq.lock or getattr(seq, "input_count", 0):
+            self.report({'ERROR'}, "Select an unlocked strip")
+            return {'CANCELLED'}
+        frame = scene.frame_current
+        at_start = abs(frame - seq.frame_final_start) <= abs(frame - seq.frame_final_end)
+        edge = seq.frame_final_start if at_start else seq.frame_final_end
+        other = next((s for s in strips if s != seq and s.channel == seq.channel and
+                      not getattr(s, "input_count", 0) and
+                      (s.frame_final_end if at_start else s.frame_final_start) == edge), None)
+        left, right = (other, seq) if at_start else (seq, other)
+        if frame == edge:
+            return {'CANCELLED'}
+        if other is not None and other.lock:
+            self.report({'ERROR'}, "The neighbor strip is locked")
+            return {'CANCELLED'}
+        if ((left is not None and frame <= left.frame_final_start) or
+                (right is not None and frame >= right.frame_final_end)):
+            self.report({'ERROR'}, "Put the playhead between the start of one strip and the end of the next")
+            return {'CANCELLED'}
+        if other is None:
+            # sem vizinha: a ponta anda sozinha, se o caminho estiver livre
+            low, high = (frame, edge) if at_start else (edge, frame)
+            if any(s != seq and s.channel == seq.channel and s.frame_final_start < high and low < s.frame_final_end
+                   for s in strips):
+                self.report({'ERROR'}, "Another strip is in the way")
+                return {'CANCELLED'}
+        changing = [s for s in (left, right) if s is not None]
+        if _zoom_in_meta(scene, changing):
+            self.report({'ERROR'}, "Leave the meta strip to move the cut of a strip with zoom")
+            return {'CANCELLED'}
+        saved = [_bare(scene, s) for s in changing]
+        # primeiro encolhe, depois cresce: sobrepostas, a engine trocaria uma de canal
+        steps = [(left, "frame_final_end"), (right, "frame_final_start")]
+        if frame > edge:
+            steps.reverse()
+        for strip, prop in steps:
+            if strip is not None:
+                setattr(strip, prop, frame)
+        for strip, (zoom, fade) in zip(changing, saved):
+            _dress(scene, strip, zoom, fade)
         return {'FINISHED'}
 
 
@@ -414,6 +473,8 @@ class SequencerTransition(Operator):
         fades.fade_write(scene, seq, frames, fade[1], fade[2])
         if zoom_key:
             effects.apply_effect(scene, seq, zoom_key)
+        if not effects.texts_on_top(scene, effects.zoom_of(scene, seq) or seq):
+            self.report({'WARNING'}, "A text stayed below the image: no free channel above")
         return {'FINISHED'}
 
 
@@ -532,6 +593,8 @@ def run_action(context, action):
         ops.swap(side='LEFT' if action == "swap_left" else 'RIGHT')
     elif action in {"trim_start", "trim_end"}:
         return ops.trim_to_cursor(side='START' if action == "trim_start" else 'END')
+    elif action == "roll":
+        return ops.cut_to_cursor()
     elif action in {"insert", "overwrite"}:
         return ops.place_at_cursor(mode=action.upper())
     elif action == "duplicate":
@@ -696,6 +759,7 @@ def unregister_extra():
 
 classes = (
     SequencerTrim,
+    SequencerCutToCursor,
     SequencerPlace,
     SequencerBlade,
     SequencerRippleDelete,

@@ -132,6 +132,26 @@ def _add_zoom(scene, seq, out, animate=True):
     seq.mute = True
     if fade[0] or fade[1]:
         fades.fade_write(scene, zoom, fade[0], fade[1], fade[2])
+    texts_on_top(scene, zoom)
+
+
+def texts_on_top(scene, top):
+    """A imagem subiu para o canal de top: as legendas do mesmo trecho sobem para continuar visiveis.
+    Devolve False se alguma ficou por baixo por falta de canal."""
+    strips = list(fades.current_strips(scene))
+    hidden = sorted((s for s in strips if s.type == 'TEXT' and s.channel < top.channel and
+                     s.frame_final_start < top.frame_final_end and top.frame_final_start < s.frame_final_end),
+                    key=lambda s: (s.channel, s.frame_final_start))
+    done = True
+    for text in hidden:
+        channel = next((c for c in range(top.channel + 1, 33)
+                        if not any(s != text and s.channel == c and s.frame_final_start < text.frame_final_end and
+                                   text.frame_final_start < s.frame_final_end for s in strips)), None)
+        if channel is None or text.lock:
+            done = False
+        else:
+            text.channel = channel
+    return done
 
 
 def apply_effect(scene, seq, effect, animate=True):
