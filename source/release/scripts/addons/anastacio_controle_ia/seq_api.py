@@ -60,7 +60,7 @@ def _valor(s, prop):
     return list(s)
 
 
-_TIPOS = {'add_imagem': 'ImageSequence', 'add_som': 'SoundSequence', 'add_texto': 'TextSequence'}
+_TIPOS = {'add_imagem': 'ImageSequence', 'add_video': 'MovieSequence', 'add_som': 'SoundSequence', 'add_texto': 'TextSequence'}
 
 
 def _validar_valor(rna, prop, valor):
@@ -141,6 +141,32 @@ def _inteiro(op, chave, padrao=None):
     return None if v is None else int(v)
 
 
+def _abre(tipo, caminho):
+    """Abre a mídia fora da timeline: um arquivo inválido é recusado antes de qualquer mudança."""
+    if tipo == 'add_imagem':
+        img = bpy.data.images.load(caminho)
+        ok = img.size[0] > 0
+        bpy.data.images.remove(img)
+        return ok
+    teste = bpy.data.scenes.new('_teste_midia')
+    som = None
+    try:
+        seqs = teste.sequence_editor_create().sequences
+        try:
+            if tipo == 'add_video':
+                seqs.new_movie('m', caminho, 1, 1)
+                return True
+            s = seqs.new_sound('m', caminho, 1, 1)
+        except RuntimeError:
+            return False
+        som = s.sound
+        return s.frame_final_duration > 0
+    finally:
+        bpy.data.scenes.remove(teste)
+        if som is not None and not som.users:
+            bpy.data.sounds.remove(som)
+
+
 def _planejar(scene, operacoes):
     """Monta como a timeline ficaria, sem tocar na cena. Devolve (modelo, novas, apagadas)."""
     if scene.sequence_editor and scene.sequence_editor.meta_stack:
@@ -157,21 +183,26 @@ def _planejar(scene, operacoes):
             raise ValueError('operação %d (%s): %s' % (i + 1, op.get('op'), msg))
 
         tipo = op.get('op')
-        if tipo in ('add_imagem', 'add_som', 'add_texto'):
+        if tipo in ('add_imagem', 'add_video', 'add_som', 'add_texto'):
             nome = str(op.get('nome') or '')
             if not nome or nome in modelo or len(nome.encode('utf-8')) > 63:
                 erro('informe um "nome" novo, sem repetir o de outra strip, com até 63 bytes')
             inicio, duracao, canal = _inteiro(op, 'inicio'), _inteiro(op, 'duracao'), _inteiro(op, 'canal')
             if inicio is None or canal is None:
                 erro('informe "inicio" e "canal"')
-            if tipo == 'add_som':
-                duracao = 10 ** 7  # a duração real vem do arquivo: o canal precisa estar livre daí em diante
+            # sem duração informada, ela vem do arquivo: o canal precisa estar livre daí em diante
+            aberta = tipo == 'add_som' or (tipo == 'add_video' and duracao is None)
+            if aberta:
+                duracao = 10 ** 7
             if not duracao or duracao < 1:
                 erro('informe "duracao" maior que zero')
             if tipo != 'add_texto' and not os.path.isfile(bpy.path.abspath(str(op.get('arquivo', '')))):
                 erro('arquivo não encontrado: %s' % op.get('arquivo'))
+            if tipo != 'add_texto' and not _abre(tipo, bpy.path.abspath(str(op['arquivo']))):
+                erro('não consegui abrir o arquivo como %s: %s' % (tipo[4:], op['arquivo']))
             modelo[nome] = {'tipo': tipo, 'canal': canal, 'inicio': inicio, 'fim': inicio + duracao, 'travada': False,
-                            'entradas': 0, 'mexida': True, 'fade': None, 'props': {}, 'deslocar': 0, 'aparada': False}
+                            'entradas': 0, 'mexida': True, 'fade': None, 'props': {}, 'deslocar': 0, 'aparada': False,
+                            'aberta': aberta, 'origem': inicio}
             if tipo == 'add_texto':
                 modelo[nome]['props']['text'] = str(op.get('texto', ''))
             novas.append((nome, op))
@@ -194,15 +225,19 @@ def _planejar(scene, operacoes):
                 m['inicio'] += delta
                 m['fim'] += delta
                 m['deslocar'] += delta
+                if 'origem' in m:
+                    m['origem'] += delta
             if canal is not None:
                 m['canal'] = canal
             m['mexida'] = True
         elif tipo == 'aparar':
-            if m['entradas'] or m['tipo'] == 'add_som':
+            if m['entradas'] or m['tipo'] == 'add_som' or m.get('aberta'):
                 erro('esta strip não pode ser aparada aqui')
             inicio, fim = _inteiro(op, 'inicio', m['inicio']), _inteiro(op, 'fim', m['fim'])
             if fim - inicio < 1:
                 erro('a strip ficaria sem frames')
+            if m['tipo'] == 'add_video' and inicio < m['origem']:
+                erro('o vídeo não tem quadros antes do começo dele; use "mover"')
             m['inicio'], m['fim'] = inicio, fim
             m['mexida'] = m['aparada'] = True
         elif tipo == 'apagar':
@@ -231,7 +266,7 @@ def _planejar(scene, operacoes):
                 erro(motivo)
             m['props'][prop] = op.get('valor')
         else:
-            erro('operação desconhecida; use add_imagem, add_som, add_texto, mover, aparar, apagar, fade ou definir')
+            erro('operação desconhecida; use add_imagem, add_video, add_som, add_texto, mover, aparar, apagar, fade ou definir')
 
     for nome, m in modelo.items():
         if not m['mexida']:
@@ -271,6 +306,9 @@ def editar(operacoes, revisao=None, simular=False):
         raise ValueError('a timeline mudou desde a revisão %s; leia o estado de novo' % revisao)
     modelo, novas, apagadas = _planejar(scene, operacoes)
     if simular:
+        for nome, op in novas:
+            if modelo[nome].get('aberta'):
+                modelo[nome]['fim'] = None  # só se sabe depois de abrir o arquivo
         return dict(_resumo(modelo, novas, apagadas), simulado=True)
 
     ed = scene.sequence_editor_create()
@@ -312,12 +350,19 @@ def editar(operacoes, revisao=None, simular=False):
             s = ed.sequences.new_image(nome, bpy.path.abspath(op['arquivo']), m['canal'], m['inicio'])
             s.frame_final_duration = m['fim'] - m['inicio']
             s.blend_type = 'ALPHA_OVER'
+        elif m['tipo'] == 'add_video':
+            s = ed.sequences.new_movie(nome, bpy.path.abspath(op['arquivo']), m['canal'], m['origem'])
+            if not m['aberta']:
+                s.frame_final_end = m['fim']
+                s.frame_final_start = m['inicio']  # o começo aparado pula quadros do arquivo
+            s.blend_type = 'ALPHA_OVER'
         elif m['tipo'] == 'add_som':
             s = ed.sequences.new_sound(nome, bpy.path.abspath(op['arquivo']), m['canal'], m['inicio'])
         else:
             s = ed.sequences.new_effect(nome, 'TEXT', m['canal'], m['inicio'], frame_end=m['fim'])
             s.blend_type = 'ALPHA_OVER'
         atual[nome] = s
+        m['inicio'], m['fim'] = s.frame_final_start, s.frame_final_end
 
     for nome, m in modelo.items():
         if nome not in atual:

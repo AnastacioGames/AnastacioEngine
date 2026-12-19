@@ -40,7 +40,7 @@ OPS_GRAVAM_ARQUIVO = {'wm.save_as_mainfile', 'wm.save_mainfile', 'wm.save_homefi
                       'image.save', 'image.save_as', 'image.save_dirty', 'image.save_sequence',
                       'file.unpack_all', 'file.unpack_item', 'file.unpack_libraries', 'wm.copy_prev_settings',
                       'sound.mixdown', 'screen.screenshot', 'screen.screencast', 'object.bake_image',
-                      'wm.alembic_export', 'wm.usd_export', 'text.save', 'text.save_as'}
+                      'wm.alembic_export', 'wm.usd_export', 'text.save', 'text.save_as', 'sequencer.export_video'}
 PREFIXOS_GRAVAM = ('export_', 'wm.save', 'image.save', 'wm.alembic', 'wm.usd', 'file.unpack')
 
 
