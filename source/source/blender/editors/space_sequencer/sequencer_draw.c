@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
  * as published by the Free Software Foundation; either version 2
@@ -29,6 +29,8 @@
 #include "BLI_math.h"
 #include "BLI_utildefines.h"
 #include "BLI_threads.h"
+#include "../../blenfont/BLF_api.h"
+#include "PIL_time.h"
 
 #include "IMB_imbuf_types.h"
 
@@ -751,6 +753,9 @@ void draw_sequence_extensions(Scene *scene, ARegion *ar, Sequence *seq)
  * ARegion is currently only used to get the windows width in pixels
  * so wave file sample drawing precision is zoom adjusted
  */
+static SeqRenderData seq_cacheline_ctx;
+static bool seq_cacheline_ok = false;
+
 static void draw_seq_strip(const bContext *C, SpaceSeq *sseq, Scene *scene, ARegion *ar, Sequence *seq, int outline_tint, float pixelx)
 {
 	View2D *v2d = &ar->v2d;
@@ -790,6 +795,16 @@ static void draw_seq_strip(const bContext *C, SpaceSeq *sseq, Scene *scene, AReg
 
 	draw_seq_handle(v2d, seq, handsize_clamped, SEQ_LEFTHANDLE);
 	draw_seq_handle(v2d, seq, handsize_clamped, SEQ_RIGHTHANDLE);
+
+	/* linha de cache: strip de imagem parada, verde = pronta no cache, laranja = vai custar no corte */
+	if (seq_cacheline_ok) {
+		const int st = BKE_sequencer_still_cache_state(&seq_cacheline_ctx, seq);
+		if (st >= 0) {
+			const float lh = (y2 - y1) * 0.12f;
+			glColor3ub(st ? 70 : 240, st ? 210 : 150, st ? 90 : 40);
+			glRectf(BKE_sequence_tx_get_final_left(seq, false), y1, BKE_sequence_tx_get_final_right(seq, false), y1 + lh);
+		}
+	}
 
 	/* draw the strip outline */
 	x1 = seq->startdisp;
@@ -903,7 +918,243 @@ void ED_sequencer_special_preview_clear(void)
 	sequencer_special_update_set(NULL);
 }
 
+/* ---- Contexto de render igual ao do preview (mesma chave de cache) ---- */
+static void sequencer_preview_context(struct Main *bmain, Scene *scene, SpaceSeq *sseq, SeqRenderData *r_context)
+{
+	const char *names[2] = {STEREO_LEFT_NAME, STEREO_RIGHT_NAME};
+	float render_size = sseq->render_size;
+	float proxy_size = 100.0f;
+	int rectx, recty;
+
+	if (render_size == 0) {
+		render_size = scene->r.size;
+	}
+	else {
+		proxy_size = render_size;
+	}
+	rectx = (render_size * (float)scene->r.xsch) / 100.0f + 0.5f;
+	recty = (render_size * (float)scene->r.ysch) / 100.0f + 0.5f;
+
+	BKE_sequencer_new_render_data(bmain->eval_ctx, bmain, scene, rectx, recty, proxy_size, r_context);
+	r_context->view_id = BKE_scene_multiview_view_id_get(&scene->r, names[sseq->multiview_eye]);
+}
+
+/* ---- Prefetch de fundo: prepara (decodifica + escala) as proximas strips de imagem durante o play ---- */
+#define SEQ_PREFETCH_MAX 3
+
+typedef struct SeqPrefetchJob {
+	SeqRenderData context;
+	Sequence *seqs[SEQ_PREFETCH_MAX];
+	int tot;
+} SeqPrefetchJob;
+
+static struct {
+	ListBase threads;
+	ThreadMutex lock;
+	bool active;
+	bool done;
+	bool inited;
+	SeqPrefetchJob job;
+} seq_pf = {{NULL}};
+
+static bool seq_pf_log = false;
+
+static void *sequencer_prefetch_thread(void *UNUSED(arg))
+{
+	int i;
+	for (i = 0; i < seq_pf.job.tot; i++) {
+		const double t0 = PIL_check_seconds_timer();
+		BKE_sequencer_prefetch_strip(&seq_pf.job.context, seq_pf.job.seqs[i]);
+		if (seq_pf_log) {
+			fprintf(stderr, "SEQ-PF: pronta '%s' em %.0f ms, no cache agora: %d (t=%.3f)\n", seq_pf.job.seqs[i]->name + 2,
+			        (PIL_check_seconds_timer() - t0) * 1000.0,
+			        BKE_sequencer_still_cache_state(&seq_pf.job.context, seq_pf.job.seqs[i]), PIL_check_seconds_timer());
+		}
+	}
+	BLI_mutex_lock(&seq_pf.lock);
+	seq_pf.done = true;
+	BLI_mutex_unlock(&seq_pf.lock);
+	return NULL;
+}
+
+static void sequencer_prefetch_join(void)
+{
+	BLI_threadpool_end(&seq_pf.threads);
+	seq_pf.active = false;
+}
+
+void sequencer_prefetch_update(struct Main *bmain, Scene *scene, SpaceSeq *sseq, int cfra, bool playing)
+{
+	Editing *ed;
+	Sequence *seq;
+	SeqPrefetchJob *job = &seq_pf.job;
+	int lookahead, i;
+	bool done;
+
+	if (!seq_pf.inited) {
+		BLI_mutex_init(&seq_pf.lock);
+		seq_pf.inited = true;
+	}
+
+	if (seq_pf.active) {
+		BLI_mutex_lock(&seq_pf.lock);
+		done = seq_pf.done;
+		BLI_mutex_unlock(&seq_pf.lock);
+		/* parou o play: espera terminar antes de qualquer edicao poder mexer nas strips */
+		if (done || !playing) {
+			sequencer_prefetch_join();
+		}
+		else {
+			return;
+		}
+	}
+
+	if (!playing || G.is_rendering || !(ed = BKE_sequencer_editing_get(scene, false)) ||
+	    sseq->render_size == SEQ_PROXY_RENDER_SIZE_NONE)
+	{
+		return;
+	}
+
+	sequencer_preview_context(bmain, scene, sseq, &job->context);
+	job->tot = 0;
+	lookahead = 2 * (int)(scene->r.frs_sec / scene->r.frs_sec_base + 0.5f);
+
+	for (seq = ed->seqbasep->first; seq; seq = seq->next) {
+		int pos;
+		if ((seq->flag & SEQ_MUTE) || seq->startdisp <= cfra || seq->startdisp > cfra + lookahead) {
+			continue;
+		}
+		if (BKE_sequencer_still_cache_state(&job->context, seq) != 0) {
+			continue;
+		}
+		/* mantem as mais proximas, em ordem */
+		for (pos = job->tot; pos > 0 && job->seqs[pos - 1]->startdisp > seq->startdisp; pos--) {
+			if (pos < SEQ_PREFETCH_MAX) job->seqs[pos] = job->seqs[pos - 1];
+		}
+		if (pos < SEQ_PREFETCH_MAX) {
+			job->seqs[pos] = seq;
+			if (job->tot < SEQ_PREFETCH_MAX) job->tot++;
+		}
+	}
+	(void)i;
+
+	seq_pf_log = (U.uiflag & USER_SHOW_FPS) != 0;
+	if (seq_pf_log) {
+		fprintf(stderr, "SEQ-PF: frame %d agenda %d strip(s), primeira '%s' comeca em %d (t=%.3f)\n", cfra, job->tot,
+		        job->tot ? job->seqs[0]->name + 2 : "-", job->tot ? job->seqs[0]->startdisp : 0,
+		        PIL_check_seconds_timer());
+	}
+
+	if (job->tot > 0) {
+		seq_pf.done = false;
+		seq_pf.active = true;
+		BLI_threadpool_init(&seq_pf.threads, sequencer_prefetch_thread, 1);
+		BLI_threadpool_insert(&seq_pf.threads, NULL);
+	}
+}
+
+/* ---- Modo debug do preview (ligado com Show FPS): onde o tempo do frame esta indo ---- */
+static struct {
+	SeqPerfStats st;      /* acumulado do frame de UI atual */
+	double ibuf_ms;       /* tempo total em sequencer_ibuf_get */
+	float avg[SEQ_PERF_TOT + 3]; /* media suavizada: etapas, ibuf total, desenho, outros */
+	float hits, rendered;
+	bool collecting;
+} seq_dbg = {{{0}}};
+
+void sequencer_debug_begin_region(void)
+{
+	memset(&seq_dbg.st, 0, sizeof(seq_dbg.st));
+	seq_dbg.ibuf_ms = 0.0;
+	seq_dbg.collecting = (U.uiflag & USER_SHOW_FPS) != 0;
+}
+
+static void sequencer_debug_smooth(int i, float v)
+{
+	seq_dbg.avg[i] = (seq_dbg.avg[i] == 0.0f) ? v : seq_dbg.avg[i] * 0.85f + v * 0.15f;
+}
+
+void sequencer_debug_draw(ARegion *ar, double region_ms)
+{
+	static const char *names[SEQ_PERF_TOT] = {
+		"Carregar imagem", "Carregar video", "Cena", "Escala/preparo", "Texto", "Efeitos/blend"};
+	rcti rect;
+	char buf[96];
+	int x, y, i, worst = 0;
+	const int lh = (int)(U.widget_unit * 0.9f);
+	float total_ibuf, draw_ms, other;
+
+	if (!seq_dbg.collecting) {
+		return;
+	}
+	seq_dbg.collecting = false;
+
+	total_ibuf = (float)seq_dbg.ibuf_ms;
+	draw_ms = MAX2(0.0f, (float)region_ms - total_ibuf);
+	other = total_ibuf;
+	for (i = 0; i < SEQ_PERF_TOT; i++) {
+		sequencer_debug_smooth(i, (float)seq_dbg.st.ms[i]);
+		other -= (float)seq_dbg.st.ms[i];
+	}
+	sequencer_debug_smooth(SEQ_PERF_TOT, total_ibuf);
+	sequencer_debug_smooth(SEQ_PERF_TOT + 1, draw_ms);
+	sequencer_debug_smooth(SEQ_PERF_TOT + 2, MAX2(0.0f, other));
+	seq_dbg.hits = seq_dbg.hits * 0.85f + seq_dbg.st.cache_hits * 0.15f;
+	seq_dbg.rendered = seq_dbg.rendered * 0.85f + seq_dbg.st.strips_rendered * 0.15f;
+
+	for (i = 1; i < SEQ_PERF_TOT; i++) {
+		if (seq_dbg.avg[i] > seq_dbg.avg[worst]) worst = i;
+	}
+
+	ED_region_visible_rect(ar, &rect);
+	x = rect.xmin + U.widget_unit;
+	y = rect.ymax - U.widget_unit * 2;
+
+	UI_ThemeColor(TH_TEXT_HI);
+	BLI_snprintf(buf, sizeof(buf), "Frame do preview: %.0f ms (%.1f fps possivel)",
+	             seq_dbg.avg[SEQ_PERF_TOT] + seq_dbg.avg[SEQ_PERF_TOT + 1],
+	             1000.0f / MAX2(1.0f, seq_dbg.avg[SEQ_PERF_TOT] + seq_dbg.avg[SEQ_PERF_TOT + 1]));
+	BLF_draw_default_ascii(x, y, 0.0f, buf, sizeof(buf)); y -= lh;
+
+	for (i = 0; i < SEQ_PERF_TOT; i++) {
+		if (seq_dbg.avg[i] < 0.05f && i != worst) continue;
+		if (i == worst && seq_dbg.avg[i] > 5.0f) UI_ThemeColor(TH_REDALERT); else UI_ThemeColor(TH_TEXT);
+		BLI_snprintf(buf, sizeof(buf), "  %-16s %6.1f ms", names[i], seq_dbg.avg[i]);
+		BLF_draw_default_ascii(x, y, 0.0f, buf, sizeof(buf)); y -= lh;
+	}
+	UI_ThemeColor(TH_TEXT);
+	BLI_snprintf(buf, sizeof(buf), "  %-16s %6.1f ms", "Outros (sequencer)", seq_dbg.avg[SEQ_PERF_TOT + 2]);
+	BLF_draw_default_ascii(x, y, 0.0f, buf, sizeof(buf)); y -= lh;
+	BLI_snprintf(buf, sizeof(buf), "  %-16s %6.1f ms", "Enviar/desenhar", seq_dbg.avg[SEQ_PERF_TOT + 1]);
+	BLF_draw_default_ascii(x, y, 0.0f, buf, sizeof(buf)); y -= lh;
+	BLI_snprintf(buf, sizeof(buf), "  Strips: %.1f no cache, %.1f renderizadas", seq_dbg.hits, seq_dbg.rendered);
+	BLF_draw_default_ascii(x, y, 0.0f, buf, sizeof(buf));
+}
+
+ImBuf *sequencer_ibuf_get_impl(struct Main *bmain, Scene *scene, SpaceSeq *sseq, int cfra, int frame_ofs, const char *viewname);
+
 ImBuf *sequencer_ibuf_get(struct Main *bmain, Scene *scene, SpaceSeq *sseq, int cfra, int frame_ofs, const char *viewname)
+{
+	ImBuf *ibuf;
+	SeqPerfStats st;
+	double t0;
+	int i;
+
+	if (!seq_dbg.collecting) {
+		return sequencer_ibuf_get_impl(bmain, scene, sseq, cfra, frame_ofs, viewname);
+	}
+	t0 = PIL_check_seconds_timer();
+	BKE_sequencer_perf_begin_frame();
+	ibuf = sequencer_ibuf_get_impl(bmain, scene, sseq, cfra, frame_ofs, viewname);
+	BKE_sequencer_perf_end_frame(&st);
+	seq_dbg.ibuf_ms += (PIL_check_seconds_timer() - t0) * 1000.0;
+	for (i = 0; i < SEQ_PERF_TOT; i++) seq_dbg.st.ms[i] += st.ms[i];
+	seq_dbg.st.cache_hits += st.cache_hits;
+	seq_dbg.st.strips_rendered += st.strips_rendered;
+	return ibuf;
+}
+
+ImBuf *sequencer_ibuf_get_impl(struct Main *bmain, Scene *scene, SpaceSeq *sseq, int cfra, int frame_ofs, const char *viewname)
 {
 	SeqRenderData context = {0};
 	ImBuf *ibuf;
@@ -1524,6 +1775,9 @@ static void draw_seq_strips(const bContext *C, Editing *ed, ARegion *ar)
 	Sequence *last_seq = BKE_sequencer_active_get(scene);
 	int sel = 0, j;
 	float pixelx = BLI_rctf_size_x(&v2d->cur) / BLI_rcti_size_x(&v2d->mask);
+
+	sequencer_preview_context(CTX_data_main(C), scene, sseq, &seq_cacheline_ctx);
+	seq_cacheline_ok = true;
 
 	/* loop through twice, first unselected, then selected */
 	for (j = 0; j < 2; j++) {

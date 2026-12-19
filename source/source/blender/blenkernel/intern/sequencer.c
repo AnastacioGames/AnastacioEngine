@@ -47,6 +47,7 @@
 #include "BLI_string.h"
 #include "BLI_string_utf8.h"
 #include "BLI_threads.h"
+#include "PIL_time.h"
 #include "BLI_utildefines.h"
 
 #ifdef WIN32
@@ -92,6 +93,61 @@
 typedef struct SeqRenderState {
 	LinkNode *scene_parents;
 } SeqRenderState;
+
+
+/* ---- Debug de desempenho do preview (so na thread principal, so quando ligado) ---- */
+static struct {
+	bool on;
+	SeqPerfStats st;
+	int depth;
+	double t0[32];
+	double child[32];
+	int cat[32];
+} seq_perf = {0};
+
+void BKE_sequencer_perf_begin_frame(void)
+{
+	memset(&seq_perf, 0, sizeof(seq_perf));
+	seq_perf.on = BLI_thread_is_main();
+}
+
+void BKE_sequencer_perf_end_frame(SeqPerfStats *r_stats)
+{
+	*r_stats = seq_perf.st;
+	seq_perf.on = false;
+}
+
+static void seq_perf_push(int cat)
+{
+	if (seq_perf.on && seq_perf.depth < 32 && BLI_thread_is_main()) {
+		seq_perf.t0[seq_perf.depth] = PIL_check_seconds_timer();
+		seq_perf.child[seq_perf.depth] = 0.0;
+		seq_perf.cat[seq_perf.depth] = cat;
+		seq_perf.depth++;
+	}
+}
+
+/* Imagem parada (1 elemento): o resultado ja escalado/preparado e igual em todos os frames da strip,
+ * entao usa uma unica chave de cache em vez de reescalar a cada frame. Fica de fora quem pode variar
+ * por frame: modificadores e animacao na cena (fcurves de opacidade, saturacao etc.). */
+static bool seq_still_cacheable(const SeqRenderData *context, const Sequence *seq)
+{
+	const Scene *scene = context->scene;
+	return (seq->type == SEQ_TYPE_IMAGE && seq->len == 1 && BLI_listbase_is_empty(&seq->modifiers) &&
+	        (scene->adt == NULL || (scene->adt->action == NULL && scene->adt->nla_tracks.first == NULL)));
+}
+
+static void seq_perf_pop(void)
+{
+	if (seq_perf.on && seq_perf.depth > 0 && BLI_thread_is_main()) {
+		const int d = --seq_perf.depth;
+		const double total = (PIL_check_seconds_timer() - seq_perf.t0[d]) * 1000.0;
+		seq_perf.st.ms[seq_perf.cat[d]] += total - seq_perf.child[d];
+		if (d > 0) {
+			seq_perf.child[d - 1] += total;
+		}
+	}
+}
 
 static ImBuf *seq_render_strip_stack(
         const SeqRenderData *context, SeqRenderState *state, ListBase *seqbasep,
@@ -3484,7 +3540,9 @@ static ImBuf *do_render_strip_uncached(
 			}
 			else {
 				/* scene can be NULL after deletions */
+				seq_perf_push(SEQ_PERF_SCENE);
 				ibuf = seq_render_scene_strip(context, seq, nr, cfra);
+				seq_perf_pop();
 
 				/* Scene strips update all animation, so we need to restore original state.*/
 				BKE_animsys_evaluate_all_animation(context->bmain, context->scene, cfra);
@@ -3523,20 +3581,26 @@ static ImBuf *do_render_strip_uncached(
 
 		case SEQ_TYPE_EFFECT:
 		{
+			seq_perf_push(seq->type == SEQ_TYPE_TEXT ? SEQ_PERF_TEXT : SEQ_PERF_EFFECT);
 			ibuf = seq_render_effect_strip_impl(context, state, seq, seq->start + nr);
+			seq_perf_pop();
 			break;
 		}
 
 		case SEQ_TYPE_IMAGE:
 		{
+			seq_perf_push(SEQ_PERF_IMAGE_LOAD);
 			ibuf = seq_render_image_strip(context, seq, nr, cfra);
+			seq_perf_pop();
 			copy_to_ibuf_still(context, seq, nr, ibuf);
 			break;
 		}
 
 		case SEQ_TYPE_MOVIE:
 		{
+			seq_perf_push(SEQ_PERF_MOVIE);
 			ibuf = seq_render_movie_strip(context, seq, nr, cfra);
+			seq_perf_pop();
 			copy_to_ibuf_still(context, seq, nr, ibuf);
 			break;
 		}
@@ -3588,7 +3652,14 @@ static ImBuf *seq_render_strip(
 	int type = (seq->type & SEQ_TYPE_EFFECT && seq->type != SEQ_TYPE_SPEED) ? SEQ_TYPE_EFFECT : seq->type;
 	bool is_preprocessed = !ELEM(type, SEQ_TYPE_IMAGE, SEQ_TYPE_MOVIE, SEQ_TYPE_SCENE, SEQ_TYPE_MOVIECLIP);
 
-	ibuf = BKE_sequencer_cache_get(context, seq, cfra, SEQ_STRIPELEM_IBUF);
+	const bool still_cacheable = seq_still_cacheable(context, seq);
+	const float cache_cfra = still_cacheable ? (float)seq->start : cfra;
+
+	ibuf = BKE_sequencer_cache_get(context, seq, cache_cfra, SEQ_STRIPELEM_IBUF);
+
+	if (seq_perf.on) {
+		if (ibuf) seq_perf.st.cache_hits++; else seq_perf.st.strips_rendered++;
+	}
 
 	if (ibuf == NULL) {
 		ibuf = copy_from_ibuf_still(context, seq, nr);
@@ -3637,9 +3708,13 @@ static ImBuf *seq_render_strip(
 	}
 
 	if (use_preprocess)
+	{
+		seq_perf_push(SEQ_PERF_PREPROCESS);
 		ibuf = input_preprocess(context, seq, cfra, ibuf, is_proxy_image, is_preprocessed);
+		seq_perf_pop();
+	}
 
-	BKE_sequencer_cache_put(context, seq, cfra, SEQ_STRIPELEM_IBUF, ibuf);
+	BKE_sequencer_cache_put(context, seq, cache_cfra, SEQ_STRIPELEM_IBUF, ibuf);
 
 	return ibuf;
 }
@@ -3853,6 +3928,40 @@ static ImBuf *seq_render_strip_stack(
  * returned ImBuf is refed!
  * you have to free after usage!
  */
+
+/* ---- Prefetch de fundo (preview): prepara strips de imagem parada antes do corte ---- */
+
+/* -1: nao se aplica, 0: fora do cache, 1: pronta no cache */
+int BKE_sequencer_still_cache_state(const SeqRenderData *context, Sequence *seq)
+{
+	ImBuf *ibuf;
+
+	if (!seq_still_cacheable(context, seq)) {
+		return -1;
+	}
+	ibuf = BKE_sequencer_cache_get(context, seq, (float)seq->start, SEQ_STRIPELEM_IBUF);
+	if (ibuf) {
+		IMB_freeImBuf(ibuf);
+		return 1;
+	}
+	return 0;
+}
+
+/* Roda em outra thread: decodifica e escala a imagem e guarda no cache. */
+void BKE_sequencer_prefetch_strip(const SeqRenderData *context, Sequence *seq)
+{
+	SeqRenderState state;
+	ImBuf *ibuf;
+
+	if (BKE_sequencer_still_cache_state(context, seq) != 0) {
+		return;
+	}
+	sequencer_state_init(&state);
+	ibuf = seq_render_strip(context, &state, seq, (float)seq->start);
+	if (ibuf) {
+		IMB_freeImBuf(ibuf);
+	}
+}
 
 ImBuf *BKE_sequencer_give_ibuf(const SeqRenderData *context, float cfra, int chanshown)
 {

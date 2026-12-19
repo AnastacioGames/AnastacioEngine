@@ -182,6 +182,26 @@ struct SeqEffectHandle {
  * ********************************************************************** */
 
 struct ImBuf *BKE_sequencer_give_ibuf(const SeqRenderData *context, float cfra, int chanshown);
+/* Debug do Sequencer: tempo exclusivo (ms) por etapa no ultimo frame do preview. */
+enum {
+	SEQ_PERF_IMAGE_LOAD = 0,
+	SEQ_PERF_MOVIE,
+	SEQ_PERF_SCENE,
+	SEQ_PERF_PREPROCESS,
+	SEQ_PERF_TEXT,
+	SEQ_PERF_EFFECT,
+	SEQ_PERF_TOT
+};
+typedef struct SeqPerfStats {
+	double ms[SEQ_PERF_TOT];
+	int cache_hits;
+	int strips_rendered;
+} SeqPerfStats;
+int BKE_sequencer_still_cache_state(const SeqRenderData *context, struct Sequence *seq);
+void BKE_sequencer_prefetch_strip(const SeqRenderData *context, struct Sequence *seq);
+void BKE_sequencer_perf_begin_frame(void);
+void BKE_sequencer_perf_end_frame(SeqPerfStats *r_stats);
+
 struct ImBuf *BKE_sequencer_give_ibuf_threaded(const SeqRenderData *context, float cfra, int chanshown);
 struct ImBuf *BKE_sequencer_give_ibuf_direct(const SeqRenderData *context, float cfra, struct Sequence *seq);
 struct ImBuf *BKE_sequencer_give_ibuf_seqbase(const SeqRenderData *context, float cfra, int chan_shown, struct ListBase *seqbasep);

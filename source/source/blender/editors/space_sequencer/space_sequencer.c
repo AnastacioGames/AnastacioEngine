@@ -33,6 +33,8 @@
 
 #include "BLI_blenlib.h"
 #include "BLI_utildefines.h"
+#include "PIL_time.h"
+#include "DNA_userdef_types.h"
 
 #include "BKE_context.h"
 #include "BKE_library.h"
@@ -567,10 +569,13 @@ static void sequencer_preview_region_draw(const bContext *C, ARegion *ar)
 	SpaceSeq *sseq = sa->spacedata.first;
 	Scene *scene = CTX_data_scene(C);
 	wmWindowManager *wm = CTX_wm_manager(C);
+	const double dbg_t0 = PIL_check_seconds_timer();
 	const bool show_split = (
 	        scene->ed &&
 	        (scene->ed->over_flag & SEQ_EDIT_OVERLAY_SHOW) &&
 	        (sseq->mainb == SEQ_DRAW_IMG_IMBUF));
+
+	sequencer_debug_begin_region();
 
 	/* XXX temp fix for wrong setting in sseq->mainb */
 	if (sseq->mainb == SEQ_DRAW_SEQUENCE) sseq->mainb = SEQ_DRAW_IMG_IMBUF;
@@ -594,7 +599,10 @@ static void sequencer_preview_region_draw(const bContext *C, ARegion *ar)
 		rcti rect;
 		ED_region_visible_rect(ar, &rect);
 		ED_scene_draw_fps(scene, &rect);
+		sequencer_debug_draw(ar, (PIL_check_seconds_timer() - dbg_t0) * 1000.0);
 	}
+
+	sequencer_prefetch_update(CTX_data_main(C), scene, sseq, scene->r.cfra, ED_screen_animation_no_scrub(wm));
 }
 
 static void sequencer_preview_region_listener(bScreen *UNUSED(sc), ScrArea *UNUSED(sa), ARegion *ar, wmNotifier *wmn)

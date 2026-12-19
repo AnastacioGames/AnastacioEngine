@@ -57,6 +57,9 @@ void sequencer_special_update_set(Sequence *seq);
 /* UNUSED */
 // void seq_reset_imageofs(struct SpaceSeq *sseq);
 
+void sequencer_prefetch_update(struct Main *bmain, struct Scene *scene, struct SpaceSeq *sseq, int cfra, bool playing);
+void sequencer_debug_begin_region(void);
+void sequencer_debug_draw(struct ARegion *ar, double region_ms);
 struct ImBuf *sequencer_ibuf_get(struct Main *bmain, struct Scene *scene, struct SpaceSeq *sseq, int cfra, int frame_ofs, const char *viewname);
 
 /* sequencer_edit.c */
