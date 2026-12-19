@@ -23,7 +23,7 @@ import bpy
 from bpy.types import Operator
 from bpy.props import EnumProperty
 
-from .sequencer_flow import _fps, _free_channel
+from .sequencer_flow import IMAGE_EXT, _fps, _free_channel
 
 IMAGE_SECONDS = 3.0
 
@@ -92,6 +92,16 @@ def _image_ok(path):
     return ok
 
 
+def _move_to_free_channel(ed, seq, first):
+    """Poe a strip no primeiro canal em que o intervalo inteiro dela esta livre."""
+    for channel in range(first, 33):
+        if not any(s != seq and s.channel == channel and s.frame_final_start < seq.frame_final_end and
+                   seq.frame_final_start < s.frame_final_end for s in ed.sequences):
+            seq.channel = channel
+            return True
+    return False
+
+
 def add_media(scene, path):
     """Poe o arquivo no cursor, no primeiro canal livre. Devolve (strip, aviso ou None) ou (None, motivo)."""
     ext = os.path.splitext(path)[1].lower()
@@ -134,13 +144,7 @@ def add_media(scene, path):
         return None, "Could not open the file"
 
     end = seq.frame_final_end
-    others = [s for s in ed.sequences if s != seq]
-    for channel in range(first, 33):
-        if not any(s.channel == channel and s.frame_final_start < end and start < s.frame_final_end
-                   for s in others):
-            seq.channel = channel
-            break
-    else:
+    if not _move_to_free_channel(ed, seq, first):
         ed.sequences.remove(seq)
         return None, "No free channel"
     if kind != 'SOUND':
@@ -174,11 +178,22 @@ def add_media(scene, path):
                             # primeiro video da timeline: a cena passa ao FPS dele, como no arraste
                             scene.render.fps, scene.render.fps_base = video_fps, base
                             ed.sequences.remove(sound)
-                            sound = ed.sequences.new_sound(name, path, channel, start)
-                            sound.select = True
+                            try:
+                                sound = ed.sequences.new_sound(name, path, channel, start)
+                            except RuntimeError:
+                                sound = None
+                                note = "Could not add the sound of the video"
+                            else:
+                                sound.select = True
                         else:
                             note = "Video and sound have different lengths: check the scene FPS"
-                    end = max(end, sound.frame_final_end)
+                    if sound is not None:
+                        # com a duracao real do som, o canal escolhido pelo fim do video pode nao servir
+                        if _move_to_free_channel(ed, sound, 1):
+                            end = max(end, sound.frame_final_end)
+                        else:
+                            ed.sequences.remove(sound)
+                            note = "No free channel for the sound of the video"
 
     scene.frame_end = max(scene.frame_end, end - 1)
     scene.frame_current = end
@@ -229,9 +244,13 @@ class SequencerMediaAddFolder(Operator):
         params = context.space_data.params
         folder = bpy.path.abspath(params.directory)
         search = params.filter_search.strip("*").lower()
-        names = [n for n in os.listdir(folder)
-                 if os.path.splitext(n)[1].lower() in bpy.path.extensions_image and
-                 not n.startswith(".") and search in n.lower()]
+        try:
+            listed = os.listdir(folder)
+        except OSError as ex:
+            self.report({'ERROR'}, str(ex))
+            return {'CANCELLED'}
+        names = [n for n in listed
+                 if os.path.splitext(n)[1].lower() in IMAGE_EXT and not n.startswith(".") and search in n.lower()]
         if not names:
             self.report({'ERROR'}, "No image in this folder")
             return {'CANCELLED'}

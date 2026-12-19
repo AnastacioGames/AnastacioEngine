@@ -90,7 +90,7 @@ Tamanho: P pequeno, M médio, G grande. Cada fase termina com build, teste autom
 | 4. Arraste completo (**feito em botões**, aguarda aceite; faltam alças maiores e escolha ao soltar) | inserir/sobrescrever, ripple, lâmina, balão | G | reordenar 10 cortes sem buraco nem sobreposição |
 | 5. Botões flutuantes (**feito**, em Python; aguarda aceite) | handlers nas regiões e barras | G | tarefas das fases 1 e 4 sem menus nem atalhos |
 | 6. Transições e zoom lento (**feito**; aguarda aceite) | botão de transição, zoom lento com o efeito Transform | M | 5 transições com desempenho medido |
-| 7. Preview direta | protótipo, decisão sobre DNA, selecionar/mover/escalar | G | posicionar a legenda só pelo preview |
+| 7. Preview direta (**mover feito**, aguarda aceite; falta escalar e decidir o DNA) | protótipo, decisão sobre DNA, selecionar/mover/escalar | G | posicionar a legenda só pelo preview |
 | 8. Galeria (**feita**) e miniaturas na timeline (falta) | prévia de efeitos, miniaturas, estilos | G | escolher efeito vendo o resultado, sem travar a UI |
 | 9. Fluxo completo (**parte feita**: lote de imagens, `.srt`, exportar; falta soltar vários arquivos) | lote de mídia, soltar vários, batidas, `.srt`, exportar | G | roteiro 1 a 5 inteiro no clipe |
 

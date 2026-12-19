@@ -23,7 +23,7 @@ import bpy
 from bpy.types import Operator, OperatorFileListElement, Panel
 from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
-IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".tga", ".tif", ".tiff", ".exr", ".webp", ".dds"}
+IMAGE_EXT = set(bpy.path.extensions_image) | {".webp"}
 
 
 def _natural(name):
