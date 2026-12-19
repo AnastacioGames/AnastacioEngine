@@ -1,8 +1,6 @@
 # Build completo (editor + player, sem Cycles/OIIO/OCIO) em distros com FFmpeg 7+ e teste do Video Player
 # com o FFmpeg do sistema (Ubuntu 25.10: 7.1; 26.04: 8.0). O pacote oficial leva o FFmpeg 4.4; isto protege
-# quem compila da fonte numa distro nova. -fpermissive: o GCC 14/15 dessas distros recusa codigo antigo
-# (elbeem/smoke, userpref, drawobject, creator) que nao tem a ver com o FFmpeg; fica para outra manutencao.
-# -lX11...: o ld novo (--as-needed) descarta a libX11 posta antes do libbf_intern_ghost.a na linha de link. Manual. A primeira execucao e lenta; o ccache acelera as seguintes.
+# quem compila da fonte numa distro nova.
 name: FFmpeg novo (build completo)
 
 on:
@@ -51,8 +49,6 @@ jobs:
           cmake --preset linux-editor -S source
           -DWITH_CYCLES=OFF -DWITH_OPENIMAGEIO=OFF -DWITH_OPENCOLORIO=OFF -DWITH_CYCLES_EMBREE=OFF
           -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          -DCMAKE_C_FLAGS=-fpermissive -DCMAKE_CXX_FLAGS=-fpermissive
-          -DCMAKE_CXX_STANDARD_LIBRARIES="-lX11 -lXi -lXinerama -lXxf86vm -lXfixes -lXrender -lXext"
       - name: Build editor e player
         run: cmake --build build-linux-editor --target RangeEngine RangeRuntime -j"$(nproc)" -- -k 0
       - uses: actions/cache/save@v4

@@ -367,4 +367,17 @@ endif()
 
 add_definitions(${GL_DEFINITIONS})
 
+if(WITH_X11)
+	# The X11 libs have to come after this library on the link line: a linker with --as-needed (recent
+	# binutils) drops a shared lib listed before the static lib that needs it ("DSO missing from command line").
+	list(APPEND LIB
+		${X11_X11_LIB}
+		${X11_Xinput_LIB}
+		${X11_Xinerama_LIB}
+		${X11_Xxf86vmode_LIB}
+		${X11_Xfixes_LIB}
+		${X11_Xrender_LIB}
+	)
+endif()
+
 blender_add_lib(bf_intern_ghost "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")
