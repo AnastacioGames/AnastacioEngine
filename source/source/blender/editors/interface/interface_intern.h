@@ -214,6 +214,7 @@ typedef struct {
 struct uiBut {
 	struct uiBut *next, *prev;
 	int flag, drawflag;
+	float preview_aspect;  /* height / width of a wide UI_BUT_ICON_PREVIEW image, 0 is square */
 	/* Modern Logic Editor: UI_LOGIC_ROLE_* and the color of the brick (block flag UI_BLOCK_LOGIC_MODERN) */
 	char logic_role;
 	unsigned char logic_accent[3];

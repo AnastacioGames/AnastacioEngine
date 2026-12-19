@@ -1885,6 +1885,7 @@ typedef struct IconViewMenuArgs {
 	PropertyRNA *prop;
 	bool show_labels;
 	float icon_scale;
+	float image_aspect;  /* height / width of the previews, 1.0 is square */
 } IconViewMenuArgs;
 
 /* ID Search browse menu, open */
@@ -1902,7 +1903,7 @@ static uiBlock *ui_icon_view_menu_cb(bContext *C, ARegion *ar, void *arg_litem)
 	/* arg_litem is malloced, can be freed by parent button */
 	args = *((IconViewMenuArgs *) arg_litem);
 	w = UI_UNIT_X * (args.icon_scale);
-	h = UI_UNIT_X * (args.icon_scale + args.show_labels);
+	h = UI_UNIT_X * (args.icon_scale * args.image_aspect + args.show_labels);
 
 	block = UI_block_begin(C, ar, "_popup", UI_EMBOSS_PULLDOWN);
 	UI_block_flag_enable(block, UI_BLOCK_LOOP | UI_BLOCK_NO_FLIP);
@@ -1929,6 +1930,9 @@ static uiBlock *ui_icon_view_menu_cb(bContext *C, ARegion *ar, void *arg_litem)
 			        &args.ptr, args.prop, -1, 0, value, -1, -1, NULL);
 		}
 		ui_def_but_icon(but, icon, UI_HAS_ICON | UI_BUT_ICON_PREVIEW);
+		if (args.image_aspect < 1.0f) {
+			but->preview_aspect = args.image_aspect;
+		}
 	}
 
 	UI_block_bounds_set_normal(block, 0.3f * U.widget_unit);
@@ -1944,7 +1948,7 @@ static uiBlock *ui_icon_view_menu_cb(bContext *C, ARegion *ar, void *arg_litem)
 /**
  * \param icon_scale: Scale of the icon, 1x == button height.
  */
-void uiTemplateIconView(uiLayout *layout, PointerRNA *ptr, const char *propname, bool show_labels, float icon_scale)
+void uiTemplateIconView(uiLayout *layout, PointerRNA *ptr, const char *propname, bool show_labels, float icon_scale, float image_aspect)
 {
 	PropertyRNA *prop = RNA_struct_find_property(ptr, propname);
 	IconViewMenuArgs *cb_args;
@@ -1970,10 +1974,15 @@ void uiTemplateIconView(uiLayout *layout, PointerRNA *ptr, const char *propname,
 	cb_args->prop = prop;
 	cb_args->show_labels = show_labels;
 	cb_args->icon_scale = icon_scale;
+	CLAMP(image_aspect, 0.25f, 1.0f);
+	cb_args->image_aspect = image_aspect;
 
-	but = uiDefBlockButN(block, ui_icon_view_menu_cb, cb_args, "", 0, 0, UI_UNIT_X * 6, UI_UNIT_Y * 6, "");
+	but = uiDefBlockButN(block, ui_icon_view_menu_cb, cb_args, "", 0, 0, UI_UNIT_X * 6, UI_UNIT_Y * 6 * image_aspect, "");
 
 	ui_def_but_icon(but, icon, UI_HAS_ICON | UI_BUT_ICON_PREVIEW);
+	if (image_aspect < 1.0f) {
+		but->preview_aspect = image_aspect;
+	}
 
 	if (free_items) {
 		MEM_freeN((void *)items);

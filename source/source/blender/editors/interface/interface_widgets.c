@@ -916,7 +916,7 @@ static void widgetbase_draw(uiWidgetBase *wtb, uiWidgetColors *wcol)
 
 #define PREVIEW_PAD 4
 
-static void widget_draw_preview(BIFIconID icon, float alpha, const rcti *rect)
+static void widget_draw_preview(BIFIconID icon, float alpha, const rcti *rect, const float aspect)
 {
 	int w, h, size;
 
@@ -925,7 +925,8 @@ static void widget_draw_preview(BIFIconID icon, float alpha, const rcti *rect)
 
 	w = BLI_rcti_size_x(rect);
 	h = BLI_rcti_size_y(rect);
-	size = MIN2(w, h);
+	/* a wide image only fills the middle of its square, so the square may be taller than the rect */
+	size = (aspect > 0.0f) ? MIN2(w, (int)(h / aspect)) : MIN2(w, h);
 	size -= PREVIEW_PAD * 2;  /* padding */
 
 	if (size > 0) {
@@ -953,7 +954,7 @@ static void widget_draw_icon(
 
 	if (but->flag & UI_BUT_ICON_PREVIEW) {
 		glEnable(GL_BLEND);
-		widget_draw_preview(icon, alpha, rect);
+		widget_draw_preview(icon, alpha, rect, but->preview_aspect);
 		glDisable(GL_BLEND);
 		return;
 	}
@@ -1678,9 +1679,10 @@ static void widget_draw_text_icon(uiFontStyle *fstyle, uiWidgetColors *wcol, uiB
 		const BIFIconID icon = (but->flag & UI_HAS_ICON) ? but->icon + but->iconadd : ICON_NONE;
 		int icon_size = BLI_rcti_size_y(rect);
 		int text_size = 0;
+		const bool wide = but->preview_aspect > 0.0f;
 
 		/* This is a bit britle, but avoids adding an 'UI_BUT_HAS_LABEL' flag to but... */
-		if (icon_size > BLI_rcti_size_x(rect)) {
+		if (wide ? (but->drawstr[0] != '\0') : (icon_size > BLI_rcti_size_x(rect))) {
 			/* button is not square, it has extra height for label */
 			text_size = UI_UNIT_Y;
 			icon_size -= text_size;
@@ -1689,7 +1691,7 @@ static void widget_draw_text_icon(uiFontStyle *fstyle, uiWidgetColors *wcol, uiB
 		/* draw icon in rect above the space reserved for the label */
 		rect->ymin += text_size;
 		glEnable(GL_BLEND);
-		widget_draw_preview(icon, alpha, rect);
+		widget_draw_preview(icon, alpha, rect, but->preview_aspect);
 		glDisable(GL_BLEND);
 
 		/* offset rect to draw label in */
@@ -4960,7 +4962,7 @@ void ui_draw_preview_item(uiFontStyle *fstyle, rcti *rect, const char *name, int
 	/* draw icon in rect above the space reserved for the label */
 	rect->ymin += text_size;
 	glEnable(GL_BLEND);
-	widget_draw_preview(iconid, 1.0f, rect);
+	widget_draw_preview(iconid, 1.0f, rect, 0.0f);
 	glDisable(GL_BLEND);
 
 	BLF_width_and_height(fstyle->uifont_id, name, BLF_DRAW_STR_DUMMY_MAX, &font_dims[0], &font_dims[1]);

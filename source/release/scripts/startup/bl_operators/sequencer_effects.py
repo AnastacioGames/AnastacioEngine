@@ -304,6 +304,7 @@ class SequencerEffectApply(Operator):
 _previews = None
 _items = []
 _generation = 0
+_aspect = 1.0  # altura / largura das miniaturas geradas
 
 
 def _preview_source(scene, seq):
@@ -318,7 +319,7 @@ def _preview_source(scene, seq):
 
 def render_previews(scene, seq):
     """Renderiza uma miniatura por efeito numa cena temporaria, sem tocar na cena do usuario."""
-    global _previews, _generation
+    global _previews, _generation, _aspect
     path, offset = _preview_source(scene, seq)
     if not os.path.isfile(path):
         raise ValueError("Arquivo da strip não encontrado")
@@ -338,6 +339,7 @@ def render_previews(scene, seq):
         render.resolution_x = width
         render.resolution_y = max(2, int(width * scene.render.resolution_y / scene.render.resolution_x))
         render.resolution_percentage = 100
+        _aspect = min(1.0, max(0.25, render.resolution_y / width))
         render.use_sequencer = True
         render.image_settings.file_format = 'PNG'
         ed = temp.sequence_editor_create()
@@ -388,7 +390,8 @@ def draw_gallery(layout, context):
         return
     layout.operator("sequencer.effect_previews", text="Ver efeitos nesta strip", icon='IMAGE_COL')
     if _items:
-        layout.template_icon_view(context.window_manager, "sequencer_effect", show_labels=True, scale=8.0)
+        layout.template_icon_view(context.window_manager, "sequencer_effect", show_labels=True, scale=8.0,
+                                  image_aspect=_aspect)
     row = layout.row(align=True)
     row.operator("sequencer.effect_apply", text="Zoom +").effect = 'ZOOM_IN'
     row.operator("sequencer.effect_apply", text="Zoom -").effect = 'ZOOM_OUT'

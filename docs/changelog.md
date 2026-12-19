@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: miniaturas de efeito sem faixas
+
+`template_icon_view` ganhou `image_aspect` (altura/largura): a galeria de efeitos usa blocos no formato do vídeo. Testado na janela.
+
 ## 2026-12-19 - Sequencer: cache de imagem parada com NLA
 
 - NLA na cena só desliga o cache das strips que ela anima (antes, de todas). Cena com NLA alheia renderiza na mesma velocidade e com os mesmos pixels de uma sem animação (0,15 s por quadro em 1080p).

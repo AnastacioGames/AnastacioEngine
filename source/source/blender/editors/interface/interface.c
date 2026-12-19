@@ -1134,6 +1134,7 @@ static bool ui_but_update_from_old_block(const bContext *C, uiBlock *block, uiBu
 		/* drawing */
 		oldbut->icon = but->icon;
 		oldbut->iconadd = but->iconadd;
+		oldbut->preview_aspect = but->preview_aspect;
 		oldbut->alignnr = but->alignnr;
 		oldbut->logic_role = but->logic_role;
 		copy_v3_v3_uchar(oldbut->logic_accent, but->logic_accent);
