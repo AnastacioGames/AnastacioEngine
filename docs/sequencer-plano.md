@@ -85,7 +85,7 @@ Tamanho: P pequeno, M médio, G grande. Cada fase termina com build, teste autom
 |---|---|---|---|
 | 0. Prefetch seguro (**feito**, 2026-12-19) | thread sobre cópia da strip e descarte por geração do cache | M | editar arquivo, crop, transform e tempo durante o play e conferir os pixels |
 | 1. Snap e fade (**feito**, aguarda aceite) | snap magnético com linha-guia; alças de fade | M | 10 cortes encaixados sem Ctrl; fade aplicado sem abrir painel |
-| 2. Cache por dependência | cache por strip, comparação de imagens e medição | G | 30 FPS mantidos com animação na cena; pixels iguais aos de sem cache |
+| 2. Cache por dependência (**feito**: animação só afeta a strip que ela muda) | cache por strip, comparação de imagens e medição | G | 30 FPS mantidos com animação na cena; pixels iguais aos de sem cache |
 | 3. API mínima para IA (**feito**; `seq_folha` e `seq_exportar` também) | estado, frame composto, poucas operações seguras | M | IA lê a timeline, muda um corte e confere pelo frame |
 | 4. Arraste completo (**feito em botões**, aguarda aceite; alças maiores feitas; falta escolha ao soltar) | inserir/sobrescrever, ripple, lâmina, balão | G | reordenar 10 cortes sem buraco nem sobreposição |
 | 5. Botões flutuantes (**feito**, em Python; aguarda aceite) | handlers nas regiões e barras | G | tarefas das fases 1 e 4 sem menus nem atalhos |

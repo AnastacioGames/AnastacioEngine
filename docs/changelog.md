@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: cache de imagem parada com NLA
+
+- NLA na cena só desliga o cache das strips que ela anima (antes, de todas). Cena com NLA alheia renderiza na mesma velocidade e com os mesmos pixels de uma sem animação (0,15 s por quadro em 1080p).
+- Corrigido: animação apontando a strip por `sequences["nome"]` (e não `sequences_all`) reaproveitava a imagem antiga.
+
 ## 2026-12-19 - Sequencer: redimensionar imagem no preview
 
 - A alça do canto muda o tamanho de imagem e vídeo (encaixa em 100%; Ctrl solta). Usa o mesmo efeito Transform do zoom lento, então tamanho e posição continuam valendo com zoom, corte e transição.

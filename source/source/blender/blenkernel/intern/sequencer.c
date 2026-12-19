@@ -129,13 +129,16 @@ static void seq_perf_push(int cat)
 
 /* Ha fcurve (ou driver) que mude a imagem desta strip? Opacidade so entra na imagem preparada no modo
  * Replace; nos outros ela e aplicada na composicao, entao um fade nao impede o cache. */
-static bool seq_curves_change_image(const ListBase *curves, const Sequence *seq, const char *path, size_t path_len)
+static bool seq_curves_change_image(const ListBase *curves, const Sequence *seq, const char *key)
 {
 	const FCurve *fcu;
 
 	for (fcu = curves->first; fcu; fcu = fcu->next) {
-		if (fcu->rna_path && STREQLEN(fcu->rna_path, path, path_len)) {
-			if (!(seq->blend_mode != SEQ_BLEND_REPLACE && STREQ(fcu->rna_path + path_len, ".blend_alpha"))) {
+		/* a strip pode ser apontada por sequences_all["n"], sequences["n"] ou por dentro de uma meta */
+		const char *found = (fcu->rna_path && STRPREFIX(fcu->rna_path, "sequence_editor.sequences")) ?
+		                    strstr(fcu->rna_path, key) : NULL;
+		if (found) {
+			if (!(seq->blend_mode != SEQ_BLEND_REPLACE && STREQ(found + strlen(key), ".blend_alpha"))) {
 				return true;
 			}
 		}
@@ -143,15 +146,30 @@ static bool seq_curves_change_image(const ListBase *curves, const Sequence *seq,
 	return false;
 }
 
+/* O mesmo para as actions das strips de NLA da cena (e das metas delas). */
+static bool seq_nla_strips_change_image(const ListBase *strips, const Sequence *seq, const char *key)
+{
+	const NlaStrip *strip;
+
+	for (strip = strips->first; strip; strip = strip->next) {
+		if ((strip->act && seq_curves_change_image(&strip->act->curves, seq, key)) ||
+		    seq_nla_strips_change_image(&strip->strips, seq, key))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 /* Imagem parada (1 elemento): o resultado ja escalado/preparado e igual em todos os frames da strip,
  * entao usa uma unica chave de cache em vez de reescalar a cada frame. Fica de fora quem pode variar
- * por frame: modificadores e animacao da propria strip (NLA na cena desliga tudo, por seguranca). */
+ * por frame: modificadores e animacao da propria strip (action, driver ou NLA da cena). */
 static bool seq_still_cacheable(const SeqRenderData *context, const Sequence *seq)
 {
 	const AnimData *adt = context->scene->adt;
+	const NlaTrack *track;
 	char name_esc[(sizeof(seq->name) - 2) * 2];
-	char path[sizeof(name_esc) + 64];
-	size_t path_len;
+	char key[sizeof(name_esc) + 8];
 
 	if (!(seq->type == SEQ_TYPE_IMAGE && seq->len == 1 && BLI_listbase_is_empty(&seq->modifiers))) {
 		return false;
@@ -159,15 +177,20 @@ static bool seq_still_cacheable(const SeqRenderData *context, const Sequence *se
 	if (adt == NULL) {
 		return true;
 	}
-	if (adt->nla_tracks.first) {
+	BLI_strescape(name_esc, seq->name + 2, sizeof(name_esc));
+	BLI_snprintf(key, sizeof(key), "[\"%s\"]", name_esc);
+
+	if ((adt->action && seq_curves_change_image(&adt->action->curves, seq, key)) ||
+	    seq_curves_change_image(&adt->drivers, seq, key)) {
 		return false;
 	}
 
-	BLI_strescape(name_esc, seq->name + 2, sizeof(name_esc));
-	path_len = BLI_snprintf_rlen(path, sizeof(path), "sequence_editor.sequences_all[\"%s\"]", name_esc);
-
-	return !((adt->action && seq_curves_change_image(&adt->action->curves, seq, path, path_len)) ||
-	         seq_curves_change_image(&adt->drivers, seq, path, path_len));
+	for (track = adt->nla_tracks.first; track; track = track->next) {
+		if (seq_nla_strips_change_image(&track->strips, seq, key)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 static void seq_perf_pop(void)
