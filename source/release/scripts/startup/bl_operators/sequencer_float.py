@@ -23,13 +23,15 @@ from bpy.types import Operator
 from bpy.props import BoolProperty, IntProperty, StringProperty
 
 from bl_operators import sequencer_fade as fades
+from bl_operators import sequencer_effects as effects
 
 # (rotulo, acao)
 BAR_TIMELINE = (("+ Imagem", "image"), ("+ Várias imagens", "images"), ("+ Som", "sound"), ("+ Texto", "text"), ("Marcar", "marker"),
                 ("Fechar buraco", "gap"),
                 ("Legendas", "subtitles"), ("Exportar vídeo", "export"))
 BAR_STRIP = (("Cortar", "cut"), ("Duplicar", "duplicate"), ("Apagar", "delete"), ("Apagar e fechar", "ripple"),
-             ("Mudo", "mute"), ("Fade", "fade"), ("Transição", "transition"))
+             ("Mudo", "mute"), ("Fade", "fade"), ("Transição", "transition"),
+             ("Efeitos", "effects"))
 
 
 class SequencerRippleDelete(Operator):
@@ -100,6 +102,11 @@ class SequencerTransition(Operator):
         if seq.blend_type not in {'CROSS', 'ALPHA_OVER', 'REPLACE'}:
             self.report({'ERROR'}, "The transition would replace this strip's blend mode")
             return {'CANCELLED'}
+        # o zoom sai durante a transicao e volta depois, no canal certo
+        zoom = effects.zoom_of(scene, seq)
+        zoom_key = None
+        if zoom is not None:
+            zoom_key = 'ZOOM_OUT' if effects.zoom_is_out(scene, zoom) else 'ZOOM_IN'
         fade = fades.fade_read(scene, seq)
         if fade is None:
             self.report({'ERROR'}, "This strip already has its own animation")
@@ -112,10 +119,17 @@ class SequencerTransition(Operator):
         channel = next((c for c in range(seq.channel + 1, 33)
                         if not any(s.channel == c and s.frame_final_start < end and first < s.frame_final_end
                                    for s in strips)), None)
+        if channel is not None and zoom_key:
+            # o zoom volta acima da strip: precisa de mais um canal livre
+            if not any(not any(s.channel == c and s != zoom and s.frame_final_start < end and first < s.frame_final_end
+                               for s in strips) for c in range(channel + 1, 33)):
+                channel = None
         if channel is None:
             self.report({'ERROR'}, "No free channel above this strip")
             return {'CANCELLED'}
 
+        if zoom_key:
+            effects.apply_effect(scene, seq, 'NONE_ZOOM')
         if fade[0] or fade[1]:
             fades.fade_write(scene, seq, 0, 0, fade[2])
         if seq.type == 'MOVIE' and seq.frame_offset_start < frames:
@@ -124,6 +138,8 @@ class SequencerTransition(Operator):
         seq.frame_final_start = first
         seq.blend_type = 'ALPHA_OVER'
         fades.fade_write(scene, seq, frames, fade[1], fade[2])
+        if zoom_key:
+            effects.apply_effect(scene, seq, zoom_key)
         return {'FINISHED'}
 
 
@@ -218,6 +234,11 @@ def run_action(context, action):
     elif action == "cut":
         ops.cut(frame=scene.frame_current, type='SOFT', side='BOTH')
     elif action == "duplicate":
+        # a imagem com zoom e o efeito dela sao duplicados juntos
+        for s in [s for s in fades.current_strips(scene) if s.select]:
+            zoom = effects.zoom_of(scene, s)
+            if zoom is not None:
+                zoom.select = True
         ops.duplicate_move('INVOKE_DEFAULT')
     elif action == "delete":
         ops.delete()
@@ -225,14 +246,16 @@ def run_action(context, action):
         ops.ripple_delete()
     elif action == "mute":
         seq = scene.sequence_editor.active_strip
-        mute = not seq.mute
-        for s in fades.current_strips(scene):
-            if s.select:
-                s.mute = mute
+        mute = not fades.fade_target(scene, seq).mute
+        for s in [fades.fade_target(scene, s) for s in fades.current_strips(scene) if s.select]:
+            s.mute = mute
     elif action == "fade":
         ops.fade_set(fade_in=15, fade_out=15)
     elif action == "transition":
         ops.transition_add()
+    elif action == "effects":
+        ops.effect_gallery('INVOKE_DEFAULT')
+        return {'CANCELLED'}  # cada efeito escolhido cria o proprio passo de desfazer
     return {'FINISHED'}
 
 

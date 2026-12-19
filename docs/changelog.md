@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Sequencer: galeria de efeitos, zoom lento e painel Vídeo
+
+- Botão "Efeitos" e painel lateral com miniaturas feitas do quadro da própria strip (imagem e vídeo): preto e branco, vivo, quente, frio, escuro, claro, espelhar, zoom lento.
+- Zoom lento usa o efeito Transform (`AGE zoom <strip>`), com a strip original muda; fade, transição, arraste, mudo e duplicar acompanham.
+- Painel "Vídeo" na lateral: resolução, FPS, início, fim e exportar.
+
 ## 2026-12-19 — Sequencer: correções da revisão do Codex
 
 - Lote da IA: valores de propriedade são validados antes de mexer (antes, um erro tardio deixava o lote pela metade); som novo exige o canal livre dali em diante; a revisão cobre todas as propriedades editáveis; meta aberta é recusada; apagar não remove animação própria.

@@ -36,7 +36,17 @@ def fade_prop(seq):
     return "volume" if seq.type == 'SOUND' else "blend_alpha"
 
 
+def fade_target(scene, seq):
+    """Com zoom lento, quem aparece (e recebe o fade) e o efeito, nao a strip original muda."""
+    if seq.type in {'IMAGE', 'MOVIE'} and seq.mute:
+        for other in current_strips(scene):
+            if other.type == 'TRANSFORM' and other.name.startswith("AGE zoom ") and other.input_1 == seq:
+                return other
+    return seq
+
+
 def fade_curve(scene, seq):
+    seq = fade_target(scene, seq)
     adt = scene.animation_data
     if adt is None or adt.action is None:
         return None
@@ -45,6 +55,7 @@ def fade_curve(scene, seq):
 
 def fade_read(scene, seq):
     """(entrada, saida, pico) em frames, ou None se a curva foi animada de outro jeito."""
+    seq = fade_target(scene, seq)
     fcu = fade_curve(scene, seq)
     if fcu is None:
         return 0, 0, getattr(seq, fade_prop(seq))
@@ -65,6 +76,7 @@ def fade_read(scene, seq):
 
 
 def fade_write(scene, seq, fade_in, fade_out, peak):
+    seq = fade_target(scene, seq)
     prop = fade_prop(seq)
     start = seq.frame_final_start
     last = seq.frame_final_end - 1

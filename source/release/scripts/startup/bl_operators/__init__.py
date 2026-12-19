@@ -75,6 +75,7 @@ _modules = [
     "rigidbody",
     "screen_play_rendered_anim",
     "sequencer",
+    "sequencer_effects",
     "sequencer_fade",
     "sequencer_float",
     "sequencer_flow",
