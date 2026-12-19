@@ -21,7 +21,7 @@ import os
 
 import bpy
 import bpy.utils.previews
-from bpy.types import Operator, Panel
+from bpy.types import Operator
 from bpy.app.handlers import persistent
 from bpy.props import EnumProperty, StringProperty
 
@@ -439,20 +439,6 @@ class SequencerEffectGallery(Operator):
         return {'FINISHED'}
 
 
-class SequencerEffectPanel(Panel):
-    bl_idname = "SEQUENCER_PT_effect_gallery"
-    bl_label = "Efeitos"
-    bl_space_type = 'SEQUENCE_EDITOR'
-    bl_region_type = 'UI'
-
-    @classmethod
-    def poll(cls, context):
-        return context.space_data.view_type in {'SEQUENCER', 'SEQUENCER_PREVIEW'}
-
-    def draw(self, context):
-        draw_gallery(self.layout, context)
-
-
 def register_extra():
     bpy.app.handlers.scene_update_post.append(_sync_handler)
     bpy.types.WindowManager.sequencer_effect = EnumProperty(name="Efeito", items=_enum_items, update=_picked)
@@ -472,5 +458,4 @@ classes = (
     SequencerEffectApply,
     SequencerEffectPreviews,
     SequencerEffectGallery,
-    SequencerEffectPanel,
 )

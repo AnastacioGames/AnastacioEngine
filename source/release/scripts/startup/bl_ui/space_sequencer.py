@@ -554,7 +554,7 @@ class SequencerButtonsPanel:
     @staticmethod
     def has_sequencer(context):
         st = context.space_data
-        # A aba Video do Properties reaproveita estes paineis
+        # O Video Properties reaproveita estes paineis
         return st.type != 'SEQUENCE_EDITOR' or st.view_type in {'SEQUENCER', 'SEQUENCER_PREVIEW'}
 
     @classmethod
@@ -1395,18 +1395,11 @@ classes = (
     SEQUENCER_MT_strip_transform,
     SEQUENCER_MT_strip_input,
     SEQUENCER_MT_strip_lock_mute,
-    SEQUENCER_PT_edit,
-    SEQUENCER_PT_effect,
-    SEQUENCER_PT_input,
-    SEQUENCER_PT_sound,
-    SEQUENCER_PT_scene,
-    SEQUENCER_PT_mask,
-    SEQUENCER_PT_filter,
-    SEQUENCER_PT_proxy,
+    # Os paineis da strip nao sao registrados aqui: o Video Properties
+    # (properties_video.py) usa o desenho deles. O painel N fica so com a visualizacao.
     SEQUENCER_PT_preview,
     SEQUENCER_PT_view,
     SEQUENCER_PT_view_safe_areas,
-    SEQUENCER_PT_modifiers,
     SEQUENCER_PT_grease_pencil,
     SEQUENCER_PT_grease_pencil_palettecolor,
     SEQUENCER_PT_grease_pencil_tools,

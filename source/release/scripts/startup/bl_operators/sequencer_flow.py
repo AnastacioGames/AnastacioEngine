@@ -376,7 +376,7 @@ class SequencerExportVideo(Operator):
 
 
 class VideoProjectDraw:
-    """Desenho do projeto de video, usado no painel N do Sequencer e na aba Video do Properties"""
+    """Desenho do projeto de video, usado no Video Properties"""
 
     def draw(self, context):
         layout = self.layout
@@ -393,17 +393,6 @@ class VideoProjectDraw:
         layout.operator("sequencer.export_video", text="Exportar vídeo", icon='RENDER_ANIMATION')
 
 
-class SequencerVideoPanel(VideoProjectDraw, Panel):
-    bl_idname = "SEQUENCER_PT_video_project"
-    bl_label = "Vídeo"
-    bl_space_type = 'SEQUENCE_EDITOR'
-    bl_region_type = 'UI'
-
-    @classmethod
-    def poll(cls, context):
-        return context.space_data.view_type in {'SEQUENCER', 'SEQUENCER_PREVIEW'}
-
-
 class PROPERTIES_PT_video_project(VideoProjectDraw, Panel):
     bl_label = "Vídeo"
     bl_space_type = 'PROPERTIES'
@@ -416,7 +405,6 @@ class PROPERTIES_PT_video_project(VideoProjectDraw, Panel):
 
 
 classes = (
-    SequencerVideoPanel,
     PROPERTIES_PT_video_project,
     SequencerAddImages,
     SequencerImportSubtitles,

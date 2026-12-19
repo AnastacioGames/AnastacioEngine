@@ -8,12 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
-## 2026-12-19 - Video Properties: editor próprio de vídeo (fases 1 a 3)
+## 2026-12-19 - Video Properties: editor próprio de vídeo (fases 1 a 4)
 
 - A aba Vídeo saiu do Properties e virou o editor **Video Properties** (menu de editores, coluna Animation). O Properties volta a mostrar só o que é de jogo.
 - Por baixo é a mesma área do Properties com a marca `SB_VIDEO_EDITOR`; numa versão sem o editor (0.7.4 ou Range) ela deve abrir como Properties comum (não testado).
-- Seção **Strip**, com as abas Geral, Arquivo e Posição, reaproveitando o desenho dos painéis do painel N, que continua como estava (`bl_ui/properties_video.py`).
+- Seção **Strip**, com as abas Geral, Arquivo e Posição, reaproveitando o desenho dos painéis que ficavam no painel N (`bl_ui/properties_video.py`).
 - Fase 3: seções **Aparência** (abas Efeitos, Cor, Modificadores), **Áudio** e **Desempenho** (proxy e timecode). A galeria de efeitos passou a redesenhar também o Video Properties.
+- Fase 4: o painel N do Sequencer ficou só com a visualização (Scene Preview/Render, View Settings, Safe Areas, Grease Pencil) e os painéis de add-ons, como o EDL. Os controles de vídeo e da strip agora estão só no Video Properties.
 
 ## 2026-12-19 - Properties: aba Vídeo (fase 1)
 
