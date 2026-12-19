@@ -15,7 +15,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 ## 2026-12-19 - Sequencer: soltar vários arquivos na timeline
 
 - Arrastar vários arquivos de fora para a timeline põe cada um numa strip, em sequência (ordem natural dos nomes), a partir do ponto solto; o áudio fica no começo do grupo. Antes só o primeiro entrava.
-- `wm_window.c` cria um item de arraste por arquivo; `sequencer.files_drop` (C) chama `sequencer.add_dropped` (Python). Testado pelos operadores em segundo plano; o arraste real do Explorer falta conferir.
+- `wm_window.c` cria um item de arraste por arquivo; `sequencer.files_drop` (C) chama `sequencer.add_dropped` (Python). Testado com arraste real do Windows (3 imagens e 1 áudio soltos na timeline).
 
 ## 2026-12-19 - Sequencer: exportação mais rápida
 
