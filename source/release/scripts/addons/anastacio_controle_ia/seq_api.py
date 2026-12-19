@@ -134,6 +134,53 @@ def quadro(arquivo, frame=None, largura=640):
     return {'frame': frame, 'arquivo': arquivo}
 
 
+def folha(arquivo, frames=None, colunas=4, largura=320):
+    """Vários quadros numa imagem só, da esquerda para a direita e de cima para baixo.
+    Sem `frames`, pega 12 igualmente espaçados no intervalo da cena."""
+    scene = cena()
+    if frames is None:
+        total = scene.frame_end - scene.frame_start + 1
+        frames = sorted({scene.frame_start + int((i + 0.5) * total / 12) for i in range(12)})
+    if not isinstance(frames, list) or not 1 <= len(frames) <= 36:
+        raise ValueError('"frames" deve ser uma lista com 1 a 36 números')
+    colunas = max(1, min(int(colunas), len(frames)))
+    linhas = (len(frames) + colunas - 1) // colunas
+    largura = max(64, min(int(largura), 640))
+    folha_px, celula = None, None
+    temporario = arquivo + '.quadro.png'
+    try:
+        for i, frame in enumerate(frames):
+            quadro(temporario, frame, largura)
+            img = bpy.data.images.load(temporario)
+            try:
+                w, h = img.size
+                pixels = list(img.pixels)
+            finally:
+                bpy.data.images.remove(img)
+            if folha_px is None:
+                celula = (w, h)
+                largura_total = colunas * w + (colunas - 1) * 4
+                folha_px = [0.0, 0.0, 0.0, 1.0] * (largura_total * (linhas * h + (linhas - 1) * 4))
+            # a imagem do Blender começa pela linha de baixo
+            x = (i % colunas) * (celula[0] + 4)
+            y = (linhas - 1 - i // colunas) * (celula[1] + 4)
+            for linha in range(h):
+                destino = ((y + linha) * largura_total + x) * 4
+                folha_px[destino:destino + w * 4] = pixels[linha * w * 4:(linha + 1) * w * 4]
+        saida = bpy.data.images.new('_folha', largura_total, len(folha_px) // 4 // largura_total, alpha=True)
+        try:
+            saida.pixels = folha_px
+            saida.filepath_raw = arquivo
+            saida.file_format = 'PNG'
+            saida.save()
+        finally:
+            bpy.data.images.remove(saida)
+    finally:
+        if os.path.exists(temporario):
+            os.remove(temporario)
+    return {'frames': [int(f) for f in frames], 'colunas': colunas, 'arquivo': arquivo}
+
+
 def _inteiro(op, chave, padrao=None):
     v = op.get(chave, padrao)
     if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v)):

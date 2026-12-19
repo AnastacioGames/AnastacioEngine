@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Controle por IA: folha de quadros do vídeo
+
+- `seq_folha` (até 36 quadros numa imagem, 12 por padrão) para a IA conferir a montagem de uma vez. O guia de vídeo ganhou a folha e a lista de cortes.
+
 ## 2026-12-19 - Sequencer: soltar vários arquivos na timeline
 
 - Arrastar vários arquivos de fora para a timeline põe cada um numa strip, em sequência (ordem natural dos nomes), a partir do ponto solto; o áudio fica no começo do grupo. Antes só o primeiro entrava.

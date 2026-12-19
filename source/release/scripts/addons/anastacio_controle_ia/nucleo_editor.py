@@ -21,7 +21,7 @@ PY_AMBIENTE = os.environ.get('ANASTACIO_CRIADOR_PY') == '1'
 LIMITE_OBJETOS = 500
 # Comandos que só leem (ou gravam cópia de segurança). O resto exige o modo "controle".
 SO_LEITURA = {'ping', 'cena', 'objeto', 'listar', 'descrever', 'ler', 'tela', 'backup', 'copia_para_jogo',
-              'pedir_liberacao', 'resposta_pedido', 'seq_estado', 'seq_quadro', 'seq_simular'}
+              'pedir_liberacao', 'resposta_pedido', 'seq_estado', 'seq_quadro', 'seq_folha', 'seq_simular'}
 
 CONFIG = {'arquivo_sessao': None, 'observar': False, 'token': None, 'ligado': False, 'dono': 'mcp', 'py': False, 'desfazer': False}
 LIMITE_LINHA = 8 << 20  # bytes de um pedido sem quebra de linha
@@ -411,6 +411,10 @@ def cmd_seq_estado(_p):
 
 def cmd_seq_quadro(p):
     return _seq().quadro(p['arquivo'], p.get('frame'), p.get('largura') or 640)
+
+
+def cmd_seq_folha(p):
+    return _seq().folha(p['arquivo'], p.get('frames'), p.get('colunas') or 4, p.get('largura') or 320)
 
 
 def cmd_seq_simular(p):
