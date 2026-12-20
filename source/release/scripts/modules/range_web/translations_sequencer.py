@@ -525,6 +525,23 @@ TABLE = (
     ('Add from Library', 'Adicionar da biblioteca', 'Añadir de la biblioteca', 'Добавить из библиотеки'),
     ('Add this item of the library at the playhead', 'Coloca este item da biblioteca no cursor', 'Coloca este elemento de la biblioteca en el cursor', 'Добавить этот элемент библиотеки на курсор'),
     ('Save the project first: the pictures are stored next to it', 'Salve o projeto antes: as imagens ficam ao lado dele', 'Guarda el proyecto primero: las imágenes quedan junto a él', 'Сначала сохраните проект: картинки хранятся рядом с ним'),
+    ('Shadow Offset', 'Deslocamento da sombra', 'Desplazamiento de la sombra', 'Смещение тени'),
+    ('Shadow Softness', 'Suavidade da sombra', 'Suavidad de la sombra', 'Мягкость тени'),
+    ('Outline', 'Contorno', 'Contorno', 'Обводка'),
+    ('Outline Color', 'Cor do contorno', 'Color del contorno', 'Цвет обводки'),
+    ('Outline Width', 'Largura do contorno', 'Ancho del contorno', 'Ширина обводки'),
+    ('Glow', 'Brilho', 'Resplandor', 'Свечение'),
+    ('Glow Color', 'Cor do brilho', 'Color del resplandor', 'Цвет свечения'),
+    ('Glow Size', 'Tamanho do brilho', 'Tamaño del resplandor', 'Размер свечения'),
+    ('Animated Effect', 'Efeito animado', 'Efecto animado', 'Анимированный эффект'),
+    ('Dark Smoke', 'Fumaça escura', 'Humo oscuro', 'Тёмный дым'),
+    ('Fire', 'Fogo', 'Fuego', 'Огонь'),
+    ('Golden Sparks', 'Faíscas douradas', 'Chispas doradas', 'Золотые искры'),
+    ('Effect Size', 'Tamanho do efeito', 'Tamaño del efecto', 'Размер эффекта'),
+    ('Effect Speed', 'Velocidade do efeito', 'Velocidad del efecto', 'Скорость эффекта'),
+    ('Dark smoke', 'Fumaça sombria', 'Humo sombrío', 'Мрачный дым'),
+    ('On fire', 'Em chamas', 'En llamas', 'В огне'),
+    ('Golden sparks', 'Brilho dourado', 'Brillo dorado', 'Золотое сияние'),
 )
 
 PT_BR = {row[0]: row[1] for row in TABLE if row[1]}

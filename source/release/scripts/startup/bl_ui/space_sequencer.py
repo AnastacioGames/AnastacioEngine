@@ -795,6 +795,30 @@ class SEQUENCER_PT_effect(SequencerButtonsPanel, Panel):
             rowsub = row.row()
             rowsub.active = strip.use_shadow
             rowsub.prop(strip, "shadow_color", text="")
+            if strip.use_shadow:
+                col.row(align=True).prop(strip, "shadow_offset", text="")
+                col.prop(strip, "shadow_blur")
+
+            row = col.row()
+            row.prop(strip, "use_outline")
+            rowsub = row.row()
+            rowsub.active = strip.use_outline
+            rowsub.prop(strip, "outline_color", text="")
+            if strip.use_outline:
+                col.prop(strip, "outline_width")
+
+            row = col.row()
+            row.prop(strip, "use_glow")
+            rowsub = row.row()
+            rowsub.active = strip.use_glow
+            rowsub.prop(strip, "glow_color", text="")
+            if strip.use_glow:
+                col.prop(strip, "glow_size")
+
+            col.prop(strip, "text_effect")
+            if strip.text_effect != 'NONE':
+                col.prop(strip, "effect_size")
+                col.prop(strip, "effect_speed")
 
             col.prop(strip, "align_x")
             col.prop(strip, "align_y")

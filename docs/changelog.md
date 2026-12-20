@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Sequencer: efeitos de texto
+
+- Strip de texto ganhou contorno, brilho, sombra ajustavel (deslocamento e suavidade) e tres efeitos animados (fumaca escura, fogo, faiscas douradas), com tres estilos novos. Tudo sai da mascara das letras, em `seqeffects.c`; o mesmo quadro sempre renderiza igual.
+- Texto de projeto antigo abre com os efeitos desligados. Versao anterior da engine ignora os campos novos.
+- Limite: letras fora da tela nao geram efeito. Fumaca, fogo, contorno e brilho dividem o trabalho entre os nucleos: em 1080p, com 16 nucleos, o estilo Em chamas leva 74 ms por quadro (24 ms sem efeito).
+
 ## 2026-12-20 - Sequencer: desfazer nao troca a pasta da Midia
 
 - Desfazer e refazer voltavam a secao Midia para a pasta anterior (ou vazia), porque navegar nao cria passo de desfazer. Agora a pasta aberta se mantem.

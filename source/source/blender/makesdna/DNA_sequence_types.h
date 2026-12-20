@@ -275,12 +275,27 @@ typedef struct TextVars {
 	float wrap_width;
 	char flag;
 	char align, align_y;
-	char pad[1];
+	char effect;	/* animated effect made from the letters */
+	float outline_color[4], glow_color[4];
+	float shadow_offset[2];	/* fraction of the widest character and of the line height */
+	float shadow_blur, outline_width, glow_size;	/* pixels, like text_size */
+	float effect_size;	/* pixels */
+	float effect_speed, pad2;
 } TextVars;
 
 /* TextVars.flag */
 enum {
 	SEQ_TEXT_SHADOW =       (1 << 0),
+	SEQ_TEXT_OUTLINE =      (1 << 1),
+	SEQ_TEXT_GLOW =         (1 << 2),
+};
+
+/* TextVars.effect */
+enum {
+	SEQ_TEXT_EFFECT_NONE = 0,
+	SEQ_TEXT_EFFECT_SMOKE = 1,
+	SEQ_TEXT_EFFECT_FIRE = 2,
+	SEQ_TEXT_EFFECT_SPARKS = 3,
 };
 
 /* TextVars.align */

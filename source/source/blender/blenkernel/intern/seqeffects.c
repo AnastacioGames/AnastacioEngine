@@ -31,7 +31,8 @@
 
 #include "MEM_guardedalloc.h"
 
-#include "BLI_math.h" /* windows needs for M_PI */
+#include "BLI_math.h"
+#include "BLI_task.h" /* windows needs for M_PI */
 #include "BLI_threads.h"
 #include "BLI_utildefines.h"
 #include "BLI_rect.h"
@@ -3428,6 +3429,459 @@ static ImBuf *do_gaussian_blur_effect(
 
 /*********************** text *************************/
 
+void BKE_sequencer_text_effects_defaults(TextVars *data)
+{
+	data->shadow_offset[0] = data->shadow_offset[1] = 0.04f;
+	data->shadow_blur = 0.0f;
+	data->outline_width = 4.0f;
+	data->glow_size = 20.0f;
+	data->effect_size = 90.0f;
+	data->effect_speed = 1.0f;
+	zero_v4(data->outline_color);
+	data->outline_color[3] = 1.0f;
+	ARRAY_SET_ITEMS(data->glow_color, 1.0f, 0.8f, 0.2f, 1.0f);
+}
+
+/* Text effects work on the coverage mask of the letters, limited to the rectangle they can reach. */
+
+/* Squared distance transform of one line (Felzenszwalb and Huttenlocher). */
+static void text_distance_line(const float *f, float *d, int *v, float *z, int n)
+{
+	int k = 0;
+	v[0] = 0;
+	z[0] = -FLT_MAX;
+	z[1] = FLT_MAX;
+	for (int q = 1; q < n; q++) {
+		float s = ((f[q] + (float)q * q) - (f[v[k]] + (float)v[k] * v[k])) / (2.0f * (q - v[k]));
+		while (k > 0 && s <= z[k]) {
+			k--;
+			s = ((f[q] + (float)q * q) - (f[v[k]] + (float)v[k] * v[k])) / (2.0f * (q - v[k]));
+		}
+		k++;
+		v[k] = q;
+		z[k] = s;
+		z[k + 1] = FLT_MAX;
+	}
+	k = 0;
+	for (int q = 0; q < n; q++) {
+		while (z[k + 1] < q) {
+			k++;
+		}
+		d[q] = (float)(q - v[k]) * (q - v[k]) + f[v[k]];
+	}
+}
+
+/* Lines of the mask are independent, so they are shared between the processor cores. */
+typedef struct TextLines {
+	float *mask;
+	int width, height, radius;
+	bool columns;
+} TextLines;
+
+static void text_lines_run(TextLines *lines, TaskParallelRangeFunc func, bool columns)
+{
+	ParallelRangeSettings settings;
+	BLI_parallel_range_settings_defaults(&settings);
+	settings.min_iter_per_thread = 16;
+	lines->columns = columns;
+	BLI_task_parallel_range(0, columns ? lines->width : lines->height, lines, func, &settings);
+}
+
+/* Columns first, keeping squared distances in the mask; rows turn them into coverage. */
+static void text_grow_line(void *__restrict userdata, const int i, const ParallelRangeTLS *__restrict UNUSED(tls))
+{
+	const TextLines *lines = userdata;
+	const int n = lines->columns ? lines->height : lines->width;
+	const size_t stride = lines->columns ? lines->width : 1;
+	float *line = lines->mask + (lines->columns ? (size_t)i : (size_t)i * lines->width);
+	float *f = MEM_malloc_arrayN(n, sizeof(float), "text line");
+	float *d = MEM_malloc_arrayN(n, sizeof(float), "text line");
+	float *z = MEM_malloc_arrayN((size_t)n + 1, sizeof(float), "text line");
+	int *v = MEM_malloc_arrayN(n, sizeof(int), "text line");
+
+	for (int q = 0; q < n; q++) {
+		f[q] = line[q * stride];
+	}
+	text_distance_line(f, d, v, z, n);
+	for (int q = 0; q < n; q++) {
+		line[q * stride] = d[q];
+	}
+
+	MEM_freeN(f);
+	MEM_freeN(d);
+	MEM_freeN(z);
+	MEM_freeN(v);
+}
+
+/* Grow the mask by `radius` pixels, with round corners and a smooth edge. */
+static void text_mask_grow(float *mask, int width, int height, float radius)
+{
+	const size_t total = (size_t)width * height;
+	float *dist = MEM_malloc_arrayN(total, sizeof(float), "text distance");
+	/* larger than any distance inside the image, small enough to keep float precision */
+	const float far_away = (float)width * width + (float)height * height;
+
+	for (size_t i = 0; i < total; i++) {
+		dist[i] = (mask[i] > 0.0f) ? (1.0f - mask[i]) * (1.0f - mask[i]) : far_away;
+	}
+
+	TextLines lines = {dist, width, height, 0, false};
+	text_lines_run(&lines, text_grow_line, true);
+	text_lines_run(&lines, text_grow_line, false);
+
+	for (size_t i = 0; i < total; i++) {
+		mask[i] = max_ff(mask[i], clamp_f(radius + 1.0f - sqrtf(dist[i]), 0.0f, 1.0f));
+	}
+	MEM_freeN(dist);
+}
+
+static void text_blur_line(float *line, float *tmp, int n, int stride, int radius)
+{
+	float sum = 0.0f;
+	const float inv = 1.0f / (2 * radius + 1);
+	for (int i = 0; i < n; i++) {
+		tmp[i] = line[(size_t)i * stride];
+	}
+	for (int i = 0; i < min_ii(radius, n); i++) {
+		sum += tmp[i];
+	}
+	for (int i = 0; i < n; i++) {
+		if (i + radius < n) {
+			sum += tmp[i + radius];
+		}
+		if (i - radius - 1 >= 0) {
+			sum -= tmp[i - radius - 1];
+		}
+		line[(size_t)i * stride] = sum * inv;
+	}
+}
+
+static void text_blur_task(void *__restrict userdata, const int i, const ParallelRangeTLS *__restrict UNUSED(tls))
+{
+	const TextLines *lines = userdata;
+	const int n = lines->columns ? lines->height : lines->width;
+	float *tmp = MEM_malloc_arrayN(n, sizeof(float), "text blur");
+	text_blur_line(lines->mask + (lines->columns ? (size_t)i : (size_t)i * lines->width), tmp, n,
+	               lines->columns ? lines->width : 1, lines->radius);
+	MEM_freeN(tmp);
+}
+
+/* Three box blurs, close to a gaussian that spreads `size` pixels. */
+static void text_mask_blur(float *mask, int width, int height, float size)
+{
+	TextLines lines = {mask, width, height, (int)(size / 3.0f + 0.5f), false};
+	if (lines.radius < 1) {
+		return;
+	}
+	for (int pass = 0; pass < 3; pass++) {
+		text_lines_run(&lines, text_blur_task, false);
+		text_lines_run(&lines, text_blur_task, true);
+	}
+}
+
+/* Put a color (display space) over one pixel of the image. */
+static void text_blend(ImBuf *out, int ox, int oy, const float color[3], float alpha,
+                       struct ColorManagedDisplay *display)
+{
+	if (ox < 0 || ox >= out->x || oy < 0 || oy >= out->y || alpha <= 0.0f) {
+		return;
+	}
+	const size_t i = ((size_t)oy * out->x + ox) * 4;
+	if (out->rect_float) {
+		float linear[3];
+		float *dst = out->rect_float + i;
+		copy_v3_v3(linear, color);
+		IMB_colormanagement_display_to_scene_linear_v3(linear, display);
+		for (int c = 0; c < 3; c++) {
+			dst[c] = linear[c] * alpha + dst[c] * (1.0f - alpha);
+		}
+		dst[3] = alpha + dst[3] * (1.0f - alpha);
+	}
+	else {
+		unsigned char *dst = (unsigned char *)out->rect + i;
+		const float under = (dst[3] / 255.0f) * (1.0f - alpha);
+		const float total = alpha + under;
+		for (int c = 0; c < 3; c++) {
+			const float value = (color[c] * 255.0f * alpha + dst[c] * under) / total;
+			dst[c] = (unsigned char)clamp_f(value + 0.5f, 0.0f, 255.0f);
+		}
+		dst[3] = (unsigned char)(total * 255.0f + 0.5f);
+	}
+}
+
+/* Paint `color` over the image through the mask, which starts at (left, bottom) and is moved by (dx, dy). */
+static void text_mask_paint(
+        ImBuf *out, const float *mask, int width, int height, int left, int bottom, int dx, int dy,
+        const float color[4], float strength, struct ColorManagedDisplay *display)
+{
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			const float alpha = min_ff(mask[(size_t)y * width + x] * strength, 1.0f) * color[3];
+			text_blend(out, x + left + dx, y + bottom + dy, color, alpha, display);
+		}
+	}
+}
+
+/* Animated effects. They depend only on the pixel and the time, so a frame always renders the same. */
+
+static float text_hash(int x, int y, int z)
+{
+	unsigned int h = (unsigned int)x * 374761393u + (unsigned int)y * 668265263u + (unsigned int)z * 2246822519u;
+	h = (h ^ (h >> 13)) * 1274126177u;
+	return ((h ^ (h >> 16)) & 0xffffff) / (float)0xffffff;
+}
+
+/* two octaves of smooth value noise, 0..1 */
+static float text_noise(float x, float y)
+{
+	float sum = 0.0f, weight = 0.65f;
+	for (int octave = 0; octave < 2; octave++) {
+		const int ix = (int)floorf(x), iy = (int)floorf(y);
+		float fx = x - ix, fy = y - iy;
+		fx = fx * fx * (3.0f - 2.0f * fx);
+		fy = fy * fy * (3.0f - 2.0f * fy);
+		const float low = interpf(text_hash(ix + 1, iy, octave), text_hash(ix, iy, octave), fx);
+		const float high = interpf(text_hash(ix + 1, iy + 1, octave), text_hash(ix, iy + 1, octave), fx);
+		sum += interpf(high, low, fy) * weight;
+		weight = 0.35f;
+		x = x * 2.13f + 17.0f;
+		y = y * 2.13f + 31.0f;
+	}
+	return sum;
+}
+
+static float text_mask_sample(const float *mask, int width, int height, int x, int y)
+{
+	return (x < 0 || x >= width || y < 0 || y >= height) ? 0.0f : mask[(size_t)y * width + x];
+}
+
+/* Smoke and fire: each pixel looks down for letters and gets what rises from them.
+ * Rows are independent, so they are shared between the processor cores. */
+typedef struct TextPlume {
+	ImBuf *out;
+	const float *shape, *reach;
+	int width, height, left, bottom;
+	bool fire;
+	float size, cell, rise;
+	struct ColorManagedDisplay *display;
+} TextPlume;
+
+static void text_plume_row(void *__restrict userdata, const int y, const ParallelRangeTLS *__restrict UNUSED(tls))
+{
+	const TextPlume *plume = userdata;
+	ImBuf *out = plume->out;
+	const float *shape = plume->shape, *reach = plume->reach;
+	const int width = plume->width, height = plume->height, left = plume->left, bottom = plume->bottom;
+	const bool fire = plume->fire;
+	const float size = plume->size, cell = plume->cell, rise = plume->rise;
+	struct ColorManagedDisplay *display = plume->display;
+	const int steps = 32;
+
+	for (int x = 0; x < width; x++) {
+		const float u = (x + left) / cell, v = (y + bottom - rise) / cell;
+		const float n = text_noise(u, v);
+		const float sway = (text_noise(u * 0.7f + 40.0f, v * 0.7f) - 0.5f) * size * (fire ? 0.7f : 1.2f);
+		float density = 0.0f;
+
+		for (int i = 0; i < steps; i++) {
+			const float t = i / (float)steps;
+			/* the sway grows with the distance from the letters */
+			const float m = text_mask_sample(shape, width, height, x + (int)(sway * t), y - (int)(t * reach[x]));
+			density = max_ff(density, m * (1.0f - t));
+		}
+		if (density <= 0.0f) {
+			continue;
+		}
+
+		if (fire) {
+			const float heat = clamp_f(density * (0.25f + 1.6f * n) - 0.12f, 0.0f, 1.0f);
+			const float color[3] = {1.0f, clamp_f(heat * 1.5f - 0.25f, 0.05f, 1.0f),
+			                        clamp_f(heat * 2.5f - 1.8f, 0.0f, 0.8f)};
+			text_blend(out, x + left, y + bottom, color, clamp_f(heat * 2.2f, 0.0f, 1.0f), display);
+		}
+		else {
+			const float puff = clamp_f((n - 0.3f) * 2.4f, 0.0f, 1.0f);
+			const float shade = 0.12f + 0.45f * text_noise(u * 1.9f, v * 1.9f);
+			const float color[3] = {shade, shade * 0.9f, shade * 1.15f};
+			text_blend(out, x + left, y + bottom, color, sqrtf(density) * (0.25f + 0.75f * puff), display);
+		}
+	}
+}
+
+static void text_plume(
+        ImBuf *out, const float *shape, int width, int height, int left, int bottom,
+        bool fire, float size, float time, struct ColorManagedDisplay *display)
+{
+	const float cell = max_ff(size * (fire ? 0.22f : 0.35f), 2.0f);
+	const float rise = time * size * (fire ? 1.6f : 0.6f);
+	/* each column reaches its own height, so the top breaks into tongues */
+	float *reach = MEM_malloc_arrayN(width, sizeof(float), "text reach");
+	for (int x = 0; x < width; x++) {
+		const float tongue = text_noise((x + left) / (cell * 1.1f), time * (fire ? 2.6f : 0.8f));
+		reach[x] = size * (fire ? max_ff(tongue * 2.6f - 0.6f, 0.15f) : 0.6f + tongue * 1.2f);
+	}
+
+	TextPlume plume = {out, shape, reach, width, height, left, bottom, fire, size, cell, rise, display};
+	ParallelRangeSettings settings;
+	BLI_parallel_range_settings_defaults(&settings);
+	BLI_task_parallel_range(0, height, &plume, text_plume_row, &settings);
+	MEM_freeN(reach);
+}
+
+/* Golden sparks: one per cell of a grid, born on the letters, rising and twinkling. */
+static void text_sparks(
+        ImBuf *out, const float *shape, int width, int height, int left, int bottom,
+        float size, float time, struct ColorManagedDisplay *display)
+{
+	const int cell = max_ii((int)(size * 0.14f), 4);
+
+	for (int gy = bottom / cell; gy <= (bottom + height) / cell; gy++) {
+		for (int gx = left / cell; gx <= (left + width) / cell; gx++) {
+			const float age = time * (0.5f + 0.6f * text_hash(gx, gy, 3)) + text_hash(gx, gy, 4);
+			const int life = (int)floorf(age);
+			const float t = age - life;
+			const float bx = (gx + text_hash(gx, gy, 5 + life * 7)) * cell;
+			const float by = (gy + text_hash(gx, gy, 6 + life * 7)) * cell;
+
+			if (text_mask_sample(shape, width, height, (int)bx - left, (int)by - bottom) < 0.5f ||
+			    text_hash(gx, gy, 7 + life * 7) > 0.75f)
+			{
+				continue;
+			}
+
+			const float px = bx + sinf(t * 6.0f + text_hash(gx, gy, 8) * 6.28f) * size * 0.08f;
+			const float py = by + t * size * (0.4f + 0.6f * text_hash(gx, gy, 9));
+			const float radius = max_ff(size * (0.035f + 0.08f * text_hash(gx, gy, 10)), 1.5f);
+			const float blink = sinf(t * (float)M_PI) * (0.65f + 0.35f * sinf(time * 14.0f + gx * 1.7f + gy));
+			const int reach = (int)(radius * 3.0f) + 1;
+
+			for (int oy = -reach; oy <= reach; oy++) {
+				for (int ox = -reach; ox <= reach; ox++) {
+					const float ax = fabsf(ox + (int)px - px), ay = fabsf(oy + (int)py - py);
+					const float core = max_ff(1.0f - sqrtf(ax * ax + ay * ay) / radius, 0.0f);
+					/* thin cross of light */
+					const float ray = max_ff(1.0f - (ax + ay) / reach, 0.0f) *
+					                  max_ff(1.0f - min_ff(ax, ay), 0.0f);
+					const float alpha = clamp_f((core * 1.6f + ray) * blink, 0.0f, 1.0f);
+					const float color[3] = {1.0f, 0.74f + 0.26f * core, 0.2f + 0.7f * core * core};
+					text_blend(out, (int)px + ox, (int)py + oy, color, alpha, display);
+				}
+			}
+		}
+	}
+}
+
+/* Shadow, glow and outline, painted below the text. */
+static void draw_text_effects(
+        ImBuf *out, TextVars *data, int font, int x, int y, int line_height, float scale,
+        float time, struct ColorManagedDisplay *display)
+{
+	const int width = out->x, height = out->y;
+	const bool use_shadow = (data->flag & SEQ_TEXT_SHADOW) != 0;
+	const bool use_outline = (data->flag & SEQ_TEXT_OUTLINE) != 0 && data->outline_width > 0.0f;
+	const bool use_glow = (data->flag & SEQ_TEXT_GLOW) != 0 && data->glow_size > 0.0f;
+	const float outline = use_outline ? data->outline_width * scale : 0.0f;
+	const float glow = use_glow ? data->glow_size * scale : 0.0f;
+	const float blur = use_shadow ? data->shadow_blur * scale : 0.0f;
+
+	const float size_fx = (data->effect != SEQ_TEXT_EFFECT_NONE) ? data->effect_size * scale : 0.0f;
+
+	if (!(use_shadow || use_outline || use_glow || size_fx > 0.0f)) {
+		return;
+	}
+
+	/* coverage of the letters, drawn alone */
+	unsigned char *pixels = MEM_calloc_arrayN((size_t)width * height, 4, "text mask");
+	const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+	BLF_buffer(font, NULL, pixels, width, height, 4, display);
+	BLF_position(font, x, y, 0.0f);
+	BLF_buffer_col(font, white);
+	BLF_draw_buffer(font, data->text, BLF_DRAW_STR_DUMMY_MAX);
+
+	int xmin = width, ymin = height, xmax = -1, ymax = -1;
+	for (int py = 0; py < height; py++) {
+		for (int px = 0; px < width; px++) {
+			if (pixels[((size_t)py * width + px) * 4 + 3]) {
+				xmin = min_ii(xmin, px);
+				xmax = max_ii(xmax, px);
+				ymin = min_ii(ymin, py);
+				ymax = max_ii(ymax, py);
+			}
+		}
+	}
+	if (xmax < 0) {
+		MEM_freeN(pixels);
+		return;
+	}
+
+	const int margin = (int)(outline + max_ff(max_ff(glow * 1.5f, blur), size_fx)) + 4;
+	const int left = max_ii(xmin - margin, 0), bottom = max_ii(ymin - margin, 0);
+	const int w = min_ii(xmax + margin + 1, width) - left;
+	const int h = min_ii(ymax + margin + (int)(size_fx * 2.0f) + 1, height) - bottom;
+	const size_t size = sizeof(float) * (size_t)w * h;
+
+	float *shape = MEM_mallocN(size, "text shape");
+	for (int py = 0; py < h; py++) {
+		for (int px = 0; px < w; px++) {
+			shape[(size_t)py * w + px] = pixels[((size_t)(py + bottom) * width + px + left) * 4 + 3] / 255.0f;
+		}
+	}
+	MEM_freeN(pixels);
+
+	/* effects are born on the letters themselves, before the outline grows them */
+	float *letters = NULL;
+	if (size_fx > 0.0f) {
+		letters = MEM_mallocN(size, "text letters");
+		memcpy(letters, shape, size);
+	}
+
+	if (use_outline) {
+		text_mask_grow(shape, w, h, outline);
+	}
+	float *soft = MEM_mallocN(size, "text soft shape");
+
+	if (use_shadow) {
+		/* same rounding as the original shadow, 1/25 of the character */
+		int off[2] = {(int)(fabsf(data->shadow_offset[0]) * BLF_width_max(font) + 0.001f),
+		              (int)(fabsf(data->shadow_offset[1]) * line_height + 0.001f)};
+		for (int i = 0; i < 2; i++) {
+			if (data->shadow_offset[i] != 0.0f) {
+				off[i] = max_ii(off[i], 1);
+			}
+			if (data->shadow_offset[i] < 0.0f) {
+				off[i] = -off[i];
+			}
+		}
+		memcpy(soft, shape, size);
+		text_mask_blur(soft, w, h, blur);
+		text_mask_paint(out, soft, w, h, left, bottom, off[0], off[1], data->shadow_color, 1.0f, display);
+	}
+	if (use_glow) {
+		memcpy(soft, shape, size);
+		text_mask_grow(soft, w, h, glow * 0.35f);
+		text_mask_blur(soft, w, h, glow);
+		text_mask_paint(out, soft, w, h, left, bottom, 0, 0, data->glow_color, 1.5f, display);
+	}
+	if (letters && data->effect != SEQ_TEXT_EFFECT_SPARKS) {
+		text_plume(out, letters, w, h, left, bottom, data->effect == SEQ_TEXT_EFFECT_FIRE,
+		           size_fx, time * data->effect_speed, display);
+	}
+	if (use_outline) {
+		text_mask_paint(out, shape, w, h, left, bottom, 0, 0, data->outline_color, 1.0f, display);
+	}
+	if (letters) {
+		if (data->effect == SEQ_TEXT_EFFECT_SPARKS) {
+			/* born around the letters too */
+			text_mask_grow(letters, w, h, size_fx * 0.2f);
+			text_sparks(out, letters, w, h, left, bottom, size_fx, time * data->effect_speed, display);
+		}
+		MEM_freeN(letters);
+	}
+
+	MEM_freeN(shape);
+	MEM_freeN(soft);
+}
+
 static void init_text_effect(Sequence *seq)
 {
 	TextVars *data;
@@ -3442,6 +3896,7 @@ static void init_text_effect(Sequence *seq)
 
 	copy_v4_fl(data->color, 1.0f);
 	data->shadow_color[3] = 1.0f;
+	BKE_sequencer_text_effects_defaults(data);
 
 	BLI_strncpy(data->text, "Text", sizeof(data->text));
 
@@ -3517,7 +3972,11 @@ static int early_out_text(Sequence *seq, float UNUSED(facf0), float UNUSED(facf1
 {
 	TextVars *data = seq->effectdata;
 	if (data->text[0] == 0 || data->text_size < 1 ||
-	    ((data->color[3] == 0.0f) && (data->shadow_color[3] == 0.0f || (data->flag & SEQ_TEXT_SHADOW) == 0)))
+	    ((data->color[3] == 0.0f) &&
+	     (data->shadow_color[3] == 0.0f || (data->flag & SEQ_TEXT_SHADOW) == 0) &&
+	     (data->outline_color[3] == 0.0f || (data->flag & SEQ_TEXT_OUTLINE) == 0) &&
+	     (data->glow_color[3] == 0.0f || (data->flag & SEQ_TEXT_GLOW) == 0) &&
+	     (data->effect == SEQ_TEXT_EFFECT_NONE)))
 	{
 		return EARLY_USE_INPUT_1;
 	}
@@ -3525,7 +3984,7 @@ static int early_out_text(Sequence *seq, float UNUSED(facf0), float UNUSED(facf1
 }
 
 static ImBuf *do_text_effect(
-        const SeqRenderData *context, Sequence *seq, float UNUSED(cfra), float UNUSED(facf0), float UNUSED(facf1),
+        const SeqRenderData *context, Sequence *seq, float cfra, float UNUSED(facf0), float UNUSED(facf1),
         ImBuf *ibuf1, ImBuf *ibuf2, ImBuf *ibuf3)
 {
 	ImBuf *out = prepare_effect_imbufs(context, ibuf1, ibuf2, ibuf3);
@@ -3614,16 +4073,11 @@ static ImBuf *do_text_effect(
 		}
 	}
 
-	/* BLF_SHADOW won't work with buffers, instead use cheap shadow trick */
-	if (data->flag & SEQ_TEXT_SHADOW) {
-		int fontx, fonty;
-		fontx = BLF_width_max(font);
-		fonty = line_height;
-		BLF_position(font, x + max_ii(fontx / 25, 1), y + max_ii(fonty / 25, 1), 0.0f);
-		BLF_buffer_col(font, data->shadow_color);
-		BLF_draw_buffer(font, data->text, BLF_DRAW_STR_DUMMY_MAX);
-	}
+	/* BLF_SHADOW won't work with buffers: effects are made from the mask of the letters */
+	const float fps = (float)context->scene->r.frs_sec / context->scene->r.frs_sec_base;
+	draw_text_effects(out, data, font, x, y, line_height, proxy_size_comp, (cfra - seq->start) / fps, display);
 
+	BLF_buffer(font, out->rect_float, (unsigned char *)out->rect, width, height, out->channels, display);
 	BLF_position(font, x, y, 0.0f);
 	BLF_buffer_col(font, data->color);
 	BLF_draw_buffer(font, data->text, BLF_DRAW_STR_DUMMY_MAX);

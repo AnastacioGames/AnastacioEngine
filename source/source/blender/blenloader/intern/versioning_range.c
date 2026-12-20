@@ -50,6 +50,7 @@
 #include "DNA_property_types.h"
 #include "DNA_python_component_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_sequence_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_sdna_types.h"
 #include "DNA_sensor_types.h"
@@ -67,6 +68,7 @@
 #include "BKE_node.h"
 #include "BKE_property.h"
 #include "BKE_screen.h"
+#include "BKE_sequencer.h"
 #include "BKE_scene.h"
 #include "BKE_world.h"
 
@@ -129,6 +131,19 @@ static void do_versions_mapping_node(bNodeTree *ntree)
 
 void blo_do_versions_range(FileData *fd, Library *lib, Main *main)
 {
+  /* Text strips saved before outline, glow and animated effects: same look, controls at their defaults. */
+  if (!DNA_struct_elem_find(fd->filesdna, "TextVars", "float", "outline_width")) {
+    LISTBASE_FOREACH (Scene *, scene, &main->scene) {
+      Sequence *seq;
+      SEQ_BEGIN (scene->ed, seq) {
+        if (seq->type == SEQ_TYPE_TEXT && seq->effectdata) {
+          BKE_sequencer_text_effects_defaults(seq->effectdata);
+        }
+      }
+      SEQ_END;
+    }
+  }
+
   FOREACH_NODETREE_BEGIN(main, ntree, id) {
     if (ntree->type == NTREE_SHADER) {
       do_versions_mapping_node(ntree);

@@ -2475,6 +2475,77 @@ static void rna_def_text(StructRNA *srna)
 	RNA_def_property_boolean_sdna(prop, NULL, "flag", SEQ_TEXT_SHADOW);
 	RNA_def_property_ui_text(prop, "Shadow", "Draw text with shadow");
 	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "shadow_offset", PROP_FLOAT, PROP_XYZ);
+	RNA_def_property_array(prop, 2);
+	RNA_def_property_float_sdna(prop, NULL, "shadow_offset");
+	RNA_def_property_range(prop, -10.0f, 10.0f);
+	RNA_def_property_ui_range(prop, -1.0f, 1.0f, 1, 2);
+	RNA_def_property_ui_text(prop, "Shadow Offset", "Distance of the shadow, relative to the size of a character");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "shadow_blur", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 200.0f);
+	RNA_def_property_ui_range(prop, 0.0f, 200.0f, 100, 1);
+	RNA_def_property_ui_text(prop, "Shadow Softness", "Blur of the shadow, in pixels");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "use_outline", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", SEQ_TEXT_OUTLINE);
+	RNA_def_property_ui_text(prop, "Outline", "Draw a line around the letters");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "outline_color", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "outline_color");
+	RNA_def_property_ui_text(prop, "Outline Color", "");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "outline_width", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 100.0f);
+	RNA_def_property_ui_range(prop, 0.0f, 100.0f, 100, 1);
+	RNA_def_property_ui_text(prop, "Outline Width", "Width of the outline, in pixels");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "use_glow", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", SEQ_TEXT_GLOW);
+	RNA_def_property_ui_text(prop, "Glow", "Draw a light around the letters");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "glow_color", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_float_sdna(prop, NULL, "glow_color");
+	RNA_def_property_ui_text(prop, "Glow Color", "");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "glow_size", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 200.0f);
+	RNA_def_property_ui_range(prop, 0.0f, 200.0f, 100, 1);
+	RNA_def_property_ui_text(prop, "Glow Size", "Reach of the glow, in pixels");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	static EnumPropertyItem text_effect_items[] = {
+		{SEQ_TEXT_EFFECT_NONE, "NONE", 0, "None", ""},
+		{SEQ_TEXT_EFFECT_SMOKE, "SMOKE", 0, "Dark Smoke", "Dark smoke rising from the letters"},
+		{SEQ_TEXT_EFFECT_FIRE, "FIRE", 0, "Fire", "Flames rising from the letters"},
+		{SEQ_TEXT_EFFECT_SPARKS, "SPARKS", 0, "Golden Sparks", "Golden sparks twinkling around the letters"},
+		{0, NULL, 0, NULL, NULL}
+	};
+	prop = RNA_def_property(srna, "text_effect", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_sdna(prop, NULL, "effect");
+	RNA_def_property_enum_items(prop, text_effect_items);
+	RNA_def_property_ui_text(prop, "Animated Effect", "");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "effect_size", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 600.0f);
+	RNA_def_property_ui_range(prop, 0.0f, 300.0f, 100, 0);
+	RNA_def_property_ui_text(prop, "Effect Size", "Height of the smoke, flames or sparks, in pixels");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
+
+	prop = RNA_def_property(srna, "effect_speed", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 10.0f);
+	RNA_def_property_ui_range(prop, 0.0f, 3.0f, 10, 2);
+	RNA_def_property_ui_text(prop, "Effect Speed", "");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
 }
 
 static void rna_def_color_mix(StructRNA *srna)

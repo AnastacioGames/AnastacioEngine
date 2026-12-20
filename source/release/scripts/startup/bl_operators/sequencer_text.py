@@ -59,7 +59,10 @@ def render_previews():
             text.text = "Texto"
             floating.apply_style(temp, text, values)
             # na miniatura o texto precisa ser maior que no video para dar para ler
+            small = text.font_size
             text.font_size = max(22, int(180 * values['font'] * 2.2))
+            for name in ("outline_width", "glow_size", "effect_size"):
+                setattr(text, name, getattr(text, name) * text.font_size / small)
             temp.frame_set(now)
             out = os.path.join(bpy.app.tempdir, "text_%s.png" % key)
             render.filepath = out

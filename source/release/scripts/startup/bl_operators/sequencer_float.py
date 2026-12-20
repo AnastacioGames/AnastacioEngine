@@ -646,8 +646,10 @@ def run_action(context, action):
     return {'FINISHED'}
 
 
-def _style(font, location, align_x='CENTER', align_y='BOTTOM', color=(1.0, 1.0, 1.0), shadow=(0.0, 0.0, 0.0)):
-    return dict(font=font, location=location, align_x=align_x, align_y=align_y, color=color, shadow=shadow)
+def _style(font, location, align_x='CENTER', align_y='BOTTOM', color=(1.0, 1.0, 1.0), shadow=(0.0, 0.0, 0.0),
+           outline=None, glow=None, effect='NONE'):
+    return dict(font=font, location=location, align_x=align_x, align_y=align_y, color=color, shadow=shadow,
+                outline=outline, glow=glow, effect=effect)
 
 
 TEXT_STYLES = (
@@ -661,6 +663,12 @@ TEXT_STYLES = (
     ('NEON', "Neon", _style(0.11, (0.5, 0.5), align_y='CENTER', color=(0.3, 1.0, 0.95), shadow=(0.8, 0.0, 0.6))),
     ('SOFT', "Soft caption", _style(0.05, (0.5, 0.18), color=(1.0, 0.94, 0.8), shadow=(0.2, 0.15, 0.1))),
     ('IMPACT', "Impact", _style(0.15, (0.5, 0.5), align_y='CENTER', shadow=(0.85, 0.05, 0.05))),
+    ('DARK', "Dark smoke", _style(0.14, (0.5, 0.4), align_y='CENTER', color=(0.75, 0.72, 0.8),
+                                  outline=(0.0, 0.0, 0.0), effect='SMOKE')),
+    ('FIRE', "On fire", _style(0.15, (0.5, 0.4), align_y='CENTER', color=(1.0, 0.85, 0.35),
+                               outline=(0.35, 0.02, 0.0), glow=(1.0, 0.35, 0.0), effect='FIRE')),
+    ('GOLD', "Golden sparks", _style(0.14, (0.5, 0.5), align_y='CENTER', color=(1.0, 0.82, 0.3),
+                                     outline=(0.35, 0.2, 0.0), glow=(0.55, 0.3, 0.0), effect='SPARKS')),
 )
 
 
@@ -672,10 +680,21 @@ def apply_style(scene, seq, values):
         setattr(seq, name, (tuple(value) + (1.0,))[:len(getattr(seq, name))])
     seq.wrap_width = 0.9
     seq.use_shadow = True
+    # medidas em pixels acompanham o tamanho da letra
+    size = seq.font_size
+    seq.shadow_offset, seq.shadow_blur = (0.04, 0.04), 0.0
+    for name, width, amount in (("outline", "outline_width", 0.05), ("glow", "glow_size", 0.3)):
+        setattr(seq, "use_" + name, values[name] is not None)
+        setattr(seq, width, max(1.0, size * amount))
+        if values[name] is not None:
+            setattr(seq, name + "_color", tuple(values[name]) + (1.0,))
+    seq.text_effect = values['effect']
+    seq.effect_size, seq.effect_speed = size * 0.8, 1.0
 
 
 STYLE_PROPS = ("font_size", "location", "align_x", "align_y", "wrap_width", "use_shadow", "color", "shadow_color",
-               "font")
+               "shadow_offset", "shadow_blur", "use_outline", "outline_color", "outline_width", "use_glow",
+               "glow_color", "glow_size", "text_effect", "effect_size", "effect_speed", "font")
 
 
 class SequencerTextStyle(Operator):
