@@ -112,7 +112,7 @@ const uchar *UI_ThemeGetColorPtr(bTheme *btheme, int spacetype, int colorid)
 
 			switch (spacetype) {
 				case SPACE_BUTS:
-					ts = &btheme->tbuts;
+					ts = g_theme_state.video_properties ? &btheme->tvideo : &btheme->tbuts;
 					break;
 				case SPACE_VIEW3D:
 					ts = &btheme->tv3d;
@@ -157,8 +157,10 @@ const uchar *UI_ThemeGetColorPtr(bTheme *btheme, int spacetype, int colorid)
 					ts = &btheme->tnode;
 					break;
 				case SPACE_LOGIC:
-				case SPACE_MINDMAP:
 					ts = &btheme->tlogic;
+					break;
+				case SPACE_MINDMAP:
+					ts = &btheme->tmindmap;
 					break;
 				case SPACE_CLIP:
 					ts = &btheme->tclip;
@@ -1262,6 +1264,10 @@ void ui_theme_init_default(void)
 	rgba_char_args_set(btheme->tclip.strip_select, 0xff, 0x8c, 0x00, 0xff);
 	btheme->tclip.handle_vertex_size = 5;
 	ui_theme_space_init_handles_color(&btheme->tclip);
+
+	/* os editores que dividiam as cores de outro comecam iguais a ele */
+	btheme->tmindmap = btheme->tlogic;
+	btheme->tvideo = btheme->tbuts;
 }
 
 void ui_style_init_default(void)
@@ -1272,8 +1278,15 @@ void ui_style_init_default(void)
 }
 
 
+void UI_SetThemeVideoProperties(int video)
+{
+	g_theme_state.video_properties = video;
+}
+
 void UI_SetTheme(int spacetype, int regionid)
 {
+	g_theme_state.video_properties = false;
+
 	if (spacetype) {
 		/* later on, a local theme can be found too */
 		theme_active = U.themes.first;

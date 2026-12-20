@@ -185,6 +185,8 @@ static void rna_userdef_update(Main *UNUSED(bmain), Scene *UNUSED(scene), Pointe
 		GLOBAL_THEME_COPY(&btheme->tfile, 16);
 		GLOBAL_THEME_COPY(&btheme->tconsole, 17);
 		GLOBAL_THEME_COPY(&btheme->tclip, 20);
+		GLOBAL_THEME_COPY(&btheme->tmindmap, 22);
+		GLOBAL_THEME_COPY(&btheme->tvideo, 23);
 
 #undef GLOBAL_THEME_COPY
 
@@ -3275,9 +3277,11 @@ static void rna_def_userdef_themes(BlenderRNA *brna)
 		{5, "NLA_EDITOR", ICON_NLA, "NLA Editor", ""},
 		{6, "IMAGE_EDITOR", ICON_IMAGE_COL, "UV/Image Editor", ""},
 		{7, "SEQUENCE_EDITOR", ICON_SEQUENCE, "Video Sequence Editor", ""},
+		{23, "VIDEO_PROPERTIES", ICON_SEQUENCE, "Video Properties", ""},
 		{8, "TEXT_EDITOR", ICON_TEXT, "Text Editor", ""},
 		{9, "NODE_EDITOR", ICON_NODETREE, "Node Editor", ""},
 		{10, "LOGIC_EDITOR", ICON_LOGIC, "Logic Bricks Editor", ""},
+		{22, "MINDMAP_EDITOR", ICON_MINDMAP, "Mind Map", ""},
 		{11, "PROPERTIES", ICON_BUTS, "Properties", ""},
 		{12, "OUTLINER", ICON_OOPS, "Outliner", ""},
 		{14, "USER_PREFERENCES", ICON_PREFERENCES, "User Preferences", ""},
@@ -3344,6 +3348,8 @@ static void rna_def_userdef_themes(BlenderRNA *brna)
 	rna_def_theme_global_copy_property(srna, "global_copy_file_browser", "File Browser", 16);
 	rna_def_theme_global_copy_property(srna, "global_copy_console", "Python Console", 17);
 	rna_def_theme_global_copy_property(srna, "global_copy_clip_editor", "Movie Clip Editor", 20);
+	rna_def_theme_global_copy_property(srna, "global_copy_mindmap_editor", "Mind Map", 22);
+	rna_def_theme_global_copy_property(srna, "global_copy_video_properties", "Video Properties", 23);
 
 	prop = RNA_def_property(srna, "view_3d", PROP_POINTER, PROP_NONE);
 	RNA_def_property_flag(prop, PROP_NEVER_NULL);
@@ -3452,6 +3458,18 @@ static void rna_def_userdef_themes(BlenderRNA *brna)
 	RNA_def_property_pointer_sdna(prop, NULL, "tclip");
 	RNA_def_property_struct_type(prop, "ThemeClipEditor");
 	RNA_def_property_ui_text(prop, "Clip Editor", "");
+
+	prop = RNA_def_property(srna, "mindmap_editor", PROP_POINTER, PROP_NONE);
+	RNA_def_property_flag(prop, PROP_NEVER_NULL);
+	RNA_def_property_pointer_sdna(prop, NULL, "tmindmap");
+	RNA_def_property_struct_type(prop, "ThemeLogicEditor");
+	RNA_def_property_ui_text(prop, "Mind Map", "");
+
+	prop = RNA_def_property(srna, "video_properties", PROP_POINTER, PROP_NONE);
+	RNA_def_property_flag(prop, PROP_NEVER_NULL);
+	RNA_def_property_pointer_sdna(prop, NULL, "tvideo");
+	RNA_def_property_struct_type(prop, "ThemeProperties");
+	RNA_def_property_ui_text(prop, "Video Properties", "");
 }
 
 static void rna_def_userdef_addon(BlenderRNA *brna)

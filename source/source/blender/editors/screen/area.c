@@ -482,6 +482,12 @@ static void region_draw_azones(ScrArea *sa, ARegion *ar)
 
 /* only exported for WM */
 /* makes region ready for drawing, sets pixelspace */
+static bool area_is_video_properties(const ScrArea *sa)
+{
+	return (sa && sa->spacetype == SPACE_BUTS &&
+	        (((const SpaceButs *)sa->spacedata.first)->flag & SB_VIDEO_EDITOR));
+}
+
 void ED_region_set(const bContext *C, ARegion *ar)
 {
 	wmWindow *win = CTX_wm_window(C);
@@ -493,6 +499,7 @@ void ED_region_set(const bContext *C, ARegion *ar)
 	wmSubWindowScissorSet(win, ar->swinid, &ar->drawrct, true);
 
 	UI_SetTheme(sa ? sa->spacetype : 0, ar->type ? ar->type->regionid : 0);
+	UI_SetThemeVideoProperties(area_is_video_properties(sa));
 
 	ED_region_pixelspace(ar);
 }
@@ -529,6 +536,7 @@ void ED_region_do_draw(bContext *C, ARegion *ar)
 	wmOrtho2_region_pixelspace(ar);
 
 	UI_SetTheme(sa ? sa->spacetype : 0, at->regionid);
+	UI_SetThemeVideoProperties(area_is_video_properties(sa));
 
 	/* optional header info instead? */
 	if (ar->headerstr) {

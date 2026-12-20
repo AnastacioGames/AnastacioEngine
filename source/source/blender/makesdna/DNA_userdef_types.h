@@ -429,6 +429,8 @@ typedef struct bTheme {
 	ThemeSpace tuserpref;
 	ThemeSpace tconsole;
 	ThemeSpace tclip;
+	ThemeSpace tmindmap;
+	ThemeSpace tvideo;  /* Properties with SB_VIDEO_EDITOR */
 	ThemeSpace tglobal;
 	ThemeUI tglobal_ui;
 	int global_theme_spaces, global_theme_spaces_pad;
@@ -441,7 +443,7 @@ typedef struct bTheme {
 } bTheme;
 
 #define UI_THEMESPACE_START(btheme)  (CHECK_TYPE_INLINE(btheme, bTheme *),  &((btheme)->tbuts))
-#define UI_THEMESPACE_END(btheme)    (CHECK_TYPE_INLINE(btheme, bTheme *), (&((btheme)->tclip) + 1))
+#define UI_THEMESPACE_END(btheme)    (CHECK_TYPE_INLINE(btheme, bTheme *), (&((btheme)->tvideo) + 1))
 
 typedef struct bAddon {
 	struct bAddon *next, *prev;

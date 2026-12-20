@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Temas do Mind Map e do Video Properties
+
+- Os dois ganharam entrada propria em Preferencias > Themes (antes usavam as cores dos Logic Bricks e do Properties) e comecam iguais a eles, inclusive em preferencias ja salvas. Um preset de tema antigo nao traz essas duas areas: elas ficam como estavam.
+
 ## 2026-12-20 - Video Properties: paineis em box
 
 - O conteudo de todos os paineis do Video Properties (e o EDL Import) fica dentro de um box. O `boxed` de `bl_ui/video_box.py` troca o layout so no editor de video: o painel lateral do Sequencer, que compartilha os desenhos, continua igual.

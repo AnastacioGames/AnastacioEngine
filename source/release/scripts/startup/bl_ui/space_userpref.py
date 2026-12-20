@@ -557,6 +557,22 @@ class USERPREF_MT_interface_theme_presets(Menu):
     def reset_cb(context):
         bpy.ops.ui.reset_default_theme()
 
+    def post_xml_cb(context, filepath):
+        # Themes saved before these editors had their own colors: reuse the editor they followed.
+        import rna_xml
+        import xml.dom.minidom
+
+        document = xml.dom.minidom.parse(filepath)
+        theme_xml = document.getElementsByTagName("Theme")[0]
+        nodes = {node.nodeName: node for node in theme_xml.childNodes if node.nodeType == node.ELEMENT_NODE}
+        for old, new in (("logic_editor", "mindmap_editor"), ("properties", "video_properties")):
+            if old in nodes and new not in nodes:
+                copy = nodes[old].cloneNode(True)
+                copy.tagName = copy.nodeName = new
+                wrapper = document.createElement("Theme")
+                wrapper.appendChild(copy)
+                rna_xml.xml2rna(wrapper, root_rna=context.user_preferences.themes[0])
+
 
 class USERPREF_MT_theme_background_textures(Menu):
     bl_label = "Background Textures"
@@ -1070,7 +1086,8 @@ class USERPREF_PT_theme(Panel):
                              "dopesheet", "nla", "image_editor", "sequence_editor", "text_editor"):
                     copy_left.prop(theme, "global_copy_" + name)
                 for name in ("node_editor", "logic_editor", "properties", "outliner",
-                             "user_preferences", "info", "file_browser", "console", "clip_editor"):
+                             "user_preferences", "info", "file_browser", "console", "clip_editor",
+                             "mindmap_editor", "video_properties"):
                     copy_right.prop(theme, "global_copy_" + name)
 
             col.label(text="Shared Theme Space Settings:")

@@ -248,6 +248,9 @@ class ExecutePreset(Operator):
                                  filepath,
                                  preset_class.preset_xml_map)
 
+        if ext == ".xml" and hasattr(preset_class, "post_xml_cb"):
+            preset_class.post_xml_cb(context, filepath)
+
         if hasattr(preset_class, "post_cb"):
             preset_class.post_cb(context)
 

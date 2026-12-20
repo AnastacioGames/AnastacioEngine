@@ -1341,6 +1341,16 @@ void BLO_version_defaults_userpref_blend(UserDef *userdef)
     }
   }
 
+  /* Mind Map and Video Properties used the Logic Bricks and Properties colors before. */
+  for (bTheme *btheme = userdef->themes.first; btheme; btheme = btheme->next) {
+    if (btheme->tmindmap.back[3] == 0) {
+      btheme->tmindmap = btheme->tlogic;
+    }
+    if (btheme->tvideo.back[3] == 0) {
+      btheme->tvideo = btheme->tbuts;
+    }
+  }
+
   // we default to the first audio device
   userdef->audiodevice = 0;
 

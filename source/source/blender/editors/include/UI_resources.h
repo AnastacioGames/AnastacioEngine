@@ -319,6 +319,7 @@ struct bTheme;
 struct bThemeState {
 	struct bTheme *theme;
 	int spacetype, regionid;
+	int video_properties;  /* Properties with SB_VIDEO_EDITOR: has its own theme */
 };
 
 // THE CODERS API FOR THEMES:
@@ -394,6 +395,7 @@ void    UI_ThemeClearColorAlpha(int colorid, float alpha);
 
 // internal (blender) usage only, for init and set active
 void    UI_SetTheme(int spacetype, int regionid);
+void    UI_SetThemeVideoProperties(int video);  /* after UI_SetTheme */
 
 // get current theme
 struct bTheme *UI_GetTheme(void);
