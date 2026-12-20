@@ -690,11 +690,13 @@ def apply_style(scene, seq, values):
             setattr(seq, name + "_color", tuple(values[name]) + (1.0,))
     seq.text_effect = values['effect']
     seq.effect_size, seq.effect_speed = size * 0.8, 1.0
+    seq.smoke_color, seq.fire_color, seq.spark_color = (0.35, 0.315, 0.4025), (1.0, 0.5, 0.0), (1.0, 0.75, 0.2)
 
 
 STYLE_PROPS = ("font_size", "location", "align_x", "align_y", "wrap_width", "use_shadow", "color", "shadow_color",
                "shadow_offset", "shadow_blur", "use_outline", "outline_color", "outline_width", "use_glow",
-               "glow_color", "glow_size", "text_effect", "effect_size", "effect_speed", "font")
+               "glow_color", "glow_size", "text_effect", "effect_size", "effect_speed",
+               "smoke_color", "fire_color", "spark_color", "font")
 
 
 class SequencerTextStyle(Operator):

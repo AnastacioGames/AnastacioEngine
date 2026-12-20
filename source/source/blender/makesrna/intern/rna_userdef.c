@@ -204,6 +204,17 @@ static void rna_userdef_update(Main *UNUSED(bmain), Scene *UNUSED(scene), Pointe
 	WM_main_add_notifier(NC_WINDOW, NULL);
 }
 
+/* The regions of the Properties editors change size: every visible screen is laid out again. */
+static void rna_userdef_small_props_icons_update(Main *bmain, Scene *scene, PointerRNA *ptr)
+{
+	for (wmWindowManager *wm = bmain->wm.first; wm; wm = wm->id.next) {
+		for (wmWindow *win = wm->windows.first; win; win = win->next) {
+			win->screen->do_refresh = true;
+		}
+	}
+	rna_userdef_update(bmain, scene, ptr);
+}
+
 /* also used by buffer swap switching */
 static void rna_userdef_dpi_update(Main *bmain, Scene *UNUSED(scene), PointerRNA *UNUSED(ptr))
 {
@@ -3748,6 +3759,12 @@ static void rna_def_userdef_view(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Paint Shortcut Hints",
 	                         "Show the main shortcuts at the bottom of the 3D View in sculpt and paint modes");
 	RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+	prop = RNA_def_property(srna, "use_small_property_icons", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "uiflag2", USER_SMALL_PROPS_ICONS);
+	RNA_def_property_ui_text(prop, "Small Property Icons",
+	                         "Use small section and context buttons in Properties and Video Properties");
+	RNA_def_property_update(prop, 0, "rna_userdef_small_props_icons_update");
 
 	prop = RNA_def_property(srna, "use_horizontal_tabs", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "uiflag2", USER_HORIZONTAL_TABS);

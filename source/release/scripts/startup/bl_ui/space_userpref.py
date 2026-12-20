@@ -967,6 +967,8 @@ class USERPREF_PT_theme(Panel):
         sub.separator(factor=1)
 
         sub.prop(theme, "theme_area", expand=True)
+        sub.separator(factor=1)
+        sub.prop(context.user_preferences.view, "use_small_property_icons")
 
         split = split_themes.split()
 

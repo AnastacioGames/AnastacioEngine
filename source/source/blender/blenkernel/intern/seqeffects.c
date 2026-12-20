@@ -3429,6 +3429,18 @@ static ImBuf *do_gaussian_blur_effect(
 
 /*********************** text *************************/
 
+/* the animated effects were designed with these colors: keeping them changes nothing */
+static const float TEXT_SMOKE_COLOR[3] = {0.35f, 0.315f, 0.4025f};
+static const float TEXT_FIRE_COLOR[3] = {1.0f, 0.5f, 0.0f};
+static const float TEXT_SPARK_COLOR[3] = {1.0f, 0.75f, 0.2f};
+
+void BKE_sequencer_text_effect_colors_defaults(TextVars *data)
+{
+	copy_v3_v3(data->smoke_color, TEXT_SMOKE_COLOR);
+	copy_v3_v3(data->fire_color, TEXT_FIRE_COLOR);
+	copy_v3_v3(data->spark_color, TEXT_SPARK_COLOR);
+}
+
 void BKE_sequencer_text_effects_defaults(TextVars *data)
 {
 	data->shadow_offset[0] = data->shadow_offset[1] = 0.04f;
@@ -3437,6 +3449,7 @@ void BKE_sequencer_text_effects_defaults(TextVars *data)
 	data->glow_size = 20.0f;
 	data->effect_size = 90.0f;
 	data->effect_speed = 1.0f;
+	BKE_sequencer_text_effect_colors_defaults(data);
 	zero_v4(data->outline_color);
 	data->outline_color[3] = 1.0f;
 	ARRAY_SET_ITEMS(data->glow_color, 1.0f, 0.8f, 0.2f, 1.0f);
@@ -3655,6 +3668,30 @@ static float text_mask_sample(const float *mask, int width, int height, int x, i
 	return (x < 0 || x >= width || y < 0 || y >= height) ? 0.0f : mask[(size_t)y * width + x];
 }
 
+/* How far the chosen color is from the designed one: hue turn, saturation and value factors. */
+static void text_tint_from(const float chosen[3], const float designed[3], float tint[3])
+{
+	float a[3], b[3];
+	rgb_to_hsv_v(chosen, a);
+	rgb_to_hsv_v(designed, b);
+	tint[0] = a[0] - b[0];
+	tint[1] = a[1] / b[1];
+	tint[2] = a[2] / b[2];
+}
+
+static void text_tint(float color[3], const float tint[3])
+{
+	float hsv[3];
+	if (tint[0] == 0.0f && tint[1] == 1.0f && tint[2] == 1.0f) {
+		return;
+	}
+	rgb_to_hsv_v(color, hsv);
+	hsv[0] = hsv[0] + tint[0] - floorf(hsv[0] + tint[0]);
+	hsv[1] = min_ff(hsv[1] * tint[1], 1.0f);
+	hsv[2] = min_ff(hsv[2] * tint[2], 1.0f);
+	hsv_to_rgb_v(hsv, color);
+}
+
 /* Smoke and fire: each pixel looks down for letters and gets what rises from them.
  * Rows are independent, so they are shared between the processor cores. */
 typedef struct TextPlume {
@@ -3663,6 +3700,7 @@ typedef struct TextPlume {
 	int width, height, left, bottom;
 	bool fire;
 	float size, cell, rise;
+	float tint[3];	/* fire: see text_tint_from; smoke: the color itself */
 	struct ColorManagedDisplay *display;
 } TextPlume;
 
@@ -3695,14 +3733,17 @@ static void text_plume_row(void *__restrict userdata, const int y, const Paralle
 
 		if (fire) {
 			const float heat = clamp_f(density * (0.25f + 1.6f * n) - 0.12f, 0.0f, 1.0f);
-			const float color[3] = {1.0f, clamp_f(heat * 1.5f - 0.25f, 0.05f, 1.0f),
-			                        clamp_f(heat * 2.5f - 1.8f, 0.0f, 0.8f)};
+			float color[3] = {1.0f, clamp_f(heat * 1.5f - 0.25f, 0.05f, 1.0f),
+			                  clamp_f(heat * 2.5f - 1.8f, 0.0f, 0.8f)};
+			text_tint(color, plume->tint);
 			text_blend(out, x + left, y + bottom, color, clamp_f(heat * 2.2f, 0.0f, 1.0f), display);
 		}
 		else {
 			const float puff = clamp_f((n - 0.3f) * 2.4f, 0.0f, 1.0f);
 			const float shade = 0.12f + 0.45f * text_noise(u * 1.9f, v * 1.9f);
-			const float color[3] = {shade, shade * 0.9f, shade * 1.15f};
+			float color[3];
+			mul_v3_v3fl(color, plume->tint, shade / 0.35f);
+			CLAMP3(color, 0.0f, 1.0f);
 			text_blend(out, x + left, y + bottom, color, sqrtf(density) * (0.25f + 0.75f * puff), display);
 		}
 	}
@@ -3710,7 +3751,7 @@ static void text_plume_row(void *__restrict userdata, const int y, const Paralle
 
 static void text_plume(
         ImBuf *out, const float *shape, int width, int height, int left, int bottom,
-        bool fire, float size, float time, struct ColorManagedDisplay *display)
+        bool fire, float size, float time, const float chosen[3], struct ColorManagedDisplay *display)
 {
 	const float cell = max_ff(size * (fire ? 0.22f : 0.35f), 2.0f);
 	const float rise = time * size * (fire ? 1.6f : 0.6f);
@@ -3721,7 +3762,13 @@ static void text_plume(
 		reach[x] = size * (fire ? max_ff(tongue * 2.6f - 0.6f, 0.15f) : 0.6f + tongue * 1.2f);
 	}
 
-	TextPlume plume = {out, shape, reach, width, height, left, bottom, fire, size, cell, rise, display};
+	TextPlume plume = {out, shape, reach, width, height, left, bottom, fire, size, cell, rise, {0.0f}, display};
+	if (fire) {
+		text_tint_from(chosen, TEXT_FIRE_COLOR, plume.tint);
+	}
+	else {
+		copy_v3_v3(plume.tint, chosen);
+	}
 	ParallelRangeSettings settings;
 	BLI_parallel_range_settings_defaults(&settings);
 	BLI_task_parallel_range(0, height, &plume, text_plume_row, &settings);
@@ -3731,9 +3778,11 @@ static void text_plume(
 /* Golden sparks: one per cell of a grid, born on the letters, rising and twinkling. */
 static void text_sparks(
         ImBuf *out, const float *shape, int width, int height, int left, int bottom,
-        float size, float time, struct ColorManagedDisplay *display)
+        float size, float time, const float chosen[3], struct ColorManagedDisplay *display)
 {
 	const int cell = max_ii((int)(size * 0.14f), 4);
+	float tint[3];
+	text_tint_from(chosen, TEXT_SPARK_COLOR, tint);
 
 	for (int gy = bottom / cell; gy <= (bottom + height) / cell; gy++) {
 		for (int gx = left / cell; gx <= (left + width) / cell; gx++) {
@@ -3763,7 +3812,10 @@ static void text_sparks(
 					const float ray = max_ff(1.0f - (ax + ay) / reach, 0.0f) *
 					                  max_ff(1.0f - min_ff(ax, ay), 0.0f);
 					const float alpha = clamp_f((core * 1.6f + ray) * blink, 0.0f, 1.0f);
-					const float color[3] = {1.0f, 0.74f + 0.26f * core, 0.2f + 0.7f * core * core};
+					float color[3] = {1.0f, 0.74f + 0.26f * core, 0.2f + 0.7f * core * core};
+					if (alpha > 0.0f) {
+						text_tint(color, tint);
+					}
 					text_blend(out, (int)px + ox, (int)py + oy, color, alpha, display);
 				}
 			}
@@ -3864,7 +3916,8 @@ static void draw_text_effects(
 	}
 	if (letters && data->effect != SEQ_TEXT_EFFECT_SPARKS) {
 		text_plume(out, letters, w, h, left, bottom, data->effect == SEQ_TEXT_EFFECT_FIRE,
-		           size_fx, time * data->effect_speed, display);
+		           size_fx, time * data->effect_speed,
+		           (data->effect == SEQ_TEXT_EFFECT_FIRE) ? data->fire_color : data->smoke_color, display);
 	}
 	if (use_outline) {
 		text_mask_paint(out, shape, w, h, left, bottom, 0, 0, data->outline_color, 1.0f, display);
@@ -3873,7 +3926,8 @@ static void draw_text_effects(
 		if (data->effect == SEQ_TEXT_EFFECT_SPARKS) {
 			/* born around the letters too */
 			text_mask_grow(letters, w, h, size_fx * 0.2f);
-			text_sparks(out, letters, w, h, left, bottom, size_fx, time * data->effect_speed, display);
+			text_sparks(out, letters, w, h, left, bottom, size_fx, time * data->effect_speed, data->spark_color,
+			            display);
 		}
 		MEM_freeN(letters);
 	}

@@ -817,6 +817,8 @@ class SEQUENCER_PT_effect(SequencerButtonsPanel, Panel):
 
             col.prop(strip, "text_effect")
             if strip.text_effect != 'NONE':
+                col.prop(strip, {'SMOKE': "smoke_color", 'FIRE': "fire_color",
+                                 'SPARKS': "spark_color"}[strip.text_effect])
                 col.prop(strip, "effect_size")
                 col.prop(strip, "effect_speed")
 

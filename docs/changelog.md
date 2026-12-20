@@ -11,6 +11,8 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 ## 2026-12-20 - Sequencer: efeitos de texto
 
 - Strip de texto ganhou contorno, brilho, sombra ajustavel (deslocamento e suavidade) e tres efeitos animados (fumaca escura, fogo, faiscas douradas), com tres estilos novos. Tudo sai da mascara das letras, em `seqeffects.c`; o mesmo quadro sempre renderiza igual.
+- Fumaca, fogo e faiscas tem cor propria (seletor junto do efeito).
+- Video Properties: o Export Video saiu do cabecalho e fica no fim da coluna de icones. O tamanho dos icones dos dois Properties virou preferencia (Preferencias > Themes, "Small Property Icons"); o botao -/+ saiu das colunas.
 - Texto de projeto antigo abre com os efeitos desligados. Versao anterior da engine ignora os campos novos.
 - Limite: letras fora da tela nao geram efeito. Fumaca, fogo, contorno e brilho dividem o trabalho entre os nucleos: em 1080p, com 16 nucleos, o estilo Em chamas leva 74 ms por quadro (24 ms sem efeito).
 

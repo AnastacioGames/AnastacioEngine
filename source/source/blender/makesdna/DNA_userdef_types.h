@@ -770,6 +770,7 @@ typedef enum eUserpref_UI_Flag2 {
 	USER_HIDE_PAINT_HINTS		= (1 << 3), /* negativo: prefs antigas mostram as dicas */
 	USER_HORIZONTAL_TABS		= (1 << 4), /* abas de categoria em faixa horizontal com ícones */
 	USER_HORIZONTAL_TABS_NO_ORG	= (1 << 5), /* barra flutuante dos nodes sem Group/Presets/Layout */
+	USER_SMALL_PROPS_ICONS		= (1 << 6), /* botoes de secao pequenos nos dois Properties */
 } eUserpref_UI_Flag2;
 
 /* UserDef.app_flag */

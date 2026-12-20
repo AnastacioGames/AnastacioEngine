@@ -36,14 +36,10 @@ class PROPERTIES_HT_header(Header):
 
         # Video Properties nao mostra os contextos de jogo
         if view.use_video_editor:
-            ed = context.scene.sequence_editor
-            sub = layout.row()
-            sub.enabled = ed is not None and len(ed.sequences) > 0
-            sub.operator("sequencer.export_video", text="Export Video", icon_value=vicons.icon('export'))
             return
 
         # o cabecalho e mais alto (area.c) e os icones grandes; 1.8 e o mesmo valor do C
-        big = not view.use_small_icons
+        big = not context.user_preferences.view.use_small_property_icons
         row.scale_y = 1.8 if big else 1.0
         top_row = layout.row(align=True)
         top_row.scale_x = 1.8 if big else 1.3
@@ -65,7 +61,7 @@ class PROPERTIES_PT_navigation_bar(Panel):
 
         view = context.space_data
 
-        big = not view.use_small_icons
+        big = not context.user_preferences.view.use_small_property_icons
         layout.scale_x = 2.0 if big else 1.5
         layout.scale_y = 1.8 if big else 1.4
 
@@ -86,7 +82,10 @@ class PROPERTIES_PT_navigation_bar(Panel):
             col.separator()
             col.prop(wm, "ae_video_pin", text="", toggle=True,
                      icon_value=vicons.icon('pinned' if wm.ae_video_pin else 'pin'))
-            self.draw_size_button(col, view)
+            col.separator()
+            sub = col.column()
+            sub.enabled = ed is not None and len(ed.sequences) > 0
+            sub.operator("sequencer.export_video", text="", icon_value=vicons.icon('export'))
             return
 
         for item in view.bl_rna.properties["context"].enum_items:
@@ -94,13 +93,6 @@ class PROPERTIES_PT_navigation_bar(Panel):
                 continue
             if valid_flag & (1 << item.value):
                 col.prop_enum(view, "context", item.identifier, text="")
-        self.draw_size_button(col, view)
-
-    @staticmethod
-    def draw_size_button(col, view):
-        col.separator()
-        col.prop(view, "use_small_icons", text="", toggle=True,
-                 icon='ZOOMIN' if view.use_small_icons else 'ZOOMOUT')
 
 def _video_items(table):
     """Itens de um EnumProperty com os icones coloridos (chave, rotulo, dica, icone, numero)."""

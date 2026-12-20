@@ -281,6 +281,8 @@ typedef struct TextVars {
 	float shadow_blur, outline_width, glow_size;	/* pixels, like text_size */
 	float effect_size;	/* pixels */
 	float effect_speed, pad2;
+	float smoke_color[3], fire_color[3], spark_color[3];
+	float pad3;
 } TextVars;
 
 /* TextVars.flag */

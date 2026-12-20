@@ -210,7 +210,6 @@ typedef enum eSpaceButtons_Flag {
 	SB_TEX_USER_LIMITED = (1 << 3), /* Do not add materials, particles, etc. in TemplateTextureUser list. */
 	SB_SHADING_CONTEXT = (1 << 4),
 	SB_VIDEO_EDITOR = (1 << 5),  /* area shown as "Video Properties" instead of "Properties" */
-	SB_SMALL_ICONS = (1 << 6),  /* small section and context buttons */
 } eSpaceButtons_Flag;
 
 /* SpaceButs.texture_context */

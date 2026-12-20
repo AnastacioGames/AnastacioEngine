@@ -324,6 +324,7 @@ int BKE_sequence_effect_get_num_inputs(int seq_type);
 int BKE_sequence_effect_get_supports_mask(int seq_type);
 void BKE_sequencer_text_font_unload(struct TextVars *data, const bool do_id_user);
 void BKE_sequencer_text_effects_defaults(struct TextVars *data);
+void BKE_sequencer_text_effect_colors_defaults(struct TextVars *data);
 void BKE_sequencer_text_font_load(struct TextVars *data, const bool do_id_user);
 
 

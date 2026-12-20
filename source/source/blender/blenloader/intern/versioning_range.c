@@ -144,6 +144,19 @@ void blo_do_versions_range(FileData *fd, Library *lib, Main *main)
     }
   }
 
+  /* The colors of the animated effects came after the effects themselves. */
+  if (!DNA_struct_elem_find(fd->filesdna, "TextVars", "float", "smoke_color[3]")) {
+    LISTBASE_FOREACH (Scene *, scene, &main->scene) {
+      Sequence *seq;
+      SEQ_BEGIN (scene->ed, seq) {
+        if (seq->type == SEQ_TYPE_TEXT && seq->effectdata) {
+          BKE_sequencer_text_effect_colors_defaults(seq->effectdata);
+        }
+      }
+      SEQ_END;
+    }
+  }
+
   FOREACH_NODETREE_BEGIN(main, ntree, id) {
     if (ntree->type == NTREE_SHADER) {
       do_versions_mapping_node(ntree);
