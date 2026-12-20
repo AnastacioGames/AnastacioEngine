@@ -25,6 +25,7 @@ from bpy.props import EnumProperty, IntProperty, StringProperty
 
 from .sequencer_flow import _natural
 from .sequencer_media import add_media
+from bl_ui import video_icons as vicons
 
 PAGE = 30
 _ICONS = {'IMAGE': 'FILE_IMAGE', 'MOVIE': 'FILE_MOVIE', 'SOUND': 'FILE_SOUND'}
@@ -215,7 +216,7 @@ def _draw_places(layout, context, places, icon, removable=()):
         op.data_path = "scene.ae_media_folder"
         op.value = os.path.join(path, "")
         if _norm(path) in removable:
-            row.operator("sequencer.library_favorite", text="", icon='ZOOMOUT').path = path
+            row.operator("sequencer.library_favorite", text="", icon_value=vicons.icon('remove')).path = path
 
 
 def _first_page(self, context):
@@ -331,7 +332,7 @@ class PROPERTIES_PT_video_favorites(VideoPlacesPanel, Panel):
         own = _load()["favorites"]
         places = _merge([("", p) for p in own], _browser_places("[Bookmarks]"))
         _draw_places(self.layout, context, places, 'BOOKMARKS', {_norm(p) for p in own})
-        self.layout.operator("sequencer.library_favorite", text="Add Current Folder", icon='ZOOMIN')
+        self.layout.operator("sequencer.library_favorite", text="Add Current Folder", icon_value=vicons.icon('add'))
 
 
 class PROPERTIES_PT_video_recent(VideoPlacesPanel, Panel):
@@ -359,7 +360,7 @@ class PROPERTIES_PT_video_media(Panel):
         scene = context.scene
 
         row = layout.row(align=True)
-        row.operator("sequencer.library_folder_up", text="", icon='FILE_PARENT')
+        row.operator("sequencer.library_folder_up", text="", icon_value=vicons.icon('folder_up'))
         row.prop(scene, "ae_media_folder", text="")
         layout.row().prop(wm, "ae_media_kind", expand=True)
         layout.prop(wm, "ae_media_search", text="", icon='VIEWZOOM')
@@ -380,7 +381,7 @@ class PROPERTIES_PT_video_media(Panel):
         if subfolders:
             flow = layout.column_flow(columns=2, align=True)
             for name in subfolders[:12]:
-                op = flow.operator("wm.context_set_string", text=name, icon='FILE_FOLDER', translate=False)
+                op = flow.operator("wm.context_set_string", text=name, icon_value=vicons.icon('folder'), translate=False)
                 op.data_path = "scene.ae_media_folder"
                 op.value = os.path.join(folder, name, "")
 
@@ -394,7 +395,7 @@ class PROPERTIES_PT_video_media(Panel):
             layout.template_icon_view(wm, "ae_media_selected", show_labels=True, scale=6.0, image_aspect=0.5625)
             selected = wm.ae_media_selected
             if selected and _kind(selected) != 'SOUND':
-                layout.operator("sequencer.library_add", icon='ZOOMIN').filepath = selected
+                layout.operator("sequencer.library_add", icon_value=vicons.icon('add')).filepath = selected
 
         col = layout.column(align=True)
         for name, path, kind in shown:
@@ -404,13 +405,13 @@ class PROPERTIES_PT_video_media(Panel):
                 row.label(text=name, icon_value=icon, translate=False)
             else:
                 row.label(text=name, icon=_ICONS[kind], translate=False)
-            row.operator("sequencer.library_add", text="", icon='ZOOMIN').filepath = path
+            row.operator("sequencer.library_add", text="", icon_value=vicons.icon('add')).filepath = path
 
         if pages > 1:
             row = layout.row()
             row.prop(wm, "ae_media_page")
             row.label(text=iface_("of %d") % pages, translate=False)
-        layout.operator("sequencer.library_add_images", icon='IMASEL')
+        layout.operator("sequencer.library_add_images", icon_value=vicons.icon('images'))
 
 
 def register_extra():

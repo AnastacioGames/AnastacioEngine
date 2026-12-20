@@ -26,6 +26,7 @@ from bpy.props import BoolProperty, StringProperty
 from bl_operators import sequencer_fade as fades
 from bl_operators import sequencer_anim as anims
 from bl_operators import sequencer_effects as effects
+from bl_operators import sequencer_float as floating
 
 SNAP = 0.012
 HANDLE = 7  # pixels
@@ -254,6 +255,10 @@ class SequencerPreviewMove(Operator):
         scene = context.scene
         mx, my = event.mouse_region_x, event.mouse_region_y
         active = _active(scene)
+        from bl_operators import sequencer_text as texts
+        action = texts.action_at(context, mx, my)
+        if action:
+            return texts.run(context, action)
         if on_handle(context, active, mx, my):
             # o texto cresce em volta do ponto dele (location) e a imagem em volta do centro; o ponto fica parado
             if active.type == 'TEXT':
@@ -479,6 +484,7 @@ def draw_overlay():
     seq = _active(scene)
     if seq is None or seq not in visible_strips(scene):
         return
+    draw_text_bar(context)
     x1, y1, x2, y2 = box_of(scene, seq)
     bgl.glColor4f(1.0, 0.65, 0.2, 1.0)
     _lines(bgl.GL_LINE_LOOP, [to_region_pixels(context, p) for p in ((x1, y1), (x2, y1), (x2, y2), (x1, y2))])
@@ -494,6 +500,13 @@ def draw_overlay():
         ends = ((value, 0.0), (value, 1.0)) if axis == 'X' else ((0.0, value), (1.0, value))
         _lines(bgl.GL_LINES, [to_region_pixels(context, p) for p in ends])
     bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
+
+
+def draw_text_bar(context):
+    from bl_operators import sequencer_text as texts  # importa este modulo: so aqui dentro
+    scale = floating.ui_scale(context)
+    for x, y, w, h, label, action in texts.bar_rects(context):
+        floating.draw_button(context.region, x, y, w, h, label, action, scale)
 
 
 def to_region_pixels(context, point):
@@ -523,6 +536,9 @@ class SequencerPreviewText(Operator):
         return context.scene.sequence_editor is not None
 
     def invoke(self, context, event):
+        from bl_operators import sequencer_text as texts
+        if texts.action_at(context, event.mouse_region_x, event.mouse_region_y):
+            return {'PASS_THROUGH'}
         seq = strip_at(context.scene, *to_frame(context, event.mouse_region_x, event.mouse_region_y))
         if seq is None or seq.type != 'TEXT' or seq.lock:
             return {'PASS_THROUGH'}

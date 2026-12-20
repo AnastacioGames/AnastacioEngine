@@ -19,6 +19,7 @@
 # <pep8 compliant>
 import bpy
 from bl_operators import sequencer_panel
+from bl_ui import video_icons as vicons
 from bpy.types import Header, Panel
 
 
@@ -38,12 +39,15 @@ class PROPERTIES_HT_header(Header):
             ed = context.scene.sequence_editor
             sub = layout.row()
             sub.enabled = ed is not None and len(ed.sequences) > 0
-            sub.operator("sequencer.export_video", text="Export Video", icon='RENDER_ANIMATION')
+            sub.operator("sequencer.export_video", text="Export Video", icon_value=vicons.icon('export'))
             return
 
+        # o cabecalho e mais alto (area.c) e os icones grandes; 1.8 e o mesmo valor do C
+        big = not view.use_small_icons
+        row.scale_y = 1.8 if big else 1.0
         top_row = layout.row(align=True)
-        top_row.scale_x = 1.3
-        top_row.scale_y = 1.3
+        top_row.scale_x = 1.8 if big else 1.3
+        top_row.scale_y = 1.8 if big else 1.3
         top_context = ('RENDER', 'RENDER_LAYER', 'SCENE', 'WORLD', 'WORLD_SOUND', 'CUTSCENE', 'EXPORT', 'INPUT')
         valid_flag = view.context_valid_flag
         for item in view.bl_rna.properties["context"].enum_items:
@@ -61,8 +65,9 @@ class PROPERTIES_PT_navigation_bar(Panel):
 
         view = context.space_data
 
-        layout.scale_x = 1.5
-        layout.scale_y = 1.4
+        big = not view.use_small_icons
+        layout.scale_x = 2.0 if big else 1.5
+        layout.scale_y = 1.8 if big else 1.4
 
         col = layout.column(align=True)
 
@@ -71,8 +76,6 @@ class PROPERTIES_PT_navigation_bar(Panel):
 
         # Video Properties tem as proprias secoes na barra lateral
         if view.use_video_editor:
-            layout.scale_x = 2.0
-            layout.scale_y = 1.8
             wm = context.window_manager
             ed = context.scene.sequence_editor
             shown = sequencer_panel.sections_for(ed.active_strip if ed else None)
@@ -82,7 +85,8 @@ class PROPERTIES_PT_navigation_bar(Panel):
                     col.prop_enum(wm, "ae_video_section", section, text="")
             col.separator()
             col.prop(wm, "ae_video_pin", text="", toggle=True,
-                     icon='PINNED' if wm.ae_video_pin else 'UNPINNED')
+                     icon_value=vicons.icon('pinned' if wm.ae_video_pin else 'pin'))
+            self.draw_size_button(col, view)
             return
 
         for item in view.bl_rna.properties["context"].enum_items:
@@ -90,39 +94,58 @@ class PROPERTIES_PT_navigation_bar(Panel):
                 continue
             if valid_flag & (1 << item.value):
                 col.prop_enum(view, "context", item.identifier, text="")
+        self.draw_size_button(col, view)
+
+    @staticmethod
+    def draw_size_button(col, view):
+        col.separator()
+        col.prop(view, "use_small_icons", text="", toggle=True,
+                 icon='ZOOMIN' if view.use_small_icons else 'ZOOMOUT')
+
+def _video_items(table):
+    """Itens de um EnumProperty com os icones coloridos (chave, rotulo, dica, icone, numero)."""
+    cache = []
+
+    def items(_self, _context):
+        if not cache:
+            translate = bpy.app.translations
+            cache.extend((key, translate.pgettext_iface(label), translate.pgettext_tip(tip), vicons.icon(name), number)
+                         for key, label, tip, name, number in table)
+        return cache
+    return items
+
 
 bpy.types.WindowManager.ae_video_section = bpy.props.EnumProperty(
     name="Video Section",
-    items=(
-        ('PROJECT', "Video Project", "Resolution, FPS, length and export", 'SCENE_DATA', 0),
-        ('MEDIA', "Media", "Images, videos and sounds of a folder", 'FILE_MOVIE', 5),
-        ('STRIP', "Strip", "Settings of the selected strip", 'SEQUENCE', 1),
-        ('LOOK', "Appearance", "Effects, color and modifiers", 'COLOR', 2),
-        ('AUDIO', "Audio", "Sound of the selected strip", 'SOUND', 3),
-        ('PERFORMANCE', "Playback Performance", "Proxy and timecode", 'TIME', 4),
-        ('TEXT', "Text", "Words, font, color and position of the text", 'FONT_DATA', 6),
-        ('ANIM', "Animation", "How the strip comes in and leaves", 'ACTION', 7),
-        ('ANIM', "Animation", "How the strip comes in and leaves", 'ACTION', 7),
-    ),
+    items=_video_items((
+        ('PROJECT', "Video Project", "Resolution, FPS, length and export", 'project', 0),
+        ('MEDIA', "Media", "Images, videos and sounds of a folder", 'media', 5),
+        ('STRIP', "Strip", "Settings of the selected strip", 'strip', 1),
+        ('LOOK', "Appearance", "Effects, color and modifiers", 'look', 2),
+        ('AUDIO', "Audio", "Sound of the selected strip", 'sound', 3),
+        ('PERFORMANCE', "Playback Performance", "Proxy and timecode", 'performance', 4),
+        ('TEXT', "Text", "Words, font, color and position of the text", 'text', 6),
+        ('ANIM', "Animation", "How the strip comes in and leaves", 'anim', 7),
+    )),
 )
 
 bpy.types.WindowManager.ae_video_strip_tab = bpy.props.EnumProperty(
     name="Strip Tab",
-    items=(
-        ('GENERAL', "General", "Name, position on the timeline, blend and type options", 0),
-        ('FILE', "File", "Source file and trim", 1),
-        ('POSITION', "Position", "Position, crop and transform", 2),
-    ),
+    items=_video_items((
+        ('GENERAL', "General", "Name, position on the timeline, blend and type options", 'general', 0),
+        ('FILE', "File", "Source file and trim", 'folder', 1),
+        ('POSITION', "Position", "Position, crop and transform", 'position', 2),
+    )),
 )
 
 bpy.types.WindowManager.ae_video_look_tab = bpy.props.EnumProperty(
     name="Look Tab",
-    items=(
-        ('EFFECTS', "Effects", "Effect gallery and zoom", 0),
-        ('COLOR', "Color", "Color, mirroring and strip filters", 1),
-        ('MODIFIERS', "Modifiers", "Corrections stacked over the strip", 2),
-        ('TRANSITION', "Transition", "How this strip comes in over the previous one", 3),
-    ),
+    items=_video_items((
+        ('EFFECTS', "Effects", "Effect gallery and zoom", 'effects', 0),
+        ('COLOR', "Color", "Color, mirroring and strip filters", 'color', 1),
+        ('MODIFIERS', "Modifiers", "Corrections stacked over the strip", 'modifiers', 2),
+        ('TRANSITION', "Transition", "How this strip comes in over the previous one", 'transition', 3),
+    )),
 )
 
 

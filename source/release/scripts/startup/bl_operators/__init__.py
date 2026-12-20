@@ -86,6 +86,7 @@ _modules = [
     "sequencer_media",
     "sequencer_library",
     "sequencer_preview",
+    "sequencer_text",
     "uvcalc_follow_active",
     "uvcalc_lightmap",
     "uvcalc_smart_project",

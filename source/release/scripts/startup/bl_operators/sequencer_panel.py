@@ -20,11 +20,13 @@
 """Video Properties que segue a strip selecionada, e os controles de volume e fade do som."""
 import bpy
 from bpy.app.handlers import persistent
-from bpy.props import BoolProperty, FloatProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
+from bpy.app.translations import pgettext_tip
 
 from bl_operators import sequencer_anim as anims
 from bl_operators import sequencer_effects as effects
 from bl_operators import sequencer_fade as fades
+from bl_ui import video_icons as vicons
 
 # ordem em que aparecem na coluna
 ORDER = ('PROJECT', 'MEDIA', 'TEXT', 'ANIM', 'STRIP', 'LOOK', 'AUDIO', 'PERFORMANCE')
@@ -123,7 +125,7 @@ def _fade_set(index):
 
 def draw_audio(layout, context):
     strip = context.scene.sequence_editor.active_strip
-    layout.prop(strip, "mute", toggle=True, icon='MUTE_IPO_ON' if strip.mute else 'MUTE_IPO_OFF')
+    layout.prop(strip, "mute", toggle=True, icon_value=vicons.icon('mute' if strip.mute else 'volume'))
     col = layout.column(align=True)
     col.enabled = not strip.lock
     if fades.fade_read(context.scene, strip) is None:
@@ -145,13 +147,50 @@ def register_extra():
     seq.ae_fade_out = IntProperty(name="Fade Out (frames)", min=0, get=_fade_get(1), set=_fade_set(1))
     bpy.types.WindowManager.ae_video_pin = BoolProperty(
         name="Pin Section", description="Keep this section when another strip is selected")
+    for attr in HEADER_ENUMS:
+        setattr(bpy.types.WindowManager, "ae_seq_" + attr, _header_enum(attr))
     bpy.app.handlers.scene_update_post.append(_follow)
+
+
+# Os botoes "expand" do cabecalho pegam o icone do item do enum; estas copias dos enums do Sequencer
+# trazem os icones coloridos e leem/gravam a propriedade original.
+HEADER_ENUMS = {
+    "view_type": (("SEQUENCER", "Sequencer", 'hd_sequencer', 1), ("PREVIEW", "Image Preview", 'hd_preview', 2),
+                  ("SEQUENCER_PREVIEW", "Sequencer and Image Preview", 'hd_split', 3)),
+    "display_mode": (("IMAGE", "Image Preview", 'hd_preview', 1), ("WAVEFORM", "Luma Waveform", 'hd_wave', 2),
+                     ("VECTOR_SCOPE", "Chroma Vectorscope", 'hd_vector', 3), ("HISTOGRAM", "Histogram", 'hd_histogram', 4)),
+    "preview_channels": (("COLOR_ALPHA", "Color and Alpha", 'hd_alpha', 1), ("COLOR", "Color", 'hd_rgb', 0)),
+}
+_header_items = {}
+
+
+def _header_enum(attr):
+    table = HEADER_ENUMS[attr]
+
+    def items(self, context):
+        # a lista fica guardada: o Blender nao copia as strings de um enum dinamico
+        _header_items[attr] = [(key, pgettext_tip(label), pgettext_tip(label), vicons.icon(icon), number)
+                               for key, label, icon, number in table]
+        return _header_items[attr]
+
+    def get(self):
+        value = getattr(bpy.context.space_data, attr, None)
+        return next((number for key, label, icon, number in table if key == value), table[0][3])
+
+    def set_(self, number):
+        for key, label, icon, value in table:
+            if value == number:
+                setattr(bpy.context.space_data, attr, key)
+
+    return EnumProperty(name=attr.replace("_", " ").title(), items=items, get=get, set=set_)
 
 
 def unregister_extra():
     if _follow in bpy.app.handlers.scene_update_post:
         bpy.app.handlers.scene_update_post.remove(_follow)
     del bpy.types.WindowManager.ae_video_pin
+    for attr in HEADER_ENUMS:
+        delattr(bpy.types.WindowManager, "ae_seq_" + attr)
     del bpy.types.Sequence.ae_fade_out
     del bpy.types.Sequence.ae_fade_in
     del bpy.types.Sequence.ae_volume

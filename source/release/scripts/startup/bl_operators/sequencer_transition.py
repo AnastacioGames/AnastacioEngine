@@ -36,6 +36,7 @@ from bpy.types import Operator
 from bl_operators import sequencer_anim as anims
 from bl_operators import sequencer_effects as effects
 from bl_operators import sequencer_fade as fades
+from bl_ui import video_icons as vicons
 
 INFO, OUT, AUX = "age_trans", "age_trans_out", "age_trans_aux"
 PREFIX = "AGE trans "
@@ -250,6 +251,33 @@ def _retime(scene):
             curve.update()
 
 
+def _overlaps(a, b):
+    return a.frame_final_start < b.frame_final_end and b.frame_final_start < a.frame_final_end
+
+
+def _drop_copies(scene):
+    """Duplicar copia o registro junto: a transicao continua so no original (o nome sem sufixo maior)."""
+    if scene.sequence_editor is None:
+        return
+    strips = list(fades.current_strips(scene))
+    records = {}
+    for seq in strips:
+        if number_of(seq) is not None:
+            records.setdefault(number_of(seq), []).append(seq)
+    for number, incoming in records.items():
+        keeper = min(incoming, key=lambda s: s.name)
+        for copy in incoming:
+            if copy != keeper:
+                del copy[INFO]
+        outgoing = [s for s in strips if s.get(OUT) == number]
+        near = [s for s in outgoing if _overlaps(s, keeper)]
+        if near and len(outgoing) > 1:
+            real = min(near, key=lambda s: s.name)
+            for copy in outgoing:
+                if copy != real:
+                    del copy[OUT]
+
+
 def _drop_orphans(scene):
     """Apagar um dos clipes deixa sobrar os auxiliares que nao o usavam como entrada."""
     if scene.sequence_editor is None:
@@ -263,6 +291,7 @@ def _drop_orphans(scene):
 @persistent
 def _handler(scene):
     anims.restore(scene)  # antes: as transicoes usam o efeito da animacao como entrada
+    _drop_copies(scene)
     _drop_orphans(scene)
     restore(scene)
     _retime(scene)
@@ -436,6 +465,7 @@ class SequencerTransitionRemove(Operator):
             self.report({'ERROR'}, iface_("Select an unlocked strip"))
             return {'CANCELLED'}
         remove(context.scene, seq)
+        effects.texts_home(context.scene)
         context.scene.sequence_editor.active_strip = seq
         return {'FINISHED'}
 
@@ -542,7 +572,7 @@ def draw_gallery(layout, context):
         layout.label(text="Click a transition to apply it:")
         layout.template_icon_view(wm, "ae_transition", show_labels=True, scale=8.0, image_aspect=0.5625)
     else:
-        layout.operator("sequencer.transition_previews", icon='IMAGE_COL')
+        layout.operator("sequencer.transition_previews", icon_value=vicons.icon('preview'))
     info = None if seq is None else seq.get(INFO)
     if info is not None:
         label = next(label for kind, label, _tip in TYPES if kind == info["type"])
@@ -552,7 +582,7 @@ def draw_gallery(layout, context):
     op = row.operator("sequencer.transition_add", text="Apply to This Strip" if _items else "Cross Fade")
     op.type = wm.ae_transition if _items else 'CROSS'
     op.frames = wm.ae_transition_frames
-    row.operator("sequencer.transition_remove", icon='X')
+    row.operator("sequencer.transition_remove", icon_value=vicons.icon('clear'))
 
 
 def register_extra():

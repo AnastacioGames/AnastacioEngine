@@ -446,6 +446,18 @@ TABLE = (
     ('This strip has an entrance animation; remove it first', 'Esta strip tem animação de entrada; remova-a primeiro', 'Este clip tiene animación de entrada; quítala primero', 'У клипа есть анимация появления; сначала удалите её'),
     ('The previous strip has an exit animation; remove it first', 'A strip anterior tem animação de saída; remova-a primeiro', 'El clip anterior tiene animación de salida; quítala primero', 'У предыдущего клипа есть анимация исчезновения; сначала удалите её'),
     ('Remove the typewriter animation first', 'Remova primeiro a máquina de escrever', 'Quita primero la máquina de escribir', 'Сначала удалите пишущую машинку'),
+    ('Yellow subtitle', 'Legenda amarela', 'Subtítulo amarillo', 'Жёлтые субтитры'),
+    ('Headline', 'Manchete', 'Titular', 'Заголовок'),
+    ('Neon', 'Neon', 'Neón', 'Неон'),
+    ('Soft caption', 'Legenda suave', 'Subtítulo suave', 'Мягкая подпись'),
+    ('Impact', 'Impacto', 'Impacto', 'Акцент'),
+    ('Show Text Styles', 'Mostrar estilos de texto', 'Mostrar estilos de texto', 'Показать стили текста'),
+    ('Draw a sample of each text style', 'Desenha uma amostra de cada estilo de texto', 'Dibuja una muestra de cada estilo de texto', 'Нарисовать образец каждого стиля'),
+    ('Click a style to apply it:', 'Clique num estilo para aplicar:', 'Haz clic en un estilo para aplicarlo:', 'Щёлкните стиль, чтобы применить:'),
+    ('Apply to This Text', 'Aplicar neste texto', 'Aplicar a este texto', 'Применить к этому тексту'),
+    ('Text Color', 'Cor do texto', 'Color del texto', 'Цвет текста'),
+    ('A -', 'A -', 'A -', 'A -'),
+    ('A +', 'A +', 'A +', 'A +'),
 )
 
 PT_BR = {row[0]: row[1] for row in TABLE if row[1]}

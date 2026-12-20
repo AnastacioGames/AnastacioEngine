@@ -26,6 +26,7 @@ from .properties_grease_pencil_common import (
     GreasePencilToolsPanel,
 )
 from bpy.app.translations import pgettext_iface as iface_
+from . import video_icons as vicons
 
 
 def act_strip(context):
@@ -75,6 +76,8 @@ class SEQUENCER_HT_header(Header):
 
         st = context.space_data
         scene = context.scene
+        wm = context.window_manager
+        icon = vicons.icon
 
         row = layout.row(align=True)
         row.template_header()
@@ -84,48 +87,46 @@ class SEQUENCER_HT_header(Header):
 
         # Playback right in the header: the Sequencer often lives in its own window, without a Timeline.
         row = layout.row(align=True)
-        row.operator("screen.frame_jump", text="", icon='REW').end = False
-        if context.screen.is_animation_playing:
-            row.operator("screen.animation_play", text="", icon='PAUSE')
-        else:
-            row.operator("screen.animation_play", text="", icon='PLAY')
+        row.operator("screen.frame_jump", text="", icon_value=icon('hd_start')).end = False
+        row.operator("screen.animation_play", text="",
+                     icon_value=icon('hd_pause' if context.screen.is_animation_playing else 'hd_play'))
 
         row = layout.row(align=True)
-        row.prop(scene, "use_preview_range", text="", toggle=True)
-        row.prop(scene, "lock_frame_selection_to_range", text="", toggle=True)
+        row.prop(scene, "use_preview_range", text="", toggle=True, icon_value=icon('hd_range'))
+        row.prop(scene, "lock_frame_selection_to_range", text="", toggle=True, icon_value=icon('hd_lock'))
 
-        layout.prop(st, "view_type", expand=True, text="")
+        layout.row(align=True).prop(wm, "ae_seq_view_type", expand=True, text="")
 
         if st.view_type != 'PREVIEW':
-            layout.prop(st, "use_snap", text="", icon='SNAP_ON')
-            layout.prop(context.window_manager, "sequencer_show_floating", text="Buttons", toggle=True)
+            layout.prop(st, "use_snap", text="", toggle=True, icon_value=icon('hd_snap'))
+            layout.prop(wm, "sequencer_show_floating", text="Buttons", toggle=True, icon_value=icon('hd_buttons'))
 
         if st.view_type in {'PREVIEW', 'SEQUENCER_PREVIEW'}:
-            layout.prop(st, "display_mode", expand=True, text="")
+            layout.row(align=True).prop(wm, "ae_seq_display_mode", expand=True, text="")
 
         if st.view_type == 'SEQUENCER':
             row = layout.row(align=True)
-            row.operator("sequencer.copy", text="", icon='COPYDOWN')
-            row.operator("sequencer.paste", text="", icon='PASTEDOWN')
+            row.operator("sequencer.copy", text="", icon_value=icon('hd_copy'))
+            row.operator("sequencer.paste", text="", icon_value=icon('hd_paste'))
 
             layout.separator(factor=1)
-            layout.operator("sequencer.refresh_all")
+            layout.operator("sequencer.refresh_all", icon_value=icon('hd_refresh'))
             layout.prop(st, "show_backdrop")
         else:
             if st.view_type == 'SEQUENCER_PREVIEW':
                 layout.separator(factor=1)
-                layout.operator("sequencer.refresh_all")
+                layout.operator("sequencer.refresh_all", icon_value=icon('hd_refresh'))
 
-            layout.prop(st, "preview_channels", expand=True, text="")
+            layout.row(align=True).prop(wm, "ae_seq_preview_channels", expand=True, text="")
             layout.prop(st, "display_channel", text="Channel")
 
             ed = scene.sequence_editor
             if ed:
                 row = layout.row(align=True)
-                row.prop(ed, "show_overlay", text="", icon='GHOST_ENABLED')
+                row.prop(ed, "show_overlay", text="", toggle=True, icon_value=icon('hd_overlay'))
                 if ed.show_overlay:
                     row.prop(ed, "overlay_frame", text="")
-                    row.prop(ed, "use_overlay_lock", text="", icon='LOCKED')
+                    row.prop(ed, "use_overlay_lock", text="", toggle=True, icon_value=icon('hd_lock'))
 
                     row = layout.row()
                     row.prop(st, "overlay_type", text="")
@@ -142,8 +143,8 @@ class SEQUENCER_HT_header(Header):
                     row.prop(tool_settings, "proportional_edit_falloff", icon_only=True)
 
         row = layout.row(align=True)
-        row.operator("render.opengl", text="", icon='RENDER_STILL').sequencer = True
-        props = row.operator("render.opengl", text="", icon='RENDER_ANIMATION')
+        row.operator("render.opengl", text="", icon_value=icon('hd_render')).sequencer = True
+        props = row.operator("render.opengl", text="", icon_value=icon('hd_render_anim'))
         props.animation = True
         props.sequencer = True
 

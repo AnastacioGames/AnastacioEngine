@@ -81,6 +81,8 @@ Aceite: quadros conferidos em pontos conhecidos e um vídeo exportado; continuam
 
 ## Fase 6: texto
 
+Implementada em 2026-12-19, aguarda aceite (detalhes no changelog). Sem fontes incluidas.
+
 - Galeria de estilos em miniatura.
 - Barrinha sobre o preview: fonte, cor, tamanho.
 - Fontes incluídas só com licença que permita redistribuir.

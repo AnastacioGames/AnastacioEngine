@@ -25,6 +25,7 @@ from bpy.types import Panel
 
 from . import space_sequencer as seq
 from bl_operators import sequencer_color as color
+from bl_operators import sequencer_text as texts
 from bl_operators import sequencer_anim as anims
 from bl_operators import sequencer_effects as effects
 from bl_operators import sequencer_panel
@@ -134,6 +135,17 @@ class PROPERTIES_PT_video_adjust(VideoStripPanel, Panel):
         color.draw_adjust(self.layout, context)
 
 
+class PROPERTIES_PT_video_text_styles(VideoStripPanel, Panel):
+    bl_label = "Text Styles"
+
+    @classmethod
+    def poll(cls, context):
+        return _in_section(context, 'TEXT') and context.scene.sequence_editor.active_strip.type == 'TEXT'
+
+    def draw(self, context):
+        texts.draw_gallery(self.layout, context)
+
+
 class PROPERTIES_PT_video_anim(VideoStripPanel, Panel):
     bl_label = "Animation"
 
@@ -227,6 +239,7 @@ classes = (
     _strip_panel("PROPERTIES_PT_video_strip_edit", seq.SEQUENCER_PT_edit, 'GENERAL'),
     _strip_panel("PROPERTIES_PT_video_strip_effect", seq.SEQUENCER_PT_effect, 'GENERAL',
                  strip_filter=lambda strip: strip.type not in {'TRANSFORM', 'TEXT'}),
+    PROPERTIES_PT_video_text_styles,
     _strip_panel("PROPERTIES_PT_video_text", seq.SEQUENCER_PT_effect, label="Text",
                  strip_filter=lambda strip: strip.type == 'TEXT', section='TEXT'),
     _strip_panel("PROPERTIES_PT_video_strip_scene", seq.SEQUENCER_PT_scene, 'GENERAL'),

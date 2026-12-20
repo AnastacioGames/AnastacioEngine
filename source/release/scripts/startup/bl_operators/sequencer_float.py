@@ -28,6 +28,7 @@ from bl_operators import sequencer_anim as anims
 from bl_operators import sequencer_fade as fades
 from bl_operators import sequencer_effects as effects
 from bl_operators import sequencer_transition as transitions
+from bl_ui import video_icons as vicons
 
 # (rotulo, acao)
 BAR_TIMELINE = (("+ Image", "image"), ("+ Several Images", "images"), ("+ Sound", "sound"), ("+ Text", "text"), ("Blade", "blade"), ("Add Mark", "marker"),
@@ -39,6 +40,15 @@ BAR_STRIP = (("Cut Strip", "cut"), ("Duplicate", "duplicate"), ("Delete", "delet
 BAR_ARRANGE = (("◀ Swap", "swap_left"), ("Swap ▶", "swap_right"), ("Move Cut Here", "roll"), ("Start at Cursor", "trim_start"),
                ("End at Cursor", "trim_end"), ("Insert at Cursor", "insert"),
                ("Overwrite at Cursor", "overwrite"))
+
+
+# icone de cada botao (as acoes que nao estao aqui usam o proprio nome)
+ACTION_ICONS = {"sound": "note", "text": "title", "mute": "mute", "style": "text"}
+
+
+def action_icon(action):
+    name = ACTION_ICONS.get(action, action)
+    return name if name in vicons.ICONS else None
 
 
 def close_gap(scene, start, end):
@@ -453,6 +463,8 @@ def layout_bar(context, labels, x, y, scale):
     for label, action in labels:
         label = iface_(label)
         width = int(blf.dimensions(0, label)[0] + 14 * scale)
+        if action_icon(action):
+            width += int(17 * scale)
         rects.append((x, y, width, height, label, action))
         x += width + 2
     return rects
@@ -499,6 +511,33 @@ def button_rects(context):
     return rects + _place(bar, x, y, step) + _place(arrange, x, y + len(bar) * step, step) + label
 
 
+def draw_button(region, x, y, w, h, label, action, scale):
+    bgl.glEnable(bgl.GL_BLEND)
+    hover = _hover == [region.as_pointer(), action]
+    if hover:
+        bgl.glColor4f(0.30, 0.45, 0.68, 1.0)
+    else:
+        bgl.glColor4f(0.12, 0.12, 0.13, 0.94)
+    bgl.glRecti(x, y, x + w, y + h)
+    if hover:
+        bgl.glColor4f(0.75, 0.83, 0.95, 1.0)
+    else:
+        bgl.glColor4f(0.45, 0.45, 0.48, 1.0)
+    bgl.glBegin(bgl.GL_LINE_LOOP)
+    for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
+        bgl.glVertex2i(px, py)
+    bgl.glEnd()
+    blf.size(0, int(11 * scale), 72)
+    left = x + 7 * scale
+    name = action_icon(action)
+    if name:
+        vicons.draw(name, x + 4 * scale, y + 2 * scale, int(16 * scale))
+        left += 17 * scale
+    blf.position(0, left, y + 6 * scale, 0)
+    bgl.glColor4f(0.95, 0.95, 0.95, 1.0)
+    blf.draw(0, label)
+
+
 def draw_buttons():
     context = bpy.context
     region = context.region
@@ -516,24 +555,7 @@ def draw_buttons():
         bgl.glColor4f(0.75, 0.75, 0.78, 1.0)
         blf.draw(0, hint)
     for x, y, w, h, label, action in rects:
-        hover = _hover == [region.as_pointer(), action]
-        if hover:
-            bgl.glColor4f(0.30, 0.45, 0.68, 1.0)
-        else:
-            bgl.glColor4f(0.12, 0.12, 0.13, 0.94)
-        bgl.glRecti(x, y, x + w, y + h)
-        if hover:
-            bgl.glColor4f(0.75, 0.83, 0.95, 1.0)
-        else:
-            bgl.glColor4f(0.45, 0.45, 0.48, 1.0)
-        bgl.glBegin(bgl.GL_LINE_LOOP)
-        for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
-            bgl.glVertex2i(px, py)
-        bgl.glEnd()
-        blf.size(0, int(11 * scale), 72)
-        blf.position(0, x + 7 * scale, y + 6 * scale, 0)
-        bgl.glColor4f(0.95, 0.95, 0.95, 1.0)
-        blf.draw(0, label)
+        draw_button(region, x, y, w, h, label, action, scale)
     bgl.glDisable(bgl.GL_BLEND)
     bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
 
@@ -624,12 +646,34 @@ def run_action(context, action):
     return {'FINISHED'}
 
 
+def _style(font, location, align_x='CENTER', align_y='BOTTOM', color=(1.0, 1.0, 1.0), shadow=(0.0, 0.0, 0.0)):
+    return dict(font=font, location=location, align_x=align_x, align_y=align_y, color=color, shadow=shadow)
+
+
 TEXT_STYLES = (
-    ('SUBTITLE', "Subtitle (bottom)", dict(font=0.055, location=(0.5, 0.08), align_x='CENTER', align_y='BOTTOM')),
-    ('TITLE', "Title (center)", dict(font=0.11, location=(0.5, 0.5), align_x='CENTER', align_y='CENTER')),
-    ('TOP', "Subtitle at the top", dict(font=0.055, location=(0.5, 0.92), align_x='CENTER', align_y='TOP')),
-    ('CORNER', "Credit in the corner", dict(font=0.035, location=(0.04, 0.05), align_x='LEFT', align_y='BOTTOM')),
+    ('SUBTITLE', "Subtitle (bottom)", _style(0.055, (0.5, 0.08))),
+    ('TITLE', "Title (center)", _style(0.11, (0.5, 0.5), align_y='CENTER')),
+    ('TOP', "Subtitle at the top", _style(0.055, (0.5, 0.92), align_y='TOP')),
+    ('CORNER', "Credit in the corner", _style(0.035, (0.04, 0.05), align_x='LEFT')),
+    ('YELLOW', "Yellow subtitle", _style(0.06, (0.5, 0.08), color=(1.0, 0.85, 0.1))),
+    ('HEADLINE', "Headline", _style(0.14, (0.5, 0.5), align_y='CENTER', color=(1.0, 0.55, 0.1),
+                                    shadow=(0.15, 0.02, 0.0))),
+    ('NEON', "Neon", _style(0.11, (0.5, 0.5), align_y='CENTER', color=(0.3, 1.0, 0.95), shadow=(0.8, 0.0, 0.6))),
+    ('SOFT', "Soft caption", _style(0.05, (0.5, 0.18), color=(1.0, 0.94, 0.8), shadow=(0.2, 0.15, 0.1))),
+    ('IMPACT', "Impact", _style(0.15, (0.5, 0.5), align_y='CENTER', shadow=(0.85, 0.05, 0.05))),
 )
+
+
+def apply_style(scene, seq, values):
+    seq.font_size = max(8, min(1000, int(round(scene.render.resolution_y * values['font']))))
+    for name in ("location", "align_x", "align_y"):
+        setattr(seq, name, values[name])
+    for name, value in (("color", values['color']), ("shadow_color", values['shadow'])):
+        setattr(seq, name, (tuple(value) + (1.0,))[:len(getattr(seq, name))])
+    seq.wrap_width = 0.9
+    seq.use_shadow = True
+
+
 STYLE_PROPS = ("font_size", "location", "align_x", "align_y", "wrap_width", "use_shadow", "color", "shadow_color",
                "font")
 
@@ -664,11 +708,7 @@ class SequencerTextStyle(Operator):
             self.report({'ERROR'}, iface_("The strip is locked"))
             return {'CANCELLED'}
         values = next(v for key, _label, v in TEXT_STYLES if key == self.style)
-        seq.font_size = max(8, min(1000, int(round(scene.render.resolution_y * values['font']))))
-        for name in ("location", "align_x", "align_y"):
-            setattr(seq, name, values[name])
-        seq.wrap_width = 0.9
-        seq.use_shadow = True
+        apply_style(scene, seq, values)
         return {'FINISHED'}
 
 
@@ -741,10 +781,16 @@ class SequencerFloatingHover(Operator):
     def invoke(self, context, event):
         area, region = context.area, context.region
         found = [0, ""]
-        if (area is not None and area.type == 'SEQUENCE_EDITOR' and region is not None and
-                region.type == 'WINDOW' and context.space_data.view_type != 'PREVIEW'):
+        rects = []
+        if area is not None and area.type == 'SEQUENCE_EDITOR' and region is not None:
+            if region.type == 'WINDOW' and context.space_data.view_type != 'PREVIEW':
+                rects = button_rects(context)
+            elif region.type == 'PREVIEW':
+                from bl_operators import sequencer_text as texts
+                rects = texts.bar_rects(context)
+        if rects:
             mx, my = event.mouse_x - region.x, event.mouse_y - region.y
-            for x, y, w, h, _label, action in button_rects(context):
+            for x, y, w, h, _label, action in rects:
                 if action and x <= mx <= x + w and y <= my <= y + h:
                     found = [region.as_pointer(), action]
                     break

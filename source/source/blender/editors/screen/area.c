@@ -1170,6 +1170,15 @@ static bool region_is_overlap(wmWindow *win, ScrArea *sa, ARegion *ar)
 	return 0;
 }
 
+/* Game Properties has bigger context buttons in the header (scale_y in space_properties.py). */
+#define TALL_HEADER_SCALE_Y 1.8f
+
+static bool area_has_tall_header(const ScrArea *sa)
+{
+	return (sa && sa->spacetype == SPACE_BUTS &&
+	        !(((const SpaceButs *)sa->spacedata.first)->flag & (SB_VIDEO_EDITOR | SB_SMALL_ICONS)));
+}
+
 static void region_rect_recursive(wmWindow *win, ScrArea *sa, ARegion *ar, rcti *remainder, rcti *overlap_remainder, int quad)
 {
 	rcti *remainder_prev = remainder;
@@ -1208,15 +1217,18 @@ static void region_rect_recursive(wmWindow *win, ScrArea *sa, ARegion *ar, rcti 
 	if (ar->flag & RGN_FLAG_PREFSIZE_OR_HIDDEN) {
 		prefsizex = UI_DPI_FAC * ar->type->prefsizex;
 		prefsizey = UI_DPI_FAC * ar->type->prefsizey;
-		/* Video Properties: wider section column, for bigger buttons and icons */
+		/* Properties: wider section column, for bigger buttons and icons */
 		if (sa->spacetype == SPACE_BUTS && ar->regiontype == RGN_TYPE_NAV_BAR &&
-		    (((SpaceButs *)sa->spacedata.first)->flag & SB_VIDEO_EDITOR))
+		    !(((SpaceButs *)sa->spacedata.first)->flag & SB_SMALL_ICONS))
 		{
 			prefsizex = UI_DPI_FAC * 42;
 		}
 	}
 	else if (ar->regiontype == RGN_TYPE_HEADER) {
 		prefsizey = ED_area_headersize();
+		if (area_has_tall_header(sa)) {
+			prefsizey = (int)(prefsizey * 1.6f);
+		}
 	}
 	else if (ar->regiontype == RGN_TYPE_UI && sa->spacetype == SPACE_FILE) {
 		prefsizey = UI_UNIT_Y * 2 + (UI_UNIT_Y / 2);
@@ -2481,6 +2493,10 @@ void ED_region_header(const bContext *C, ARegion *ar)
 	/* Vertically center buttons. */
 	int xco = UI_HEADER_OFFSET;
 	int yco = buttony + (ar->winy - buttony) / 2;
+	/* Buttons grow downwards from yco, so center the scaled row of a tall header. */
+	if (area_has_tall_header(CTX_wm_area(C))) {
+		yco = ar->winy - (ar->winy - (int)(TALL_HEADER_SCALE_Y * buttony)) / 2;
+	}
 	int maxco = xco;
 
 	/* XXX workaround for 1 px alignment issue. Not sure what causes it... Would prefer a proper fix - Julian */

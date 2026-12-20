@@ -27,6 +27,7 @@ from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from bl_operators import sequencer_fade as fades
+from bl_ui import video_icons as vicons
 
 EFFECTS = (
     ('NONE', "Original", "Remove the effects"),
@@ -47,6 +48,7 @@ EFFECTS = (
 ZOOM = 1.15
 MODIFIER = "AGE cor"
 ZOOM_PREFIX = "AGE zoom "  # so os efeitos criados aqui sao ajustados automaticamente
+TEXT_HOME = "age_text_home"
 SOURCE_TYPES = {'IMAGE', 'MOVIE'}
 GAINS = {'WARM': (1.15, 1.02, 0.85), 'COLD': (0.85, 1.0, 1.18)}
 # (saturacao, gain, lift)
@@ -337,8 +339,33 @@ def texts_on_top(scene, top):
         if channel is None or text.lock:
             done = False
         else:
+            home = text.get(TEXT_HOME)
+            origin = home[0] if home and home[1] == text.channel else text.channel
             text.channel = channel
+            text[TEXT_HOME] = (origin, text.channel)
     return done
+
+
+def texts_home(scene):
+    """Devolve ao canal de origem as legendas que texts_on_top subiu e que ja nao precisam estar no alto.
+    Legenda movida pelo usuario fica onde esta."""
+    strips = list(fades.current_strips(scene))
+    for text in strips:
+        home = text.get(TEXT_HOME)
+        if home is None:
+            continue
+        origin, raised = home
+        if text.channel != raised or text.lock:
+            if text.channel != raised:
+                del text[TEXT_HOME]
+            continue
+        busy = any(s != text and s.type != 'SOUND' and not s.mute and
+                   (s.channel == origin or s.channel > origin and s.type != 'TEXT' and "age_anim_text" not in s.keys())
+                   and s.frame_final_start < text.frame_final_end and text.frame_final_start < s.frame_final_end
+                   for s in strips)
+        if not busy:
+            text.channel = origin
+            del text[TEXT_HOME]
 
 
 def apply_effect(scene, seq, effect, animate=True):
@@ -435,6 +462,7 @@ class SequencerEffectApply(Operator):
         except ValueError as ex:
             self.report({'ERROR'}, str(ex))
             return {'CANCELLED'}
+        texts_home(scene)
         return {'FINISHED'}
 
 
@@ -527,7 +555,7 @@ def draw_gallery(layout, context):
     if seq is None:
         layout.label("Select an image or movie")
         return
-    layout.operator("sequencer.effect_previews", text="See effects on this strip", icon='IMAGE_COL')
+    layout.operator("sequencer.effect_previews", text="See effects on this strip", icon_value=vicons.icon('preview'))
     if _items:
         layout.template_icon_view(context.window_manager, "sequencer_effect", show_labels=True, scale=8.0,
                                   image_aspect=_aspect)
@@ -535,7 +563,7 @@ def draw_gallery(layout, context):
     row = layout.row(align=True)
     row.operator("sequencer.effect_apply", text="Zoom +").effect = 'ZOOM_IN'
     row.operator("sequencer.effect_apply", text="Zoom -").effect = 'ZOOM_OUT'
-    layout.operator("sequencer.effect_apply", text="Remove Effects", icon='X').effect = 'NONE'
+    layout.operator("sequencer.effect_apply", text="Remove Effects", icon_value=vicons.icon('clear')).effect = 'NONE'
 
 
 class SequencerEffectPreviews(Operator):

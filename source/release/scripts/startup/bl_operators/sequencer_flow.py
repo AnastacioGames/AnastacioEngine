@@ -25,6 +25,7 @@ from bpy.types import Operator, OperatorFileListElement, Panel
 from bpy.props import EnumProperty, BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
 from bl_operators import sequencer_effects as effects
+from bl_ui import video_icons as vicons
 
 IMAGE_EXT = set(bpy.path.extensions_image) | {".webp"}
 
@@ -441,8 +442,8 @@ class VideoProjectDraw:
         col.prop(scene, "frame_start", text="Start")
         col.prop(scene, "frame_end", text="End")
         layout.prop(scene, "sequencer_drop_insert")
-        layout.operator("sequencer.import_cuts", text="Import Cut List", icon='TEXT')
-        layout.operator("sequencer.export_video", text="Export Video", icon='RENDER_ANIMATION')
+        layout.operator("sequencer.import_cuts", text="Import Cut List", icon_value=vicons.icon('import'))
+        layout.operator("sequencer.export_video", text="Export Video", icon_value=vicons.icon('export'))
 
 
 class PROPERTIES_PT_video_project(VideoProjectDraw, Panel):

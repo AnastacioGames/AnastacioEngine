@@ -512,6 +512,7 @@ class SequencerAnimationSet(Operator):
         except (ValueError, RuntimeError) as ex:
             self.report({'ERROR'}, str(ex))
             return {'CANCELLED'}
+        effects.texts_home(scene)
         return {'FINISHED'}
 
 

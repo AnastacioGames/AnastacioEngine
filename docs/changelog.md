@@ -8,6 +8,36 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Sequencer: testes das fases 1 a 6 e duas correcoes
+
+- Legenda que subia de canal (para nao ficar escondida por transicao, animacao ou zoom) agora volta ao canal
+  de origem quando o efeito e tirado; legenda movida a mao fica onde esta (`texts_home`).
+- Duplicar uma strip em transicao copiava o registro dela, e a copia recusava mudancas; a transicao fica so no
+  original (`_drop_copies`).
+- Testado numa copia de um projeto real: transicoes e animacoes em imagem, video e texto, corte, aparar, meta,
+  salvar e reabrir, exportacao conferida contra quadros do preview, desfazer/refazer, duplicar e, com cliques,
+  estilo, fonte, cor e tamanho na barra de texto.
+
+## 2026-12-19 - Properties: icones grandes ou pequenos
+
+- O Properties de jogo usa os icones grandes do Video Properties, na coluna lateral e na fileira de cima (cabecalho mais alto, `area.c`).
+- Botao de lupa no fim da coluna alterna entre grande e pequeno (`SpaceProperties.use_small_icons`), por painel e salvo no arquivo.
+
+## 2026-12-19 - Video: conjunto de icones coloridos
+
+- Icones proprios e coloridos na coluna de secoes, nas abas, nos botoes dos paineis e nos botoes flutuantes da timeline e do preview. Desenhados em `bl_ui/video_icons.py`.
+- Um PNG em `bl_ui/video_icons_png/<nome>.png` substitui o desenho do mesmo nome. Pedido para refaze-los com geracao de imagem: `docs/prompt-icones-video-codex.md` (referencia em `tools/video_icons/`).
+- Cabecalho do Sequencer com icones proprios (`hd_*`); o tipo de editor e os mesmos icones nos outros editores nao mudaram. Os seletores de visualizacao usam copias dos enums (`ae_seq_*` no WindowManager) para aceitar o icone colorido.
+
+## 2026-12-19 - Video: estilos de texto e barrinha no preview
+
+- Secao Texto: galeria **Estilos de texto** com miniaturas (9 estilos: os 4 de posicao e legenda amarela, manchete, neon, legenda suave e impacto). Cada estilo define tamanho, posicao, cor e sombra.
+- Preview: com um texto ativo, botoes A-, A+, Cor, Fonte e Estilo junto do texto (somem com "Botoes flutuantes" desligado).
+- Nenhuma fonte nova foi incluida: usa-se o seletor de fontes do sistema.
+- Corrigido: a previa da secao Midia desenhava o icone de audio maior que a caixa.
+- Testado em segundo plano (estilos, copiar para todos, maquina de escrever, miniaturas) e em janela (barrinha, A-/A+, galeria). Nao testado: clique real nos botoes e as janelas de Cor/Fonte/Estilo.
+- Codigo: `bl_operators/sequencer_text.py`.
+
 ## 2026-12-19 - Video: icones maiores e coluna Video no menu de editores
 
 - Video Properties: a coluna de secoes ficou mais larga, com botoes e icones maiores (so nesse editor).

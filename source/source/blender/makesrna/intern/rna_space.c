@@ -1152,6 +1152,18 @@ static void rna_SpaceProperties_pin_id_update(Main *UNUSED(bmain), Scene *UNUSED
 }
 
 
+/* The regions change size, so the area is laid out again. */
+static void rna_SpaceProperties_use_small_icons_update(bContext *C, PointerRNA *UNUSED(ptr))
+{
+	ScrArea *sa = CTX_wm_area(C);
+
+	if (sa && sa->spacetype == SPACE_BUTS) {
+		ED_area_initialize(CTX_wm_manager(C), CTX_wm_window(C), sa);
+		ED_area_tag_redraw(sa);
+	}
+	WM_main_add_notifier(NC_SPACE | ND_SPACE_PROPERTIES, NULL);
+}
+
 static void rna_SpaceProperties_use_video_editor_update(Main *UNUSED(bmain), Scene *UNUSED(scene), PointerRNA *UNUSED(ptr))
 {
 	WM_main_add_notifier(NC_SPACE | ND_SPACE_PROPERTIES, NULL);
@@ -3425,6 +3437,12 @@ static void rna_def_space_buttons(BlenderRNA *brna)
 	RNA_def_property_boolean_sdna(prop, NULL, "flag", SB_VIDEO_EDITOR);
 	RNA_def_property_ui_text(prop, "Video Properties", "Show the video editing properties instead of the game ones");
 	RNA_def_property_update(prop, 0, "rna_SpaceProperties_use_video_editor_update");
+
+	prop = RNA_def_property(srna, "use_small_icons", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", SB_SMALL_ICONS);
+	RNA_def_property_ui_text(prop, "Small Icons", "Use small section and context buttons");
+	RNA_def_property_flag(prop, PROP_CONTEXT_UPDATE);
+	RNA_def_property_update(prop, 0, "rna_SpaceProperties_use_small_icons_update");
 
 	prop = RNA_def_property(srna, "context", PROP_ENUM, PROP_NONE);
 	RNA_def_property_enum_sdna(prop, NULL, "mainb");

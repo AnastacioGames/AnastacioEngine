@@ -28,6 +28,7 @@ from bpy.props import FloatProperty
 
 from bl_operators import sequencer_effects as effects
 from bl_operators import sequencer_fade as fades
+from bl_ui import video_icons as vicons
 
 LIGHT = "AGE ajuste luz"
 SATURATION = "AGE ajuste saturacao"
@@ -141,7 +142,7 @@ def draw_adjust(layout, context):
     else:
         col.prop(seq, "ae_transparency", slider=True)
     col.prop(fades.fade_target(scene, seq), "blend_type", text="Blend")
-    layout.operator("sequencer.adjust_reset", text="Reset Adjustments", icon='FILE_REFRESH')
+    layout.operator("sequencer.adjust_reset", text="Reset Adjustments", icon_value=vicons.icon('reset'))
 
 
 class SequencerAdjustReset(Operator):

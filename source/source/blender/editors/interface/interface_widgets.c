@@ -926,7 +926,8 @@ static void widget_draw_preview(BIFIconID icon, float alpha, const rcti *rect, c
 	w = BLI_rcti_size_x(rect);
 	h = BLI_rcti_size_y(rect);
 	/* a wide image only fills the middle of its square, so the square may be taller than the rect */
-	size = (aspect > 0.0f) ? MIN2(w, (int)(h / aspect)) : MIN2(w, h);
+	/* built-in icons (e.g. a sound file without thumbnail) fill the square, keep them inside the rect */
+	size = (aspect > 0.0f && icon >= BIFICONID_LAST) ? MIN2(w, (int)(h / aspect)) : MIN2(w, h);
 	size -= PREVIEW_PAD * 2;  /* padding */
 
 	if (size > 0) {
