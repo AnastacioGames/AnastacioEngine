@@ -1101,7 +1101,8 @@ def bake_tree(tree, scene):
             })
         screens.append({"name": frame.label or frame.name, "location": (fx, fy),
                         "hud": frame.ui_hud, "buttons": buttons, "widgets": widgets,
-                        "fade": frame.ui_fade, "scale_mode": frame.ui_scale_mode,
+                        "fade": frame.ui_fade, "block_hud": frame.ui_block_hud,
+                        "freeze_hud": frame.ui_freeze_hud, "scale_mode": frame.ui_scale_mode,
                         "depth": frame.ui_depth, "enter": frame.ui_enter,
                         "design": (fw, fh), "camera": frame.ui_camera if frame.ui_hud else "",
                         "sounds": {"hover": frame.ui_hover_sound, "click": frame.ui_click_sound}})
@@ -2422,6 +2423,8 @@ class UITreePanel:
             box.prop(frame, "ui_enter")
             if not frame.ui_hud:
                 box.prop(frame, "ui_fade")
+                box.prop(frame, "ui_block_hud")
+                box.prop(frame, "ui_freeze_hud")
                 box.prop(frame, "ui_hover_sound", text="Hover")
                 box.prop(frame, "ui_click_sound", text="Click")
             box.prop_search(frame, "ui_backdrop", bpy.data, "images", text="")
@@ -2537,6 +2540,12 @@ def register():
     bpy.types.NodeFrame.ui_fade = FloatProperty(
         name="Fade", default=0.15, min=0.0, max=3.0,
         description="Fade time when showing/hiding this screen, in seconds")
+    bpy.types.NodeFrame.ui_block_hud = BoolProperty(
+        name="Block HUD Input", default=True,
+        description="While this screen is open, clicks and keys do not reach the HUD below (e.g. dialogue boxes)")
+    bpy.types.NodeFrame.ui_freeze_hud = BoolProperty(
+        name="Freeze HUD", default=False,
+        description="While this screen is open, the HUD dialogue boxes stop typing")
     bpy.types.NodeFrame.ui_hover_sound = StringProperty(
         name="Hover Sound", subtype="FILE_PATH",
         description="Default sound for the mouse over any button on this screen")
@@ -2600,6 +2609,8 @@ def unregister():
     del bpy.types.NodeFrame.ui_screen
     del bpy.types.NodeFrame.ui_hud
     del bpy.types.NodeFrame.ui_fade
+    del bpy.types.NodeFrame.ui_block_hud
+    del bpy.types.NodeFrame.ui_freeze_hud
     del bpy.types.NodeFrame.ui_depth
     del bpy.types.NodeFrame.ui_enter
     del bpy.types.NodeFrame.ui_scale_mode

@@ -14,8 +14,9 @@ propriedade, começa na primeira tela.
 
 Telas marcadas como HUD ficam sempre visíveis, por baixo do menu, enquanto a
 propriedade "ui_hud" for verdadeira (padrão).  Com um menu aberto por cima, o
-clique/tecla não chega aos Diálogos do HUD ("ui_block_hud", padrão True); com
-"ui_freeze_hud" = True os Diálogos do HUD também param de digitar.  Os widgets de HUD leem as
+clique/tecla não chega aos Diálogos do HUD (opção Block HUD Input da Screen, ou
+"ui_block_hud" = False no objeto); com Freeze HUD (ou "ui_freeze_hud" = True) os
+Diálogos do HUD também param de digitar.  Os widgets de HUD leem as
 propriedades de jogo do objeto escolhido a cada frame.
 
 Navegação sem mouse: setas (ou analógico/direcional do controle) mudam o foco,
@@ -206,6 +207,8 @@ class Screen:
         self.mode = data.get("scale_mode", "STRETCH")
         self.design = data.get("design", (640.0, 360.0))
         self.fade = data.get("fade", 0.0)
+        self.block_hud = data.get("block_hud", True)
+        self.freeze_hud = data.get("freeze_hud", False)
         self.sounds = data.get("sounds", {})
         self.camera = data.get("camera", "")
         self.depth = data.get("depth", 0.0)
@@ -432,8 +435,8 @@ class UIRuntime:
         advance = self.advance_pressed()
         menu = self.screen
         covered = menu is not None
-        block = covered and self.owner.get("ui_block_hud", True)
-        freeze = covered and self.owner.get("ui_freeze_hud", False)
+        block = covered and menu.block_hud and self.owner.get("ui_block_hud", True)
+        freeze = covered and (menu.freeze_hud or self.owner.get("ui_freeze_hud", False))
         for dialogue in dialogues:
             below = covered and dialogue not in menu.dialogues
             if below and freeze:
