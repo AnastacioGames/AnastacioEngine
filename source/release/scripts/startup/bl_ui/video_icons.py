@@ -20,6 +20,8 @@
 
 import atexit
 import os
+import struct
+import zlib
 
 import bgl
 import bpy.utils.previews
@@ -119,6 +121,12 @@ def _letter_a(x, y, w, h, color):
             line(x + w * 0.28, y + h * 0.35, x + w * 0.72, y + h * 0.35, 3.5, color)]
 
 
+def _frame(x1, y1, x2, y2, color):
+    cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+    return [box(x1, y1, x2, y2, WHITE), box(x1 + 2.5, y1 + 2.5, x2 - 2.5, y2 - 2.5, color),
+            poly(WHITE, (cx - 4, cy - 5), (cx + 6, cy), (cx - 4, cy + 5))]
+
+
 ICONS = {
     # secoes
     'project': [box(3, 4, 29, 21, GRAY), poly(YELLOW, (3, 22), (9, 22), (13, 29), (7, 29)),
@@ -139,6 +147,11 @@ ICONS = {
             line(16, 14, 16, 2, 2.5, GRAY)],
     'pinned': [poly(RED, (11, 29), (21, 29), (19, 26), (19, 19), (25, 14), (7, 14), (13, 19), (13, 26)),
                line(16, 14, 16, 2, 2.5, WHITE)],
+    # formatos do projeto: moldura na proporcao de cada um
+    'format_wide': _frame(1, 7, 31, 25, BLUE),
+    'format_tall': _frame(7, 1, 25, 31, PINK),
+    'format_square': _frame(4, 4, 28, 28, GREEN),
+    'format_portrait': _frame(5, 2, 27, 30, ORANGE),
     # abas
     'font': _letter_a(-1, 4, 22, 25, WHITE) + [ring(24, 10, 7, 3.5, TEAL), line(30, 17, 30, 3, 3.5, TEAL)],
     'general': [disc(16, 16, 14, BLUE), disc(16, 23, 2.8, WHITE), box(13.5, 7, 18.5, 18, WHITE)],
@@ -265,6 +278,53 @@ _previews = []
 _buffers = {}
 
 
+def read_png(path):
+    """(largura, altura, pixels RGBA de baixo para cima) de um PNG RGBA de 8 bits, sem entrelacado; None se for outro.
+
+    Lido aqui porque o sistema de miniaturas amplia todo arquivo para 256x256, e os icones demoravam a aparecer."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+        if data[:8] != b"\x89PNG\r\n\x1a\n":
+            return None
+        width, height, depth, kind, _method, _filter, interlace = struct.unpack(">IIBBBBB", data[16:29])
+        if (depth, kind, interlace) != (8, 6, 0) or not 0 < width <= 128 or not 0 < height <= 128:
+            return None
+        packed, at = [], 8
+        while at < len(data):
+            length = struct.unpack(">I", data[at:at + 4])[0]
+            if data[at + 4:at + 8] == b"IDAT":
+                packed.append(data[at + 8:at + 8 + length])
+            at += length + 12
+        raw = zlib.decompress(b"".join(packed))
+        stride = width * 4
+        previous = bytearray(stride)
+        rows = []
+        for y in range(height):
+            start = y * (stride + 1)
+            mode = raw[start]
+            row = bytearray(raw[start + 1:start + 1 + stride])
+            for i in range(stride):
+                left = row[i - 4] if i >= 4 else 0
+                up = previous[i]
+                if mode == 1:
+                    row[i] = (row[i] + left) & 255
+                elif mode == 2:
+                    row[i] = (row[i] + up) & 255
+                elif mode == 3:
+                    row[i] = (row[i] + (left + up) // 2) & 255
+                elif mode == 4:
+                    corner = previous[i - 4] if i >= 4 else 0
+                    base = left + up - corner
+                    a, b, c = abs(base - left), abs(base - up), abs(base - corner)
+                    row[i] = (row[i] + (left if a <= b and a <= c else up if b <= c else corner)) & 255
+            rows.append(row)
+            previous = row
+    except (OSError, struct.error, zlib.error, IndexError):
+        return None
+    return width, height, [value / 255.0 for row in reversed(rows) for value in row]
+
+
 def _preview(name):
     if not _previews:
         collection = bpy.utils.previews.new()
@@ -273,13 +333,14 @@ def _preview(name):
     collection = _previews[0]
     if name not in collection:
         path = os.path.join(PNG_DIR, name + ".png")
-        if os.path.isfile(path):
+        png = read_png(path)
+        if png is None and os.path.isfile(path):
             collection.load(name, path, 'IMAGE')
         else:
+            width, height, data = png or (32, 32, pixels(name, 32))
             preview = collection.new(name)
-            data = pixels(name, 32)
             for kind in ("icon", "image"):
-                setattr(preview, kind + "_size", (32, 32))
+                setattr(preview, kind + "_size", (width, height))
                 setattr(preview, kind + "_pixels_float", data)
     return collection[name]
 

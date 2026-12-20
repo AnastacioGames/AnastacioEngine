@@ -27,6 +27,7 @@ from bpy.props import EnumProperty, IntProperty, StringProperty
 from .sequencer_flow import _natural
 from .sequencer_media import add_media
 from bl_ui import video_icons as vicons
+from bl_ui.video_box import boxed
 
 PAGE = 30
 _ICONS = {'IMAGE': 'FILE_IMAGE', 'MOVIE': 'FILE_MOVIE', 'SOUND': 'FILE_SOUND'}
@@ -283,8 +284,31 @@ class SequencerLibraryFolderUp(Operator):
         return bool(_folder(context))
 
     def execute(self, context):
-        parent = os.path.dirname(_folder(context).rstrip("/\\"))
+        # normpath: na raiz do disco o pai e a propria raiz, e nao "D:" (pasta atual do disco)
+        parent = os.path.dirname(os.path.normpath(_folder(context)))
         context.scene.ae_media_folder = os.path.join(parent, "")
+        return {'FINISHED'}
+
+
+class SequencerLibraryBrowse(Operator):
+    """Choose the folder listed in the Media section"""
+
+    bl_idname = "sequencer.library_browse"
+    bl_label = "Choose Folder"
+    bl_options = {'INTERNAL'}
+
+    directory = StringProperty(subtype='DIR_PATH', options={'SKIP_SAVE'})
+    filter_folder = bpy.props.BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        self.directory = _folder(context)
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        if not os.path.isdir(self.directory):
+            return {'CANCELLED'}
+        context.scene.ae_media_folder = self.directory
         return {'FINISHED'}
 
 
@@ -319,42 +343,37 @@ class VideoPlacesPanel:
         return context.window_manager.ae_video_section == 'MEDIA'
 
 
-class PROPERTIES_PT_video_volumes(VideoPlacesPanel, Panel):
-    bl_label = "Volumes"
-    bl_options = {'DEFAULT_CLOSED'}
-
-    def draw(self, context):
-        _draw_places(self.layout, context, _system_places()[0], 'DISK_DRIVE')
-
-
-class PROPERTIES_PT_video_system(VideoPlacesPanel, Panel):
+class PROPERTIES_PT_video_lib_system(VideoPlacesPanel, Panel):
     bl_label = "System"
     bl_options = {'DEFAULT_CLOSED'}
 
+    @boxed
     def draw(self, context):
         _draw_places(self.layout, context, _system_places()[1], 'FILE_FOLDER')
 
 
-class PROPERTIES_PT_video_favorites(VideoPlacesPanel, Panel):
+class PROPERTIES_PT_video_lib_favorites(VideoPlacesPanel, Panel):
     bl_label = "Favorites"
 
+    @boxed
     def draw(self, context):
         own = _load()["favorites"]
         places = _merge([("", p) for p in own], _browser_places("[Bookmarks]"))
         _draw_places(self.layout, context, places, 'BOOKMARKS', {_norm(p) for p in own})
-        self.layout.operator("sequencer.library_favorite", text="Add Current Folder", icon_value=vicons.icon('add'))
+        self.layout.operator("sequencer.library_favorite", text="Add Current Folder", icon='ZOOMIN')
 
 
-class PROPERTIES_PT_video_recent(VideoPlacesPanel, Panel):
+class PROPERTIES_PT_video_lib_recent(VideoPlacesPanel, Panel):
     bl_label = "Recents"
     bl_options = {'DEFAULT_CLOSED'}
 
+    @boxed
     def draw(self, context):
         places = _merge([("", p) for p in _load()["recent"]], _browser_places("[Recent]"))
         _draw_places(self.layout, context, places[:RECENT], 'BOOKMARKS')
 
 
-class PROPERTIES_PT_video_media(Panel):
+class PROPERTIES_PT_video_lib_media(Panel):
     bl_label = "Media"
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
@@ -364,14 +383,19 @@ class PROPERTIES_PT_video_media(Panel):
     def poll(cls, context):
         return context.window_manager.ae_video_section == 'MEDIA'
 
+    @boxed
     def draw(self, context):
         layout = self.layout
         wm = context.window_manager
         scene = context.scene
 
+        # os discos ficam no alto do painel: a ordem de paineis separados fica presa ao que o arquivo salvou
+        _draw_places(layout, context, _system_places()[0], 'DISK_DRIVE')
+
         row = layout.row(align=True)
-        row.operator("sequencer.library_folder_up", text="", icon_value=vicons.icon('folder_up'))
         row.prop(scene, "ae_media_folder", text="")
+        row.operator("sequencer.library_folder_up", text="", icon='FILE_PARENT')
+        row.operator("sequencer.library_browse", text="", icon='FILESEL')
         layout.row().prop(wm, "ae_media_kind", expand=True)
         layout.prop(wm, "ae_media_search", text="", icon='VIEWZOOM')
 
@@ -405,14 +429,14 @@ class PROPERTIES_PT_video_media(Panel):
             layout.template_icon_view(wm, "ae_media_selected", show_labels=True, scale=6.0, image_aspect=0.5625)
             selected = wm.ae_media_selected
             if selected and _kind(selected) != 'SOUND':
-                layout.operator("sequencer.library_add", icon_value=vicons.icon('add')).filepath = selected
+                layout.operator("sequencer.library_add", icon='ZOOMIN').filepath = selected
 
         col = layout.column(align=True)
         for name, path, kind in shown:
             row = col.row(align=True)
             icon = _icon(path, kind)
             row.template_drag_file(path, name, icon or _icon_id(_ICONS[kind]))
-            row.operator("sequencer.library_add", text="", icon_value=vicons.icon('add')).filepath = path
+            row.operator("sequencer.library_add", text="", icon='ZOOMIN').filepath = path
 
         if pages > 1:
             row = layout.row()
@@ -449,7 +473,7 @@ def register_extra():
     for handlers, function in _undo_handlers():
         handlers.append(function)
     bpy.types.Scene.ae_media_folder = StringProperty(
-        name="Media Folder", subtype='DIR_PATH', description="Folder listed in the Media section")
+        name="Media Folder", description="Folder listed in the Media section")
     wm = bpy.types.WindowManager
     wm.ae_media_kind = EnumProperty(
         name="Show", update=_first_page,
@@ -477,10 +501,10 @@ classes = (
     SequencerLibraryAdd,
     SequencerLibraryAddImages,
     SequencerLibraryFolderUp,
+    SequencerLibraryBrowse,
     SequencerLibraryFavorite,
-    PROPERTIES_PT_video_volumes,
-    PROPERTIES_PT_video_system,
-    PROPERTIES_PT_video_favorites,
-    PROPERTIES_PT_video_recent,
-    PROPERTIES_PT_video_media,
+    PROPERTIES_PT_video_lib_recent,
+    PROPERTIES_PT_video_lib_system,
+    PROPERTIES_PT_video_lib_favorites,
+    PROPERTIES_PT_video_lib_media,
 )

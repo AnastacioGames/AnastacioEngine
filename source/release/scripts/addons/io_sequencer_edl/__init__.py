@@ -294,7 +294,7 @@ class SEQUENCER_PT_import_edl(bpy.types.Panel):
         return context.window_manager.ae_video_section == 'PROJECT'
 
     def draw(self, context):
-        layout = self.layout
+        layout = self.layout.box()
 
         scene = context.scene
         edl_import_info = scene.edl_import_info

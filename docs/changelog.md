@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Video Properties: paineis em box
+
+- O conteudo de todos os paineis do Video Properties (e o EDL Import) fica dentro de um box. O `boxed` de `bl_ui/video_box.py` troca o layout so no editor de video: o painel lateral do Sequencer, que compartilha os desenhos, continua igual.
+- Os botoes de formato do projeto (16:9, 9:16, 1:1, 4:5) ganharam icones com a moldura na proporcao de cada um.
+- Os campos Width/Height viraram o menu Resolution, como o do jogo, com tamanhos de video (horizontal, vertical, quadrado e feed) e X/Y personalizados.
+- Na secao Midia os discos ficam no alto do painel Media; o painel separado Volumes saiu.
+- Ordem dos paineis da Midia: Recents, System, Favorites, Media, Library. O botao de subir um nivel usa o icone de pasta acima do Blender, fica entre o caminho e o botao de escolher a pasta, e na raiz do disco fica na raiz.
+- Os botoes de adicionar do Video Properties usam o "+" do Blender.
+- Os icones coloridos passaram de 128x128 para 32x32 e sao lidos direto do PNG: o sistema de miniaturas ampliava cada um para 256x256 e eles demoravam a aparecer.
+- Os icones da coluna foram recortados para ocupar o mesmo espaco, e "Small Property Icons" (Preferencias > Themes) subiu para o topo da coluna de temas, onde fica visivel.
+
 ## 2026-12-20 - Sequencer: efeitos de texto
 
 - Strip de texto ganhou contorno, brilho, sombra ajustavel (deslocamento e suavidade) e tres efeitos animados (fumaca escura, fogo, faiscas douradas), com tres estilos novos. Tudo sai da mascara das letras, em `seqeffects.c`; o mesmo quadro sempre renderiza igual.

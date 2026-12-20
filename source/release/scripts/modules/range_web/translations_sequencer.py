@@ -2,6 +2,12 @@
 # Order: English, pt_BR, es, ru. An empty text keeps the English one. es/ru need a native review.
 
 TABLE = (
+    ('Square and Feed', 'Quadrado e feed', 'Cuadrado y feed', 'Квадрат и лента'),
+    ('Choose Folder', 'Escolher pasta', 'Elegir carpeta', 'Выбрать папку'),
+    ('Choose the folder listed in the Media section', 'Escolhe a pasta listada na seção Mídia', 'Elige la carpeta listada en la sección Medios', 'Выбрать папку для раздела «Медиа»'),
+    ('Resolution:', 'Resolução:', 'Resolución:', 'Разрешение:'),
+    ('Square 1:1', 'Quadrado 1:1', 'Cuadrado 1:1', 'Квадрат 1:1'),
+    ('Set the video resolution', 'Define a resolução do vídeo', 'Define la resolución del vídeo', 'Задать разрешение видео'),
     ('Cross Fade', 'Esmaecer', 'Fundido', 'Наплыв'),
     ('Soft Cross Fade', 'Esmaecer suave', 'Fundido suave', 'Мягкий наплыв'),
     ('Through Black', 'Pelo preto', 'Por negro', 'Через чёрный'),

@@ -27,6 +27,7 @@ from bpy.types import Operator, Panel
 from bl_operators import sequencer_fade as fades
 from bl_operators import sequencer_float as floating
 from bl_ui import video_icons as vicons
+from bl_ui.video_box import boxed
 
 FOLDER = "age_biblioteca"
 SECONDS = 3.0
@@ -368,7 +369,7 @@ class SequencerShapeAdd(Operator):
         return {'FINISHED'}
 
 
-class PROPERTIES_PT_video_shapes(Panel):
+class PROPERTIES_PT_video_lib_shapes(Panel):
     bl_label = "Library"
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
@@ -378,6 +379,7 @@ class PROPERTIES_PT_video_shapes(Panel):
     def poll(cls, context):
         return context.window_manager.ae_video_section == 'MEDIA'
 
+    @boxed
     def draw(self, context):
         layout = self.layout
         wm = context.window_manager
@@ -399,7 +401,7 @@ class PROPERTIES_PT_video_shapes(Panel):
             sub = column.row()
             sub.active = wm.ae_shape_own_color
             sub.prop(wm, "ae_shape_color", text="")
-        op = layout.operator("sequencer.shape_add", text="Add to Timeline", icon_value=vicons.icon('add'))
+        op = layout.operator("sequencer.shape_add", text="Add to Timeline", icon='ZOOMIN')
         op.item = selected
         if not title and wm.ae_shape_own_color:
             op.use_color = True
@@ -428,5 +430,5 @@ def unregister_extra():
 
 classes = (
     SequencerShapeAdd,
-    PROPERTIES_PT_video_shapes,
+    PROPERTIES_PT_video_lib_shapes,
 )

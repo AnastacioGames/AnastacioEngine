@@ -21,11 +21,12 @@ import re
 
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
-from bpy.types import Operator, OperatorFileListElement, Panel
+from bpy.types import Menu, Operator, OperatorFileListElement, Panel
 from bpy.props import EnumProperty, BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
 from bl_operators import sequencer_effects as effects
 from bl_ui import video_icons as vicons
+from bl_ui.video_box import boxed
 
 IMAGE_EXT = set(bpy.path.extensions_image) | {".webp"}
 
@@ -403,6 +404,53 @@ class SequencerProjectSize(Operator):
         return {'FINISHED'}
 
 
+# Resolucoes do menu: (titulo do grupo, icone, ((nome, largura, altura), ...))
+VIDEO_RESOLUTIONS = (
+    ("Horizontal", 'format_wide', (("HD", 1280, 720), ("Full HD - YouTube", 1920, 1080), ("2K QHD", 2560, 1440),
+                                   ("4K UHD", 3840, 2160), ("Ultrawide 21:9", 2560, 1080))),
+    ("Vertical", 'format_tall', (("HD", 720, 1280), ("Full HD - Reels, TikTok, Shorts", 1080, 1920),
+                                 ("4K UHD", 2160, 3840))),
+    ("Square and Feed", 'format_square', (("Square 1:1", 1080, 1080), ("Feed 4:5", 1080, 1350))),
+)
+
+
+class SequencerProjectResolution(Operator):
+    """Set the video resolution"""
+
+    bl_idname = "sequencer.project_resolution"
+    bl_label = "Set Resolution"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    x: IntProperty(default=1920, min=4)
+    y: IntProperty(default=1080, min=4)
+
+    def execute(self, context):
+        render = context.scene.render
+        render.resolution_x, render.resolution_y = self.x, self.y
+        skipped = _keep_proportions(context.scene)
+        if skipped:
+            self.report({'WARNING'}, iface_("%d pictures stayed stretched: locked or no free channel") % skipped)
+        return {'FINISHED'}
+
+
+class SEQUENCER_MT_project_resolution(Menu):
+    bl_label = "Resolution Presets"
+
+    def draw(self, context):
+        layout = self.layout
+        for title, icon, sizes in VIDEO_RESOLUTIONS:
+            layout.label(text=title, icon_value=vicons.icon(icon))
+            for name, x, y in sizes:
+                text = "%s (%dx%d)" % (iface_(name), x, y)
+                op = layout.operator("sequencer.project_resolution", text=text, translate=False)
+                op.x, op.y = x, y
+            layout.separator()
+        layout.label(text="Custom Resolution:")
+        col = layout.column(align=True)
+        col.prop(context.scene.render, "resolution_x", text="X")
+        col.prop(context.scene.render, "resolution_y", text="Y")
+
+
 def _keep_proportions(scene):
     """Ao trocar o formato, imagens e videos que ficariam esticados passam a manter a proporcao."""
     ed = scene.sequence_editor
@@ -427,16 +475,18 @@ def _keep_proportions(scene):
 class VideoProjectDraw:
     """Desenho do projeto de video, usado no Video Properties"""
 
+    @boxed
     def draw(self, context):
         layout = self.layout
         scene = context.scene
         render = scene.render
         row = layout.row(align=True)
         for key, label, _width, _height in PROJECT_SIZES:
-            row.operator("sequencer.project_size", text=label).size = key
+            icon = vicons.icon('format_' + key.lower())
+            row.operator("sequencer.project_size", text=label, icon_value=icon).size = key
+        layout.label(text="Resolution:", icon='SCENE')
+        layout.menu("SEQUENCER_MT_project_resolution", text="%d x %d" % (render.resolution_x, render.resolution_y))
         col = layout.column(align=True)
-        col.prop(render, "resolution_x", text="Width")
-        col.prop(render, "resolution_y", text="Height")
         col.prop(render, "fps", text="FPS")
         col = layout.column(align=True)
         col.prop(scene, "frame_start", text="Start")
@@ -460,6 +510,8 @@ class PROPERTIES_PT_video_project(VideoProjectDraw, Panel):
 classes = (
     PROPERTIES_PT_video_project,
     SequencerProjectSize,
+    SequencerProjectResolution,
+    SEQUENCER_MT_project_resolution,
     SequencerAddImages,
     SequencerImportSubtitles,
     SequencerImportCuts,

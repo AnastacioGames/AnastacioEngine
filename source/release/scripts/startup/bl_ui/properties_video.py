@@ -24,6 +24,7 @@ Os paineis usam o mesmo desenho do painel lateral do Sequencer (space_sequencer.
 from bpy.types import Panel
 
 from . import space_sequencer as seq
+from .video_box import boxed
 from bl_operators import sequencer_color as color
 from bl_operators import sequencer_text as texts
 from bl_operators import sequencer_anim as anims
@@ -105,6 +106,7 @@ class PROPERTIES_PT_video_effects(VideoStripPanel, Panel):
         return (_in_section(context, 'LOOK', 'EFFECTS', "ae_video_look_tab") and
                 strip is not None and strip.type != 'SOUND')
 
+    @boxed
     def draw(self, context):
         effects.draw_gallery(self.layout, context)
 
@@ -118,6 +120,7 @@ class PROPERTIES_PT_video_transition(VideoStripPanel, Panel):
         return (_in_section(context, 'LOOK', 'TRANSITION', "ae_video_look_tab") and
                 strip is not None and strip.type != 'SOUND')
 
+    @boxed
     def draw(self, context):
         transitions.draw_gallery(self.layout, context)
 
@@ -131,6 +134,7 @@ class PROPERTIES_PT_video_adjust(VideoStripPanel, Panel):
         return (_in_section(context, 'LOOK', 'COLOR', "ae_video_look_tab") and
                 strip is not None and strip.type != 'SOUND')
 
+    @boxed
     def draw(self, context):
         color.draw_adjust(self.layout, context)
 
@@ -142,6 +146,7 @@ class PROPERTIES_PT_video_text_styles(VideoStripPanel, Panel):
     def poll(cls, context):
         return _in_section(context, 'TEXT') and context.scene.sequence_editor.active_strip.type == 'TEXT'
 
+    @boxed
     def draw(self, context):
         texts.draw_gallery(self.layout, context)
 
@@ -153,6 +158,7 @@ class PROPERTIES_PT_video_anim(VideoStripPanel, Panel):
     def poll(cls, context):
         return _in_section(context, 'ANIM')
 
+    @boxed
     def draw(self, context):
         anims.draw_panel(self.layout, context)
 
@@ -165,6 +171,7 @@ class PROPERTIES_PT_video_volume(VideoStripPanel, Panel):
         strip = seq.act_strip(context)
         return _in_section(context, 'AUDIO') and strip is not None and strip.type == 'SOUND'
 
+    @boxed
     def draw(self, context):
         sequencer_panel.draw_audio(self.layout, context)
 
@@ -184,6 +191,7 @@ class PROPERTIES_PT_video_notice(VideoStripPanel, Panel):
             return strip is None or strip.type not in _PROXY_TYPES
         return False
 
+    @boxed
     def draw(self, context):
         if context.window_manager.ae_video_section == 'AUDIO':
             text = "Select a sound strip"
@@ -211,7 +219,7 @@ def _strip_panel(name, source, tab=None, label=None, draw=None, strip_filter=Non
         "bl_label": label or source.bl_label,
         "has_sequencer": staticmethod(seq.SequencerButtonsPanel.has_sequencer),
         "poll": poll,
-        "draw": draw or source.__dict__["draw"],
+        "draw": boxed(draw or source.__dict__["draw"]),
     }
     if closed:
         attrs["bl_options"] = {'DEFAULT_CLOSED'}
