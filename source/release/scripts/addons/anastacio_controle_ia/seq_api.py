@@ -15,7 +15,11 @@ ESTACIONAR = 1000000  # frames: onde as strips mexidas esperam enquanto as outra
 # propriedades que o lote pode alterar (além de tempo, canal e fade)
 PROPRIEDADES = {'mute', 'blend_alpha', 'blend_type', 'color_multiply', 'color_saturation', 'use_translation',
                 'transform.offset_x', 'transform.offset_y', 'text', 'font_size', 'location', 'align_x', 'align_y',
-                'wrap_width', 'use_shadow', 'color', 'volume'}
+                'wrap_width', 'use_shadow', 'color', 'volume', 'pitch', 'pan',
+                # texto: contorno, brilho, sombra e efeitos animados
+                'shadow_color', 'shadow_offset', 'shadow_blur', 'use_outline', 'outline_color', 'outline_width',
+                'use_glow', 'glow_color', 'glow_size', 'text_effect', 'smoke_color', 'fire_color', 'spark_color',
+                'effect_size', 'effect_speed'}
 
 
 def cena():
@@ -34,9 +38,15 @@ def _descrever(scene, s):
         d['arquivo'] = bpy.path.abspath(s.directory + s.elements[0].filename) if len(s.elements) else None
     elif s.type == 'MOVIE':
         d['arquivo'] = bpy.path.abspath(s.filepath)
+        if abs(getattr(s, 'playback_speed', 1.0) - 1.0) > 1e-4:
+            d['velocidade'] = round(s.playback_speed, 3)
     elif s.type == 'SOUND':
         d['arquivo'] = bpy.path.abspath(s.sound.filepath) if s.sound else None
         d['volume'] = round(s.volume, 3)
+        if getattr(s, 'ae_fx_source', ''):
+            d['efeito_audio'] = {'effect': s.ae_fx_effect, 'amount': round(s.ae_fx_amount, 2),
+                                 'bass': round(s.ae_fx_bass, 2), 'treble': round(s.ae_fx_treble, 2),
+                                 'normalize': s.ae_fx_normalize, 'original': bpy.path.abspath(s.ae_fx_source)}
     elif s.type == 'TEXT':
         d['text'] = s.text
         d['location'] = [round(v, 3) for v in s.location]

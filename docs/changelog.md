@@ -8,6 +8,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Controle por IA: velocidade, efeitos de audio e texto
+- `sequencer.set_speed` e `sequencer.audio_fx_apply` aceitam o nome da strip (e os ajustes), para scripts e IA.
+- O lote de video aceita contorno, brilho, sombra, efeitos animados do texto, `pitch` e `pan`; o estado mostra velocidade e efeito de audio. Guia `anastacio-video-{pt,en}.md` (AnastacioDocs) atualizado.
+
 ## 2026-12-20 - Efeitos de audio no Video Properties
 
 - A secao Audio ganhou o bloco Effects: eco, caverna, radio, robo, voz fina, voz grossa, invertido, intensidade, grave, agudo e normalizar, com Ouvir, Aplicar e Remover. Aplicar grava um WAV novo em `//sounds` e a strip guarda o original, entao trocar de efeito nao acumula.

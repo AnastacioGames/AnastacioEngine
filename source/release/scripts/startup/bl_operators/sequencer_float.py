@@ -859,14 +859,30 @@ class SequencerSetSpeed(Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     speed: FloatProperty(name="Speed", default=1.0, min=0.1, max=10.0)
+    strip: StringProperty(name="Strip", description="Strip name; empty uses the active strip",
+                          options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
-        return context.scene.sequence_editor is not None and movie_of(context) is not None
+        return context.scene.sequence_editor is not None
 
     def execute(self, context):
         scene = context.scene
-        seq = movie_of(context)
+        if self.strip:
+            named = fades.current_strips(scene).get(self.strip)
+            if named is None:
+                self.report({'ERROR'}, iface_("Strip not found"))
+                return {'CANCELLED'}
+            # so troca a selecao depois de saber que serve
+            seq = anims.base_of(scene, named)
+            seq = seq if seq.type == 'MOVIE' else None
+            if seq is not None and not seq.lock:
+                scene.sequence_editor.active_strip = named
+        else:
+            seq = movie_of(context)
+        if seq is None:
+            self.report({'ERROR'}, iface_("Select a video strip"))
+            return {'CANCELLED'}
         if seq.lock:
             self.report({'ERROR'}, iface_("The strip is locked"))
             return {'CANCELLED'}

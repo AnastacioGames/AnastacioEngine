@@ -189,14 +189,38 @@ class SEQUENCER_OT_audio_fx_apply(Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     remove = BoolProperty(options={'SKIP_SAVE'})
+    # para scripts e IA: sem eles valem a strip ativa e os ajustes que ela ja tem
+    strip = StringProperty(name="Strip", description="Sound strip name; empty uses the active strip",
+                           options={'SKIP_SAVE'})
+    effect = EnumProperty(name="Effect", items=[(key, label, "") for key, label in EFFECTS], options={'SKIP_SAVE'})
+    amount = FloatProperty(name="Intensity", default=0.7, min=0.0, max=1.0, options={'SKIP_SAVE'})
+    bass = FloatProperty(name="Bass", min=0.0, max=1.0, options={'SKIP_SAVE'})
+    treble = FloatProperty(name="Treble", min=0.0, max=1.0, options={'SKIP_SAVE'})
+    normalize = BoolProperty(name="Normalize", options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
-        strip = _active(context)
-        return _available() and strip is not None and not strip.lock
+        return _available() and context.scene.sequence_editor is not None
 
     def execute(self, context):
-        strip = _active(context)
+        ed = context.scene.sequence_editor
+        if self.strip:
+            strip = fades.current_strips(context.scene).get(self.strip)
+            if strip is None:
+                self.report({'ERROR'}, tip_("Strip not found"))
+                return {'CANCELLED'}
+        else:
+            strip = _active(context)
+        if strip is None or strip.type != 'SOUND' or strip.sound is None or strip.lock:
+            self.report({'ERROR'}, tip_("Select an unlocked sound strip"))
+            return {'CANCELLED'}
+        ed.active_strip = strip
+        # se der errado, os ajustes mostrados voltam a ser os do audio que esta na strip
+        previous = {name: getattr(strip, "ae_fx_" + name)
+                    for name in ("effect", "amount", "bass", "treble", "normalize")}
+        for name in previous:
+            if self.properties.is_property_set(name):
+                setattr(strip, "ae_fx_" + name, getattr(self, name))
         rec.stop_preview()
         if self.remove:
             strip.ae_fx_effect = 'NONE'
@@ -221,6 +245,8 @@ class SEQUENCER_OT_audio_fx_apply(Operator):
                 sound = source
             offset, duration = _span(context, strip, source, ratio, reverse)
         except Exception as e:
+            for name, value in previous.items():
+                setattr(strip, "ae_fx_" + name, value)
             self.report({'ERROR'}, str(e))
             return {'CANCELLED'}
 
