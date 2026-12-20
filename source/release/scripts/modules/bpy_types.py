@@ -761,6 +761,10 @@ class Menu(StructRNA, _GenericUI, metaclass=RNAMeta):
                      (filter_path(f)))
                  ])
 
+        # Mesmo arquivo no sistema e na pasta do usuario: mostra uma vez so
+        # (a copia do usuario, listada por ultimo, vence).
+        files = list(dict(files).items())
+
         files.sort()
 
         for f, filepath in files:
