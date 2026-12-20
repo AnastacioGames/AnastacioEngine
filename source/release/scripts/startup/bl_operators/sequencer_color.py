@@ -24,7 +24,7 @@ trocar de efeito nao apaga o ajuste. A transparencia usa o pico do fade, para na
 """
 import bpy
 from bpy.types import Operator
-from bpy.props import EnumProperty, FloatProperty
+from bpy.props import EnumProperty, FloatProperty, StringProperty
 
 from bl_operators import sequencer_effects as effects
 from bl_operators import sequencer_fade as fades
@@ -170,11 +170,16 @@ class SequencerSpecialEffect(Operator):
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     kind = EnumProperty(items=[(kind, label, "") for kind, _, label, _ in SPECIALS])
+    strip = StringProperty(options={'SKIP_SAVE', 'HIDDEN'})  # vazio: a strip ativa
 
     poll = classmethod(lambda cls, context: SequencerAdjustReset.poll(context))
 
     def execute(self, context):
-        seq = context.scene.sequence_editor.active_strip
+        ed = context.scene.sequence_editor
+        seq = ed.sequences_all.get(self.strip) if self.strip else ed.active_strip
+        if seq is None or seq.type == 'SOUND':
+            self.report({'ERROR'}, "Choose an image, video or text strip")
+            return {'CANCELLED'}
         target = color_strip(seq)
         name = next(name for kind, name, _, _ in SPECIALS if kind == self.kind)
         if target.modifiers.get(name) is not None:

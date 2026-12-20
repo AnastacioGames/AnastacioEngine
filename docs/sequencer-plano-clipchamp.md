@@ -1,6 +1,6 @@
 # Plano: editor de vídeo mais simples (referência Clipchamp)
 
-Análise e inventário: [sequencer-analise-clipchamp.md](sequencer-analise-clipchamp.md). Status: rascunho com revisão própria no código. Revisão do Codex pendente. Aguardando aprovação.
+Análise e inventário: [sequencer-analise-clipchamp.md](sequencer-analise-clipchamp.md). Status: fases 1 a 8 implementadas (2026-12-20); falta o aceite do usuário. Depois dos planos vêm os efeitos de texto.
 
 ## Regras do plano
 
