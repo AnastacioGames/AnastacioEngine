@@ -1014,25 +1014,39 @@ static void vhs_apply(SequenceModifierData *smd, ImBuf *ibuf, ImBuf *mask)
 			const int to = (y * ibuf->x + x) * 4;
 			const float grain = vhs_noise((unsigned int)(x / unit), line, frame) * 0.18f * strength;
 
-			for (int c = 0; c < 4; c++) {
-				int sx = x + jitter + (c == 0 ? shift : (c == 2 ? -shift : 0));
+			/* red and blue come from the side, so the alpha is the largest of the three samples:
+			 * colors are mixed premultiplied to avoid fringes around transparent borders */
+			int from[3];
+			float rgb[3], alpha = 0.0f;
+
+			for (int c = 0; c < 3; c++) {
+				int sx = x + jitter + (1 - c) * shift;
 				CLAMP(sx, 0, ibuf->x - 1);
-				const int from = (y * ibuf->x + sx) * 4 + c;
+				from[c] = (y * ibuf->x + sx) * 4;
+			}
 
-				if (ibuf->rect_float) {
-					ibuf->rect_float[to + c] = (c == 3) ? original->rect_float[from] :
-					        max_ff(original->rect_float[from] * scan + grain * original->rect_float[to + 3], 0.0f);
-				}
-				if (ibuf->rect) {
-					const unsigned char *src = (unsigned char *)original->rect;
-					float v = src[from];
+			if (ibuf->rect_float) {
+				for (int c = 0; c < 3; c++)
+					alpha = max_ff(alpha, original->rect_float[from[c] + 3]);
+				for (int c = 0; c < 3; c++)
+					ibuf->rect_float[to + c] = max_ff(original->rect_float[from[c] + c] * scan + grain * alpha, 0.0f);
+				ibuf->rect_float[to + 3] = alpha;
+			}
 
-					if (c != 3) {
-						v = v * scan + grain * 255.0f;
-						CLAMP(v, 0.0f, 255.0f);
-					}
-					((unsigned char *)ibuf->rect)[to + c] = (unsigned char)v;
+			if (ibuf->rect) {
+				const unsigned char *src = (unsigned char *)original->rect;
+				unsigned char *dst = (unsigned char *)ibuf->rect;
+
+				alpha = 0.0f;
+				for (int c = 0; c < 3; c++)
+					alpha = max_ff(alpha, src[from[c] + 3]);
+				for (int c = 0; c < 3; c++) {
+					/* byte colors are straight */
+					rgb[c] = (alpha > 0.0f) ? src[from[c] + c] * (src[from[c] + 3] / alpha) * scan + grain * 255.0f : 0.0f;
+					CLAMP(rgb[c], 0.0f, 255.0f);
+					dst[to + c] = (unsigned char)rgb[c];
 				}
+				dst[to + 3] = (unsigned char)alpha;
 			}
 		}
 	}
@@ -1211,10 +1225,16 @@ ImBuf *BKE_sequence_modifier_apply_stack(const SeqRenderData *context, Sequence 
 			if (processed_ibuf == ibuf)
 				processed_ibuf = IMB_dupImBuf(ibuf);
 
-			if (smd->type == seqModifierType_VHS)
-				((VHSModifierData *) smd)->frame = cfra;
+			if (smd->type == seqModifierType_VHS) {
+				/* a copy: the prefetch thread may be rendering another frame of the same strip */
+				VHSModifierData vmd = *(VHSModifierData *) smd;
 
-			smti->apply(smd, processed_ibuf, mask);
+				vmd.frame = cfra;
+				smti->apply(&vmd.modifier, processed_ibuf, mask);
+			}
+			else {
+				smti->apply(smd, processed_ibuf, mask);
+			}
 
 			if (mask)
 				IMB_freeImBuf(mask);
