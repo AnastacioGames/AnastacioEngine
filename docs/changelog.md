@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Sequencer: desfazer nao troca a pasta da Midia
+
+- Desfazer e refazer voltavam a secao Midia para a pasta anterior (ou vazia), porque navegar nao cria passo de desfazer. Agora a pasta aberta se mantem.
+- "O primeiro desfazer nao remove nada" nao e defeito: clicar na timeline depois de adicionar move o cursor e isso e um passo proprio ("Frame Change"). Sem esse clique, um Ctrl+Z remove a strip (conferido com "+" e arraste, imagem e som).
+
 ## 2026-12-20 - Sequencer: tela verde, pixelizar e VHS (fim da fase 8)
 
 - Tres modificadores novos de strip (Green Screen, Pixelate, VHS) em `seqmodifier.c`, com botoes liga/desliga em Video Properties > cor, secao Efeitos especiais.

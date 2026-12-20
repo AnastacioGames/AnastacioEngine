@@ -19,6 +19,7 @@ import time
 
 import bpy
 import bpy.utils.previews
+from bpy.app.handlers import persistent
 from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator, Panel
 from bpy.props import EnumProperty, IntProperty, StringProperty
@@ -420,7 +421,33 @@ class PROPERTIES_PT_video_media(Panel):
         layout.operator("sequencer.library_add_images", icon_value=vicons.icon('images'))
 
 
+_undo_folders = {}
+
+
+# a pasta fica salva na cena, mas navegar nao e uma edicao: desfazer nao deve voltar de pasta
+@persistent
+def _keep_folders(_dummy):
+    _undo_folders.clear()
+    _undo_folders.update((scene.name, scene.ae_media_folder) for scene in bpy.data.scenes)
+
+
+@persistent
+def _restore_folders(_dummy):
+    for scene in bpy.data.scenes:
+        folder = _undo_folders.get(scene.name)
+        if folder is not None and folder != scene.ae_media_folder:
+            scene.ae_media_folder = folder
+
+
+def _undo_handlers():
+    handlers = bpy.app.handlers
+    return ((handlers.undo_pre, _keep_folders), (handlers.redo_pre, _keep_folders),
+            (handlers.undo_post, _restore_folders), (handlers.redo_post, _restore_folders))
+
+
 def register_extra():
+    for handlers, function in _undo_handlers():
+        handlers.append(function)
     bpy.types.Scene.ae_media_folder = StringProperty(
         name="Media Folder", subtype='DIR_PATH', description="Folder listed in the Media section")
     wm = bpy.types.WindowManager
@@ -434,6 +461,9 @@ def register_extra():
 
 def unregister_extra():
     global _previews
+    for handlers, function in _undo_handlers():
+        if function in handlers:
+            handlers.remove(function)
     del bpy.types.Scene.ae_media_folder
     for name in ("kind", "search", "page", "selected"):
         delattr(bpy.types.WindowManager, "ae_media_" + name)
