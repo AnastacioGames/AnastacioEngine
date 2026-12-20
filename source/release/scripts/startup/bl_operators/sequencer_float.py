@@ -21,8 +21,8 @@ import bpy
 import bgl
 import blf
 from bpy.app.translations import pgettext_iface as iface_
-from bpy.types import Operator
-from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
+from bpy.types import Menu, Operator
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from bl_operators import sequencer_anim as anims
 from bl_operators import sequencer_fade as fades
@@ -31,15 +31,16 @@ from bl_operators import sequencer_transition as transitions
 from bl_ui import video_icons as vicons
 
 # (rotulo, acao)
-BAR_TIMELINE = (("+ Image", "image"), ("+ Several Images", "images"), ("+ Sound", "sound"), ("+ Text", "text"), ("Blade", "blade"), ("Add Mark", "marker"),
-                ("Close Gap", "gap"),
-                ("Subtitles", "subtitles"), ("Zoom -", "zoom_out"), ("Zoom +", "zoom_in"), ("Fit All", "fit"))
+BAR_TIMELINE = (("+ Add", "add"), ("Undo", "undo"), ("Redo", "redo"), ("Blade", "blade"), ("Close Gap", "gap"),
+                ("Fit All", "fit"), ("More", "more_timeline"))
 BAR_STRIP = (("Cut Strip", "cut"), ("Duplicate", "duplicate"), ("Delete", "delete"), ("Delete and Close Gap", "ripple"),
-             ("Mute", "mute"), ("Fade", "fade"), ("Transition", "transition"),
-             ("Effects", "effects"))
-BAR_ARRANGE = (("◀ Swap", "swap_left"), ("Swap ▶", "swap_right"), ("Move Cut Here", "roll"), ("Start at Cursor", "trim_start"),
-               ("End at Cursor", "trim_end"), ("Insert at Cursor", "insert"),
-               ("Overwrite at Cursor", "overwrite"))
+             ("Speed", "speed"), ("Fade", "fade"), ("Transition", "transition"), ("Effects", "effects"),
+             ("More", "more_strip"))
+
+# botoes que abrem um menu
+BAR_MENUS = {"add": "SEQUENCER_MT_float_add", "more_timeline": "SEQUENCER_MT_float_more",
+             "more_strip": "SEQUENCER_MT_float_strip", "speed": "SEQUENCER_MT_float_speed"}
+SPEEDS = (0.25, 0.5, 1.0, 1.5, 2.0, 4.0)
 
 
 # icone de cada botao (as acoes que nao estao aqui usam o proprio nome)
@@ -477,7 +478,7 @@ def _clock(frames, fps):
 
 def button_rects(context):
     scene, region = context.scene, context.region
-    if not context.window_manager.sequencer_show_floating or scene.sequence_editor is None:
+    if not context.window_manager.sequencer_show_floating:
         return []
     scale = ui_scale(context)
     margin = int(8 * scale)
@@ -488,7 +489,7 @@ def button_rects(context):
     top -= (len(rows) - 1) * step  # as linhas extras descem
     rects = _place(rows, left_edge, top, step)
 
-    seq = scene.sequence_editor.active_strip
+    seq = scene.sequence_editor.active_strip if scene.sequence_editor else None
     if seq is None or not seq.select or seq not in list(fades.current_strips(scene)):
         return rects
     v2d = region.view2d
@@ -497,18 +498,19 @@ def button_rects(context):
     if right < 0 or left > region.width or above < 0 or above > region.height:
         return rects
     # texto troca "Effects" (so de imagem e video) por "Style"
-    labels = BAR_STRIP if seq.type != 'TEXT' else BAR_STRIP[:-1] + (("Style", "style"),)
+    # texto troca "Effects" por "Style"; so video tem velocidade
+    labels = tuple(("Style", "style") if action == "effects" and seq.type == 'TEXT' else (label, action)
+                   for label, action in BAR_STRIP if action != "speed" or anims.base_of(scene, seq).type == 'MOVIE')
     bar = wrap_bar(layout_bar(context, labels, 0, 0, scale), region.width - 2 * margin)
-    arrange = wrap_bar(layout_bar(context, BAR_ARRANGE, 0, 0, scale), region.width - 2 * margin)
-    width = max(row[-1][0] + row[-1][2] for row in bar + arrange)
+    width = max(row[-1][0] + row[-1][2] for row in bar)
     x = max(margin, min(int(left), region.width - width - margin))
     y = int(above) + int(6 * scale)
-    y = min(y, top - (len(bar) + len(arrange) + 1) * step - int(4 * scale))
+    y = min(y, top - (len(bar) + 1) * step - int(4 * scale))
     fps = scene.render.fps / scene.render.fps_base
     info = iface_("%s  lasts %.1f s") % (_clock(seq.frame_final_start - scene.frame_start, fps),
                                seq.frame_final_duration / fps)
-    label = layout_bar(context, ((info, ""),), x, y + (len(bar) + len(arrange)) * step, scale)
-    return rects + _place(bar, x, y, step) + _place(arrange, x, y + len(bar) * step, step) + label
+    label = layout_bar(context, ((info, ""),), x, y + len(bar) * step, scale)
+    return rects + _place(bar, x, y, step) + label
 
 
 def draw_button(region, x, y, w, h, label, action, scale):
@@ -563,7 +565,13 @@ def draw_buttons():
 def run_action(context, action):
     ops = bpy.ops.sequencer
     scene = context.scene
-    if action == "image":
+    if action in {"undo", "redo"}:
+        # nada de usar o contexto depois: desfazer recarrega a cena
+        getattr(bpy.ops.ed, action)()
+        return {'CANCELLED'}
+    if action == "video":
+        ops.movie_strip_add('INVOKE_DEFAULT')
+    elif action == "image":
         ops.image_strip_add('INVOKE_DEFAULT')
     elif action == "images":
         ops.add_images('INVOKE_DEFAULT')
@@ -772,24 +780,182 @@ class SequencerFloatingClick(Operator):
 
     @classmethod
     def poll(cls, context):
-        return fades.SequencerFadeDrag.poll(context)
+        # vale tambem na timeline vazia, onde ainda nao ha sequence_editor
+        space = context.space_data
+        return (space is not None and space.type == 'SEQUENCE_EDITOR' and
+                context.region is not None and context.region.type == 'WINDOW')
 
     def invoke(self, context, event):
         mx, my = event.mouse_region_x, event.mouse_region_y
         for x, y, w, h, _label, action in button_rects(context):
             if action and x <= mx <= x + w and y <= my <= y + h:
-                # operadores chamados daqui de dentro nao criam passo de desfazer: criar um por acao.
-                # Os que abrem janela ou arraste proprio criam o deles ao terminar.
-                try:
-                    done = run_action(context, action)
-                except RuntimeError as ex:
-                    self.report({'ERROR'}, str(ex).replace("Error: ", "").strip())
-                    return {'CANCELLED'}
-                if done == {'FINISHED'} and action not in {"image", "images", "sound", "duplicate", "subtitles"}:
-                    bpy.ops.ed.undo_push(message="Sequencer: " + action)
-                context.area.tag_redraw()
-                return {'FINISHED'}
+                if action in {"undo", "redo"}:
+                    try:
+                        run_action(context, action)
+                    except RuntimeError:
+                        pass  # nada para desfazer ou refazer
+                    return {'FINISHED'}
+                if action in BAR_MENUS:
+                    # abrir so ao soltar: aberto no clique, o soltar ja escolhe o item sob o mouse
+                    self.menu = BAR_MENUS[action]
+                    context.window_manager.modal_handler_add(self)
+                    return {'RUNNING_MODAL'}
+                return _press(self, context, action)
         return {'PASS_THROUGH'}
+
+    def modal(self, context, event):
+        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            bpy.ops.wm.call_menu('INVOKE_DEFAULT', name=self.menu)
+            return {'FINISHED'}
+        if event.type in {'ESC', 'RIGHTMOUSE'}:
+            return {'CANCELLED'}
+        return {'RUNNING_MODAL'}
+
+
+def _press(self, context, action):
+    """Executa o botao. Operadores chamados daqui de dentro nao criam passo de desfazer: criar um por acao.
+    Os que abrem janela ou arraste proprio criam o deles ao terminar."""
+    try:
+        done = run_action(context, action)
+    except RuntimeError as ex:
+        self.report({'ERROR'}, str(ex).replace("Error: ", "").strip())
+        return {'CANCELLED'}
+    if done == {'FINISHED'} and action not in {"video", "image", "images", "sound", "duplicate", "subtitles"}:
+        bpy.ops.ed.undo_push(message="Sequencer: " + action)
+    context.area.tag_redraw()
+    return {'FINISHED'}
+
+
+class SequencerFloatingAction(Operator):
+    """Action of a floating button menu"""
+
+    bl_idname = "sequencer.floating_action"
+    bl_label = "Sequencer Button"
+    bl_options = {'INTERNAL'}
+
+    action: StringProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene.sequence_editor is not None
+
+    def execute(self, context):
+        return _press(self, context, self.action)
+
+
+def movie_of(context):
+    seq = context.scene.sequence_editor.active_strip
+    if seq is None:
+        return None
+    seq = anims.base_of(context.scene, seq)
+    return seq if seq.type == 'MOVIE' else None
+
+
+class SequencerSetSpeed(Operator):
+    """Play the active video faster or slower; the strip gets shorter or longer"""
+
+    bl_idname = "sequencer.set_speed"
+    bl_label = "Speed"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    speed: FloatProperty(name="Speed", default=1.0, min=0.1, max=10.0)
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene.sequence_editor is not None and movie_of(context) is not None
+
+    def execute(self, context):
+        scene = context.scene
+        seq = movie_of(context)
+        if seq.lock:
+            self.report({'ERROR'}, iface_("The strip is locked"))
+            return {'CANCELLED'}
+        if abs(seq.playback_speed - self.speed) < 0.001:
+            return {'CANCELLED'}
+        if _zoom_in_meta(scene, [seq]):
+            self.report({'ERROR'}, iface_("Leave the meta strip to change the speed of a strip with zoom"))
+            return {'CANCELLED'}
+        end = seq.frame_final_end
+        grow = int(seq.frame_final_duration * seq.playback_speed / self.speed + 0.999) - seq.frame_final_duration
+        later = []
+        if grow > 0:
+            # mais lento: o que vem depois anda para a frente, para nao ficar por cima
+            others = [s for s in fades.current_strips(scene) if s != seq and anims.AUX not in s.keys() and
+                      not getattr(s, "input_count", 0) and s.frame_final_start >= end]
+            if any(s.channel == seq.channel and s.frame_final_start < end + grow for s in others):
+                later = sorted((s for s in others if s.type != 'SOUND'),
+                               key=lambda s: s.frame_final_start, reverse=True)
+            if any(s.lock for s in later):
+                self.report({'ERROR'}, iface_("A later strip is locked"))
+                return {'CANCELLED'}
+        transitions.touch(scene, seq)
+        # o som de cada video que anda vai junto, para nao sair de sincronia
+        videos = [s for s in fades.current_strips(scene)
+                  if s.type == 'MOVIE' and s != seq and s.frame_final_start >= end]
+        starts = {s.name: s.frame_start for s in videos}
+        sounds = [(s, v) for v in videos for s in fades.current_strips(scene)
+                  if s.type == 'SOUND' and not s.lock and s.frame_final_start >= end and s.sound and
+                  bpy.path.abspath(s.sound.filepath) == bpy.path.abspath(v.filepath)]
+        saved = _bare(scene, seq)
+        for s in later:
+            s.frame_start += grow
+        seq.playback_speed = self.speed
+        _dress(scene, seq, *saved)
+        if seq.frame_final_end < end:
+            kept = close_gap(scene, seq.frame_final_end, end)
+            if kept:
+                self.report({'INFO'}, iface_(kept))
+        done = set()
+        for sound, video in sounds:
+            shift = video.frame_start - starts[video.name]
+            if shift and sound.name not in done:
+                sound.frame_start += shift
+                done.add(sound.name)
+        return {'FINISHED'}
+
+
+class _FloatMenu:
+    items = ()
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator_context = 'EXEC_DEFAULT'
+        for label, action in self.items:
+            if label is None:
+                layout.separator(factor=1)
+            else:
+                layout.operator("sequencer.floating_action", text=label).action = action
+
+
+class SEQUENCER_MT_float_add(_FloatMenu, Menu):
+    bl_label = "Add"
+    items = (("Video", "video"), ("Image", "image"), ("Several Images", "images"), ("Sound", "sound"),
+             ("Text", "text"), ("Subtitles", "subtitles"))
+
+
+class SEQUENCER_MT_float_more(_FloatMenu, Menu):
+    bl_label = "More"
+    items = (("Add Mark", "marker"), ("Zoom -", "zoom_out"), ("Zoom +", "zoom_in"))
+
+
+class SEQUENCER_MT_float_strip(_FloatMenu, Menu):
+    bl_label = "More"
+    items = (("Mute", "mute"), (None, None), ("\u25c0 Swap", "swap_left"), ("Swap \u25b6", "swap_right"), (None, None),
+             ("Start at Cursor", "trim_start"), ("End at Cursor", "trim_end"), ("Move Cut Here", "roll"), (None, None),
+             ("Insert at Cursor", "insert"), ("Overwrite at Cursor", "overwrite"))
+
+
+class SEQUENCER_MT_float_speed(Menu):
+    bl_label = "Speed"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator_context = 'EXEC_DEFAULT'
+        seq = movie_of(context)
+        for speed in SPEEDS:
+            current = seq is not None and abs(seq.playback_speed - speed) < 0.001
+            layout.operator("sequencer.set_speed", text="%gx" % speed, translate=False,
+                            icon='RADIOBUT_ON' if current else 'RADIOBUT_OFF').speed = speed
 
 
 class SequencerFloatingHover(Operator):
@@ -862,5 +1028,11 @@ classes = (
     SequencerTextStyle,
     SequencerTextStylePopup,
     SequencerFloatingClick,
+    SequencerFloatingAction,
+    SequencerSetSpeed,
+    SEQUENCER_MT_float_add,
+    SEQUENCER_MT_float_more,
+    SEQUENCER_MT_float_strip,
+    SEQUENCER_MT_float_speed,
     SequencerFloatingHover,
 )

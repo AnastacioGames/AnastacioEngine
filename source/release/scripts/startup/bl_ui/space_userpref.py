@@ -973,8 +973,6 @@ class USERPREF_PT_theme(Panel):
         # Only the presets and the area list sit inside the outer box
         sub = split_themes.box()
 
-        sub.prop(context.user_preferences.view, "use_small_property_icons")
-        sub.separator(factor=1)
         sub.label(text="Presets:")
         subrow = sub.row(align=True)
 
@@ -1141,6 +1139,11 @@ class USERPREF_PT_theme(Panel):
                 if box:
                     self._ui_font_style(box, fs)
         else:
+            icon_option = {'PROPERTIES': "use_small_property_icons",
+                           'VIDEO_PROPERTIES': "use_small_video_property_icons"}.get(theme.theme_area)
+            if icon_option:
+                split = split.column()
+                split.box().prop(context.user_preferences.view, icon_option)
             self._theme_generic(split, getattr(theme, theme.theme_area.lower()), theme.theme_area,
                                 theme.theme_area.lower())
 

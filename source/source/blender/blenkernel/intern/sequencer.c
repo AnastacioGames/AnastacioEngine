@@ -1062,6 +1062,9 @@ void BKE_sequence_reload_new_file(Scene *scene, Sequence *seq, const bool lock_r
 			if (seq->len < 0) {
 				seq->len = 0;
 			}
+			if (seq->playback_speed > 0.0f && seq->playback_speed != 1.0f) {
+				seq->len = (int)ceilf(seq->len / seq->playback_speed - 0.001f);
+			}
 			break;
 		}
 		case SEQ_TYPE_MOVIECLIP:
@@ -1419,6 +1422,10 @@ static float give_stripelem_index(Sequence *seq, float cfra)
 
 	if (seq->strobe > 1.0f) {
 		nr -= fmodf((double)nr, (double)seq->strobe);
+	}
+
+	if (seq->type == SEQ_TYPE_MOVIE && seq->playback_speed > 0.0f && seq->playback_speed != 1.0f) {
+		nr = floorf(nr * seq->playback_speed + 0.001f);
 	}
 
 	return nr;

@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Botoes flutuantes enxutos e velocidade do video
+
+- A timeline mostra Adicionar (video, imagem, som, texto, legendas), Desfazer, Refazer, Blade, Close Gap, Fit All e Mais; sobre a strip, Cortar, Duplicar, Apagar, Apagar e fechar, Velocidade, Fade, Transicao, Efeitos (Style no texto) e Mais, que guarda silenciar, trocar, aparar, mover corte e inserir/sobrescrever.
+- Strips de video ganharam `playback_speed` (0,1 a 10): a duracao acompanha e corte, aparar e duplicar continuam valendo. O som, que e outra strip, segue na velocidade normal. Versoes antigas da engine ignoram o campo.
+
+## 2026-12-20 - Icones pequenos separados
+
+- `Small Property Icons` virou duas opcoes, uma do Properties e outra do Video Properties, cada uma no topo da area correspondente em Preferencias > Themes.
+
 ## 2026-12-20 - Temas do Mind Map e do Video Properties
 
 - Os dois ganharam entrada propria em Preferencias > Themes (antes usavam as cores dos Logic Bricks e do Properties) e comecam iguais a eles, inclusive em preferencias ja salvas. Um preset de tema antigo nao traz essas duas areas: elas ficam como estavam.

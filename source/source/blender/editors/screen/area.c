@@ -1178,12 +1178,18 @@ static bool region_is_overlap(wmWindow *win, ScrArea *sa, ARegion *ar)
 	return 0;
 }
 
+static bool area_small_props_icons(const ScrArea *sa)
+{
+	const bool video = (((const SpaceButs *)sa->spacedata.first)->flag & SB_VIDEO_EDITOR) != 0;
+	return (U.uiflag2 & (video ? USER_SMALL_VIDEO_ICONS : USER_SMALL_PROPS_ICONS)) != 0;
+}
+
 /* Game Properties has bigger context buttons in the header (scale_y in space_properties.py). */
 #define TALL_HEADER_SCALE_Y 1.8f
 
 static bool area_has_tall_header(const ScrArea *sa)
 {
-	return (sa && sa->spacetype == SPACE_BUTS && !(U.uiflag2 & USER_SMALL_PROPS_ICONS) &&
+	return (sa && sa->spacetype == SPACE_BUTS && !area_small_props_icons(sa) &&
 	        !(((const SpaceButs *)sa->spacedata.first)->flag & SB_VIDEO_EDITOR));
 }
 
@@ -1226,7 +1232,7 @@ static void region_rect_recursive(wmWindow *win, ScrArea *sa, ARegion *ar, rcti 
 		prefsizex = UI_DPI_FAC * ar->type->prefsizex;
 		prefsizey = UI_DPI_FAC * ar->type->prefsizey;
 		/* Properties: wider section column, for bigger buttons and icons */
-		if (sa->spacetype == SPACE_BUTS && ar->regiontype == RGN_TYPE_NAV_BAR && !(U.uiflag2 & USER_SMALL_PROPS_ICONS))
+		if (sa->spacetype == SPACE_BUTS && ar->regiontype == RGN_TYPE_NAV_BAR && !area_small_props_icons(sa))
 		{
 			prefsizex = UI_DPI_FAC * 42;
 		}

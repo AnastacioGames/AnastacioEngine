@@ -195,6 +195,9 @@ typedef struct Sequence {
 
 	/* modifiers */
 	ListBase modifiers;
+
+	float playback_speed;  /* movie strips: source frames per timeline frame, 0 means 1 */
+	int pad_speed;
 } Sequence;
 
 typedef struct MetaStack {

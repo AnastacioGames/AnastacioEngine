@@ -3781,7 +3781,12 @@ static void rna_def_userdef_view(BlenderRNA *brna)
 	prop = RNA_def_property(srna, "use_small_property_icons", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "uiflag2", USER_SMALL_PROPS_ICONS);
 	RNA_def_property_ui_text(prop, "Small Property Icons",
-	                         "Use small section and context buttons in Properties and Video Properties");
+	                         "Use small section and context buttons in Properties");
+	RNA_def_property_update(prop, 0, "rna_userdef_small_props_icons_update");
+
+	prop = RNA_def_property(srna, "use_small_video_property_icons", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "uiflag2", USER_SMALL_VIDEO_ICONS);
+	RNA_def_property_ui_text(prop, "Small Property Icons", "Use small section buttons in Video Properties");
 	RNA_def_property_update(prop, 0, "rna_userdef_small_props_icons_update");
 
 	prop = RNA_def_property(srna, "use_horizontal_tabs", PROP_BOOLEAN, PROP_NONE);

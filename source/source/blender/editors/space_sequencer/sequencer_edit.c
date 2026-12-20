@@ -663,6 +663,8 @@ static void recurs_del_seq_flag(Scene *scene, ListBase *lb, short flag, short de
 }
 
 
+static Sequence *cut_seq_soft(Scene *scene, Sequence *seq, ListBase *new_seq_list, int cutframe);
+
 static Sequence *cut_seq_hard(Scene *scene, Sequence *seq, ListBase *new_seq_list, int cutframe)
 {
 	TransSeq ts;
@@ -671,6 +673,11 @@ static Sequence *cut_seq_hard(Scene *scene, Sequence *seq, ListBase *new_seq_lis
 
 	/* Unlike soft-cut, it's important to use the same value for both strips. */
 	const bool is_end_exact = ((seq->start + seq->len) == cutframe);
+
+	/* a hard cut counts source frames as timeline frames: keep the handles when the speed differs */
+	if (seq->type == SEQ_TYPE_MOVIE && seq->playback_speed > 0.0f && seq->playback_speed != 1.0f) {
+		return cut_seq_soft(scene, seq, new_seq_list, cutframe);
+	}
 
 	/* backup values */
 	ts.start = seq->start;

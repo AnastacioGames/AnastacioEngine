@@ -61,7 +61,9 @@ class PROPERTIES_PT_navigation_bar(Panel):
 
         view = context.space_data
 
-        big = not context.user_preferences.view.use_small_property_icons
+        prefs = context.user_preferences.view
+        big = not (prefs.use_small_video_property_icons if view.use_video_editor else
+                   prefs.use_small_property_icons)
         layout.scale_x = 2.0 if big else 1.5
         layout.scale_y = 1.8 if big else 1.4
 

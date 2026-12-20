@@ -255,6 +255,32 @@ static void rna_Sequence_end_frame_final_set(PointerRNA *ptr, int value)
 	do_sequence_frame_change_update(scene, seq);
 }
 
+static float rna_Sequence_playback_speed_get(PointerRNA *ptr)
+{
+	Sequence *seq = (Sequence *)ptr->data;
+	return (seq->playback_speed > 0.0f) ? seq->playback_speed : 1.0f;
+}
+
+/* The left edge and the source frames at both handles stay, only the duration changes. */
+static void rna_Sequence_playback_speed_set(PointerRNA *ptr, float value)
+{
+	Sequence *seq = (Sequence *)ptr->data;
+	Scene *scene = (Scene *)ptr->id.data;
+	const float ratio = rna_Sequence_playback_speed_get(ptr) / value;
+	int left;
+
+	BKE_sequence_calc_disp(scene, seq);
+	left = seq->startdisp;
+
+	seq->startofs = (int)(seq->startofs * ratio + 0.5f);
+	seq->endofs = (int)(seq->endofs * ratio + 0.5f);
+	seq->playback_speed = value;
+
+	BKE_sequence_reload_new_file(scene, seq, false);
+	seq->start = left - seq->startofs + seq->startstill;
+	do_sequence_frame_change_update(scene, seq);
+}
+
 static void rna_Sequence_anim_startofs_final_set(PointerRNA *ptr, int value)
 {
 	Sequence *seq = (Sequence *)ptr->data;
@@ -2009,6 +2035,13 @@ static void rna_def_movie(BlenderRNA *brna)
 	srna = RNA_def_struct(brna, "MovieSequence", "Sequence");
 	RNA_def_struct_ui_text(srna, "Movie Sequence", "Sequence strip to load a video");
 	RNA_def_struct_sdna(srna, "Sequence");
+
+	prop = RNA_def_property(srna, "playback_speed", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_float_funcs(prop, "rna_Sequence_playback_speed_get", "rna_Sequence_playback_speed_set", NULL);
+	RNA_def_property_range(prop, 0.1f, 10.0f);
+	RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+	RNA_def_property_ui_text(prop, "Playback Speed", "Speed of the video; the strip duration follows it");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_Sequence_update");
 
 	prop = RNA_def_property(srna, "mpeg_preseek", PROP_INT, PROP_NONE);
 	RNA_def_property_int_sdna(prop, NULL, "anim_preseek");

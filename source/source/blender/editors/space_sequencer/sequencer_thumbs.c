@@ -214,6 +214,9 @@ static ImBuf *thumb_at(const Main *bmain, Sequence *seq, const int cfra, const i
 		int local = cfra - seq->start;
 		local = MAX2(first, local - local % step);
 		CLAMP(local, 0, MAX2(0, seq->len - 1));
+		if (seq->type == SEQ_TYPE_MOVIE && seq->playback_speed > 0.0f) {
+			local = (int)(local * seq->playback_speed);
+		}
 		frame = local + seq->anim_startofs;
 	}
 
