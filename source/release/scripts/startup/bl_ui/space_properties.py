@@ -18,6 +18,7 @@
 
 # <pep8 compliant>
 import bpy
+from bl_operators import sequencer_panel
 from bpy.types import Header, Panel
 
 
@@ -34,6 +35,10 @@ class PROPERTIES_HT_header(Header):
 
         # Video Properties nao mostra os contextos de jogo
         if view.use_video_editor:
+            ed = context.scene.sequence_editor
+            sub = layout.row()
+            sub.enabled = ed is not None and len(ed.sequences) > 0
+            sub.operator("sequencer.export_video", text="Export Video", icon='RENDER_ANIMATION')
             return
 
         top_row = layout.row(align=True)
@@ -66,7 +71,18 @@ class PROPERTIES_PT_navigation_bar(Panel):
 
         # Video Properties tem as proprias secoes na barra lateral
         if view.use_video_editor:
-            col.prop(context.window_manager, "ae_video_section", expand=True, icon_only=True)
+            layout.scale_x = 2.0
+            layout.scale_y = 1.8
+            wm = context.window_manager
+            ed = context.scene.sequence_editor
+            shown = sequencer_panel.sections_for(ed.active_strip if ed else None)
+            shown.add(wm.ae_video_section)
+            for section in sequencer_panel.ORDER:
+                if section in shown:
+                    col.prop_enum(wm, "ae_video_section", section, text="")
+            col.separator()
+            col.prop(wm, "ae_video_pin", text="", toggle=True,
+                     icon='PINNED' if wm.ae_video_pin else 'UNPINNED')
             return
 
         for item in view.bl_rna.properties["context"].enum_items:
@@ -84,6 +100,9 @@ bpy.types.WindowManager.ae_video_section = bpy.props.EnumProperty(
         ('LOOK', "Appearance", "Effects, color and modifiers", 'COLOR', 2),
         ('AUDIO', "Audio", "Sound of the selected strip", 'SOUND', 3),
         ('PERFORMANCE', "Playback Performance", "Proxy and timecode", 'TIME', 4),
+        ('TEXT', "Text", "Words, font, color and position of the text", 'FONT_DATA', 6),
+        ('ANIM', "Animation", "How the strip comes in and leaves", 'ACTION', 7),
+        ('ANIM', "Animation", "How the strip comes in and leaves", 'ACTION', 7),
     ),
 )
 
@@ -102,6 +121,7 @@ bpy.types.WindowManager.ae_video_look_tab = bpy.props.EnumProperty(
         ('EFFECTS', "Effects", "Effect gallery and zoom", 0),
         ('COLOR', "Color", "Color, mirroring and strip filters", 1),
         ('MODIFIERS', "Modifiers", "Corrections stacked over the strip", 2),
+        ('TRANSITION', "Transition", "How this strip comes in over the previous one", 3),
     ),
 )
 

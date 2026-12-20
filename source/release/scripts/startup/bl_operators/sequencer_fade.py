@@ -39,10 +39,13 @@ def fade_prop(seq):
 
 def fade_target(scene, seq):
     """Com zoom lento, quem aparece (e recebe o fade) e o efeito, nao a strip original muda."""
-    if seq.type in {'IMAGE', 'MOVIE'} and seq.mute:
-        for other in current_strips(scene):
-            if other.type == 'TRANSFORM' and other.name.startswith("AGE zoom ") and other.input_1 == seq:
-                return other
+    # a animacao fica por cima do zoom, que fica por cima da strip; as de baixo ficam mudas
+    while seq.mute and seq.type != 'SOUND':
+        above = [s for s in current_strips(scene)
+                 if s.type == 'TRANSFORM' and s.input_1 == seq and s.name.startswith(("AGE zoom ", "AGE anim "))]
+        if not above:
+            break
+        seq = above[0]
     return seq
 
 

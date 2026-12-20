@@ -8,6 +8,47 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-19 - Video: icones maiores e coluna Video no menu de editores
+
+- Video Properties: a coluna de secoes ficou mais larga, com botoes e icones maiores (so nesse editor).
+- Menu de tipos de editor: nova coluna **Video** (Video Sequencer, Video Properties, Movie Clip Editor). Compilado; falta o aceite visual.
+
+## 2026-12-19 - Video: animacoes de entrada e saida
+
+- Video Properties ganhou a secao **Animacao** (imagem, video, texto e cor): Entrada e Saida com Esmaecer, Surgir, Deslizar, Deslizar com salto, Escala, Escala com salto, Expandir e Maquina de escrever (so texto), duracao em quadros e direcao.
+- Movimento: um efeito Transform "AGE anim" por cima da strip (ou do zoom). Maquina de escrever: textos "AGE anim" em sequencia num canal acima; a strip original fica muda. A receita fica na strip (`age_anim`) e e refeita ao aparar, mover, cortar, mudar o zoom, editar o texto ou duplicar.
+- Operador para scripts: `sequencer.animation_set(strip, side, type, frames, direction)`.
+- Limites: maquina de escrever so com uma linha e nao combina com outra animacao; entrada nao combina com transicao que traz a strip, nem saida com transicao que a leva; o efeito ocupa um canal.
+- Testado em segundo plano (31 casos com quadros renderizados) e em janela (escolher, desfazer, refazer). Nao testado: video, fonte propria, projeto real, duplicar pelo botao flutuante.
+
+## 2026-12-19 - Video: galeria de transicoes
+
+- Aparencia > Transicao: 18 tipos com miniatura (esmaecer, pelo preto/branco, desfocado, varrer, circulo, relogio, empurrar, zoom, girar), duracao e "Remover transicao".
+- As que nao sao o esmaecer simples usam strips auxiliares "AGE trans ..." so no trecho de sobreposicao (1 a 4 canais). Sao refeitas depois de zoom, tamanho ou corte.
+- A troca automatica de secao ignora as cenas temporarias das miniaturas (antes, gerar miniaturas mudava a secao).
+- Codigo: `bl_operators/sequencer_transition.py` (o operador `sequencer.transition_add` saiu de `sequencer_float.py`).
+
+## 2026-12-19 - Video Properties segue a strip selecionada
+
+- A coluna lateral mostra so as secoes que servem para o tipo da strip ativa; secao nova "Texto".
+- Ao selecionar outra strip o painel abre a secao adequada. Alfinete para travar; a secao Midia nunca troca sozinha.
+- Audio: mudo, volume, fade de entrada e saida, pitch e pan juntos. Arquivo e opcoes avancadas num painel fechado.
+- Codigo novo: `bl_operators/sequencer_panel.py`.
+
+## 2026-12-19 - Video: manter a proporcao das imagens
+
+- Opcao "Manter proporcao" na galeria de efeitos (imagem e video): encaixa no quadro sem esticar, com zoom lento, tamanho, posicao, corte, aparar e duplicar preservados.
+- Os botoes 16:9, 9:16, 1:1 e 4:5 ligam a opcao nas midias que ficariam distorcidas (fora de meta strips).
+- A camada e a mesma do zoom (Transform). Na strip fica so a escolha (`age_fit`); zoom, tamanho e posicao continuam lidos da camada, entao projetos antigos abrem iguais.
+- Corrigido o botao flutuante "Zoom -", que nao fazia nada (`view2d.zoom_out` nao tem exec).
+
+## 2026-12-19 - Video: ajuste de cores, efeitos novos e tamanhos prontos
+
+- Painel "Ajustar cores" (Aparência > Cor): exposição, contraste, saturação, temperatura, transparência, mesclagem e redefinir; separado dos efeitos da galeria.
+- Efeitos Sépia, Vintage, Alto contraste e Vaporwave.
+- Tamanhos 16:9, 9:16, 1:1 e 4:5 no Projeto; Export Video no topo do Video Properties.
+- Timeline: botões Zoom -, Zoom + e Ver tudo; aviso para arrastar mídia quando está vazia.
+
 ## 2026-12-19 - Sequencer: realce nos botões flutuantes
 
 - O botão sob o mouse na barra flutuante da timeline muda de cor.

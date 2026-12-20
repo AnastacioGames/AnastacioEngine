@@ -24,6 +24,7 @@ from bpy.types import Operator
 from bpy.props import BoolProperty, StringProperty
 
 from bl_operators import sequencer_fade as fades
+from bl_operators import sequencer_anim as anims
 from bl_operators import sequencer_effects as effects
 
 SNAP = 0.012
@@ -59,10 +60,11 @@ def box_of(scene, seq):
     if zoom is None:
         return box
     # o efeito Transform escala em volta do centro do quadro e depois desloca
-    size = zoom.scale_start_x
+    sx = zoom.scale_start_x
+    sy = sx if zoom.use_uniform_scale else zoom.scale_start_y
     x, y = zoom.translate_start_x / 100.0, zoom.translate_start_y / 100.0
-    return (0.5 + (box[0] - 0.5) * size + x, 0.5 + (box[1] - 0.5) * size + y,
-            0.5 + (box[2] - 0.5) * size + x, 0.5 + (box[3] - 0.5) * size + y)
+    return (0.5 + (box[0] - 0.5) * sx + x, 0.5 + (box[1] - 0.5) * sy + y,
+            0.5 + (box[2] - 0.5) * sx + x, 0.5 + (box[3] - 0.5) * sy + y)
 
 
 def _source_box(scene, seq):
@@ -100,13 +102,14 @@ def visible_strips(scene):
         if not seq.frame_final_start <= frame < seq.frame_final_end:
             continue
         target, channel = seq, seq.channel
-        if seq.name.startswith(effects.ZOOM_PREFIX):
-            target = effects.source_of(seq)  # a imagem fica muda debaixo do zoom
+        if seq.name.startswith(effects.ZOOM_PREFIX) or anims.AUX in seq.keys():
+            target = anims.base_of(scene, seq)  # a strip fica muda debaixo do zoom e da animacao
             if target is None or seq.mute or seq.lock:
                 continue
         elif seq.mute:
             continue
-        if target.type in {'TEXT', 'IMAGE', 'MOVIE'} and not target.lock:
+        if target.type in {'TEXT', 'IMAGE', 'MOVIE'} and not target.lock and \
+                target not in [other for _c, other in found]:
             found.append((channel, target))
     return [seq for _channel, seq in sorted(found, key=lambda item: item[0], reverse=True)]
 
@@ -372,6 +375,8 @@ class SequencerPreviewMove(Operator):
             if self.side.endswith('x'):
                 pixels = (x - self.start[0]) * scene.render.resolution_x / scale
             else:
+                if zoom is not None and not zoom.use_uniform_scale:
+                    scale = zoom.scale_start_y
                 pixels = (y - self.start[1]) * scene.render.resolution_y / scale
             if self.side.startswith('max'):
                 pixels = -pixels  # arrastar para dentro recorta
@@ -414,7 +419,8 @@ class SequencerPreviewMove(Operator):
                 # sem zoom, sem deslocamento e no tamanho original, o efeito nao serve para nada
                 state = effects.zoom_state(scene, seq)
                 if (cancel and self.created) or (not cancel and state[0] is None and state[2:] == (0.0, 0.0) and
-                                                 abs(state[1] - 1.0) < 1e-4):
+                                                 abs(state[1] - 1.0) < 1e-4 and
+                                                 not seq.get(effects.FIT)):
                     effects.remove_zoom(scene, seq)
                 if cancel and self.created:
                     for name, channel in sorted(self.texts, key=lambda item: item[1]):

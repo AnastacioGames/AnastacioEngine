@@ -965,6 +965,15 @@ static void widget_draw_icon(
 	aspect = but->block->aspect / UI_DPI_FAC;
 	height = ICON_DEFAULT_HEIGHT / aspect;
 
+	/* Large icon-only buttons (the section column of Video Properties) get a larger icon */
+	const bool large = (but->drawstr[0] == '\0' &&
+	                    BLI_rcti_size_x(rect) >= 1.7f * UI_UNIT_X / but->block->aspect &&
+	                    BLI_rcti_size_y(rect) >= 1.7f * UI_UNIT_Y / but->block->aspect);
+	if (large) {
+		aspect /= 1.5f;
+		height *= 1.5f;
+	}
+
 	/* Shrink the icon (by inflating aspect) when the button itself is
 	 * smaller than the default icon size, so it never draws past its own
 	 * rect (e.g. the small toggle buttons in the header layers grid). */
@@ -999,7 +1008,7 @@ static void widget_draw_icon(
 	if (icon && icon != ICON_BLANK1) {
 		float ofs = 1.0f / aspect;
 
-		if (but->drawflag & UI_BUT_ICON_LEFT) {
+		if ((but->drawflag & UI_BUT_ICON_LEFT) && !large) {
 			/* special case - icon_only pie buttons */
 			if (ui_block_is_pie_menu(but->block) && but->type != UI_BTYPE_MENU && but->str && but->str[0] == '\0')
 				xs = rect->xmin + 2.0f * ofs;

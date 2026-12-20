@@ -24,7 +24,12 @@ Os paineis usam o mesmo desenho do painel lateral do Sequencer (space_sequencer.
 from bpy.types import Panel
 
 from . import space_sequencer as seq
+from bl_operators import sequencer_color as color
+from bl_operators import sequencer_anim as anims
 from bl_operators import sequencer_effects as effects
+from bl_operators import sequencer_panel
+from bl_operators import sequencer_anim as anims
+from bl_operators import sequencer_transition as transitions
 
 _FILE_TYPES = {'MOVIE', 'IMAGE', 'SCENE', 'MOVIECLIP', 'META'}
 _PROXY_TYPES = {'MOVIE', 'IMAGE', 'SCENE', 'META', 'MULTICAM'}
@@ -64,7 +69,7 @@ class PROPERTIES_PT_video_strip_tabs(VideoStripPanel, Panel):
             self.layout.label(text="This strip has no source file", icon='INFO')
         elif tab == 'POSITION' and strip.type in {'SOUND', 'TEXT'}:
             if strip.type == 'TEXT':
-                self.layout.label(text="The text position is under General", icon='INFO')
+                self.layout.label(text="The text position is in the Text section", icon='INFO')
             else:
                 self.layout.label(text="Sound has no position in the picture", icon='INFO')
 
@@ -87,7 +92,7 @@ class PROPERTIES_PT_video_look_tabs(VideoStripPanel, Panel):
         elif strip.type == 'SOUND':
             self.layout.label(text="Sound has no look", icon='INFO')
         elif wm.ae_video_look_tab == 'COLOR' and strip.type == 'TEXT':
-            self.layout.label(text="The text color is under Strip > General", icon='INFO')
+            self.layout.label(text="The text color is in the Text section", icon='INFO')
 
 
 class PROPERTIES_PT_video_effects(VideoStripPanel, Panel):
@@ -101,6 +106,55 @@ class PROPERTIES_PT_video_effects(VideoStripPanel, Panel):
 
     def draw(self, context):
         effects.draw_gallery(self.layout, context)
+
+
+class PROPERTIES_PT_video_transition(VideoStripPanel, Panel):
+    bl_label = "Transition"
+
+    @classmethod
+    def poll(cls, context):
+        strip = seq.act_strip(context)
+        return (_in_section(context, 'LOOK', 'TRANSITION', "ae_video_look_tab") and
+                strip is not None and strip.type != 'SOUND')
+
+    def draw(self, context):
+        transitions.draw_gallery(self.layout, context)
+
+
+class PROPERTIES_PT_video_adjust(VideoStripPanel, Panel):
+    bl_label = "Adjust Colors"
+
+    @classmethod
+    def poll(cls, context):
+        strip = seq.act_strip(context)
+        return (_in_section(context, 'LOOK', 'COLOR', "ae_video_look_tab") and
+                strip is not None and strip.type != 'SOUND')
+
+    def draw(self, context):
+        color.draw_adjust(self.layout, context)
+
+
+class PROPERTIES_PT_video_anim(VideoStripPanel, Panel):
+    bl_label = "Animation"
+
+    @classmethod
+    def poll(cls, context):
+        return _in_section(context, 'ANIM')
+
+    def draw(self, context):
+        anims.draw_panel(self.layout, context)
+
+
+class PROPERTIES_PT_video_volume(VideoStripPanel, Panel):
+    bl_label = "Volume and Fade"
+
+    @classmethod
+    def poll(cls, context):
+        strip = seq.act_strip(context)
+        return _in_section(context, 'AUDIO') and strip is not None and strip.type == 'SOUND'
+
+    def draw(self, context):
+        sequencer_panel.draw_audio(self.layout, context)
 
 
 class PROPERTIES_PT_video_notice(VideoStripPanel, Panel):
@@ -127,7 +181,7 @@ class PROPERTIES_PT_video_notice(VideoStripPanel, Panel):
 
 
 def _strip_panel(name, source, tab=None, label=None, draw=None, strip_filter=None,
-                 section='STRIP', tab_prop="ae_video_strip_tab"):
+                 section='STRIP', tab_prop="ae_video_strip_tab", closed=False):
     """Painel da secao/aba que desenha como o painel `source` do Sequencer."""
     source_poll = source.__dict__.get("poll")
 
@@ -147,6 +201,8 @@ def _strip_panel(name, source, tab=None, label=None, draw=None, strip_filter=Non
         "poll": poll,
         "draw": draw or source.__dict__["draw"],
     }
+    if closed:
+        attrs["bl_options"] = {'DEFAULT_CLOSED'}
     if "draw_header" in source.__dict__:
         attrs["draw_header"] = source.__dict__["draw_header"]
 
@@ -166,15 +222,13 @@ def _is_transform(strip):
     return strip.type == 'TRANSFORM'
 
 
-def _not_transform(strip):
-    return strip.type != 'TRANSFORM'
-
-
 classes = (
     PROPERTIES_PT_video_strip_tabs,
     _strip_panel("PROPERTIES_PT_video_strip_edit", seq.SEQUENCER_PT_edit, 'GENERAL'),
     _strip_panel("PROPERTIES_PT_video_strip_effect", seq.SEQUENCER_PT_effect, 'GENERAL',
-                 strip_filter=_not_transform),
+                 strip_filter=lambda strip: strip.type not in {'TRANSFORM', 'TEXT'}),
+    _strip_panel("PROPERTIES_PT_video_text", seq.SEQUENCER_PT_effect, label="Text",
+                 strip_filter=lambda strip: strip.type == 'TEXT', section='TEXT'),
     _strip_panel("PROPERTIES_PT_video_strip_scene", seq.SEQUENCER_PT_scene, 'GENERAL'),
     _strip_panel("PROPERTIES_PT_video_strip_mask", seq.SEQUENCER_PT_mask, 'GENERAL'),
     _strip_panel("PROPERTIES_PT_video_strip_file", seq.SEQUENCER_PT_input, 'FILE',
@@ -185,13 +239,18 @@ classes = (
                  label="Offset and Crop", draw=_draw_position),
     PROPERTIES_PT_video_look_tabs,
     PROPERTIES_PT_video_effects,
+    PROPERTIES_PT_video_adjust,
+    PROPERTIES_PT_video_transition,
     _strip_panel("PROPERTIES_PT_video_look_color", seq.SEQUENCER_PT_filter, 'COLOR', label="Color and Filters",
                  section='LOOK', tab_prop="ae_video_look_tab"),
     _strip_panel("PROPERTIES_PT_video_look_modifiers", seq.SEQUENCER_PT_modifiers, 'MODIFIERS',
                  label="Modifiers", strip_filter=lambda strip: strip.type != 'SOUND',
                  section='LOOK', tab_prop="ae_video_look_tab"),
     PROPERTIES_PT_video_notice,
-    _strip_panel("PROPERTIES_PT_video_audio", seq.SEQUENCER_PT_sound, section='AUDIO'),
+    PROPERTIES_PT_video_anim,
+    PROPERTIES_PT_video_volume,
+    _strip_panel("PROPERTIES_PT_video_audio", seq.SEQUENCER_PT_sound, label="Sound File and Advanced",
+                 section='AUDIO', closed=True),
     _strip_panel("PROPERTIES_PT_video_proxy", seq.SEQUENCER_PT_proxy, section='PERFORMANCE'),
 )
 

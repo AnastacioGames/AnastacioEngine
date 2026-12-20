@@ -24,7 +24,7 @@ import bpy.utils.previews
 from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator
 from bpy.app.handlers import persistent
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from bl_operators import sequencer_fade as fades
 
@@ -36,6 +36,10 @@ EFFECTS = (
     ('COLD', "Cold", "Blue tones"),
     ('DARK', "Dark", "Less light"),
     ('BRIGHT', "Brighter", "More light"),
+    ('SEPIA', "Sepia", "Old brown photo"),
+    ('VINTAGE', "Vintage", "Faded warm colors"),
+    ('CONTRAST', "High Contrast", "Stronger lights and shadows"),
+    ('VAPORWAVE', "Vaporwave", "Pink and purple tones"),
     ('MIRROR', "Mirror Picture", "Flip horizontally"),
     ('ZOOM_IN', "Slow Zoom In", "Move closer slowly from start to end"),
     ('ZOOM_OUT', "Slow Zoom Out", "Move away slowly from start to end"),
@@ -45,11 +49,17 @@ MODIFIER = "AGE cor"
 ZOOM_PREFIX = "AGE zoom "  # so os efeitos criados aqui sao ajustados automaticamente
 SOURCE_TYPES = {'IMAGE', 'MOVIE'}
 GAINS = {'WARM': (1.15, 1.02, 0.85), 'COLD': (0.85, 1.0, 1.18)}
+# (saturacao, gain, lift)
+TONES = {
+    'SEPIA': (0.0, (1.2, 1.0, 0.75), (1.0, 1.0, 1.0)),
+    'VINTAGE': (0.6, (1.1, 1.0, 0.85), (1.08, 1.04, 1.02)),
+    'VAPORWAVE': (1.3, (1.15, 0.9, 1.25), (1.05, 0.98, 1.1)),
+}
 
 
 def source_of(seq):
     """A strip de imagem ou video: o proprio, ou a entrada quando o selecionado e o zoom."""
-    if seq is not None and seq.type == 'TRANSFORM' and seq.name.startswith(ZOOM_PREFIX):
+    while seq is not None and seq.type == 'TRANSFORM' and seq.name.startswith((ZOOM_PREFIX, "AGE anim ")):
         seq = seq.input_1
     return seq if seq is not None and seq.type in SOURCE_TYPES else None
 
@@ -59,6 +69,106 @@ def zoom_of(scene, seq):
         if other.type == 'TRANSFORM' and other.name.startswith(ZOOM_PREFIX) and other.input_1 == seq:
             return other
     return None
+
+
+# "Manter proporcao": a strip estica a imagem ate o quadro; o efeito Transform desfaz o esticamento.
+# Fica na strip so a escolha (FIT). Os fatores aplicados ficam no efeito (FACTORS), para o tamanho poder
+# ser lido das curvas mesmo depois de o projeto mudar de formato.
+FIT = "age_fit"
+FACTORS = "age_fit_factors"
+_pixels_cache = {}
+# chamados antes de criar ou tirar o efeito de uma strip (as transicoes usam o efeito como entrada)
+LAYER_HOOKS = []
+
+
+def _pixels(seq):
+    """(largura, altura) do arquivo da strip, ou (0, 0)."""
+    element = seq.elements[0]
+    if element.orig_width and element.orig_height:
+        return element.orig_width, element.orig_height
+    if seq.type == 'MOVIE':
+        path, data = seq.filepath, bpy.data.movieclips
+    else:
+        path, data = os.path.join(seq.directory, element.filename), bpy.data.images
+    path = bpy.path.abspath(path)
+    if path not in _pixels_cache:
+        try:
+            block = data.load(path)
+            _pixels_cache[path] = tuple(block.size)
+            data.remove(block)
+        except RuntimeError:
+            _pixels_cache[path] = (0, 0)
+    return _pixels_cache[path]
+
+
+def fit_factors(scene, seq):
+    """(x, y) que multiplicam o tamanho do efeito para a imagem caber no quadro sem esticar."""
+    if not seq.get(FIT):
+        return 1.0, 1.0
+    width, height = _pixels(seq)
+    if seq.use_crop:
+        width -= seq.crop.min_x + seq.crop.max_x
+        height -= seq.crop.min_y + seq.crop.max_y
+    if width <= 0 or height <= 0:
+        return 1.0, 1.0
+    render = scene.render
+    ratio = ((width / height) /
+             (render.resolution_x * render.pixel_aspect_x / (render.resolution_y * render.pixel_aspect_y)))
+    return (1.0, 1.0 / ratio) if ratio > 1.0 else (ratio, 1.0)
+
+
+def layer_factors(zoom):
+    return tuple(zoom.get(FACTORS, (1.0, 1.0)))
+
+
+def set_fit(scene, seq, on):
+    """Liga ou desliga manter a proporcao, preservando zoom, tamanho e posicao."""
+    if bool(seq.get(FIT)) == on:
+        return
+    if scene.sequence_editor.meta_stack:
+        raise ValueError(iface_("Leave the meta strip before changing the size"))
+    state = zoom_state(scene, seq)  # ler antes de mudar os fatores
+    active = scene.sequence_editor.active_strip
+    if active == zoom_of(scene, seq):
+        active = seq  # o efeito vai ser recriado
+    was_offset = seq.use_translation
+    _remove_zoom(scene, seq)
+    seq[FIT] = int(on)
+    if on:
+        seq.use_translation = False  # com deslocamento a imagem nao e esticada
+    keep = state is not None and (state[0] is not None or state[2:] != (0.0, 0.0) or abs(state[1] - 1.0) > 1e-4)
+    if on or keep:
+        try:
+            put_zoom(scene, seq, state or (None, 1.0, 0.0, 0.0))
+        except ValueError:
+            seq[FIT] = int(not on)
+            seq.use_translation = was_offset
+            if state is not None:
+                put_zoom(scene, seq, state)
+            raise
+    scene.sequence_editor.active_strip = active
+
+
+def refit(scene, zoom):
+    """O formato do projeto ou o recorte mudou: ajusta as escalas do efeito no lugar."""
+    seq = zoom.input_1
+    if seq is None or not seq.get(FIT):
+        return
+    old, new = layer_factors(zoom), fit_factors(scene, seq)
+    if abs(old[0] - new[0]) < 1e-5 and abs(old[1] - new[1]) < 1e-5:
+        return
+    for axis, before, after in zip("xy", old, new):
+        prop = "scale_start_" + axis
+        curve = _scale_curve(scene, zoom, axis)
+        if curve is None:
+            setattr(zoom, prop, getattr(zoom, prop) * after / before)
+            continue
+        for key in curve.keyframe_points:
+            for point in (key.co, key.handle_left, key.handle_right):
+                point[1] *= after / before
+        curve.update()
+        setattr(zoom, prop, curve.evaluate(scene.frame_current))
+    zoom[FACTORS] = new
 
 
 def _reset_color(seq):
@@ -76,9 +186,9 @@ def zoom_is_out(scene, zoom):
     return curve is not None and curve.keyframe_points[0].co[1] > curve.keyframe_points[-1].co[1]
 
 
-def _scale_curve(scene, zoom):
+def _scale_curve(scene, zoom, axis="x"):
     adt = scene.animation_data
-    return adt.action.fcurves.find(zoom.path_from_id("scale_start_x")) if adt and adt.action else None
+    return adt.action.fcurves.find(zoom.path_from_id("scale_start_" + axis)) if adt and adt.action else None
 
 
 def zoom_state(scene, seq):
@@ -93,21 +203,28 @@ def zoom_state(scene, seq):
     else:
         kind = 'ZOOM_OUT' if zoom_is_out(scene, zoom) else 'ZOOM_IN'
         size = min(key.co[1] for key in curve.keyframe_points)
-    return kind, size, zoom.translate_start_x, zoom.translate_start_y
+    return kind, size / layer_factors(zoom)[0], zoom.translate_start_x, zoom.translate_start_y
 
 
 def set_size(scene, zoom, size):
     """Muda o tamanho do efeito mantendo o zoom lento, se houver."""
+    fx, fy = layer_factors(zoom)
     curve = _scale_curve(scene, zoom)
     if curve is None or not curve.keyframe_points:
-        zoom.scale_start_x = size
+        zoom.scale_start_x = size * fx
+        if not zoom.use_uniform_scale:
+            zoom.scale_start_y = size * fy
         return
-    ratio = size / max(min(key.co[1] for key in curve.keyframe_points), 1e-6)
-    for key in curve.keyframe_points:
-        for point in (key.co, key.handle_left, key.handle_right):
-            point[1] *= ratio
-    curve.update()
-    zoom.scale_start_x = curve.evaluate(scene.frame_current)
+    ratio = size * fx / max(min(key.co[1] for key in curve.keyframe_points), 1e-6)
+    for axis in "xy":
+        curve = _scale_curve(scene, zoom, axis)
+        if curve is None:
+            continue
+        for key in curve.keyframe_points:
+            for point in (key.co, key.handle_left, key.handle_right):
+                point[1] *= ratio
+        curve.update()
+        setattr(zoom, "scale_start_" + axis, curve.evaluate(scene.frame_current))
 
 
 def put_zoom(scene, seq, state):
@@ -138,6 +255,8 @@ def _remove_zoom(scene, seq):
     zoom = zoom_of(scene, seq)
     if zoom is None:
         return
+    for hook in LAYER_HOOKS:
+        hook(scene, seq)
     fade = fades.fade_read(scene, zoom)
     if fade is not None:
         if fade[0] or fade[1]:
@@ -157,6 +276,8 @@ def _remove_zoom(scene, seq):
 
 
 def _add_zoom(scene, seq, out, animate=True):
+    for hook in LAYER_HOOKS:
+        hook(scene, seq)
     ed = scene.sequence_editor
     start, end = seq.frame_final_start, seq.frame_final_end
     strips = fades.current_strips(scene)
@@ -174,19 +295,25 @@ def _add_zoom(scene, seq, out, animate=True):
                                    frame_end=end, seq1=seq)
     zoom.blend_type = 'ALPHA_OVER'
     zoom.blend_alpha = fade[2]
-    zoom.use_uniform_scale = True
+    fit = bool(seq.get(FIT))
+    fx, fy = fit_factors(scene, seq)
+    zoom.use_uniform_scale = not fit
+    if fit:
+        zoom[FACTORS] = (fx, fy)
     first, last = (ZOOM, 1.0) if out else (1.0, ZOOM)
-    if animate:
+    for axis, factor in (("x", fx), ("y", fy))[:2 if fit else 1]:
+        prop = "scale_start_" + axis
+        if not animate:
+            setattr(zoom, prop, ZOOM * factor)
+            continue
         for frame, value in ((start, first), (end - 1, last)):
-            zoom.scale_start_x = value
-            zoom.keyframe_insert("scale_start_x", frame=frame)
-        curve = scene.animation_data.action.fcurves.find(zoom.path_from_id("scale_start_x"))
+            setattr(zoom, prop, value * factor)
+            zoom.keyframe_insert(prop, frame=frame)
+        curve = _scale_curve(scene, zoom, axis)
         for key in curve.keyframe_points:
             key.interpolation = 'LINEAR'
         curve.update()
-        zoom.scale_start_x = curve.evaluate(scene.frame_current)
-    else:
-        zoom.scale_start_x = ZOOM
+        setattr(zoom, prop, curve.evaluate(scene.frame_current))
     # o original continua sendo a entrada do efeito, mas nao aparece por baixo dele
     seq.mute = True
     if fade[0] or fade[1]:
@@ -198,7 +325,8 @@ def texts_on_top(scene, top):
     """A imagem subiu para o canal de top: as legendas do mesmo trecho sobem para continuar visiveis.
     Devolve False se alguma ficou por baixo por falta de canal."""
     strips = list(fades.current_strips(scene))
-    hidden = sorted((s for s in strips if s.type == 'TEXT' and s.channel < top.channel and
+    hidden = sorted((s for s in strips if (s.type == 'TEXT' and not s.mute or "age_anim_text" in s.keys()) and
+                     s != top and s.channel < top.channel and
                      s.frame_final_start < top.frame_final_end and top.frame_final_start < s.frame_final_end),
                     key=lambda s: (s.channel, s.frame_final_start))
     done = True
@@ -230,6 +358,8 @@ def apply_effect(scene, seq, effect, animate=True):
         _remove_zoom(scene, seq)
     if effect == 'NONE_ZOOM':  # so o zoom: a cor fica
         return
+    if effect == 'NONE' and seq.get(FIT):  # a proporcao nao e um efeito: continua
+        put_zoom(scene, seq, (None, 1.0, 0.0, 0.0))
     _reset_color(seq)
     if effect == 'BW':
         seq.color_saturation = 0.0
@@ -244,26 +374,34 @@ def apply_effect(scene, seq, effect, animate=True):
     elif effect in GAINS:
         mod = seq.modifiers.new(MODIFIER, 'COLOR_BALANCE')
         mod.color_balance.gain = GAINS[effect]
+    elif effect in TONES:
+        saturation, gain, lift = TONES[effect]
+        seq.color_saturation = saturation
+        balance = seq.modifiers.new(MODIFIER, 'COLOR_BALANCE').color_balance
+        balance.gain, balance.lift = gain, lift
+    elif effect == 'CONTRAST':
+        seq.modifiers.new(MODIFIER, 'BRIGHT_CONTRAST').contrast = 30.0
 
 
 def sync_zoom(scene):
     """Arrastar ou aparar a imagem move o efeito, mas nao as chaves: refaz o zoom nas bordas novas."""
-    adt = scene.animation_data
-    if scene.sequence_editor is None or adt is None or adt.action is None:
+    if scene.sequence_editor is None:
         return
     for zoom in scene.sequence_editor.sequences_all:
         if zoom.type != 'TRANSFORM' or not zoom.name.startswith(ZOOM_PREFIX):
             continue
-        curve = adt.action.fcurves.find(zoom.path_from_id("scale_start_x"))
-        if curve is None or len(curve.keyframe_points) != 2:
-            continue
-        first, last = curve.keyframe_points
+        refit(scene, zoom)
         start, end = zoom.frame_final_start, zoom.frame_final_end - 1
-        if (first.co[0], last.co[0]) == (start, end) or end <= start:
-            continue
-        for key, frame in ((first, start), (last, end)):
-            key.co[0] = key.handle_left[0] = key.handle_right[0] = frame
-        curve.update()
+        for axis in "xy":
+            curve = _scale_curve(scene, zoom, axis)
+            if curve is None or len(curve.keyframe_points) != 2:
+                continue
+            first, last = curve.keyframe_points
+            if (first.co[0], last.co[0]) == (start, end) or end <= start:
+                continue
+            for key, frame in ((first, start), (last, end)):
+                key.co[0] = key.handle_left[0] = key.handle_right[0] = frame
+            curve.update()
 
 
 @persistent
@@ -393,6 +531,7 @@ def draw_gallery(layout, context):
     if _items:
         layout.template_icon_view(context.window_manager, "sequencer_effect", show_labels=True, scale=8.0,
                                   image_aspect=_aspect)
+    layout.prop(seq, "ae_fit")
     row = layout.row(align=True)
     row.operator("sequencer.effect_apply", text="Zoom +").effect = 'ZOOM_IN'
     row.operator("sequencer.effect_apply", text="Zoom -").effect = 'ZOOM_OUT'
@@ -440,7 +579,24 @@ class SequencerEffectGallery(Operator):
         return {'FINISHED'}
 
 
+def _get_fit(self):
+    return bool((source_of(self) or self).get(FIT))
+
+
+def _set_fit(self, value):
+    seq = source_of(self)
+    if seq is None or seq.lock:
+        return
+    try:
+        set_fit(self.id_data, seq, value)
+    except ValueError as ex:
+        print("Keep proportions:", ex)
+
+
 def register_extra():
+    bpy.types.Sequence.ae_fit = BoolProperty(
+        name="Keep Proportions", description="Fit the picture inside the video without stretching it",
+        get=_get_fit, set=_set_fit)
     bpy.app.handlers.scene_update_post.append(_sync_handler)
     bpy.types.WindowManager.sequencer_effect = EnumProperty(name="Effect", items=_enum_items, update=_picked)
 
@@ -450,6 +606,7 @@ def unregister_extra():
     if _sync_handler in bpy.app.handlers.scene_update_post:
         bpy.app.handlers.scene_update_post.remove(_sync_handler)
     del bpy.types.WindowManager.sequencer_effect
+    del bpy.types.Sequence.ae_fit
     if _previews is not None:
         bpy.utils.previews.remove(_previews)
         _previews = None

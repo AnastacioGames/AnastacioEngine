@@ -1208,6 +1208,12 @@ static void region_rect_recursive(wmWindow *win, ScrArea *sa, ARegion *ar, rcti 
 	if (ar->flag & RGN_FLAG_PREFSIZE_OR_HIDDEN) {
 		prefsizex = UI_DPI_FAC * ar->type->prefsizex;
 		prefsizey = UI_DPI_FAC * ar->type->prefsizey;
+		/* Video Properties: wider section column, for bigger buttons and icons */
+		if (sa->spacetype == SPACE_BUTS && ar->regiontype == RGN_TYPE_NAV_BAR &&
+		    (((SpaceButs *)sa->spacedata.first)->flag & SB_VIDEO_EDITOR))
+		{
+			prefsizex = UI_DPI_FAC * 42;
+		}
 	}
 	else if (ar->regiontype == RGN_TYPE_HEADER) {
 		prefsizey = ED_area_headersize();
@@ -1863,8 +1869,13 @@ static const EditorTypeItem animation_editors[] = {
 	{SPACE_IPO, "Graph Editor", ICON_IPO},
 	{SPACE_ACTION, "Dope Sheet", ICON_ACTION},
 	{SPACE_NLA, "NLA Editor", ICON_NLA},
+	{0, NULL, 0}
+};
+
+static const EditorTypeItem video_editors[] = {
 	{SPACE_SEQ, "Video Sequencer", ICON_SEQUENCE},
 	{SPACE_BUTS, "Video Properties", ICON_RENDER_ANIMATION, EDITOR_SUBTYPE_VIDEO},
+	{SPACE_CLIP, "Movie Clip Editor", ICON_CLIP},
 	{0, NULL, 0}
 };
 
@@ -1878,7 +1889,6 @@ static const EditorTypeItem scripting_editors[] = {
 };
 
 static const EditorTypeItem more_editors[] = {
-	{SPACE_CLIP, "Movie Clip Editor", ICON_CLIP},
 	{SPACE_CONSOLE, "Python Console", ICON_CONSOLE},
 	{SPACE_INFO, "Info", ICON_INFO},
 	{SPACE_FILE, "File Browser", ICON_FILESEL},
@@ -1967,6 +1977,7 @@ static void ui_area_type_menu_main(bContext *C, uiLayout *layout, void *arg1)
 
 	ui_area_type_menu_column(uiLayoutColumn(row, false), sa, "General", general_editors);
 	ui_area_type_menu_column(uiLayoutColumn(row, false), sa, "Animation", animation_editors);
+	ui_area_type_menu_column(uiLayoutColumn(row, false), sa, "Video", video_editors);
 	ui_area_type_menu_column(uiLayoutColumn(row, false), sa, "Scripting / Data", scripting_editors);
 	uiItemMenuF(uiLayoutColumn(row, false), "More Editors", ICON_RIGHTARROW, ui_area_type_menu_more, sa);
 }
@@ -1986,6 +1997,7 @@ static int ui_area_type_icon(const ScrArea *sa)
 	const EditorTypeItem *editor_groups[] = {
 		general_editors,
 		animation_editors,
+		video_editors,
 		scripting_editors,
 		more_editors,
 		NULL

@@ -22,7 +22,7 @@ import re
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
 from bpy.types import Operator, OperatorFileListElement, Panel
-from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
+from bpy.props import EnumProperty, BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
 from bl_operators import sequencer_effects as effects
 
@@ -376,6 +376,53 @@ class SequencerExportVideo(Operator):
         return {'FINISHED'}
 
 
+PROJECT_SIZES = (
+    ('WIDE', "16:9", 1920, 1080),
+    ('TALL', "9:16", 1080, 1920),
+    ('SQUARE', "1:1", 1080, 1080),
+    ('PORTRAIT', "4:5", 1080, 1350),
+)
+
+
+class SequencerProjectSize(Operator):
+    """Set the video size: wide, vertical, square or portrait"""
+
+    bl_idname = "sequencer.project_size"
+    bl_label = "Video Size"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    size: EnumProperty(items=[(key, label, "") for key, label, _width, _height in PROJECT_SIZES])
+
+    def execute(self, context):
+        render = context.scene.render
+        render.resolution_x, render.resolution_y = next((w, h) for key, _l, w, h in PROJECT_SIZES if key == self.size)
+        skipped = _keep_proportions(context.scene)
+        if skipped:
+            self.report({'WARNING'}, iface_("%d pictures stayed stretched: locked or no free channel") % skipped)
+        return {'FINISHED'}
+
+
+def _keep_proportions(scene):
+    """Ao trocar o formato, imagens e videos que ficariam esticados passam a manter a proporcao."""
+    ed = scene.sequence_editor
+    if ed is None or ed.meta_stack:
+        return 0
+    render = scene.render
+    frame = render.resolution_x / render.resolution_y
+    skipped = 0
+    for seq in [s for s in ed.sequences if s.type in effects.SOURCE_TYPES and "age_fit" not in s]:
+        width, height = effects._pixels(seq)
+        if not width or not height or abs(width / height - frame) < 0.01:
+            continue
+        try:
+            if seq.lock:
+                raise ValueError()
+            effects.set_fit(scene, seq, True)
+        except ValueError:
+            skipped += 1
+    return skipped
+
+
 class VideoProjectDraw:
     """Desenho do projeto de video, usado no Video Properties"""
 
@@ -383,6 +430,9 @@ class VideoProjectDraw:
         layout = self.layout
         scene = context.scene
         render = scene.render
+        row = layout.row(align=True)
+        for key, label, _width, _height in PROJECT_SIZES:
+            row.operator("sequencer.project_size", text=label).size = key
         col = layout.column(align=True)
         col.prop(render, "resolution_x", text="Width")
         col.prop(render, "resolution_y", text="Height")
@@ -408,6 +458,7 @@ class PROPERTIES_PT_video_project(VideoProjectDraw, Panel):
 
 classes = (
     PROPERTIES_PT_video_project,
+    SequencerProjectSize,
     SequencerAddImages,
     SequencerImportSubtitles,
     SequencerImportCuts,
