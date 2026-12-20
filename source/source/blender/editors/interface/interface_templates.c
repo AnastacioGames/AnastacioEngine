@@ -1945,6 +1945,20 @@ static uiBlock *ui_icon_view_menu_cb(bContext *C, ARegion *ar, void *arg_litem)
 	return block;
 }
 
+/* A file name that can be dragged onto the sequencer timeline. */
+void uiTemplateDragFile(uiLayout *layout, const char *path, const char *text, int icon)
+{
+	uiBlock *block = uiLayoutGetBlock(layout);
+	uiBut *but;
+
+	UI_block_layout_set_current(block, layout);
+	but = uiDefIconTextBut(block, UI_BTYPE_LABEL, 0, icon, text, 0, 0, UI_UNIT_X * 10, UI_UNIT_Y,
+	                       NULL, 0.0, 0.0, 0, 0, "Drag to the timeline");
+	but->drawflag |= UI_BUT_TEXT_LEFT | UI_BUT_ICON_LEFT;
+	UI_but_drag_set_path(but, BLI_strdup(path), true);
+	but->dragflag |= UI_BUT_DRAG_MEDIA;
+}
+
 /**
  * \param icon_scale: Scale of the icon, 1x == button height.
  */

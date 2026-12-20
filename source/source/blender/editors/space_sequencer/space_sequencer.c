@@ -459,11 +459,35 @@ static void sequencer_drop_copy(wmDrag *drag, wmDropBox *drop)
 	}
 }
 
+static float media_drop_xy[2];
+
+static bool media_drop_poll(bContext *C, wmDrag *drag, const wmEvent *event)
+{
+	if (drag->type == WM_DRAG_PATH && (drag->flags & WM_DRAG_MEDIA)) {
+		ARegion *ar = CTX_wm_region(C);
+
+		UI_view2d_region_to_view(&ar->v2d, event->mval[0], event->mval[1], &media_drop_xy[0], &media_drop_xy[1]);
+		return 1;
+	}
+	return 0;
+}
+
+static void sequencer_media_drop_copy(wmDrag *drag, wmDropBox *drop)
+{
+	int channel = (int)floorf(media_drop_xy[1]);
+
+	CLAMP(channel, 1, MAXSEQ);
+	RNA_string_set(drop->ptr, "filepath", drag->path);
+	RNA_int_set(drop->ptr, "frame_start", (int)floorf(media_drop_xy[0]));
+	RNA_int_set(drop->ptr, "channel", channel);
+}
+
 /* this region dropbox definition */
 static void sequencer_dropboxes(void)
 {
 	ListBase *lb = WM_dropboxmap_find("Sequencer", SPACE_SEQ, RGN_TYPE_WINDOW);
 
+	WM_dropbox_add(lb, "SEQUENCER_OT_media_drop", media_drop_poll, sequencer_media_drop_copy);
 	WM_dropbox_add(lb, "SEQUENCER_OT_files_drop", files_drop_poll, sequencer_files_drop_copy);
 	WM_dropbox_add(lb, "SEQUENCER_OT_image_strip_add", image_drop_poll, sequencer_drop_copy);
 	WM_dropbox_add(lb, "SEQUENCER_OT_movie_strip_add", movie_drop_poll, sequencer_drop_copy);

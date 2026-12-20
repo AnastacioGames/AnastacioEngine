@@ -853,6 +853,225 @@ static SequenceModifierTypeInfo seqModifier_Tonemap = {
 
 /*********************** Modifier functions *************************/
 
+/* **** Green Screen, Pixelate and VHS **** */
+
+/* mix the untouched picture back where the mask is black */
+static void mask_mix_back(ImBuf *ibuf, const ImBuf *original, const ImBuf *mask)
+{
+	const int total = ibuf->x * ibuf->y * 4;
+
+	for (int i = 0; i < total; i++) {
+		const float m = mask->rect_float ? mask->rect_float[(i & ~3) + (i & 3) % 3] :
+		                                   ((unsigned char *)mask->rect)[(i & ~3) + (i & 3) % 3] / 255.0f;
+
+		if (ibuf->rect_float)
+			ibuf->rect_float[i] = interpf(ibuf->rect_float[i], original->rect_float[i], m);
+		if (ibuf->rect)
+			((unsigned char *)ibuf->rect)[i] = (unsigned char)interpf(
+			        ((unsigned char *)ibuf->rect)[i], ((unsigned char *)original->rect)[i], m);
+	}
+}
+
+static void chromaKey_init_data(SequenceModifierData *smd)
+{
+	ChromaKeyModifierData *ckmd = (ChromaKeyModifierData *) smd;
+
+	ckmd->key_color[0] = 0.0f;
+	ckmd->key_color[1] = 0.85f;
+	ckmd->key_color[2] = 0.15f;
+	ckmd->tolerance = 0.25f;
+	ckmd->softness = 0.15f;
+	ckmd->spill = 1.0f;
+}
+
+/* color without brightness, so shadows on the screen are removed too */
+static void chroma_of(const float rgb[3], float *r_cb, float *r_cr)
+{
+	const float y = 0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2];
+
+	*r_cb = (rgb[2] - y) * 0.564f;
+	*r_cr = (rgb[0] - y) * 0.713f;
+}
+
+static void chromaKey_apply_threaded(int width, int height, unsigned char *rect, float *rect_float,
+                                     unsigned char *UNUSED(mask_rect), float *UNUSED(mask_rect_float), void *data_v)
+{
+	const ChromaKeyModifierData *ckmd = data_v;
+	const int total = width * height;
+	float key_cb, key_cr;
+	int key_channel = 0;
+
+	chroma_of(ckmd->key_color, &key_cb, &key_cr);
+	if (ckmd->key_color[1] > ckmd->key_color[key_channel]) key_channel = 1;
+	if (ckmd->key_color[2] > ckmd->key_color[key_channel]) key_channel = 2;
+
+	for (int i = 0; i < total; i++) {
+		float color[4], cb, cr, alpha, limit;
+
+		if (rect_float) {
+			premul_to_straight_v4_v4(color, rect_float + i * 4);
+		}
+		else {
+			rgba_uchar_to_float(color, rect + i * 4);
+		}
+
+		chroma_of(color, &cb, &cr);
+		alpha = (sqrtf((cb - key_cb) * (cb - key_cb) + (cr - key_cr) * (cr - key_cr)) - ckmd->tolerance) /
+		        max_ff(ckmd->softness, 0.001f);
+		CLAMP(alpha, 0.0f, 1.0f);
+
+		/* remove the screen light reflected on the subject */
+		limit = max_ff(color[(key_channel + 1) % 3], color[(key_channel + 2) % 3]);
+		if (color[key_channel] > limit)
+			color[key_channel] = interpf(limit, color[key_channel], ckmd->spill);
+
+		color[3] *= alpha;
+
+		if (rect_float) {
+			straight_to_premul_v4_v4(rect_float + i * 4, color);
+		}
+		else {
+			rgba_float_to_uchar(rect + i * 4, color);
+		}
+	}
+}
+
+static void chromaKey_apply(SequenceModifierData *smd, ImBuf *ibuf, ImBuf *mask)
+{
+	ImBuf *original = mask ? IMB_dupImBuf(ibuf) : NULL;
+
+	/* video frames have no alpha channel */
+	ibuf->planes = R_IMF_PLANES_RGBA;
+	modifier_apply_threaded(ibuf, NULL, chromaKey_apply_threaded, smd);
+
+	if (original) {
+		mask_mix_back(ibuf, original, mask);
+		IMB_freeImBuf(original);
+	}
+}
+
+static void pixelate_init_data(SequenceModifierData *smd)
+{
+	((PixelateModifierData *) smd)->size = 16;
+}
+
+/* every block of size x size pixels gets the color of its center */
+static void pixelate_apply(SequenceModifierData *smd, ImBuf *ibuf, ImBuf *mask)
+{
+	const int size = max_ii(((PixelateModifierData *) smd)->size, 1);
+	ImBuf *original = IMB_dupImBuf(ibuf);
+
+	for (int y = 0; y < ibuf->y; y++) {
+		const int sy = min_ii(y - y % size + size / 2, ibuf->y - 1);
+
+		for (int x = 0; x < ibuf->x; x++) {
+			const int sx = min_ii(x - x % size + size / 2, ibuf->x - 1);
+			const int to = (y * ibuf->x + x) * 4, from = (sy * ibuf->x + sx) * 4;
+
+			if (ibuf->rect_float)
+				copy_v4_v4(ibuf->rect_float + to, original->rect_float + from);
+			if (ibuf->rect)
+				ibuf->rect[to / 4] = original->rect[from / 4];
+		}
+	}
+
+	if (mask)
+		mask_mix_back(ibuf, original, mask);
+	IMB_freeImBuf(original);
+}
+
+static void vhs_init_data(SequenceModifierData *smd)
+{
+	((VHSModifierData *) smd)->strength = 0.5f;
+}
+
+static float vhs_noise(unsigned int x, unsigned int y, unsigned int z)
+{
+	unsigned int n = x * 374761393u + y * 668265263u + z * 2246822519u;
+
+	n = (n ^ (n >> 13)) * 1274126177u;
+	return (n & 0xffff) / 65535.0f - 0.5f;
+}
+
+/* shaking lines, red and blue out of place, scan lines and grain */
+static void vhs_apply(SequenceModifierData *smd, ImBuf *ibuf, ImBuf *mask)
+{
+	const VHSModifierData *vmd = (VHSModifierData *) smd;
+	const float strength = vmd->strength;
+	/* sizes follow the picture, so the preview and the export look alike */
+	const float unit = max_ff(ibuf->y / 270.0f, 1.0f);
+	const int shift = (int)(3.0f * strength * unit + 0.5f);
+	const unsigned int frame = (unsigned int)vmd->frame;
+	ImBuf *original = IMB_dupImBuf(ibuf);
+
+	for (int y = 0; y < ibuf->y; y++) {
+		const int line = (int)(y / unit);
+		const int tear = (vhs_noise(line / 6, frame, 1) > 0.46f) ? 8 : 1;
+		const int jitter = (int)(vhs_noise(line, frame, 2) * 4.0f * strength * unit * tear);
+		const float scan = (line & 1) ? 1.0f - 0.25f * strength : 1.0f;
+
+		for (int x = 0; x < ibuf->x; x++) {
+			const int to = (y * ibuf->x + x) * 4;
+			const float grain = vhs_noise((unsigned int)(x / unit), line, frame) * 0.18f * strength;
+
+			for (int c = 0; c < 4; c++) {
+				int sx = x + jitter + (c == 0 ? shift : (c == 2 ? -shift : 0));
+				CLAMP(sx, 0, ibuf->x - 1);
+				const int from = (y * ibuf->x + sx) * 4 + c;
+
+				if (ibuf->rect_float) {
+					ibuf->rect_float[to + c] = (c == 3) ? original->rect_float[from] :
+					        max_ff(original->rect_float[from] * scan + grain * original->rect_float[to + 3], 0.0f);
+				}
+				if (ibuf->rect) {
+					const unsigned char *src = (unsigned char *)original->rect;
+					float v = src[from];
+
+					if (c != 3) {
+						v = v * scan + grain * 255.0f;
+						CLAMP(v, 0.0f, 255.0f);
+					}
+					((unsigned char *)ibuf->rect)[to + c] = (unsigned char)v;
+				}
+			}
+		}
+	}
+
+	if (mask)
+		mask_mix_back(ibuf, original, mask);
+	IMB_freeImBuf(original);
+}
+
+static SequenceModifierTypeInfo seqModifier_ChromaKey = {
+	CTX_N_(BLT_I18NCONTEXT_ID_SEQUENCE, "Green Screen"),   /* name */
+	"ChromaKeyModifierData",                               /* struct_name */
+	sizeof(ChromaKeyModifierData),                         /* struct_size */
+	chromaKey_init_data,                                   /* init_data */
+	NULL,                                                  /* free_data */
+	NULL,                                                  /* copy_data */
+	chromaKey_apply                                        /* apply */
+};
+
+static SequenceModifierTypeInfo seqModifier_Pixelate = {
+	CTX_N_(BLT_I18NCONTEXT_ID_SEQUENCE, "Pixelate"),       /* name */
+	"PixelateModifierData",                                /* struct_name */
+	sizeof(PixelateModifierData),                          /* struct_size */
+	pixelate_init_data,                                    /* init_data */
+	NULL,                                                  /* free_data */
+	NULL,                                                  /* copy_data */
+	pixelate_apply                                         /* apply */
+};
+
+static SequenceModifierTypeInfo seqModifier_VHS = {
+	CTX_N_(BLT_I18NCONTEXT_ID_SEQUENCE, "VHS"),            /* name */
+	"VHSModifierData",                                     /* struct_name */
+	sizeof(VHSModifierData),                               /* struct_size */
+	vhs_init_data,                                         /* init_data */
+	NULL,                                                  /* free_data */
+	NULL,                                                  /* copy_data */
+	vhs_apply                                              /* apply */
+};
+
 static void sequence_modifier_type_info_init(void)
 {
 #define INIT_TYPE(typeName) (modifiersTypes[seqModifierType_##typeName] = &seqModifier_##typeName)
@@ -864,6 +1083,9 @@ static void sequence_modifier_type_info_init(void)
 	INIT_TYPE(Mask);
 	INIT_TYPE(WhiteBalance);
 	INIT_TYPE(Tonemap);
+	INIT_TYPE(ChromaKey);
+	INIT_TYPE(Pixelate);
+	INIT_TYPE(VHS);
 
 #undef INIT_TYPE
 }
@@ -988,6 +1210,9 @@ ImBuf *BKE_sequence_modifier_apply_stack(const SeqRenderData *context, Sequence 
 
 			if (processed_ibuf == ibuf)
 				processed_ibuf = IMB_dupImBuf(ibuf);
+
+			if (smd->type == seqModifierType_VHS)
+				((VHSModifierData *) smd)->frame = cfra;
 
 			smti->apply(smd, processed_ibuf, mask);
 

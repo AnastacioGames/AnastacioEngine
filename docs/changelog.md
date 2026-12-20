@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Sequencer: tela verde, pixelizar e VHS (fim da fase 8)
+
+- Tres modificadores novos de strip (Green Screen, Pixelate, VHS) em `seqmodifier.c`, com botoes liga/desliga em Video Properties > cor, secao Efeitos especiais.
+- Arquivo salvo com eles nao deve ser aberto em versao anterior da engine.
+- Testado por render (fundo verde recortado, desligar volta ao original, salvar e reabrir) e na janela. Arraste de video para a timeline tambem conferido.
+
+## 2026-12-20 - Sequencer: arrastar da secao Midia para a timeline
+
+- O nome do arquivo na lista da Midia pode ser arrastado para a timeline; a strip nasce no quadro e no canal onde for solto (ou no primeiro canal livre acima). O botao + continua igual.
+- Funcao nova `UILayout.template_drag_file`, operador `sequencer.media_drop` e `add_media` com quadro e canal.
+- Testado em janela com arraste real de imagem e de audio.
+
 ## 2026-12-20 - Sequencer: fita de miniaturas nas strips
 
 - Com a strip alta (36 px ou mais), as miniaturas de imagem e video se repetem ao longo dela e o nome fica numa faixa embaixo. Com a strip baixa continua uma so, antes do nome.

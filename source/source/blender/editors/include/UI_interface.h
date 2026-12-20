@@ -1114,6 +1114,7 @@ void uiTemplatePreview(
         uiLayout *layout, struct bContext *C, struct ID *id, bool show_buttons, struct ID *parent,
         struct MTex *slot, const char *preview_id);
 void uiTemplateColorRamp(uiLayout *layout, struct PointerRNA *ptr, const char *propname, bool expand);
+void uiTemplateDragFile(uiLayout *layout, const char *path, const char *text, int icon);
 void uiTemplateIconView(uiLayout *layout, struct PointerRNA *ptr, const char *propname, bool show_labels, float icon_scale, float image_aspect);
 void uiTemplateHistogram(uiLayout *layout, struct PointerRNA *ptr, const char *propname);
 void uiTemplateWaveform(uiLayout *layout, struct PointerRNA *ptr, const char *propname);

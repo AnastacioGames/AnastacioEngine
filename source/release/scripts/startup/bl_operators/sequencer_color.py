@@ -24,7 +24,7 @@ trocar de efeito nao apaga o ajuste. A transparencia usa o pico do fade, para na
 """
 import bpy
 from bpy.types import Operator
-from bpy.props import FloatProperty
+from bpy.props import EnumProperty, FloatProperty
 
 from bl_operators import sequencer_effects as effects
 from bl_operators import sequencer_fade as fades
@@ -34,6 +34,13 @@ LIGHT = "AGE ajuste luz"
 SATURATION = "AGE ajuste saturacao"
 TEMPERATURE = "AGE ajuste temperatura"
 TEMPERATURE_GAIN = 0.25  # variacao de vermelho e azul no maximo do controle
+
+# efeitos especiais: tipo do modificador, nome na tela e os controles que aparecem ligado
+SPECIALS = (
+    ('CHROMA_KEY', "AGE tela verde", "Green Screen", ("key_color", "tolerance", "softness", "spill")),
+    ('PIXELATE', "AGE pixelizar", "Pixelate", ("size",)),
+    ('VHS', "AGE vhs", "VHS", ("strength",)),
+)
 
 
 def color_strip(seq):
@@ -143,6 +150,42 @@ def draw_adjust(layout, context):
         col.prop(seq, "ae_transparency", slider=True)
     col.prop(fades.fade_target(scene, seq), "blend_type", text="Blend")
     layout.operator("sequencer.adjust_reset", text="Reset Adjustments", icon_value=vicons.icon('reset'))
+    layout.label(text="Special Effects")
+    target = color_strip(seq)
+    for kind, name, label, attrs in SPECIALS:
+        mod = target.modifiers.get(name)
+        box = layout.box() if mod is not None else layout
+        box.operator("sequencer.special_effect", text=label, depress=mod is not None).kind = kind
+        if mod is not None:
+            col = box.column(align=True)
+            for attr in attrs:
+                col.prop(mod, attr)
+
+
+class SequencerSpecialEffect(Operator):
+    """Turn this effect on or off in the strip"""
+
+    bl_idname = "sequencer.special_effect"
+    bl_label = "Special Effect"
+    bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
+
+    kind = EnumProperty(items=[(kind, label, "") for kind, _, label, _ in SPECIALS])
+
+    poll = classmethod(lambda cls, context: SequencerAdjustReset.poll(context))
+
+    def execute(self, context):
+        seq = context.scene.sequence_editor.active_strip
+        target = color_strip(seq)
+        name = next(name for kind, name, _, _ in SPECIALS if kind == self.kind)
+        if target.modifiers.get(name) is not None:
+            _drop(target, name)
+        else:
+            target.modifiers.new(name, self.kind)
+            # o que ficar transparente precisa mostrar a strip de baixo
+            if self.kind == 'CHROMA_KEY' and seq.blend_type in {'REPLACE', 'CROSS'}:
+                seq.blend_type = 'ALPHA_OVER'
+            _touch(target)
+        return {'FINISHED'}
 
 
 class SequencerAdjustReset(Operator):
@@ -187,4 +230,5 @@ def unregister_extra():
 
 classes = (
     SequencerAdjustReset,
+    SequencerSpecialEffect,
 )

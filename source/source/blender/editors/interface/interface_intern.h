@@ -133,6 +133,7 @@ typedef enum uiButExtraIconType {
 /* uiBut->dragflag */
 enum {
 	UI_BUT_DRAGPOIN_FREE = (1 << 0),
+	UI_BUT_DRAG_MEDIA    = (1 << 1),  /* drag from anywhere on the button */
 };
 
 /* but->pie_dir */

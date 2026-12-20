@@ -635,6 +635,7 @@ typedef void (*wmPaintCursorDraw)(struct bContext *C, int, int, void *customdata
 typedef enum wmDragFlags {
 	WM_DRAG_NOP         = 0,
 	WM_DRAG_FREE_DATA   = 1,
+	WM_DRAG_MEDIA       = 2,  /* file dragged from the Video Properties media list */
 } wmDragFlags;
 
 /* note: structs need not exported? */

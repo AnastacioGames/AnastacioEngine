@@ -1151,3 +1151,43 @@ void SEQUENCER_OT_files_drop(struct wmOperatorType *ot)
 	RNA_def_collection_runtime(ot->srna, "files", &RNA_OperatorFileListElement, "Files", "Full paths");
 	RNA_def_int(ot->srna, "frame_start", 0, INT_MIN, INT_MAX, "Start Frame", "", INT_MIN, INT_MAX);
 }
+
+/* Drop of one file from the Video Properties media list. The work is done by the Python
+ * operator "sequencer.library_add", which does not exist yet when dropboxes are registered. */
+static int sequencer_media_drop_exec(bContext *C, wmOperator *op)
+{
+	wmOperatorType *ot = WM_operatortype_find("SEQUENCER_OT_library_add", true);
+	PointerRNA ptr;
+	char filepath[FILE_MAX];
+	int retval;
+
+	if (ot == NULL) {
+		return OPERATOR_CANCELLED;
+	}
+
+	RNA_string_get(op->ptr, "filepath", filepath);
+	WM_operator_properties_create_ptr(&ptr, ot);
+	RNA_string_set(&ptr, "filepath", filepath);
+	RNA_int_set(&ptr, "frame_start", RNA_int_get(op->ptr, "frame_start"));
+	RNA_int_set(&ptr, "channel", RNA_int_get(op->ptr, "channel"));
+	retval = WM_operator_name_call_ptr(C, ot, WM_OP_EXEC_DEFAULT, &ptr);
+	WM_operator_properties_free(&ptr);
+
+	return retval;
+}
+
+void SEQUENCER_OT_media_drop(struct wmOperatorType *ot)
+{
+	ot->name = "Drop Media";
+	ot->idname = "SEQUENCER_OT_media_drop";
+	ot->description = "Add the dragged file where it was dropped";
+
+	ot->exec = sequencer_media_drop_exec;
+	ot->poll = ED_operator_sequencer_active;
+
+	ot->flag = OPTYPE_INTERNAL;
+
+	RNA_def_string_file_path(ot->srna, "filepath", NULL, FILE_MAX, "File Path", "");
+	RNA_def_int(ot->srna, "frame_start", 1, INT_MIN, INT_MAX, "Start Frame", "", INT_MIN, INT_MAX);
+	RNA_def_int(ot->srna, "channel", 1, 1, MAXSEQ, "Channel", "", 1, MAXSEQ);
+}

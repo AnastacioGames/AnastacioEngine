@@ -1347,6 +1347,11 @@ class SEQUENCER_PT_modifiers(SequencerButtonsPanel, Panel):
                         col.prop(mod, "key")
                         col.prop(mod, "offset")
                         col.prop(mod, "gamma")
+                elif mod.type in {'CHROMA_KEY', 'PIXELATE', 'VHS'}:
+                    col = box.column()
+                    for attr in {'CHROMA_KEY': ("key_color", "tolerance", "softness", "spill"),
+                                 'PIXELATE': ("size",), 'VHS': ("strength",)}[mod.type]:
+                        col.prop(mod, attr)
 
 
 class SEQUENCER_PT_grease_pencil(GreasePencilDataPanel, SequencerButtonsPanel_Output, Panel):

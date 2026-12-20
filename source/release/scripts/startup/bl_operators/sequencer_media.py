@@ -103,7 +103,7 @@ def _move_to_free_channel(ed, seq, first):
     return False
 
 
-def add_media(scene, path):
+def add_media(scene, path, frame=None, channel=0):
     """Poe o arquivo no cursor, no primeiro canal livre. Devolve (strip, aviso ou None) ou (None, motivo)."""
     ext = os.path.splitext(path)[1].lower()
     if ext in bpy.path.extensions_image:
@@ -120,7 +120,7 @@ def add_media(scene, path):
         return None, iface_("Could not open the file")
 
     ed = scene.sequence_editor_create()
-    start = scene.frame_current
+    start = scene.frame_current if frame is None else frame
     name = os.path.basename(path)[:60]
     length = max(1, int(round(IMAGE_SECONDS * _fps(scene))))
     # audio a partir do canal 1; imagem e video acima dele
@@ -145,7 +145,7 @@ def add_media(scene, path):
         return None, iface_("Could not open the file")
 
     end = seq.frame_final_end
-    if not _move_to_free_channel(ed, seq, first):
+    if not (channel and _move_to_free_channel(ed, seq, channel) or _move_to_free_channel(ed, seq, first)):
         ed.sequences.remove(seq)
         return None, iface_("No free channel")
     if kind != 'SOUND':

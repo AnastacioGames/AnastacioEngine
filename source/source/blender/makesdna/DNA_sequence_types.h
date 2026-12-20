@@ -364,6 +364,27 @@ typedef struct SequencerTonemapModifierData {
 	int type;
 } SequencerTonemapModifierData;
 
+typedef struct ChromaKeyModifierData {
+	SequenceModifierData modifier;
+
+	float key_color[3];
+	float tolerance, softness, spill;
+} ChromaKeyModifierData;
+
+typedef struct PixelateModifierData {
+	SequenceModifierData modifier;
+
+	int size;
+	int pad;
+} PixelateModifierData;
+
+typedef struct VHSModifierData {
+	SequenceModifierData modifier;
+
+	float strength;
+	int frame;  /* runtime: frame being rendered, moves the noise */
+} VHSModifierData;
+
 enum {
 	SEQ_TONEMAP_RH_SIMPLE = 0,
 	SEQ_TONEMAP_RD_PHOTORECEPTOR = 1,
@@ -567,6 +588,9 @@ enum {
 	seqModifierType_Mask           = 5,
 	seqModifierType_WhiteBalance   = 6,
 	seqModifierType_Tonemap        = 7,
+	seqModifierType_ChromaKey      = 8,
+	seqModifierType_Pixelate       = 9,
+	seqModifierType_VHS            = 10,
 
 	NUM_SEQUENCE_MODIFIER_TYPES
 };

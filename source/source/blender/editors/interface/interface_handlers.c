@@ -1703,7 +1703,7 @@ static bool ui_but_contains_point_px_icon(uiBut *but, ARegion *ar, const wmEvent
 
 	BLI_rcti_rctf_copy(&rect, &but->rect);
 
-	if (but->imb || but->type == UI_BTYPE_COLOR) {
+	if (but->imb || but->type == UI_BTYPE_COLOR || (but->dragflag & UI_BUT_DRAG_MEDIA)) {
 		/* use button size itself */
 	}
 	else if (but->drawflag & UI_BUT_ICON_LEFT) {
@@ -1791,7 +1791,7 @@ static bool ui_but_drag_init(
 		else {
 			wmDrag *drag = WM_event_start_drag(
 			        C, but->icon, but->dragtype, but->dragpoin,
-			        ui_but_value_get(but), WM_DRAG_NOP);
+			        ui_but_value_get(but), (but->dragflag & UI_BUT_DRAG_MEDIA) ? WM_DRAG_MEDIA : WM_DRAG_NOP);
 
 			if (but->imb) {
 				WM_event_drag_image(

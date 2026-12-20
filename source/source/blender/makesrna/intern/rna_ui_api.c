@@ -904,6 +904,14 @@ void RNA_api_ui_layout(StructRNA *srna)
 	api_ui_item_rna_common(func);
 	RNA_def_boolean(func, "expand", false, "", "Expand button to show more detail");
 
+	func = RNA_def_function(srna, "template_drag_file", "uiTemplateDragFile");
+	RNA_def_function_ui_description(func, "Item. A file name that can be dragged to the sequencer");
+	parm = RNA_def_string(func, "path", NULL, 0, "", "File to drag");
+	RNA_def_parameter_flags(parm, 0, PARM_REQUIRED);
+	parm = RNA_def_string(func, "text", NULL, 0, "", "Label");
+	RNA_def_parameter_flags(parm, 0, PARM_REQUIRED);
+	RNA_def_int(func, "icon_value", 0, 0, INT_MAX, "Icon Value", "Icon of the label", 0, INT_MAX);
+
 	func = RNA_def_function(srna, "template_icon_view", "uiTemplateIconView");
 	RNA_def_function_ui_description(func, "Enum. Large widget showing Icon previews");
 	api_ui_item_rna_common(func);

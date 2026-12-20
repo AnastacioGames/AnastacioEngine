@@ -95,7 +95,7 @@ Formas, setas, círculos, marcações, quadros e fundos gerados por nós, num pa
 
 ## Fase 8: itens que pedem C (só com aprovação)
 
-Miniaturas dentro das strips (feitas: uma em 2026-12-19, fita em 2026-12-20, aguarda aceite), arraste do painel para a timeline, tela verde, pixelizar, VHS.
+Miniaturas dentro das strips (feitas: uma em 2026-12-19, fita em 2026-12-20, aguarda aceite), arraste do painel para a timeline (feito em 2026-12-20, aguarda aceite), tela verde, pixelizar, VHS (feitos em 2026-12-20, aguardam aceite).
 
 ## Riscos
 

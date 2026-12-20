@@ -64,6 +64,9 @@ const EnumPropertyItem rna_enum_sequence_modifier_type_items[] = {
 	{seqModifierType_Mask, "MASK", ICON_NONE, "Mask", ""},
 	{seqModifierType_WhiteBalance, "WHITE_BALANCE", ICON_NONE, "White Balance", ""},
 	{seqModifierType_Tonemap, "TONEMAP", ICON_NONE, "Tone Map", ""},
+	{seqModifierType_ChromaKey, "CHROMA_KEY", ICON_NONE, "Green Screen", ""},
+	{seqModifierType_Pixelate, "PIXELATE", ICON_NONE, "Pixelate", ""},
+	{seqModifierType_VHS, "VHS", ICON_NONE, "VHS", ""},
 	{0, NULL, 0, NULL, NULL}
 };
 
@@ -990,6 +993,12 @@ static StructRNA *rna_SequenceModifier_refine(struct PointerRNA *ptr)
 			return &RNA_WhiteBalanceModifier;
 		case seqModifierType_Tonemap:
 			return &RNA_SequencerTonemapModifierData;
+		case seqModifierType_ChromaKey:
+			return &RNA_ChromaKeyModifier;
+		case seqModifierType_Pixelate:
+			return &RNA_PixelateModifier;
+		case seqModifierType_VHS:
+			return &RNA_VHSModifier;
 		default:
 			return &RNA_SequenceModifier;
 	}
@@ -2779,6 +2788,56 @@ static void rna_def_tonemap_modifier(BlenderRNA *brna)
 	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_SequenceModifier_update");
 }
 
+static void rna_def_video_effect_modifiers(BlenderRNA *brna)
+{
+	StructRNA *srna;
+	PropertyRNA *prop;
+
+	srna = RNA_def_struct(brna, "ChromaKeyModifier", "SequenceModifier");
+	RNA_def_struct_sdna(srna, "ChromaKeyModifierData");
+	RNA_def_struct_ui_text(srna, "ChromaKeyModifier", "Make the green screen of a video transparent");
+
+	prop = RNA_def_property(srna, "key_color", PROP_FLOAT, PROP_COLOR_GAMMA);
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Screen Color", "Color that becomes transparent");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_SequenceModifier_update");
+
+	prop = RNA_def_property(srna, "tolerance", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Tolerance", "How different from the screen color is still removed");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_SequenceModifier_update");
+
+	prop = RNA_def_property(srna, "softness", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Softness", "Smooth the border of the cutout");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_SequenceModifier_update");
+
+	prop = RNA_def_property(srna, "spill", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Remove Reflection", "Take the screen color out of what is left");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_SequenceModifier_update");
+
+	srna = RNA_def_struct(brna, "PixelateModifier", "SequenceModifier");
+	RNA_def_struct_sdna(srna, "PixelateModifierData");
+	RNA_def_struct_ui_text(srna, "PixelateModifier", "Turn the picture into large squares");
+
+	prop = RNA_def_property(srna, "size", PROP_INT, PROP_PIXEL);
+	RNA_def_property_range(prop, 1, 500);
+	RNA_def_property_ui_range(prop, 2, 100, 1, -1);
+	RNA_def_property_ui_text(prop, "Square Size", "Size of the squares in pixels");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_SequenceModifier_update");
+
+	srna = RNA_def_struct(brna, "VHSModifier", "SequenceModifier");
+	RNA_def_struct_sdna(srna, "VHSModifierData");
+	RNA_def_struct_ui_text(srna, "VHSModifier", "Old video tape look");
+
+	prop = RNA_def_property(srna, "strength", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Strength", "How worn the tape looks");
+	RNA_def_property_update(prop, NC_SCENE | ND_SEQUENCER, "rna_SequenceModifier_update");
+}
+
 static void rna_def_modifiers(BlenderRNA *brna)
 {
 	rna_def_modifier(brna);
@@ -2814,6 +2873,7 @@ void RNA_def_sequencer(BlenderRNA *brna)
 	rna_def_effect(brna);
 	rna_def_effects(brna);
 	rna_def_modifiers(brna);
+	rna_def_video_effect_modifiers(brna);
 }
 
 #endif

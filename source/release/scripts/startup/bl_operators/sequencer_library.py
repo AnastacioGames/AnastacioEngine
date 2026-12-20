@@ -90,6 +90,11 @@ def _icon(path, kind):
     return thumb.icon_id
 
 
+def _icon_id(name):
+    """Numero de um icone da engine, para quem so aceita icon_value."""
+    return bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items[name].value
+
+
 def _page(context):
     """Pagina pedida, limitada ao que a lista tem, e os arquivos dela."""
     files = _files(context)
@@ -231,9 +236,13 @@ class SequencerLibraryAdd(Operator):
     bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
 
     filepath = StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
+    # preenchidos quando o arquivo e arrastado para a timeline
+    frame_start = IntProperty(options={'SKIP_SAVE'})
+    channel = IntProperty(min=0, options={'SKIP_SAVE'})
 
     def execute(self, context):
-        seq, message = add_media(context.scene, self.filepath)
+        start = self.frame_start if self.properties.is_property_set("frame_start") else None
+        seq, message = add_media(context.scene, self.filepath, start, self.channel)
         if seq is not None:
             _remember(os.path.dirname(self.filepath))
         if seq is None:
@@ -401,10 +410,7 @@ class PROPERTIES_PT_video_media(Panel):
         for name, path, kind in shown:
             row = col.row(align=True)
             icon = _icon(path, kind)
-            if icon:
-                row.label(text=name, icon_value=icon, translate=False)
-            else:
-                row.label(text=name, icon=_ICONS[kind], translate=False)
+            row.template_drag_file(path, name, icon or _icon_id(_ICONS[kind]))
             row.operator("sequencer.library_add", text="", icon_value=vicons.icon('add')).filepath = path
 
         if pages > 1:
