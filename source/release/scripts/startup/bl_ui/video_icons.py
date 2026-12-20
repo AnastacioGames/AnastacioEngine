@@ -325,6 +325,10 @@ def read_png(path):
     return width, height, [value / 255.0 for row in reversed(rows) for value in row]
 
 
+# pequenos no cabecalho, leem melhor no desenho chapado do que no PNG
+FLAT = {'hd_sequencer', 'hd_preview', 'hd_split'}
+
+
 def _preview(name):
     if not _previews:
         collection = bpy.utils.previews.new()
@@ -333,8 +337,8 @@ def _preview(name):
     collection = _previews[0]
     if name not in collection:
         path = os.path.join(PNG_DIR, name + ".png")
-        png = read_png(path)
-        if png is None and os.path.isfile(path):
+        png = None if name in FLAT else read_png(path)
+        if png is None and name not in FLAT and os.path.isfile(path):
             collection.load(name, path, 'IMAGE')
         else:
             width, height, data = png or (32, 32, pixels(name, 32))

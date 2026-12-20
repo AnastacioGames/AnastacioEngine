@@ -78,6 +78,7 @@ _modules = [
     "sequencer_color",
     "sequencer_effects",
     "sequencer_anim",
+    "sequencer_audio_fx",
     "sequencer_panel",
     "sequencer_transition",
     "sequencer_fade",

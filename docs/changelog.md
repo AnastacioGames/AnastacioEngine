@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Efeitos de audio no Video Properties
+
+- A secao Audio ganhou o bloco Effects: eco, caverna, radio, robo, voz fina, voz grossa, invertido, intensidade, grave, agudo e normalizar, com Ouvir, Aplicar e Remover. Aplicar grava um WAV novo em `//sounds` e a strip guarda o original, entao trocar de efeito nao acumula.
+- Os icones de linha do tempo, preview e os dois juntos, no cabecalho, voltaram ao desenho chapado, mais legivel no tamanho pequeno.
+- Corrigido: a previa do Adjust Sound falhava (`aud.device` nao existe, e `aud.Device`).
+
 ## 2026-12-20 - Botoes flutuantes enxutos e velocidade do video
 
 - A timeline mostra Adicionar (video, imagem, som, texto, legendas), Desfazer, Refazer, Blade, Close Gap, Fit All e Mais; sobre a strip, Cortar, Duplicar, Apagar, Apagar e fechar, Velocidade, Fade, Transicao, Efeitos (Style no texto) e Mais, que guarda silenciar, trocar, aparar, mover corte e inserir/sobrescrever.

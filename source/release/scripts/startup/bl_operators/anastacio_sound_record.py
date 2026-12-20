@@ -227,7 +227,7 @@ def stop_preview():
 
 def play_preview(snd):
     stop_preview()
-    _preview["handle"] = aud.device().play(snd)
+    _preview["handle"] = aud.Device().play(snd)
 
 
 TARGETS = (

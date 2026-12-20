@@ -24,6 +24,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from bpy.app.translations import pgettext_tip
 
 from bl_operators import sequencer_anim as anims
+from bl_operators import sequencer_audio_fx as audio_fx
 from bl_operators import sequencer_effects as effects
 from bl_operators import sequencer_fade as fades
 from bl_ui import video_icons as vicons
@@ -138,6 +139,7 @@ def draw_audio(layout, context):
     col = layout.column(align=True)
     col.prop(strip, "pitch")
     col.prop(strip, "pan")
+    audio_fx.draw(layout, context)
 
 
 def register_extra():
