@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Sequencer: biblioteca propria (fase 7)
+
+- Painel "Library" na secao Midia: formas, setas, marcacoes, quadros, fundos e aberturas, com busca, categorias,
+  miniaturas e cor propria. Modulo `bl_operators/sequencer_shapes.py`.
+- Cada item vira um PNG do tamanho do video em `//age_biblioteca/` (o projeto precisa estar salvo) e entra como
+  imagem comum: zoom, posicao, animacoes e transicoes valem. Sem musica, fotos ou adesivos (licenca).
+- Testado numa copia de um projeto real: os 35 itens entram na timeline; render conferido com seta colorida,
+  zoom e animacao, cantos e encerramento. Painel conferido em janela. Falta aceite e revisao de es/ru.
+
 ## 2026-12-20 - Sequencer: testes das fases 1 a 6 e duas correcoes
 
 - Legenda que subia de canal (para nao ficar escondida por transicao, animacao ou zoom) agora volta ao canal

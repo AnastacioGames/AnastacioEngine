@@ -69,7 +69,7 @@ Aceite: cada transição renderizada em quadros de início, meio e fim; remover 
 
 ## Fase 5: animações
 
-Implementada em 2026-12-19, aguarda aceite (detalhes no changelog). A máquina de escrever usa textos em sequência num canal, sem meta. O deslizar do texto também usa a camada Transform. Falta conferir um vídeo exportado.
+Implementada em 2026-12-19, aguarda aceite (detalhes no changelog). A máquina de escrever usa textos em sequência num canal, sem meta. O deslizar do texto também usa a camada Transform. Vídeo exportado conferido em 2026-12-20 (animações de imagem e texto iguais ao preview).
 
 Esmaecer, surgir, deslizar (suave e com salto), escala (suave e com salto), expandir e máquina de escrever, para texto, imagem e vídeo, na entrada e na saída.
 
@@ -88,6 +88,8 @@ Implementada em 2026-12-19, aguarda aceite (detalhes no changelog). Sem fontes i
 - Fontes incluídas só com licença que permita redistribuir.
 
 ## Fase 7: biblioteca própria
+
+Implementada em 2026-12-20, aguarda aceite (detalhes no changelog). Sem música, fotos nem adesivos.
 
 Formas, setas, círculos, marcações, quadros e fundos gerados por nós, num painel com busca e categorias. Modelos de abertura e encerramento. Música, adesivos e fotos só com licença que permita redistribuir.
 
