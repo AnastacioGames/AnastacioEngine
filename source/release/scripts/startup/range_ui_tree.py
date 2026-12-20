@@ -1680,6 +1680,7 @@ def add_template(tree, kind, origin=(0.0, 0.0)):
 
 
 GAME_PROPS = (("ui_screen", "STRING", "Menu"), ("ui_hud", "BOOL", False),
+              ("ui_block_hud", "BOOL", True), ("ui_freeze_hud", "BOOL", False),
               ("som", "BOOL", True), ("volume", "FLOAT", 0.8),
               ("vida", "FLOAT", 100.0), ("velocidade", "FLOAT", 0.0),
               ("botao_a", "BOOL", False), ("botao_b", "BOOL", False),
