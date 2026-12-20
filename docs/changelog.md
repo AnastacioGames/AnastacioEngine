@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - UI Tree: Screen por cima do HUD bloqueia o clique
+
+- Corrigido: com uma Screen de menu aberta (ex.: Pause) por cima do HUD, o clique ou a tecla avancava o Dialogue Box do HUD de baixo. Agora o menu consome a entrada; o Dialogo da propria Screen continua avancando.
+- Novas propriedades de jogo do objeto da UI: `ui_block_hud` (padrao True; False devolve o clique ao HUD) e `ui_freeze_hud` (padrao False; True faz os Dialogos do HUD pararem de digitar enquanto o menu esta aberto). O Setup Game Logic as cria; sem elas valem os padroes.
+- Teste `tools/testes_engine/casos/jogo_ui_hud_bloqueio.py`. Sem checkboxes no painel do no ainda; `ui_freeze_hud` sem teste; Web/Android nao conferidos. Sugestao vinda do Discord.
+
 ## 2026-12-20 - Controle por IA: velocidade, efeitos de audio e texto
 - `sequencer.set_speed` e `sequencer.audio_fx_apply` aceitam o nome da strip (e os ajustes), para scripts e IA.
 - O lote de video aceita contorno, brilho, sombra, efeitos animados do texto, `pitch` e `pan`; o estado mostra velocidade e efeito de audio. Guia `anastacio-video-{pt,en}.md` (AnastacioDocs) atualizado.
