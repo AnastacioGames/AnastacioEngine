@@ -50,8 +50,8 @@ struct ARegion *sequencer_has_buttons_region(struct ScrArea *sa);
 struct Main;
 struct Sequence;
 void sequencer_thumbs_begin(const bool busy);
-float sequencer_thumb_draw(const struct Main *bmain, const struct Sequence *seq,
-                           float x1, float x2, float y1, float y2, float pixelx, float pixely);
+float sequencer_thumb_draw(const struct Main *bmain, struct View2D *v2d, struct Sequence *seq,
+                          float x1, float x2, float y1, float y2, float pixelx, float pixely, const bool filmstrip);
 
 void draw_timeline_seq(const struct bContext *C, struct ARegion *ar);
 void draw_image_seq(const struct bContext *C, struct Scene *scene, struct  ARegion *ar, struct SpaceSeq *sseq, int cfra, int offset, bool draw_overlay, bool draw_backdrop);

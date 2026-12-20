@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-20 - Sequencer: fita de miniaturas nas strips
+
+- Com a strip alta (36 px ou mais), as miniaturas de imagem e video se repetem ao longo dela e o nome fica numa faixa embaixo. Com a strip baixa continua uma so, antes do nome.
+- No video, cada miniatura e o quadro daquele ponto (respeita o aparado), lido um por redesenho. `sequencer_thumbs.c`, `sequencer_draw.c`.
+- Testado em janela (imagens, video com contador, strip aparada, os dois layouts). Custo de desenho igual com as miniaturas ligadas e desligadas, depois de carregadas.
+
 ## 2026-12-20 - Sequencer: biblioteca propria (fase 7)
 
 - Painel "Library" na secao Midia: formas, setas, marcacoes, quadros, fundos e aberturas, com busca, categorias,

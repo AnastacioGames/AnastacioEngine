@@ -817,12 +817,24 @@ static void draw_seq_strip(const bContext *C, SpaceSeq *sseq, Scene *scene, AReg
 		}
 	}
 
-	/* miniatura no comeco da strip */
+	/* miniaturas: com altura, uma fita em cima e o nome numa faixa embaixo; baixa, uma so antes do nome */
 	float thumb_width = 0.0f;
+	float text_top = y2;
 	if (!(sseq->draw_flag & SEQ_NO_THUMBNAILS)) {
 		const float pixely = BLI_rctf_size_y(&v2d->cur) / BLI_rcti_size_y(&v2d->mask);
-		thumb_width = sequencer_thumb_draw(CTX_data_main(C), seq, x1 + handsize_clamped, x2 - handsize_clamped,
-		                                   y1 + 0.14f * (y2 - y1), y2 - 2.0f * pixely, pixelx, pixely);
+		const bool filmstrip = (y2 - y1) / pixely >= 36.0f;
+		const float bottom = y1 + (filmstrip ? 0.4f : 0.14f) * (y2 - y1);
+		const float width = sequencer_thumb_draw(CTX_data_main(C), v2d, seq, x1 + handsize_clamped,
+		                                         x2 - handsize_clamped, bottom, y2 - 2.0f * pixely,
+		                                         pixelx, pixely, filmstrip);
+		if (width > 0.0f) {
+			if (filmstrip) {
+				text_top = bottom;
+			}
+			else {
+				thumb_width = width;
+			}
+		}
 	}
 
 	/* draw lock */
@@ -897,7 +909,7 @@ static void draw_seq_strip(const bContext *C, SpaceSeq *sseq, Scene *scene, AReg
 
 	/* nice text here would require changing the view matrix for texture text */
 	if ((x2 - x1) / pixelx > 32) {
-		draw_seq_text(v2d, sseq, seq, x1, x2, y1, y2, background_col);
+		draw_seq_text(v2d, sseq, seq, x1, x2, y1, text_top, background_col);
 	}
 }
 
