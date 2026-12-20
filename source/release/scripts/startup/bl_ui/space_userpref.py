@@ -573,6 +573,43 @@ class USERPREF_MT_interface_theme_presets(Menu):
                 wrapper.appendChild(copy)
                 rna_xml.xml2rna(wrapper, root_rna=context.user_preferences.themes[0])
 
+        _theme_sync_global(context.user_preferences.themes[0])
+
+
+
+def _theme_copy_props(dst, src):
+    # Copia cores e numeros entre structs de tema (recursivo); ignora o que nao existe nos dois
+    for prop in dst.bl_rna.properties:
+        ident = prop.identifier
+        if ident == "rna_type" or prop.is_readonly or not hasattr(src, ident):
+            continue
+        try:
+            if prop.type == 'POINTER':
+                a, b = getattr(dst, ident), getattr(src, ident)
+                if a is not None and b is not None:
+                    _theme_copy_props(a, b)
+            elif prop.type in {'FLOAT', 'INT', 'BOOLEAN'}:
+                value = getattr(src, ident)
+                if prop.type != 'BOOLEAN' and getattr(prop, "array_length", 0):
+                    value = tuple(value)
+                setattr(dst, ident, value)
+        except Exception:
+            pass
+
+
+def _theme_sync_global(theme):
+    # Ao escolher um tema, o Global Theme passa a refletir as cores dele (Properties + widgets)
+    names = [p.identifier for p in theme.bl_rna.properties if p.identifier.startswith("global_copy_")]
+    saved = {n: getattr(theme, n) for n in names}
+    for n in names:
+        setattr(theme, n, False)  # nao sobrescreve os editores do preset
+    try:
+        _theme_copy_props(theme.global_theme, theme.properties.space)
+        _theme_copy_props(theme.global_ui, theme.user_interface)
+    finally:
+        for n, v in saved.items():
+            setattr(theme, n, v)
+
 
 class USERPREF_MT_theme_background_textures(Menu):
     bl_label = "Background Textures"
