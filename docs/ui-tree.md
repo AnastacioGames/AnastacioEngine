@@ -76,6 +76,7 @@ número.
 
 - Propriedade `ui_screen` do dono do script: nome da tela; `""` esconde o menu.
 - Propriedade `ui_hud` (bool): mostra/esconde o HUD.
+- Com uma Screen de menu aberta por cima do HUD, o clique e as teclas não chegam aos Diálogos do HUD. Na Screen, **Block HUD Input** (padrão ligado) controla isso e **Freeze HUD** faz os Diálogos do HUD pararem de digitar. No objeto, `ui_block_hud` (padrão True) e `ui_freeze_hud` (padrão False) fazem o mesmo.
 - Propriedade `ui_nav` (bool, padrão True): False desliga a navegação por setas/controle
   (menu só de mouse, aberto enquanto se dirige). `ui_back` (bool, padrão True): False
   desliga o Esc/Voltar que abre a primeira tela.

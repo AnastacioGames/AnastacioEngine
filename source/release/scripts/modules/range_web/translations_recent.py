@@ -708,6 +708,10 @@ TABLE = (
     ('Layers shift with the mouse, the front ones more (0 = off; Backdrop never moves)', 'As camadas se deslocam com o mouse, as da frente mais (0 = desligado; o Backdrop não se move)', 'Las capas se desplazan con el ratón, las del frente más (0 = desactivado; el Backdrop no se mueve)', 'Слои смещаются за мышью, передние сильнее (0 = выключено; Backdrop неподвижен)'),
     ('Layered Entrance', 'Entrada em camadas', 'Entrada por capas', 'Появление по слоям'),
     ('Layers slide in one after another when the screen appears', 'As camadas entram uma depois da outra quando a tela aparece', 'Las capas entran una tras otra cuando aparece la pantalla', 'Слои появляются один за другим при открытии экрана'),
+    ('Block HUD Input', 'Bloquear entrada do HUD', 'Bloquear entrada del HUD', 'Блокировать ввод HUD'),
+    ('While this screen is open, clicks and keys do not reach the HUD below (e.g. dialogue boxes)', 'Com esta tela aberta, cliques e teclas não chegam ao HUD de baixo (ex.: caixas de diálogo)', 'Con esta pantalla abierta, los clics y teclas no llegan al HUD de abajo (p. ej. cuadros de diálogo)', 'Пока этот экран открыт, клики и клавиши не доходят до HUD под ним (например, до диалоговых окон)'),
+    ('Freeze HUD', 'Congelar HUD', 'Congelar HUD', 'Заморозить HUD'),
+    ('While this screen is open, the HUD dialogue boxes stop typing', 'Com esta tela aberta, as caixas de diálogo do HUD param de digitar', 'Con esta pantalla abierta, los cuadros de diálogo del HUD dejan de escribir', 'Пока этот экран открыт, диалоговые окна HUD перестают печатать текст'),
     # Fios de lógica: contagem
     ('Fire Count', 'Contagem de disparos', 'Conteo de disparos', 'Счётчик срабатываний'),
     ('Show how many times each node fired in the last run (P); dim the ones that never fired', 'Mostra quantas vezes cada nó disparou no último jogo (P); apaga os que nunca dispararam', 'Muestra cuántas veces se disparó cada nodo en la última partida (P); atenúa los que nunca se dispararon', 'Показывает, сколько раз сработал каждый узел в последнем запуске (P); несработавшие затемняются'),
