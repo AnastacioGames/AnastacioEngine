@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-21 - Video Player: Fade Out com Remove Scene e fade do objeto
+
+- Bug do Discord (Skorge Games): com Remove Scene no sensor Actuator Finished, o Fade Out nunca aparecia, porque a cena era removida no mesmo tick. Agora `finished`, `video_finished` e `on_finished` só saem depois do fade out; `playing` continua verdadeiro até lá, para o brick Play seguir esperando.
+- On Material agora também usa Fade In e Fade Out: o alfa de `object.color` sobe e desce (o material precisa de Object Color e de um modo de transparência). Vídeo sem Loop faz o fade out ao terminar.
+- `play()` durante o fade de um vídeo terminado volta ao início; `stop()` cancela o `finished` pendente; `pause()` e `video_toggle` durante o fade cancelam o fim (revisão do Codex).
+- Testado em jogo visível com `criar_cena_video_fade_fim.py` e `criar_cena_video_fade_objeto.py`. Commits c0676d3a2 e b760a8e34.
+
 ## 2026-12-21 - Água: espuma com qualidade e efeito submerso na viewport
 
 - **Espuma.** Nova propriedade `water_foam_quality` (Foam > Quality no painel Water Shader): Low (o desenho antigo, 2 leituras de ruído), Medium (padrão: ruído de três oitavas deformado por um ruído lento, sem grade visível) e High (mais bolhas pequenas na borda da espuma e linha de costa irregular). Oitavas menores que um pixel somem com a distância, então a espuma longe não cintila. A espuma das cristas agora começa mais cedo (as ondas somam quatro senos e raramente passam de 0,7) e a cor é branca de verdade: a luz só tinge um pouco, sem ficar lilás sob céu azul ou sol baixo. Custo medido a 1920×1080 numa cena só de espuma: Low 3,17 ms, Medium 3,29, High 3,59 (passe principal). Campo novo em `GameSettings` usando o padding antigo (`short water_foam_quality, _pad_water`): arquivos antigos abrem em Medium.

@@ -14,6 +14,11 @@ From Logic Bricks, with a Message actuator (To empty = every Video Player, or th
     video_seek  body "5" jumps to 5 s, "+2" / "-2" moves from the current time
 
 A video that ends (not looping) sends video_finished, with the object's name as body.
+With a Fade Out, finished, video_finished and on_finished come after the fade out ends, so a
+"Remove Scene" on the Finished sensor does not cut the fade; playing stays True until then.
+
+Fade In / Fade Out (seconds): a fullscreen cutscene fades through its 2D filter; On Material
+fades with the alpha of object.color (the material needs Object Color and a transparency mode).
 
 Subtitles: a .srt file (the Subtitles field, or one with the video's name next to it) is drawn
 at the bottom of the screen in sync with the video.
