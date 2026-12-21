@@ -174,6 +174,12 @@ typedef struct {
 
 typedef struct {
   int color_uniform;
+  int depth_uniform;
+  int data_uniform;
+} GPUUNDERWATERShaderInterface;
+
+typedef struct {
+  int color_uniform;
   int lens_params_uniform;
   int lens_frame_uniform;
   int grain_params_uniform;
@@ -190,6 +196,8 @@ typedef struct {
 #define GPU_SCENEFX_2D_FILTERS (1 << 28)
 /* Runtime only: Native SSGI is previewed (GPU_fx_compositor_set_ssgi). */
 #define GPU_SCENEFX_SSGI (1 << 27)
+/* Runtime only: the view is inside a water volume (GPU_fx_compositor_set_underwater). */
+#define GPU_SCENEFX_UNDERWATER (1 << 26)
 
 typedef struct {
 	int invrendertargetdim_uniform;
@@ -319,6 +327,8 @@ struct GPUFX {
 	bool camera_lens;
 	float camera_lens_params[4];
 	float camera_lens_frame[4];
+	bool underwater;
+	float underwater_data[8][4];
 
 	/* game compositor preview: stages, their shaders (compiled once per text) and the
 	 * textures of all but the last stage */
@@ -918,6 +928,15 @@ void GPU_fx_compositor_set_camera_lens(GPUFX *fx, const float params[4], const f
 	}
 }
 
+/* data = the 8 vec4 of RAS_Underwater2DFilter.glsl (view_inverse, surface, color, ...); NULL = outside. */
+void GPU_fx_compositor_set_underwater(GPUFX *fx, const float data[8][4])
+{
+	fx->underwater = (data != NULL);
+	if (data) {
+		memcpy(fx->underwater_data, data, sizeof(fx->underwater_data));
+	}
+}
+
 void GPU_fx_compositor_set_ssgi(GPUFX *fx, const GPUFXSSGISettings *settings)
 {
 	if (!settings || settings->slot < 1 || settings->slot > 4 || !settings->trace_shader ||
@@ -1150,6 +1169,9 @@ bool GPU_fx_compositor_initialize_passes(
 	if (fx->camera_lens || screen_vignette) {
 		scenefx_flag |= GPU_SCENEFX_CAMERA_LENS;
 	}
+	if (fx->underwater) {
+		scenefx_flag |= GPU_SCENEFX_UNDERWATER;
+	}
 	if (gpu_fx_node_prepare(fx)) {
 		scenefx_flag |= GPU_SCENEFX_NODE_COMPOSITOR;
 	}
@@ -1227,6 +1249,9 @@ bool GPU_fx_compositor_initialize_passes(
 	if (scenefx_flag & SCENE_FX_FLAG_VFOG)
 		num_passes++;
 
+	if (scenefx_flag & GPU_SCENEFX_UNDERWATER)
+		num_passes++;
+
 	if (scenefx_flag & (SCENE_FX_FLAG_GRAIN | GPU_SCENEFX_CAMERA_LENS))
 		num_passes++;
 
@@ -1289,7 +1314,8 @@ bool GPU_fx_compositor_initialize_passes(
 
 	if (scenefx_flag & SCENE_FX_FLAG_FXAA || scenefx_flag & SCENE_FX_FLAG_LIGHTSCATTER ||
 	    scenefx_flag & SCENE_FX_FLAG_LENSFLARE || scenefx_flag & SCENE_FX_FLAG_RAIN ||
-	    scenefx_flag & SCENE_FX_FLAG_CLOUDS || scenefx_flag & SCENE_FX_FLAG_VFOG)
+	    scenefx_flag & SCENE_FX_FLAG_CLOUDS || scenefx_flag & SCENE_FX_FLAG_VFOG ||
+	    scenefx_flag & GPU_SCENEFX_UNDERWATER)
 	{
 		fx->viewsize_w = w;
 		fx->viewsize_h = h;
@@ -2982,6 +3008,50 @@ bool GPU_fx_do_composite_pass(
 		}
 	}
 
+	/* Underwater pass, mirrors the in-game filter (RAS_Underwater2DFilter.glsl): over the fog, before DOF */
+	if (fx->sce_effects & GPU_SCENEFX_UNDERWATER) {
+		GPUShader *uw_shader = GPU_shader_get_builtin_fx_shader(GPU_SHADER_FX_UNDERWATER, is_persp);
+		if (uw_shader) {
+			GPUUNDERWATERShaderInterface *interface = GPU_shader_get_interface(uw_shader);
+
+			GPU_shader_bind(uw_shader);
+
+			GPU_texture_bind(src, numslots++);
+			GPU_shader_uniform_texture(uw_shader, interface->color_uniform, src);
+
+			GPU_texture_bind(fx->depth_buffer, numslots++);
+			GPU_texture_filter_mode(fx->depth_buffer, false, true, false);
+			GPU_shader_uniform_texture(uw_shader, interface->depth_uniform, fx->depth_buffer);
+
+			GPU_shader_uniform_vector(uw_shader, interface->data_uniform, 4, 8, (float *)fx->underwater_data);
+
+			/* draw */
+			gpu_fx_bind_render_target(&passes_left, fx, ofs, target);
+
+			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+			/* disable bindings */
+			GPU_texture_unbind(src);
+			GPU_texture_filter_mode(fx->depth_buffer, true, false, false);
+			GPU_texture_unbind(fx->depth_buffer);
+
+			/* may not be attached, in that case this just returns */
+			if (target) {
+				GPU_framebuffer_texture_detach(target);
+				if (ofs) {
+					GPU_offscreen_bind(ofs, false);
+				}
+				else {
+					GPU_framebuffer_restore();
+				}
+			}
+
+			/* swap here, after src/target have been unbound */
+			SWAP(GPUTexture *, target, src);
+			numslots = 0;
+		}
+	}
+
 	/* camera lens pass (chromatic aberration, vignette, fisheye) and film grain, one pass like the
 	 * in-game camera lens filter, with the same math (gpu_shader_camera_lens_lib.glsl) */
 	/* Custom Filters with a pass number below the camera lens (the game's FILTERPASS order) */
@@ -3819,6 +3889,17 @@ void GPU_fx_shader_init_interface(struct GPUShader *shader, GPUFXShaderEffect ef
 			break;
 		}
 
+		case GPU_SHADER_FX_UNDERWATER:
+		{
+			GPUUNDERWATERShaderInterface *interface = MEM_mallocN(sizeof(GPUUNDERWATERShaderInterface), "GPUUNDERWATERShaderInterface");
+
+			interface->color_uniform = GPU_shader_get_uniform(shader, "bgl_RenderedTexture");
+			interface->depth_uniform = GPU_shader_get_uniform(shader, "bgl_DepthTexture");
+			interface->data_uniform = GPU_shader_get_uniform(shader, "water_data");
+
+			GPU_shader_set_interface(shader, interface);
+			break;
+		}
 		case GPU_SHADER_FX_VFOG:
 		{
 			GPUVFOGShaderInterface *interface = MEM_mallocN(sizeof(GPUVFOGShaderInterface), "GPUVFOGShaderInterface");

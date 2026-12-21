@@ -5480,6 +5480,8 @@ static GPUNodeLink *gpu_material_water(Scene *scene, GPUMaterial *mat, Material 
 
 	mat->water_foam[0] = (game->water_foam_flags & GEMAT_FOAM_EDGES) ? 1.0f : 0.0f;
 	mat->water_foam[1] = (game->water_foam_flags & GEMAT_FOAM_CRESTS) ? 1.0f : 0.0f;
+	/* water_foam_quality: 0 Medium (the default of older files), 1 Low, 2 High. */
+	mat->water_foam[2] = (game->water_foam_quality == 1) ? 0.0f : (game->water_foam_quality == 2) ? 2.0f : 1.0f;
 
 	/* A builtin or uniform link is consumed by the GPU_link that takes it: make one per use. */
 #define VIEW GPU_material_builtin(mat, GPU_VIEW_POSITION)

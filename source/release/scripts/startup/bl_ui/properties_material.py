@@ -1077,6 +1077,7 @@ class MATERIAL_PT_game_water(MaterialButtonsPanel, Panel):
         col = box.column(align=True)
         col.prop(game, "water_foam_amount", slider=True)
         col.prop(game, "water_foam_noise_scale")
+        col.prop(game, "water_foam_quality", text="Quality")
 
         box = layout.box()
         box.label("Caustics:")

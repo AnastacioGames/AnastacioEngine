@@ -8372,12 +8372,13 @@ void water_normal(vec3 I, mat4 viewinv, vec4 waves, vec2 dir, float scale, float
 	vec2 drift;
 	vec4 wave = water_wave(water_rest_point(P.xy, waves, dir, time), waves, dir, time, drift);
 	vec2 slope = wave.xy / max(1.0 - wave.w, 0.25);
-	/* Three scrolling ripple layers, each faded out before it gets smaller than a pixel. */
+	/* Five scrolling ripple layers (the fine ones break the highlight into sparkles), each faded out before it gets
+	 * smaller than a pixel. */
 	float footprint = max(length(fwidth(P.xy)), 1e-5);
 	float freq = 1.6 / max(scale, 0.01);
 	float amp = 0.09 * strength;
 	vec2 wind = (dot(dir, dir) > 1e-6 ? normalize(dir) : vec2(1.0, 0.0)) * waves.x * time;
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 5; i++) {
 		float fade = clamp(1.5 - footprint * freq * 3.0, 0.0, 1.0);
 		/* The next layers are finer still: far pixels skip them all. */
 		if (fade <= 0.0) {
@@ -8387,7 +8388,7 @@ void water_normal(vec3 I, mat4 viewinv, vec4 waves, vec2 dir, float scale, float
 		vec2 g = water_noise_grad(q).yz;
 		slope += (g * mat2(0.8, 0.6, -0.6, 0.8)) * amp * fade;
 		freq *= 2.3;
-		amp *= 0.7;
+		amp *= 0.75;
 	}
 	vec3 nw = normalize(vec3(-slope, 1.0));
 	N = normalize(nw * mat3(viewinv));
@@ -8400,7 +8401,7 @@ float water_caustics(vec2 p, float time)
 {
 	float a = water_noise(p * 1.6 + vec2(time * 0.35, time * 0.21));
 	float b = water_noise(p * 1.6 - vec2(time * 0.27, time * 0.31) + 17.3);
-	return pow(1.0 - abs(a - b), 10.0);
+	return pow(1.0 - abs(a - b), 16.0);
 }
 
 /* View space Z of a depth buffer value. */
@@ -8421,8 +8422,56 @@ vec3 water_scene_pos(vec3 I, float viewz, mat4 viewinv)
 	return (viewinv * vec4(p, 1.0)).xyz;
 }
 
+/* Cells of small bubbles: distance to the nearest feature point, one per cell. */
+float water_bubbles(vec2 p)
+{
+	vec2 i = floor(p), f = fract(p);
+	float d = 1.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = vec2(water_hash(i + g), water_hash(i + g + 19.7));
+			d = min(d, length(g + o - f));
+		}
+	}
+	return d;
+}
+
+/* Foam density 0..1. edge / crest: where the foam may be (0..1). quality: 0 Low (two noise lookups),
+ * 1 Medium (warped three octave noise), 2 High (adds bubbles and a ragged shore line). Octaves finer than
+ * a pixel fade out (fw) so far foam does not shimmer. */
+float water_foam_density(vec2 P, float scale, float time, float edge, float crest, float quality)
+{
+	vec2 q = P * 3.0 * scale;
+	if (quality < 0.5) {
+		float n = water_noise(q + time * 0.35) * 0.6 + water_noise(q * 2.7 - time * 0.55) * 0.4;
+		float foam = smoothstep(0.75 - 0.6 * edge, 0.95 - 0.5 * edge, n + 0.35 * edge) * edge;
+		return max(foam, smoothstep(0.45, 0.8, n) * crest);
+	}
+	float fw = length(fwidth(q));
+	/* The pattern is bent by a slow noise: no straight grid lines in the foam. */
+	q += (vec2(water_noise(q * 0.45 + time * 0.12), water_noise(q * 0.45 + 7.3 - time * 0.1)) - 0.5) * 1.3;
+	const mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
+	vec2 q2 = turn * q * 2.03, q3 = turn * q2 * 2.01;
+	float n = 0.5 * water_noise(q + time * 0.3);
+	n += 0.3 * mix(0.5, water_noise(q2 - time * 0.45), 1.0 - smoothstep(0.25, 0.6, 2.03 * fw));
+	n += 0.2 * mix(0.5, water_noise(q3 + time * 0.6), 1.0 - smoothstep(0.25, 0.6, 4.08 * fw));
+	float foam = smoothstep(0.62 - 0.45 * edge, 0.88 - 0.4 * edge, n + 0.3 * edge) * edge;
+	/* Crests: a thin broken line along the top, plus small patches just below it (not big clouds). */
+	float lace = smoothstep(0.25, 0.55, n) * smoothstep(0.65, 1.0, crest);
+	foam = max(foam, max(smoothstep(0.66 - 0.12 * crest, 0.9 - 0.08 * crest, n + 0.12 * crest) * crest, lace));
+	if (quality > 1.5) {
+		/* Bubbles on the fringe of the foam, and thin holes in its body. */
+		float bubble = (1.0 - smoothstep(0.16, 0.34, water_bubbles(q * 2.4 + time * 0.2))) *
+		               (1.0 - smoothstep(0.25, 0.6, 2.4 * fw));
+		float fringe = max(edge, crest) * smoothstep(0.3, 0.55, n);
+		foam = clamp(foam * (0.78 + 0.22 * smoothstep(0.35, 0.7, n * 1.4)) + 0.45 * bubble * fringe, 0.0, 1.0);
+	}
+	return foam;
+}
+
 void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow, vec3 deep, float depth_height, float rough,
-                   float chroma, vec4 waves, vec2 dir, float foam_amount, float foam_scale, vec2 foam_types,
+                   float chroma, vec4 waves, vec2 dir, float foam_amount, float foam_scale, vec3 foam_types,
                    float time, vec4 env_mirror, float env_on, vec3 horizon, sampler2D scol, sampler2D sdepth,
                    float exposure, float gamma, float contrast, vec2 caustics, out vec4 result)
 {
@@ -8492,7 +8541,7 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 			vec3 bottom = water_scene_pos(I, water_view_z(rdepth), viewinv);
 			rcolumn = max(P.z - bottom.z, 0.0);
 			if (caustics.x > 0.0) {
-				behind *= 1.0 + 2.0 * caustics.x * water_caustics(bottom.xy * caustics.y, time) *
+				behind *= 1.0 + 1.4 * caustics.x * water_caustics(bottom.xy * caustics.y, time) *
 				                smoothstep(0.0, 0.3, rcolumn) * exp(-0.3 * rcolumn);
 			}
 		}
@@ -8532,15 +8581,18 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 	/* Foam. */
 	float foam = 0.0;
 	if (foam_amount > 0.0) {
-		float edge = foam_types.x * (1.0 - smoothstep(0.0, 0.3, column));
-		float crest = foam_types.y * smoothstep(0.45, 0.85, wave_height) * min(waves.z * 8.0, 1.0);
+		/* High quality: the shore line is ragged instead of following the depth buffer exactly. */
+		float shore = column;
+		if (foam_types.z > 1.5 && foam_types.x > 0.0 && column < 0.5) {
+			shore += (water_noise(P.xy * 2.0 * foam_scale + time * 0.2) - 0.5) * 0.14;
+		}
+		float edge = foam_types.x * (1.0 - smoothstep(0.0, 0.3, shore));
+		/* The wave is the sum of four sines (-1..1): its tops rarely pass 0.7, so the foam starts early on them. */
+		float crest = foam_types.y * smoothstep(0.42, 0.8, wave_height) * min(waves.z * 8.0, 1.0);
 		/* Both are zero on most pixels, and the foam with them: no noise there. */
 		if (edge > 0.0 || crest > 0.0) {
-			vec2 q = P.xy * 3.0 * foam_scale;
-			float n = water_noise(q + time * 0.35) * 0.6 + water_noise(q * 2.7 - time * 0.55) * 0.4;
-			foam = smoothstep(0.75 - 0.6 * edge, 0.95 - 0.5 * edge, n + 0.35 * edge) * edge;
-			foam = max(foam, smoothstep(0.45, 0.8, n) * crest);
-			foam *= clamp(foam_amount * 2.0, 0.0, 1.0);
+			foam = water_foam_density(P.xy, foam_scale, time, edge, crest, foam_types.z) *
+			       clamp(foam_amount * 2.0, 0.0, 1.0);
 		}
 	}
 	/* Only foamy pixels pay the second light loop. */
@@ -8555,7 +8607,9 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 			foam_light += SCENE_LIGHT(i).diffuse.rgb * max(dot(N, l), 0.0) *
 			              scene_light_visibility(i, I, N, max(dot(N, l), 0.0), atten);
 		}
-		color = mix(color, min(foam_light, vec3(1.0)) * 0.9, foam);
+		/* White foam: the light only tints it a little, so a low sun or a blue sky does not turn it lavender. */
+		foam_light = mix(foam_light, vec3(dot(foam_light, vec3(0.3333))), 0.65) + 0.4;
+		color = mix(color, min(foam_light, vec3(1.0)) * 0.96, foam);
 	}
 
 	result = vec4(color, 1.0);

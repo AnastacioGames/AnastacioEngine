@@ -351,7 +351,7 @@ void KX_UpdateWaterVolume(KX_Scene *scene, KX_2DFilterManager *filterManager, co
 	}
 
 	/* Lens drops: from the moment the camera itself comes out, for LENS_SECONDS. */
-	static const float LENS_SECONDS = 4.0f;
+	static const float LENS_SECONDS = 25.0f;
 	/* Neither is a teleport (respawn, camera cut by script): no dive moves this far in one frame. */
 	const mt::vec3 lastPos(state.cameraPos[0], state.cameraPos[1], state.cameraPos[2]);
 	const bool jumped = (camPos - lastPos).LengthSquared() > 9.0f;
@@ -370,9 +370,13 @@ void KX_UpdateWaterVolume(KX_Scene *scene, KX_2DFilterManager *filterManager, co
 		state.surfacedAt = time;
 	}
 	state.submerged = submerged;
+	/* Packed for the filter: whole centiseconds since coming out * 128 + the strength in hundredths. */
 	float drops = 0.0f;
-	if (!submerged && state.surfacedAt >= 0.0f) {
-		drops = state.lensDrops * std::max(0.0f, 1.0f - (time - state.surfacedAt) / LENS_SECONDS);
+	if (!submerged && state.surfacedAt >= 0.0f && state.lensDrops > 0.0f) {
+		const float elapsed = time - state.surfacedAt;
+		if (elapsed < LENS_SECONDS) {
+			drops = std::floor(elapsed * 100.0f) * 128.0f + std::floor(std::min(state.lensDrops, 1.0f) * 100.0f + 0.5f);
+		}
 	}
 
 	/* Not && filter->Ok(): Ok() is false while disabled; a broken shader is skipped by the manager anyway. */

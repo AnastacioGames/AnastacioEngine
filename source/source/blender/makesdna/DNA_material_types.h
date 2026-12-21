@@ -94,7 +94,7 @@ typedef struct GameSettings {
 	int water_planar_size;
 	/* Drops on the lens after the camera leaves the water, 0 = off. */
 	float water_lens_drops;
-	int _pad_water;
+	short water_foam_quality, _pad_water;
 } GameSettings;
 
 typedef struct TexPaintSlot {

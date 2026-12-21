@@ -9474,9 +9474,14 @@ static void draw_object_impl(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d
 				copy_v3_v3(p1, mesh_bb->vec[6]);
 				p0[2] = p1[2] - ob->water_volume_depth;
 				BKE_boundbox_init_from_minmax(&bb, p0, p1);
+				float prev_col[4];
+				glGetFloatv(GL_CURRENT_COLOR, prev_col);
 				glLoadMatrixf(rv3d->viewmat);
 				glMultMatrixf(ob->obmat);
+				glColor3f(0.85f, 0.25f, 1.0f);
 				draw_box(bb.vec, false);
+				/* do not leak the volume colour into what is drawn next (lamp lines, etc.) */
+				glColor4fv(prev_col);
 				break;
 			}
 		}

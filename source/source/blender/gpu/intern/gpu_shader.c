@@ -110,6 +110,7 @@ extern char datatoc_gpu_shader_fx_rain_frag_glsl[];
 extern char datatoc_gpu_shader_fx_clouds_frag_glsl[];
 extern char datatoc_gpu_shader_fx_vfog_frag_glsl[];
 extern char datatoc_gpu_shader_vfog_lib_glsl[];
+extern char datatoc_gpu_shader_fx_underwater_frag_glsl[];
 extern char datatoc_gpu_shader_fx_camera_lens_frag_glsl[];
 extern char datatoc_gpu_shader_camera_lens_lib_glsl[];
 extern char datatoc_gpu_shader_fx_dof_frag_glsl[];
@@ -2002,6 +2003,10 @@ GPUShader *GPU_shader_get_builtin_fx_shader(int effect, bool persp)
 
 			case GPU_SHADER_FX_CLOUDS:
 				shader = GPU_shader_create(datatoc_gpu_shader_fx_vert_glsl, datatoc_gpu_shader_fx_clouds_frag_glsl, NULL, datatoc_gpu_shader_fx_lib_glsl, defines, 0, 0, 0);
+				break;
+
+			case GPU_SHADER_FX_UNDERWATER:
+				shader = GPU_shader_create(datatoc_gpu_shader_fx_vert_glsl, datatoc_gpu_shader_fx_underwater_frag_glsl, NULL, datatoc_gpu_shader_fx_lib_glsl, defines, 0, 0, 0);
 				break;
 
 			case GPU_SHADER_FX_VFOG:

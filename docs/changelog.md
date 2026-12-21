@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-21 - Água: espuma com qualidade e efeito submerso na viewport
+
+- **Espuma.** Nova propriedade `water_foam_quality` (Foam > Quality no painel Water Shader): Low (o desenho antigo, 2 leituras de ruído), Medium (padrão: ruído de três oitavas deformado por um ruído lento, sem grade visível) e High (mais bolhas pequenas na borda da espuma e linha de costa irregular). Oitavas menores que um pixel somem com a distância, então a espuma longe não cintila. A espuma das cristas agora começa mais cedo (as ondas somam quatro senos e raramente passam de 0,7) e a cor é branca de verdade: a luz só tinge um pouco, sem ficar lilás sob céu azul ou sol baixo. Custo medido a 1920×1080 numa cena só de espuma: Low 3,17 ms, Medium 3,29, High 3,59 (passe principal). Campo novo em `GameSettings` usando o padding antigo (`short water_foam_quality, _pad_water`): arquivos antigos abrem em Medium.
+- **Viewport.** O efeito de câmera debaixo d'água (névoa, tinta, distorção, cáusticas, poeira) agora também aparece na 3D View, em modo Material, quando a câmera ou a visão do editor entra num volume (`gpu_shader_fx_underwater_frag.glsl`, passe `GPU_SHADER_FX_UNDERWATER`). A superfície é a face de cima da caixa, plana: as ondas só alargam o limite das cristas. Gotas na lente só existem no jogo.
+- **Superfície vista de longe.** Cinco camadas de ondulação fina (eram três), com as menores quebrando o brilho do sol em pontos. Cáusticas do fundo com linhas mais finas e 30% mais fracas. Espuma de crista como linha fina e quebrada no topo da onda, mais pequenos trechos logo abaixo, em vez de nuvens grandes.
+- **Saída da água.** O efeito ao emergir segue o `distort.glsl` do exemplo water 0.99 (Martins Upitis): película de água em faixas altas que recua e entorta a imagem pela inclinação do ruído, com separação de cor, mais as gotas redondas escorrendo por cima. Dura 25 s (a película some nos primeiros segundos, as gotas secam em ~15 s). Tempo desde a saída e intensidade vão empacotados em `water_data[7].w` (centésimos de segundo × 128 + intensidade em centésimos), sem mudar o tamanho do uniform.
+- **Viewport.** O contorno do volume ganhou cor própria e restaura a cor anterior: antes as linhas da lâmpada herdavam o roxo.
+
 ## 2026-12-21 - Água: flutuação, gotas na lente, demo de praia e otimização
 
 - `KX_GameObject.getWaterHeight(x, y)`: altura da superfície com as ondas, ou `None` fora da água.

@@ -1169,6 +1169,19 @@ static void rna_def_material_gamesettings(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Foam Amount", "Opacity and coverage of the foam");
 	RNA_def_property_update(prop, 0, "rna_Material_update");
 
+	static const EnumPropertyItem water_foam_quality_items[] = {
+		{0, "MEDIUM", 0, "Medium", "Warped three octave pattern"},
+		{1, "LOW", 0, "Low", "Two noise lookups: the cheapest, softer foam"},
+		{2, "HIGH", 0, "High", "Adds small bubbles and a ragged shore line"},
+		{0, NULL, 0, NULL, NULL}
+	};
+
+	prop = RNA_def_property(srna, "water_foam_quality", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_sdna(prop, NULL, "water_foam_quality");
+	RNA_def_property_enum_items(prop, water_foam_quality_items);
+	RNA_def_property_ui_text(prop, "Foam Quality", "Detail of the foam pattern against its cost on the GPU");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
 	prop = RNA_def_property(srna, "water_foam_noise_scale", PROP_FLOAT, PROP_NONE);
 	RNA_def_property_range(prop, 0.25f, 6.0f);
 	RNA_def_property_ui_text(prop, "Foam Noise Scale", "Higher values make the foam pattern finer");

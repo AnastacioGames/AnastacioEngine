@@ -81,10 +81,12 @@ typedef enum GPUFXShaderEffect {
 	/* Camera lens shader: chromatic aberration, vignette, fisheye and film grain */
 	GPU_SHADER_FX_CAMERA_LENS = 19,
 	GPU_SHADER_FX_VFOG = 20,
+	/* Camera inside a water volume */
+	GPU_SHADER_FX_UNDERWATER = 21,
 } GPUFXShaderEffect;
 
 /* keep in synch with enum above! */
-#define MAX_FX_SHADERS 21
+#define MAX_FX_SHADERS 22
 
 /* generate a new FX compositor */
 GPUFX *GPU_fx_compositor_create(void);
@@ -97,6 +99,9 @@ void GPU_fx_compositor_destroy(GPUFX *fx);
  * params = chromatic, vignette, vignette radius, fisheye (NULL turns it off);
  * frame = camera frame in the buffer in pixels: x min, y min, width, height (NULL = whole buffer). */
 void GPU_fx_compositor_set_camera_lens(GPUFX *fx, const float params[4], const float frame[4]);
+
+/* The view is inside a water volume: data = 8 vec4 as in RAS_Underwater2DFilter.glsl (NULL = not). */
+void GPU_fx_compositor_set_underwater(GPUFX *fx, const float data[8][4]);
 
 /* Preview of the game's compositor (KX_BuildCompositorShaders): one fragment shader per stage.
  * All but the last draw into texture "comp_cache<i>"; the last draws the frame. */

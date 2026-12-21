@@ -63,6 +63,7 @@
 #include "BKE_library.h"
 #include "BKE_main.h"
 #include "BKE_material.h"
+#include "BKE_mesh.h"
 #include "BKE_object.h"
 #include "BKE_global.h"
 #include "BKE_paint.h"
@@ -4282,6 +4283,79 @@ static void view3d_fx_ssgi(GPUFX *fx, Scene *scene, View3D *v3d, RegionView3D *r
 #endif
 }
 
+/* Camera or editor view inside a water volume (Water + Underwater material, Object > Water Volume Depth):
+ * fills the 8 vec4 of the Underwater filter (layout in RAS_Underwater2DFilter.glsl). The surface is the flat
+ * top of the box, the waves only widen the crest limit. Lens drops are a game only effect. */
+static bool view3d_underwater_data(Scene *scene, View3D *v3d, RegionView3D *rv3d, float data[8][4])
+{
+	if (!STREQ(scene->r.engine, RE_engine_id_BLENDER_GAME) || !draw_glsl_material(scene, NULL, v3d, v3d->drawtype)) {
+		return false;
+	}
+	const float *cam = rv3d->viewinv[3];
+	Material *found = NULL;
+	float best_level = 0.0f, best_slope[2] = {0.0f, 0.0f};
+
+	for (Base *base = scene->base.first; base; base = base->next) {
+		Object *ob = base->object;
+		if (!(base->lay & v3d->lay) || ob->type != OB_MESH || (ob->restrictflag & OB_RESTRICT_VIEW)) {
+			continue;
+		}
+		Material *water = NULL;
+		for (short i = 1; i <= ob->totcol && !water; i++) {
+			Material *ma = give_current_material(ob, i);
+			if (ma && (ma->game.flag & GEMAT_WATER) && (ma->game.flag & GEMAT_UNDERWATER)) {
+				water = ma;
+			}
+		}
+		const BoundBox *bb = water ? BKE_mesh_boundbox_get(ob) : NULL;
+		if (!bb) {
+			continue;
+		}
+		float imat[4][4], local[3];
+		invert_m4_m4(imat, ob->obmat);
+		mul_v3_m4v3(local, imat, cam);
+		const float top = bb->vec[6][2];
+		if (local[0] < bb->vec[0][0] || local[0] > bb->vec[6][0] || local[1] < bb->vec[0][1] ||
+		    local[1] > bb->vec[6][1] || local[2] < top - ob->water_volume_depth)
+		{
+			continue;
+		}
+		float point[3] = {local[0], local[1], top}, normal[3];
+		mul_m4_v3(ob->obmat, point);
+		cross_v3_v3v3(normal, ob->obmat[0], ob->obmat[1]);
+		if (fabsf(normal[2]) < 1e-6f || cam[2] > point[2] + water->game.water_wave_height + 0.5f) {
+			continue;
+		}
+		if (!found || point[2] > best_level) {
+			found = water;
+			best_level = point[2];
+			best_slope[0] = -normal[0] / normal[2];
+			best_slope[1] = -normal[1] / normal[2];
+		}
+	}
+	if (!found) {
+		return false;
+	}
+
+	const GameSettings *game = &found->game;
+	memset(data, 0, sizeof(float) * 32);
+	memcpy(data, rv3d->viewinv, sizeof(float) * 16);
+	data[4][0] = best_slope[0];
+	data[4][1] = best_slope[1];
+	data[4][2] = best_level;
+	data[4][3] = best_level + game->water_wave_height;
+	copy_v3_v3(data[5], (game->flag & GEMAT_WATER_FOG) ? game->water_fog_color : game->water_depth_color);
+	data[5][3] = max_ff(game->water_visibility_distance, 0.1f);
+	data[6][0] = game->water_distortion;
+	data[6][1] = (float)fmod(PIL_check_seconds_timer(), 10000.0);
+	data[6][2] = cam[0];
+	data[6][3] = cam[1];
+	data[7][0] = game->water_caustics_strength;
+	data[7][1] = game->water_caustics_scale;
+	data[7][2] = game->water_dust;
+	return true;
+}
+
 static void view3d_fx_camera_lens(GPUFX *fx, Scene *scene, ARegion *ar, View3D *v3d, RegionView3D *rv3d,
                                   const GPUFXSettings *fx_settings, bool offscreen)
 {
@@ -5159,12 +5233,15 @@ static void view3d_main_region_draw_objects(const bContext *C, Scene *scene, Vie
 	}
 #endif
 
+	float underwater_data[8][4];
+	const bool underwater = view3d_underwater_data(scene, v3d, rv3d, underwater_data);
+
 	/* framebuffer fx needed, we need to draw offscreen first.
 	 * Lens Flare/Rain/Clouds have no scenefx_flag bit of their own (they mirror
 	 * World > Weather directly), so they need their own check here to enter the
 	 * compositor path at all when one of them is the only effect turned on. */
 	const bool want_compositing =
-	        ((v3d->fx_settings.fx_flag || scene->scenefx_settings.scenefx_flag ||
+	        ((v3d->fx_settings.fx_flag || scene->scenefx_settings.scenefx_flag || underwater ||
 	          (scene->world && (scene->world->weather_flag & ~scene->world->weather_editor_hide &
 	                             (WO_WEATHER_LENSFLARE | WO_WEATHER_RAIN | WO_WEATHER_CLOUDS))) ||
 	          (scene->world && (scene->world->sky_layer_flag & (WO_SKY_LAYERS_ENABLE | WO_SKY_LAYERS_EDITOR_HIDE)) ==
@@ -5189,6 +5266,7 @@ static void view3d_main_region_draw_objects(const bContext *C, Scene *scene, Vie
 			fx_settings.dof = NULL;
 		}
 		view3d_fx_camera_lens(rv3d->compositor, scene, ar, v3d, rv3d, &fx_settings, false);
+		GPU_fx_compositor_set_underwater(rv3d->compositor, underwater ? (const float (*)[4])underwater_data : NULL);
 
 		do_compositing = GPU_fx_compositor_initialize_passes(scene, rv3d->compositor, &ar->winrct, &ar->drawrct, &fx_settings);
 	}

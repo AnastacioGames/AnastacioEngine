@@ -21,7 +21,7 @@ uniform mat4 unfinvprojmat;
  * [4] xy surface slope under the camera, z surface height there, w highest crest
  * [5] rgb fog color, w visibility distance
  * [6] x distortion, y time, zw camera position
- * [7] x caustics strength, y caustics scale, z dust, w lens drops (fading) */
+ * [7] x caustics strength, y caustics scale, z dust, w lens state: elapsed centiseconds * 128 + strength hundredths, 0 = none */
 uniform vec4 water_data[8];
 
 float hash(vec3 p)
@@ -102,6 +102,70 @@ vec3 lens_drops(vec2 uv, float aspect, float time, float amount)
 	return sum;
 }
 
+/* Water left on the lens after coming out, ported from Martins Upitis' distort.glsl (water 0.99): a film
+ * drawn by tall noise streaks that drains away, then a few big drops that dry slowly. Both bend the picture
+ * with the per pixel slope of the noise, like a wet lens, and split the colors a little. */
+uniform float bgl_RenderedTextureWidth;
+uniform float bgl_RenderedTextureHeight;
+
+vec3 grad3(vec3 c)
+{
+	vec3 h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)),
+	                        dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+	return normalize(h * 2.0 - 1.0 + 1e-4);
+}
+
+/* 3D gradient noise, about -1..1. */
+float pnoise3(vec3 p)
+{
+	vec3 i = floor(p), f = fract(p);
+	vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	float n[8];
+	for (int k = 0; k < 8; k++) {
+		vec3 o = vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+		n[k] = dot(grad3(i + o), f - o);
+	}
+	return 3.4 * mix(mix(mix(n[0], n[1], u.x), mix(n[2], n[3], u.x), u.y),
+	                 mix(mix(n[4], n[5], u.x), mix(n[6], n[7], u.x), u.y), u.z);
+}
+
+/* elapsed: seconds since the camera came out. strength: the material's Lens Drops (0..1). */
+vec3 lens_water(vec2 uv, float elapsed, float strength, float timer, float randomtime, vec3 round_drop)
+{
+	uv += round_drop.xy;
+	float w = bgl_RenderedTextureWidth, h = bgl_RenderedTextureHeight;
+	vec2 fadeedge = clamp(uv * 12.0, 0.0, 1.0) - clamp(1.0 - (1.0 - uv) * 12.0, 0.0, 1.0);
+	float edge = 1.0 - pow(1.0 - fadeedge.x * fadeedge.y, 2.0);
+	float weak = 1.0 - clamp(strength, 0.0, 1.0);
+
+	float film_fast = elapsed * 0.5 + weak * 0.45;
+	float drying = elapsed * 0.004 + weak * 0.06;
+	float noiz = 0.0, drop = 0.0;
+	if (film_fast < 1.2) {
+		noiz += pnoise3(vec3(uv * vec2(w / 90.0, h / 200.0) + vec2(0.0, timer * 0.6), 1.0 + timer * 0.2)) * 0.25;
+		noiz += pnoise3(vec3(uv * vec2(w / 1200.0, h / 1800.0) + vec2(0.0, timer * 0.5), 3.0 + timer * 0.3)) * 0.75;
+	}
+	drop += pnoise3(vec3(uv * vec2(w / 40.0, h / 60.0), randomtime / 8.0 + timer * 0.02)) * 0.2;
+	drop += pnoise3(vec3(uv * vec2(w / 80.0, h / 200.0), randomtime * 2.1 + timer * 0.03)) * 0.25;
+
+	float drops = smoothstep(film_fast, 0.5 + film_fast, noiz * 0.5 + 0.5);
+	float droplet = smoothstep(0.75 + drying, 1.0 + drying, drop * 0.5 + 0.5);
+	droplet = pow(clamp(droplet + drops, 0.0, 1.0), 0.1) * 3.0;
+	float dropletmask = smoothstep(0.77 + drying, 0.79 + drying, drop * 0.5 + 0.5);
+	float mask = smoothstep(0.02 + film_fast, 0.03 + film_fast, noiz * 0.5 + 0.5);
+
+	/* The bend is how fast the field changes from one pixel to the next. */
+	vec2 bend = vec2(dFdx(uv.x + droplet), dFdy(uv.y + droplet)) * edge;
+	float wet = clamp(dropletmask + mask, 0.0, 1.0);
+	float fadein = clamp(elapsed * 10.0, 0.0, 1.0);
+	vec3 color = texture(bgl_RenderedTexture, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+	vec3 seen;
+	seen.r = texture(bgl_RenderedTexture, clamp(uv - bend * 1.1, vec2(0.001), vec2(0.999))).r;
+	seen.g = texture(bgl_RenderedTexture, clamp(uv - bend * 1.2, vec2(0.001), vec2(0.999))).g;
+	seen.b = texture(bgl_RenderedTexture, clamp(uv - bend * 1.3, vec2(0.001), vec2(0.999))).b;
+	return mix(color, seen, wet * fadein) + 0.35 * round_drop.z;
+}
+
 vec3 world_position(vec2 uv, float depth, mat4 viewinv)
 {
 	vec4 v = unfinvprojmat * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
@@ -115,13 +179,20 @@ void main()
 	vec3 front = world_position(uv, 0.0, viewinv);
 	float surface = water_data[4].z + dot(water_data[4].xy, front.xy - water_data[6].zw);
 	if (front.z > surface) {
-		vec3 drop = vec3(0.0);
-		if (water_data[7].w > 0.0) {
+		/* [7].w packs the lens state: whole centiseconds since coming out * 128 + the strength in hundredths. */
+		float packed = water_data[7].w;
+		if (packed > 0.0) {
+			float strength = mod(packed, 128.0) / 100.0;
+			float elapsed = floor(packed / 128.0) / 100.0;
+			float start = water_data[6].y - elapsed;
+			/* Round drops running down on top of the film, drying out over the first 15 seconds. */
 			float aspect = abs(dFdy(uv.y) / max(abs(dFdx(uv.x)), 1e-6));
-			drop = lens_drops(uv, aspect, water_data[6].y, water_data[7].w);
+			vec3 round_drop = lens_drops(uv, aspect, water_data[6].y, strength * clamp(1.0 - elapsed / 15.0, 0.0, 1.0));
+			gl_FragColor = vec4(lens_water(uv, elapsed, strength, water_data[6].y, fract(start * 0.173) * 10.0,
+			                               round_drop), 1.0);
+			return;
 		}
-		vec4 above_color = texture(bgl_RenderedTexture, clamp(uv + drop.xy, vec2(0.001), vec2(0.999)));
-		gl_FragColor = vec4(above_color.rgb + 0.35 * drop.z, above_color.a);
+		gl_FragColor = texture(bgl_RenderedTexture, uv);
 		return;
 	}
 

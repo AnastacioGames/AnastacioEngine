@@ -70,6 +70,7 @@ g.water_distortion = 0.3
 g.water_caustics_strength = 0.6
 g.water_dust = 0.4
 g.water_lens_drops = 0.8
+g.water_foam_quality = "HIGH"
 
 # Por do sol.
 w = sc.world or bpy.data.worlds.new("ceu")
