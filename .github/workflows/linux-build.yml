@@ -97,6 +97,7 @@ jobs:
       - name: Dependencias do runtime
         run: |
           bash tools/linux/container-deps-22.04.sh
+          apt-get update
           apt-get install -y xvfb python3 xz-utils libgl1-mesa-dri
       - name: Extrair
         run: tar -C pacote -xJf pacote/build-linux-editor-bin.tar.xz
