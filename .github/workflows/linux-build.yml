@@ -84,8 +84,11 @@ jobs:
     needs: build
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    container: ubuntu:22.04
+    timeout-minutes: 40
     steps:
+      - name: Git para o checkout
+        run: apt-get update && apt-get install -y git
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
@@ -94,7 +97,9 @@ jobs:
       - name: Extrair
         run: tar -C pacote -xJf pacote/build-linux-editor-bin.tar.xz
       - name: Dependencias do runtime
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglu1-mesa libopenal1 libsdl2-2.0-0 libxi6 libxxf86vm1 libxrender1 libxkbcommon0
+        run: |
+          bash tools/linux/container-deps-22.04.sh
+          apt-get install -y xvfb python3 xz-utils libgl1-mesa-dri
       - name: Teste do sensor Near
         env:
           ANASTACIO_EDITOR: ${{ github.workspace }}/pacote/bin/AnastacioEngine
