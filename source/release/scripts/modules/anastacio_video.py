@@ -252,12 +252,15 @@ class VideoPlayer(Range.types.KX_PythonComponent):
     def play(self):
         if self._video is None or self._playing:
             return
-        if self.finished:
+        if self.finished or self._finishing:
             self.seek(0.0)
         self._video.play()
         self._start_playing()
 
     def pause(self):
+        if self._finishing:
+            self._finishing = False
+            return
         if not self._playing:
             return
         self._video.pause()
@@ -270,6 +273,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         """Stop and go back to the start; a fullscreen video is hidden."""
         if self._video is None:
             return
+        self._finishing = False
         self.pause()
         self.seek(0.0)
         self._hide()
@@ -331,7 +335,9 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         self._finishing = False
         if self.fullscreen:
             self._ensure_filter()
+        if self.fullscreen or self._fades_object():
             self._set_fade(1)
+        if self.fullscreen:
             if self.pause_scene and self._time_scale is None:
                 self._time_scale = logic.getTimeScale()
                 logic.setTimeScale(0.0)
@@ -343,16 +349,30 @@ class VideoPlayer(Range.types.KX_PythonComponent):
             self._time_scale = None
 
     def _hide(self):
-        if self._filter is not None:
+        if self._filter is not None or self._fades_object():
             self._set_fade(-1)
+
+    def _fades_object(self):
+        # On Material: the fade goes in the alpha of object.color (the material must use
+        # Object Color and a transparency mode to show it)
+        return not self.fullscreen and (self.fade_in > 0.0 or self.fade_out > 0.0)
+
+    def _apply_alpha(self):
+        if self._filter is not None:
+            self._filter.setUniform("video_alpha", self._alpha)
+        elif not self.fullscreen:
+            color = list(self.object.color)
+            color[3] = self._alpha
+            self.object.color = color
 
     def _set_fade(self, direction):
         """Fade the fullscreen video in (1) or out (-1); a 0 s fade switches at once."""
         if (self.fade_in if direction > 0 else self.fade_out) <= 0.0:
             self._alpha = 1.0 if direction > 0 else 0.0
             self._fade_dir = 0
-            self._filter.setUniform("video_alpha", self._alpha)
+            self._apply_alpha()
             return
+        self._apply_alpha()
         self._fade_dir = direction
         self._fade_clock = None
 
@@ -365,7 +385,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
             return
         duration = self.fade_in if self._fade_dir > 0 else self.fade_out
         self._alpha = min(1.0, max(0.0, self._alpha + self._fade_dir * (now - last) / duration))
-        self._filter.setUniform("video_alpha", self._alpha)
+        self._apply_alpha()
         if self._alpha in (0.0, 1.0):
             self._fade_dir = 0
 
@@ -423,13 +443,12 @@ class VideoPlayer(Range.types.KX_PythonComponent):
             self._handle.stop()
             self._handle = None
         self._restore_scene()
-        if self.fullscreen:
-            self._hide()
-            if self._fade_dir:
-                # "finished" only comes out after the fade out: a brick that removes the
-                # scene on Finished would otherwise kill the fade before it runs
-                self._finishing = True
-                return
+        self._hide()
+        if self._fade_dir:
+            # "finished" only comes out after the fade out: a brick that removes the
+            # scene on Finished would otherwise kill the fade before it runs
+            self._finishing = True
+            return
         self._complete_finish()
 
     def _complete_finish(self):
@@ -449,7 +468,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
             elif command == "pause":
                 self.pause()
             elif command == "toggle":
-                self.pause() if self._playing else self.play()
+                self.pause() if self.playing else self.play()
             elif command == "stop":
                 self.stop()
             elif command == "restart":
@@ -470,7 +489,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         if self._video is None:
             return
         self._read_messages()
-        if self._fade_dir and self._filter is not None:
+        if self._fade_dir and (self._filter is not None or not self.fullscreen):
             self._step_fade()
         if self._finishing and not self._fade_dir:
             self._complete_finish()
