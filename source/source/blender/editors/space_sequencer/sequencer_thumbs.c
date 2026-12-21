@@ -22,6 +22,9 @@
  * redesenho, para a timeline nao travar.
  */
 
+#include <math.h>
+#include <string.h>
+
 #include "BLI_blenlib.h"
 #include "BLI_ghash.h"
 #include "BLI_utildefines.h"

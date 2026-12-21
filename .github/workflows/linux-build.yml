@@ -78,3 +78,25 @@ jobs:
       - name: ccache stats
         if: always()
         run: ccache -s
+
+  # Testes de jogo (tools/testes_engine) com o binario Linux recem-compilado.
+  game-tests:
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-build-bin
+          path: pacote
+      - name: Extrair
+        run: tar -C pacote -xJf pacote/build-linux-editor-bin.tar.xz
+      - name: Dependencias do runtime
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglu1-mesa libopenal1 libsdl2-2.0-0 libxi6 libxxf86vm1 libxrender1 libxkbcommon0
+      - name: Teste do sensor Near
+        env:
+          ANASTACIO_EDITOR: ${{ github.workspace }}/pacote/bin/AnastacioEngine
+          ANASTACIO_TELA_VIRTUAL: "1"
+        run: xvfb-run -a python3 tools/testes_engine/rodar.py jogo_sensor_near
