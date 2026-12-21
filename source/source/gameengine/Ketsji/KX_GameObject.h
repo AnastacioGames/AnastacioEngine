@@ -1201,6 +1201,7 @@ public:
 
 	EXP_PYMETHOD_O(KX_GameObject,SetWorldPosition);
 	EXP_PYMETHOD_VARARGS(KX_GameObject, ApplyForce);
+	EXP_PYMETHOD_VARARGS(KX_GameObject, GetWaterHeight);
 	EXP_PYMETHOD_VARARGS(KX_GameObject, ApplyTorque);
 	EXP_PYMETHOD_VARARGS(KX_GameObject, ApplyRotation);
 	EXP_PYMETHOD_VARARGS(KX_GameObject, ApplyMovement);

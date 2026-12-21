@@ -26,6 +26,7 @@
 #include <cmath>
 
 #include "KX_RenderPipeline.h"
+#include "KX_WaterVolume.h"
 #include "KX_SceneTransition.h"
 #include "RAS_DrawDebugger.h"
 #include "KX_KetsjiEngine.h"
@@ -1517,6 +1518,7 @@ RAS_OffScreen *KX_RenderPipeline::PostRenderScene(KX_Scene *scene, RAS_OffScreen
 				                     rasterizer->GetViewMatrix().Inverse().TranslationVector3D());
 			}
 		}
+		KX_UpdateWaterVolume(scene, filterManager, rasterizer->GetViewMatrix(), (float)rasterizer->GetTime());
 		if (flareFilter) {
 			BuildInFilters *flareParams = flareFilter->GetBuildInFilters();
 			flareParams->flare_time = time;

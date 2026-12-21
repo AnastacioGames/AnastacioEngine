@@ -9461,6 +9461,27 @@ static void draw_object_impl(Main *bmain, Scene *scene, ARegion *ar, View3D *v3d
 		}
 	}
 
+	/* Water volume: the box below a water mesh with Underwater enabled. */
+	if (ob->type == OB_MESH && !render_override && ob != scene->obedit) {
+		for (short i = 1; i <= ob->totcol; i++) {
+			const Material *ma = give_current_material(ob, i);
+			if (ma && (ma->game.flag & GEMAT_WATER) && (ma->game.flag & GEMAT_UNDERWATER)) {
+				const BoundBox *mesh_bb = BKE_mesh_boundbox_get(ob);
+				BoundBox bb;
+				float p0[3], p1[3];
+
+				copy_v3_v3(p0, mesh_bb->vec[0]);
+				copy_v3_v3(p1, mesh_bb->vec[6]);
+				p0[2] = p1[2] - ob->water_volume_depth;
+				BKE_boundbox_init_from_minmax(&bb, p0, p1);
+				glLoadMatrixf(rv3d->viewmat);
+				glMultMatrixf(ob->obmat);
+				draw_box(bb.vec, false);
+				break;
+			}
+		}
+	}
+
 	/* draw code for smoke, only draw domains */
 	if (smd && smd->domain) {
 		SmokeDomainSettings *sds = smd->domain;

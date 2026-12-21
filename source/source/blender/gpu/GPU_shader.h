@@ -58,6 +58,8 @@ enum {
 	/* World Star Quality Medium / Low: lighter Realistic stars (#define STARS_MEDIUM / STARS_LOW). */
 	GPU_SHADER_FLAGS_STARS_MEDIUM		= (1 << 12),
 	GPU_SHADER_FLAGS_STARS_LOW			= (1 << 13),
+	/* Water material: Gerstner waves in the vertex shader (#define USE_WATER). */
+	GPU_SHADER_FLAGS_WATER				= (1 << 20),
 	/* Some Empty has a probe_volume: env_probe_mirror reads the grid atlas per pixel (#define PROBE_VOLUME_GRID). */
 	GPU_SHADER_FLAGS_PROBE_VOLUME		= (1 << 14),
 	/* Fewer samplers where only 16 texture units exist (Web): no material casts colored shadows / no lamp

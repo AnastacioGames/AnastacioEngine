@@ -112,6 +112,35 @@ void BKE_material_free(Material *ma)
 	ma->geomcode = NULL;
 }
 
+void BKE_material_water_defaults(GameSettings *game)
+{
+	game->water_wave_speed = 1.0f;
+	game->water_wave_width = 1.0f;
+	game->water_wave_height = 0.14f;
+	game->water_wave_steepness = 0.35f;
+	game->water_normal_scale = 1.0f;
+	game->water_normal_strength = 1.0f;
+	game->water_light_roughness = 0.5f;
+	game->water_chromatic_aberration = 1.0f;
+	game->water_depth_height = 1.0f;
+	game->water_foam_amount = 0.4f;
+	game->water_foam_noise_scale = 1.0f;
+	game->water_visibility_distance = 12.0f;
+	game->water_caustics_strength = 0.0f;
+	game->water_caustics_scale = 1.0f;
+	game->water_distortion = 0.0f;
+	game->water_dust = 0.0f;
+	game->water_wave_direction[0] = 1.0f;
+	game->water_wave_direction[1] = 0.55f;
+	game->water_depth_color[0] = 0.045f;
+	game->water_depth_color[1] = 0.27f;
+	game->water_depth_color[2] = 0.23f;
+	game->water_fog_color[0] = 0.018f;
+	game->water_fog_color[1] = 0.1f;
+	game->water_fog_color[2] = 0.13f;
+	game->water_foam_flags = GEMAT_FOAM_EDGES | GEMAT_FOAM_CRESTS;
+}
+
 void BKE_material_init(Material *ma)
 {
 	BLI_assert(MEMCMP_STRUCT_OFS_IS_ZERO(ma, id));
@@ -205,6 +234,7 @@ void BKE_material_init(Material *ma)
 	ma->game.flag = GEMAT_BACKCULL;
 	ma->game.alpha_blend = 0;
 	ma->game.face_orientation = 0;
+	BKE_material_water_defaults(&ma->game);
 
 	ma->depthtranspfactor = 1.0f;
 

@@ -859,6 +859,10 @@ typedef struct Object {
 	/* Light Probe Group of a Range 1.8 file (same names, so its DNA loads them): gain of the baked
 	 * light and how much the baked sky visibility darkens the World light (docs/plano-gi-range18.md). */
 	float probe_exposure, probe_sky_occlusion;
+
+	/* Depth of the underwater volume below a water surface (same name as Range 1.8). */
+	float water_volume_depth;
+	int _pad_water_volume;
 } Object;
 
 typedef struct bLogicBrickGroup {

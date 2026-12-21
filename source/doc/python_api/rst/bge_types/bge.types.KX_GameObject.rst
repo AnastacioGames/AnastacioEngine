@@ -1460,6 +1460,19 @@ base class --- :class:`SCA_IObject`
       :return: distance to another object or point.
       :rtype: float
 
+   .. method:: getWaterHeight(x, y)
+
+      World height of this object's water surface at the world point (x, y), waves included. For floating
+      objects. Call it on the object with the water material. It follows the wave formula, not the mesh
+      faces (a few centimeters apart on a coarse grid), and ignores holes or an irregular outline.
+
+      :arg x: world X.
+      :type x: float
+      :arg y: world Y.
+      :type y: float
+      :return: the height, or None outside the water or when the object has no water material.
+      :rtype: float
+
    .. method:: getVectTo(other)
 
       Returns the vector and the distance to another object or point.

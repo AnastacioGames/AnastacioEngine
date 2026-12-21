@@ -1027,6 +1027,81 @@ class MATERIAL_PT_game_settings(MaterialButtonsPanel, Panel):
         col.prop(mat, "use_constant_mist")
 
 
+class MATERIAL_PT_game_water(MaterialButtonsPanel, Panel):
+    bl_label = "Water Shader"
+    bl_options = {'DEFAULT_CLOSED'}
+    COMPAT_ENGINES = {'BLENDER_GAME'}
+
+    @classmethod
+    def poll(cls, context):
+        return (context.material and context.scene.render.engine in cls.COMPAT_ENGINES and
+                material_category_visible(context, 'GAME'))
+
+    def draw_header(self, context):
+        self.layout.prop(context.material.game_settings, "use_water", text="")
+
+    def draw(self, context):
+        layout = self.layout
+        mat = context.material
+        game = mat.game_settings
+        layout.active = game.use_water
+
+        box = layout.box()
+        box.label(text="Surface")
+        box.prop(mat, "diffuse_color", text="Shallow Color")
+        box.prop(game, "water_depth_color")
+        col = box.column(align=True)
+        col.prop(game, "water_depth_height")
+        col.prop(game, "water_light_roughness")
+        col.prop(game, "water_chromatic_aberration")
+        box.prop(game, "water_reflection")
+
+        box = layout.box()
+        box.label(text="Waves")
+        col = box.column(align=True)
+        col.prop(game, "water_normal_scale")
+        col.prop(game, "water_normal_strength")
+        col.prop(game, "water_wave_speed")
+        col.prop(game, "water_wave_width")
+        col.prop(game, "water_wave_height")
+        col.prop(game, "water_wave_steepness")
+        row = box.row(align=True)
+        row.prop(game, "water_wave_direction", index=0, text="Direction X")
+        row.prop(game, "water_wave_direction", index=1, text="Y")
+
+        box = layout.box()
+        box.label(text="Foam")
+        row = box.row(align=True)
+        row.prop(game, "water_foam_edges", text="Edges", toggle=True)
+        row.prop(game, "water_foam_crests", text="Crests", toggle=True)
+        col = box.column(align=True)
+        col.prop(game, "water_foam_amount", slider=True)
+        col.prop(game, "water_foam_noise_scale")
+
+        box = layout.box()
+        box.label("Caustics:")
+        col = box.column(align=True)
+        col.prop(game, "water_caustics_strength", slider=True)
+        col.prop(game, "water_caustics_scale")
+
+        box = layout.box()
+        box.prop(game, "use_underwater")
+        if game.use_underwater:
+            ob = context.object
+            col = box.column(align=True)
+            if ob:
+                col.prop(ob, "water_volume_depth")
+            col.prop(game, "water_visibility_distance")
+            col.prop(game, "water_distortion")
+            col.prop(game, "water_dust", slider=True)
+            col.prop(game, "water_lens_drops", slider=True)
+            row = box.row(align=True)
+            row.prop(game, "use_water_custom_fog", text="Custom Fog")
+            sub = row.row()
+            sub.active = game.use_water_custom_fog
+            sub.prop(game, "water_fog_color", text="")
+
+
 class MATERIAL_PT_game_foliage(MaterialButtonsPanel, Panel):
     bl_label = "Foliage Shader"
     bl_options = {'DEFAULT_CLOSED'}
@@ -1691,6 +1766,7 @@ classes = (
     MATERIAL_PT_halo,
     MATERIAL_PT_flare,
     MATERIAL_PT_game_settings,
+    MATERIAL_PT_game_water,
     MATERIAL_PT_game_foliage,
     MATERIAL_PT_game_tessellation,
     MATERIAL_PT_strand,

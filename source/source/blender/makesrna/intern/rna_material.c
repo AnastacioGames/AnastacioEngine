@@ -1094,6 +1094,148 @@ static void rna_def_material_gamesettings(BlenderRNA *brna)
 	RNA_def_struct_nested(brna, srna, "Material");
 	RNA_def_struct_ui_text(srna, "Material Game Settings", "Game Engine settings for a Material data-block");
 
+	prop = RNA_def_property(srna, "use_water", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", GEMAT_WATER);
+	RNA_def_property_ui_text(prop, "Water", "Render this material as a refractive water surface in the game");
+	RNA_def_property_update(prop, 0, "rna_Material_draw_update");
+
+	prop = RNA_def_property(srna, "use_underwater", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", GEMAT_UNDERWATER);
+	RNA_def_property_ui_text(prop, "Enable Underwater", "Underwater effect inside the water volume (not drawn yet)");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "use_water_custom_fog", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", GEMAT_WATER_FOG);
+	RNA_def_property_ui_text(prop, "Override Fog Color", "Custom underwater fog color instead of Deep Color");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_foam_edges", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "water_foam_flags", GEMAT_FOAM_EDGES);
+	RNA_def_property_ui_text(prop, "Edge Foam", "Foam where opaque geometry meets the water");
+	RNA_def_property_update(prop, 0, "rna_Material_draw_update");
+
+	prop = RNA_def_property(srna, "water_foam_crests", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "water_foam_flags", GEMAT_FOAM_CRESTS);
+	RNA_def_property_ui_text(prop, "Crest Foam", "Foam on the highest parts of the waves");
+	RNA_def_property_update(prop, 0, "rna_Material_draw_update");
+
+	prop = RNA_def_property(srna, "water_wave_speed", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 10.0f);
+	RNA_def_property_ui_text(prop, "Wave Speed", "Speed of the geometric waves and normal animation");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_wave_width", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.05f, 20.0f);
+	RNA_def_property_ui_text(prop, "Wave Width", "Spatial frequency of the waves");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_wave_height", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 5.0f);
+	RNA_def_property_ui_text(prop, "Wave Height", "Vertical displacement of the water surface");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_wave_steepness", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 2.0f);
+	RNA_def_property_ui_text(prop, "Wave Steepness", "Horizontal displacement of wave crests");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_normal_scale", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.01f, 100.0f);
+	RNA_def_property_ui_text(prop, "Normal Scale", "Scale of the scrolling ripple normals");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_normal_strength", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 4.0f);
+	RNA_def_property_ui_text(prop, "Normal Strength", "Strength of the ripples");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_light_roughness", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.05f, 2.0f);
+	RNA_def_property_ui_text(prop, "Light Roughness", "Low values create tight highlights, high values spread the light");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_chromatic_aberration", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 8.0f);
+	RNA_def_property_ui_text(prop, "Chromatic Aberration", "Color separation in the refraction, in pixels");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_depth_height", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.01f, 100.0f);
+	RNA_def_property_ui_text(prop, "Depth Height", "Depth at which the water reaches its deep tint");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_foam_amount", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Foam Amount", "Opacity and coverage of the foam");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_foam_noise_scale", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.25f, 6.0f);
+	RNA_def_property_ui_text(prop, "Foam Noise Scale", "Higher values make the foam pattern finer");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_visibility_distance", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.1f, 10000.0f);
+	RNA_def_property_ui_text(prop, "Visibility Distance", "Distance at which underwater geometry is almost fully obscured");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_caustics_strength", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Caustics", "Strength of the light patterns underwater");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_caustics_scale", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.25f, 6.0f);
+	RNA_def_property_ui_text(prop, "Caustics UV Scale", "Repetition of the caustics pattern");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_distortion", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Water Effect", "Strength of the underwater camera deformation");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_dust", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Water Dust", "Amount of drifting particles in the water");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_lens_drops", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Lens Drops", "Drops on the screen for a few seconds after the camera leaves the water");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	static const EnumPropertyItem water_reflection_items[] = {
+		{0, "SKY", 0, "Sky Only", "Reflect only the World"},
+		{256, "PLANAR_256", 0, "Planar 256", "Also reflect the objects, at 256 pixels"},
+		{512, "PLANAR_512", 0, "Planar 512", "Also reflect the objects, at 512 pixels"},
+		{1024, "PLANAR_1024", 0, "Planar 1024", "Also reflect the objects, at 1024 pixels"},
+		{0, NULL, 0, NULL, NULL}
+	};
+
+	prop = RNA_def_property(srna, "water_reflection", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_sdna(prop, NULL, "water_planar_size");
+	RNA_def_property_enum_items(prop, water_reflection_items);
+	RNA_def_property_ui_text(prop, "Reflection", "What the water reflects. Planar draws the scene a second time");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_wave_direction", PROP_FLOAT, PROP_XYZ);
+	RNA_def_property_array(prop, 2);
+	RNA_def_property_range(prop, -1.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Wave Direction", "");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_depth_color", PROP_FLOAT, PROP_COLOR);
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Deep Color", "");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
+	prop = RNA_def_property(srna, "water_fog_color", PROP_FLOAT, PROP_COLOR);
+	RNA_def_property_array(prop, 3);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Water Fog Color", "");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
 	prop = RNA_def_property(srna, "tessellation_level", PROP_INT, PROP_NONE);
 	RNA_def_property_int_sdna(prop, NULL, "tessellation_level");
 	RNA_def_property_range(prop, 0, 64);

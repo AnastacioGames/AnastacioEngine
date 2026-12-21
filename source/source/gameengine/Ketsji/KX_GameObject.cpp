@@ -2511,6 +2511,9 @@ void KX_GameObject::UpdateBounds(bool force)
 	mt::vec3 aabbMax;
 
 	boundingBox->GetAabb(aabbMin, aabbMax);
+	if (GetScene()->GetWaterState().hasWater) {
+		KX_WaterPadBounds(this, aabbMin, aabbMax);
+	}
 
 	SetBoundsAabb(aabbMin, aabbMax);
 }

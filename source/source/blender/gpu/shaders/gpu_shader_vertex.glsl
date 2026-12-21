@@ -242,6 +242,31 @@ vec3 vertex_instance_position()
 }
 #endif
 
+#ifdef USE_WATER
+uniform vec4 unfwaterwaves; /* speed, width, height, steepness */
+uniform vec2 unfwaterdir;
+
+/* Four Gerstner waves in world XY. Keep in sync with water_wave() in gpu_shader_material.glsl. */
+vec3 water_offset(vec2 p, float time)
+{
+	const vec4 angle = vec4(0.0, 0.6, -0.9, 1.7);
+	const vec4 kmul = vec4(1.0, 1.7, 2.9, 4.3);
+	const vec4 amul = vec4(0.5, 0.27, 0.15, 0.08);
+	vec2 base = dot(unfwaterdir, unfwaterdir) > 1e-6 ? normalize(unfwaterdir) : vec2(1.0, 0.0);
+	float chop = clamp(unfwaterwaves.w, 0.0, 1.0) * min(unfwaterwaves.z * 20.0, 1.0);
+	vec3 offset = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		float c = cos(angle[i]), s = sin(angle[i]);
+		vec2 d = vec2(c * base.x - s * base.y, s * base.x + c * base.y);
+		float k = 0.7854 * unfwaterwaves.y * kmul[i];
+		float ph = k * dot(d, p) - sqrt(9.8 * k) * unfwaterwaves.x * time;
+		offset.xy += d * (chop * 0.25 / k) * cos(ph);
+		offset.z += unfwaterwaves.z * amul[i] * sin(ph);
+	}
+	return offset;
+}
+#endif
+
 void main()
 {
 #ifdef USE_CORE_PROFILE
@@ -280,6 +305,14 @@ void main()
 		}
 #endif
 		foliage_wind(position, foliage_phase, unfoliageparams[1], foliage_strength, unfoliageparams[2], position);
+	}
+#endif
+
+#ifdef USE_WATER
+	{
+		vec4 water_world = unfobmat * position;
+		water_world.xyz += water_offset(water_world.xy, unftime);
+		position = inverse(unfobmat) * water_world;
 	}
 #endif
 

@@ -40,6 +40,7 @@
 #include "DNA_genfile.h"
 #include "DNA_ID.h"
 #include "BKE_idprop.h"
+#include "BKE_material.h"
 #include "MEM_guardedalloc.h"
 #include "BLI_string.h"
 #include "DNA_material_types.h"
@@ -131,6 +132,18 @@ static void do_versions_mapping_node(bNodeTree *ntree)
 
 void blo_do_versions_range(FileData *fd, Library *lib, Main *main)
 {
+  /* Water: new settings. Files of Range 1.8 already have them in their DNA and keep their values. */
+  if (!DNA_struct_elem_find(fd->filesdna, "GameSettings", "float", "water_wave_speed")) {
+    LISTBASE_FOREACH (Material *, ma, &main->mat) {
+      BKE_material_water_defaults(&ma->game);
+    }
+  }
+  if (!DNA_struct_elem_find(fd->filesdna, "Object", "float", "water_volume_depth")) {
+    LISTBASE_FOREACH (Object *, ob, &main->object) {
+      ob->water_volume_depth = 5.0f;
+    }
+  }
+
   /* Text strips saved before outline, glow and animated effects: same look, controls at their defaults. */
   if (!DNA_struct_elem_find(fd->filesdna, "TextVars", "float", "outline_width")) {
     LISTBASE_FOREACH (Scene *, scene, &main->scene) {

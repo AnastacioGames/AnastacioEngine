@@ -29,6 +29,7 @@
 #include "DNA_texture_types.h"
 
 #include "KX_Camera.h"
+#include "KX_GameObject.h"
 
 #include "CM_Message.h"
 
@@ -51,6 +52,7 @@ KX_PlanarReflector::KX_PlanarReflector(KX_GameObject *viewpoint, int size, float
 	:KX_PlanarMap(planar_env(clipEnd), viewpoint),
 	m_tex(nullptr),
 	m_size(size),
+	m_valid(false),
 	m_viewProjection(mt::mat4::Identity())
 {
 }
@@ -73,7 +75,7 @@ std::string KX_PlanarReflector::GetName()
 
 GPUTexture *KX_PlanarReflector::GetTexture() const
 {
-	return m_tex;
+	return m_valid ? m_tex : nullptr;
 }
 
 const mt::mat4& KX_PlanarReflector::GetViewProjection() const
@@ -102,7 +104,27 @@ bool KX_PlanarReflector::SetupCamera(KX_Camera *sceneCamera, KX_Camera *camera)
 		}
 	}
 
-	return KX_PlanarMap::SetupCamera(sceneCamera, camera);
+	m_valid = IsMirrorOnScreen(sceneCamera) && KX_PlanarMap::SetupCamera(sceneCamera, camera);
+	return m_valid;
+}
+
+/* A hidden or off screen mirror samples nothing: skip drawing the scene a second time. */
+bool KX_PlanarReflector::IsMirrorOnScreen(KX_Camera *sceneCamera) const
+{
+	KX_GameObject *mirror = GetViewpointObject();
+	if (!mirror->GetVisible()) {
+		return false;
+	}
+	if (!sceneCamera->GetFrustumCulling()) {
+		return true;
+	}
+	mirror->UpdateBounds(false);
+	const SG_BBox& box = mirror->GetCullingNode().GetAabb();
+	/* The box already holds the water waves; one unit more for a frustum one frame old. */
+	const mt::vec3 pad(1.0f, 1.0f, 1.0f);
+	return sceneCamera->GetFrustum(RAS_Rasterizer::RAS_STEREO_LEFTEYE).AabbInsideFrustum(
+		       box.GetMin() - pad, box.GetMax() + pad, mt::mat4::FromAffineTransform(mirror->NodeGetWorldTransform())) !=
+	       SG_Frustum::OUTSIDE;
 }
 
 void KX_PlanarReflector::BeginRender(RAS_Rasterizer *)

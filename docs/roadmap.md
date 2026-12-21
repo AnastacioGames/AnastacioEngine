@@ -15,7 +15,7 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 - [Microfone](#microfone)
 - [Track Tool](#track-tool-pistas-e-vias)
 - [Probe Volume GI](#probe-volume-gi-luz-indireta-por-grade-de-sondas)
-- [Água realista](#água-realista-estudo-do-water-099)
+- [Água realista](#água-realista)
 - [TAA e upscaling](#taa-e-upscaling)
 - [Efeitos pré-calculados](#efeitos-pré-calculados)
 - [Scene Doctor](#scene-doctor-colisao-simplificada-fase-1)
@@ -141,11 +141,11 @@ luz do ambiente.
   em 8 bits). Achado menor: no chão liso o SSAO escurece cerca de 1,5% em faixas largas, visíveis só com a
   diferença ampliada.
 
-## Água realista (estudo do water 0.99)
+## Água realista
 
-- Fases 1-5 em [plano-agua-realista.md](plano-agua-realista.md): gotas na lente (fase 1 no Rolimã),
-  filtro de lente na engine, material Water Surface nativo, modo debaixo d'água + cáusticas, demo.
-  O arquivo de referência não tem licença: reimplementar as técnicas, sem copiar código ou texturas.
+- [plano-agua-realista.md](plano-agua-realista.md), revisado em 2026-12-21: material de água nativo,
+  espuma e volume submerso, com os nomes de campos da Range 1.8. Fases 1, 2 e 3 feitas, mais cáusticas e poeira da fase 4, aguardando aceite. Planar Reflection opcional também feito.
+  Fases 1 a 5 feitas. Falta: aceite, textura de normal opcional, custo de GPU (2,76 ms a 1080p na demo) e Web/Android. Reimplementar, sem copiar código ou texturas.
 
 ## TAA e upscaling
 

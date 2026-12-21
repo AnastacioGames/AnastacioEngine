@@ -71,6 +71,9 @@ KX_BlenderMaterial::KX_BlenderMaterial(Material *mat, const std::string& name, K
 	m_scene(scene),
 	m_userDefBlend(false)
 {
+	if (m_material->game.flag & GEMAT_WATER) {
+		m_scene->GetWaterState().hasWater = true;
+	}
 	// Save material data to restore on exit
 	m_savedData.r = m_material->r;
 	m_savedData.g = m_material->g;
@@ -97,11 +100,16 @@ KX_BlenderMaterial::KX_BlenderMaterial(Material *mat, const std::string& name, K
 		m_alphablend = GEMAT_ALPHA;
 	}
 
+	// Water composes the scene behind it: alpha pass, sorted (depth write: see Activate()).
+	if (mat->game.flag & GEMAT_WATER) {
+		m_alphablend = GEMAT_ALPHA;
+	}
+
 	m_zoffset = mat->zoffs;
 
 	m_rasMode |= (mat->game.flag & GEMAT_INVISIBLE) ? 0 : RAS_VISIBLE;
 	m_rasMode |= (mat->game.flag & GEMAT_NOPHYSICS) ? 0 : RAS_COLLIDER;
-	m_rasMode |= (mat->game.flag & GEMAT_BACKCULL) ? 0 : RAS_TWOSIDED;
+	m_rasMode |= ((mat->game.flag & GEMAT_BACKCULL) && !(mat->game.flag & GEMAT_UNDERWATER)) ? 0 : RAS_TWOSIDED;
 	m_rasMode |= (mat->material_type == MA_TYPE_WIRE) ? RAS_WIRE : (mat->material_type == MA_TYPE_HALO) ? RAS_POINTS : 0;
 	m_rasMode |= (mat->mode2 & MA_DEPTH_TRANSP) ? RAS_DEPTH_ALPHA : 0;
 
@@ -114,7 +122,7 @@ KX_BlenderMaterial::KX_BlenderMaterial(Material *mat, const std::string& name, K
 	// always zsort alpha + add
 	else if (ELEM(m_alphablend, GEMAT_ALPHA, GEMAT_ALPHA_SORT, GEMAT_ADD)) {
 		m_rasMode |= RAS_ALPHA;
-		m_rasMode |= (mat && (mat->game.alpha_blend & GEMAT_ALPHA_SORT)) ? RAS_ZSORT : 0;
+		m_rasMode |= (mat && ((mat->game.alpha_blend & GEMAT_ALPHA_SORT) || (mat->game.flag & GEMAT_WATER))) ? RAS_ZSORT : 0;
 		// Additive materials emit light, they have no transmittance to tint a shadow with.
 		if ((mat->mode2 & MA_COLORED_SHADOW) && m_alphablend != GEMAT_ADD) {
 			m_rasMode |= RAS_COLOR_SHADOW;
@@ -380,6 +388,12 @@ void KX_BlenderMaterial::Prepare(RAS_Rasterizer *rasty)
 
 void KX_BlenderMaterial::Activate(RAS_Rasterizer *rasty)
 {
+	/* Water is drawn in the alpha pass but writes depth: waves overlap themselves, and the sorting
+	 * (by the flat mesh) alone lets the back of a wave cover its front. */
+	if ((m_material->game.flag & GEMAT_WATER) && rasty->GetDrawingMode() != RAS_Rasterizer::RAS_SHADOW) {
+		rasty->SetDepthMask(RAS_Rasterizer::RAS_DEPTHMASK_ENABLED);
+	}
+
 	if (m_shader && m_shader->Ok()) {
 		ActivateShaders(rasty);
 	}
@@ -390,6 +404,10 @@ void KX_BlenderMaterial::Activate(RAS_Rasterizer *rasty)
 
 void KX_BlenderMaterial::Desactivate(RAS_Rasterizer *rasty)
 {
+	if ((m_material->game.flag & GEMAT_WATER) && rasty->GetDrawingMode() != RAS_Rasterizer::RAS_SHADOW) {
+		rasty->SetDepthMask(RAS_Rasterizer::RAS_DEPTHMASK_DISABLED);
+	}
+
 	if (m_shader && m_shader->Ok()) {
 		m_shader->UnbindProg();
 		for (unsigned short i = 0; i < RAS_Texture::MaxUnits; i++) {

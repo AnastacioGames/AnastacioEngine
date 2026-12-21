@@ -38,6 +38,7 @@
 #include "KX_DestructionManager.h"
 #include "KX_TextureRendererManager.h" // For KX_TextureRendererManager::RendererCategory.
 #include "KX_PythonComponentManager.h"
+#include "KX_WaterVolume.h"
 #include "KX_KetsjiEngine.h" // For KX_DebugOption.
 
 #include "SG_Node.h"
@@ -290,6 +291,9 @@ private:
 
 	/// Stores the world-settings for a scene.
 	KX_WorldInfo *m_worldinfo;
+
+	/// Water of this scene, see KX_WaterVolume.
+	KX_WaterState m_waterState;
 
 	/// Stores Object used to calculate sun direction in world background.
 	KX_LightObject *m_worldSun;
@@ -660,6 +664,7 @@ public:
 
 	void SetWorldSun(KX_LightObject *light);
 	KX_LightObject *GetWorldSun() const;
+	KX_WaterState& GetWaterState() { return m_waterState; }
 	void SetAutoWorldSun(bool enabled);
 	/// Place and orient the generated World Sun from the active camera and World sun_hour.
 	void UpdateAutoWorldSun();

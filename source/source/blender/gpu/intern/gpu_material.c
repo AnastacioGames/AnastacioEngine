@@ -536,6 +536,9 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 		stages.no_lamp_ies = stages.no_shadow_color && !any_ies;
 	}
 
+	/* Waves need the object matrix: instanced and skinned variants shade as water but stay flat. */
+	stages.water = material->use_water && !material->use_instancing && !material->use_skinning;
+
 	if (used) {
 		gpu_material_tessellation(material, &stages);
 		material->pass = GPU_generate_pass(&material->nodes, material->outlinks,
@@ -562,7 +565,7 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 	}
 
 	const bool has_user_vertcode = (vertcode != NULL);
-	material->use_vertex_stage = (vertcode || geomcode || material->vertex_offset);
+	material->use_vertex_stage = (vertcode || geomcode || material->vertex_offset || material->use_water);
 	MEM_SAFE_FREE(fragcode);
 	MEM_SAFE_FREE(vertcode);
 	MEM_SAFE_FREE(geomcode);
@@ -675,6 +678,11 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 		}
 
 		material->impostorcellloc = GPU_shader_get_uniform(shader, "unfimpostorcell");
+
+		if (material->use_water) {
+			material->waterwavesloc = GPU_shader_get_uniform(shader, "unfwaterwaves");
+			material->waterdirloc = GPU_shader_get_uniform(shader, "unfwaterdir");
+		}
 
 		if (material->use_foliage) {
 			material->infoliageparamsloc = GPU_shader_get_uniform(shader, "unfoliageparams");
@@ -1225,6 +1233,13 @@ void GPU_material_bind(
 		if ((material->builtins & GPU_TIME) || (material->ma && material->ma->vertcode) || material->use_vertex_stage) {
 			float ftime = (float)time;
 			GPU_shader_uniform_vector(shader, material->timeloc, 1, 1, &ftime);
+		}
+		if (material->use_water && material->ma) {
+			Material *ma = material->ma;
+			GPU_shader_uniform_vector(shader, material->waterwavesloc, 4, 1, &ma->game.water_wave_speed);
+			GPU_shader_uniform_vector(shader, material->waterdirloc, 2, 1, ma->game.water_wave_direction);
+			/* No reflector until the object's own is bound (never in the viewport). */
+			GPU_material_bind_planar(material, NULL, NULL);
 		}
 		if (material->use_foliage && material->ma) {
 			Material *ma = material->ma;
@@ -5454,6 +5469,70 @@ static ListBase *gpu_material_variants(Material *ma, bool is_instancing, bool is
 	return is_instancing ? &ma->gpumaterialinstancing : &ma->gpumaterial;
 }
 
+/* Water material (GEMAT_WATER): replaces the material shading. Composes the refracted scene, so
+ * it is drawn in the alpha pass and writes opaque. */
+static GPUNodeLink *gpu_material_water(Scene *scene, GPUMaterial *mat, Material *ma)
+{
+	GameSettings *game = &ma->game;
+	ColorManagedViewSettings *vs = &scene->view_settings;
+	static float env_on = 1.0f, env_off = 0.0f, no_contrast = -1.0f, rough = 0.0f;
+	GPUNodeLink *wave_height, *normal, *env_view, *env_vn, *mirror, *diffuse, *env_flag, *out;
+
+	mat->water_foam[0] = (game->water_foam_flags & GEMAT_FOAM_EDGES) ? 1.0f : 0.0f;
+	mat->water_foam[1] = (game->water_foam_flags & GEMAT_FOAM_CRESTS) ? 1.0f : 0.0f;
+
+	/* A builtin or uniform link is consumed by the GPU_link that takes it: make one per use. */
+#define VIEW GPU_material_builtin(mat, GPU_VIEW_POSITION)
+#define VIEWINV GPU_material_builtin(mat, GPU_INVERSE_VIEW_MATRIX)
+#define TIME GPU_material_builtin(mat, GPU_TIME)
+#define VALUE(ptr) GPU_dynamic_uniform(ptr, GPU_DYNAMIC_NONE, NULL)
+
+	GPU_link(mat, "water_normal", VIEW, VIEWINV, VALUE(&game->water_wave_speed), VALUE(game->water_wave_direction),
+	         GPU_dynamic_uniform(&game->water_normal_scale, GPU_DYNAMIC_NONE, NULL),
+	         GPU_dynamic_uniform(&game->water_normal_strength, GPU_DYNAMIC_NONE, NULL), TIME, &normal, &wave_height);
+
+	GPU_link(mat, "shade_view", VIEW, &env_view);
+	GPU_link(mat, "shade_norm", normal, &env_vn);
+	if (GPU_material_world_env(mat, env_view, env_vn, GPU_uniform(&rough), &mirror, &diffuse)) {
+		env_flag = GPU_uniform(&env_on);
+	}
+	else {
+		GPU_link(mat, "set_rgba_zero", &mirror);
+		env_flag = GPU_uniform(&env_off);
+	}
+
+	/* The game binds the object's reflector when it has one (water_planar_size). */
+	GPU_material_planar_reflection(mat);
+
+	/* The refracted copy is display encoded: it is brought back to linear so the whole surface goes
+	 * through the display transform of the material once. */
+	const bool color_management = GPU_material_do_color_management(mat);
+
+	GPU_texture_scene_color_request();
+	GPU_link(mat, "water_surface",
+	         VIEW, normal, wave_height, VIEWINV,
+	         GPU_dynamic_uniform(&ma->r, GPU_DYNAMIC_NONE, NULL),
+	         GPU_dynamic_uniform(game->water_depth_color, GPU_DYNAMIC_NONE, NULL),
+	         GPU_dynamic_uniform(&game->water_depth_height, GPU_DYNAMIC_NONE, NULL),
+	         GPU_dynamic_uniform(&game->water_light_roughness, GPU_DYNAMIC_NONE, NULL),
+	         GPU_dynamic_uniform(&game->water_chromatic_aberration, GPU_DYNAMIC_NONE, NULL),
+	         VALUE(&game->water_wave_speed), VALUE(game->water_wave_direction),
+	         GPU_dynamic_uniform(&game->water_foam_amount, GPU_DYNAMIC_NONE, NULL),
+	         GPU_dynamic_uniform(&game->water_foam_noise_scale, GPU_DYNAMIC_NONE, NULL),
+	         GPU_uniform(mat->water_foam), TIME, mirror, env_flag, GPU_material_world_color(mat),
+	         GPU_dynamic_texture_ptr(GPU_texture_global_scene_color_ptr(), GPU_DYNAMIC_SAMPLER_2DBUFFER, NULL),
+	         GPU_dynamic_texture_ptr(GPU_texture_global_depth_ptr(), GPU_DYNAMIC_SAMPLER_2DBUFFER, NULL),
+	         GPU_uniform(&vs->exposure), GPU_uniform(&vs->gamma),
+	         GPU_uniform(color_management ? gpu_view_transform_contrast(vs) : &no_contrast),
+	         VALUE(&game->water_caustics_strength), /* strength, scale */
+	         &out);
+	return out;
+#undef VIEW
+#undef VIEWINV
+#undef TIME
+#undef VALUE
+}
+
 /* The material GPU_material_from_blender() returns without building, if any. */
 static GPUMaterial *gpu_material_find_built(ListBase *gpumaterials, Scene *scene, bool use_opensubdiv)
 {
@@ -5512,7 +5591,12 @@ GPUMaterial *GPU_material_from_blender(Scene *scene, Material *ma, bool use_open
 	else if (new_shading_nodes && ma->alpha < 1.0f)
 		GPU_material_enable_alpha(mat);
 
-	if (!(scene->gm.flag & GAME_GLSL_NO_NODES) && ma->nodetree && ma->use_nodes) {
+	mat->use_water = (ma->game.flag & GEMAT_WATER) != 0;
+
+	if (mat->use_water) {
+		GPU_material_output_link(mat, gpu_material_water(scene, mat, ma), 0);
+	}
+	else if (!(scene->gm.flag & GAME_GLSL_NO_NODES) && ma->nodetree && ma->use_nodes) {
 		/* create nodes */
 		if (new_shading_nodes)
 			ntreeGPUMaterialNodes(ma->nodetree, mat, NODE_NEW_SHADING);

@@ -76,6 +76,25 @@ typedef struct GameSettings {
 	/* GPU tessellation (same names as Range 1.8): maximum level (0 = off) and distance of the last level. */
 	short tessellation_level;
 	short tessellation_distance;
+
+	/* Water surface (same names, types and flag bits as Range 1.8, so its files keep the settings;
+	 * docs/plano-agua-realista.md). The underwater fields are stored but not drawn yet. */
+	float water_wave_speed, water_wave_width, water_wave_height, water_wave_steepness;
+	float water_normal_scale, water_normal_strength, water_light_roughness, water_chromatic_aberration;
+	float water_depth_height;
+	float water_wave_direction[2];
+	float water_depth_color[3];
+	float water_foam_amount;
+	int water_foam_flags;
+	float water_foam_noise_scale;
+	float water_visibility_distance;
+	float water_fog_color[3];
+	float water_caustics_strength, water_caustics_scale, water_distortion, water_dust;
+	/* Planar reflection of the water surface: capture size in pixels, 0 = only the sky. */
+	int water_planar_size;
+	/* Drops on the lens after the camera leaves the water, 0 = off. */
+	float water_lens_drops;
+	int _pad_water;
 } GameSettings;
 
 typedef struct TexPaintSlot {
@@ -236,6 +255,13 @@ typedef struct Material {
 #define GEMAT_SHADED		32 /* KX_LIGHT */
 #define GEMAT_NOPHYSICS		128
 #define GEMAT_INVISIBLE 	256
+#define GEMAT_WATER			0x1000
+#define GEMAT_UNDERWATER	0x2000
+#define GEMAT_WATER_FOG		0x4000
+
+// water_foam_flags
+#define GEMAT_FOAM_EDGES	1
+#define GEMAT_FOAM_CRESTS	2
 
 // Face Orientation Options - face_orientation
 #define GEMAT_NORMAL        0

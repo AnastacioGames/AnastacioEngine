@@ -8300,3 +8300,263 @@ void node_planar_reflection(float enable, float resolution, float clipend, mat4 
 	vec2 uv = (clip.xy / clip.w) * 0.5 + 0.5;
 	outcol = vec4(game_view_untransform(texture(unfplanartex, uv).rgb, unfplanarview.x, unfplanarview.y, unfplanarview.z), 1.0);
 }
+
+/* ---- Water surface (GEMAT_WATER) ---- */
+
+/* Same four waves as water_offset() in gpu_shader_vertex.glsl, at the undisplaced point p:
+ * xy = slope, z = height in -1..1, w = how much the crest is squeezed; drift = horizontal offset. */
+vec4 water_wave(vec2 p, vec4 waves, vec2 dir, float time, out vec2 drift)
+{
+	const vec4 angle = vec4(0.0, 0.6, -0.9, 1.7);
+	const vec4 kmul = vec4(1.0, 1.7, 2.9, 4.3);
+	const vec4 amul = vec4(0.5, 0.27, 0.15, 0.08);
+	vec2 base = dot(dir, dir) > 1e-6 ? normalize(dir) : vec2(1.0, 0.0);
+	float chop = clamp(waves.w, 0.0, 1.0) * min(waves.z * 20.0, 1.0);
+	vec4 r = vec4(0.0);
+	drift = vec2(0.0);
+	for (int i = 0; i < 4; i++) {
+		float c = cos(angle[i]), s = sin(angle[i]);
+		vec2 d = vec2(c * base.x - s * base.y, s * base.x + c * base.y);
+		float k = 0.7854 * waves.y * kmul[i];
+		float ph = k * dot(d, p) - sqrt(9.8 * k) * waves.x * time;
+		r.xy += d * k * waves.z * amul[i] * cos(ph);
+		r.z += amul[i] * sin(ph);
+		r.w += chop * 0.25 * sin(ph);
+		drift += d * (chop * 0.25 / k) * cos(ph);
+	}
+	return r;
+}
+
+/* The point of the flat surface that the waves moved to xy. */
+vec2 water_rest_point(vec2 xy, vec4 waves, vec2 dir, float time)
+{
+	vec2 p = xy, drift;
+	for (int i = 0; i < 3; i++) {
+		water_wave(p, waves, dir, time, drift);
+		p = xy - drift;
+	}
+	return p;
+}
+
+float water_hash(vec2 p)
+{
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float water_noise(vec2 p)
+{
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(water_hash(i), water_hash(i + vec2(1.0, 0.0)), f.x),
+	           mix(water_hash(i + vec2(0.0, 1.0)), water_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+/* water_noise() in x and its slope in yz, from one lookup of the four corners. */
+vec3 water_noise_grad(vec2 p)
+{
+	vec2 i = floor(p), f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+	float a = water_hash(i), b = water_hash(i + vec2(1.0, 0.0));
+	float c = water_hash(i + vec2(0.0, 1.0)), d = water_hash(i + vec2(1.0, 1.0));
+	return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y),
+	            du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x)));
+}
+
+/* wave_height: the wave at this pixel, normalized to -1..1, for the crest foam. */
+void water_normal(vec3 I, mat4 viewinv, vec4 waves, vec2 dir, float scale, float strength, float time, out vec3 N,
+                  out float wave_height)
+{
+	vec3 P = (viewinv * vec4(I, 1.0)).xyz;
+	vec2 drift;
+	vec4 wave = water_wave(water_rest_point(P.xy, waves, dir, time), waves, dir, time, drift);
+	vec2 slope = wave.xy / max(1.0 - wave.w, 0.25);
+	/* Three scrolling ripple layers, each faded out before it gets smaller than a pixel. */
+	float footprint = max(length(fwidth(P.xy)), 1e-5);
+	float freq = 1.6 / max(scale, 0.01);
+	float amp = 0.09 * strength;
+	vec2 wind = (dot(dir, dir) > 1e-6 ? normalize(dir) : vec2(1.0, 0.0)) * waves.x * time;
+	for (int i = 0; i < 3; i++) {
+		float fade = clamp(1.5 - footprint * freq * 3.0, 0.0, 1.0);
+		/* The next layers are finer still: far pixels skip them all. */
+		if (fade <= 0.0) {
+			break;
+		}
+		vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * P.xy * freq + wind * (0.9 + 0.35 * float(i)) + float(i) * 17.3;
+		vec2 g = water_noise_grad(q).yz;
+		slope += (g * mat2(0.8, 0.6, -0.6, 0.8)) * amp * fade;
+		freq *= 2.3;
+		amp *= 0.7;
+	}
+	vec3 nw = normalize(vec3(-slope, 1.0));
+	N = normalize(nw * mat3(viewinv));
+	wave_height = wave.z;
+}
+
+/* Light focused by the ripples: thin bright lines where two drifting noises meet. Same pattern as
+ * RAS_Underwater2DFilter.glsl. */
+float water_caustics(vec2 p, float time)
+{
+	float a = water_noise(p * 1.6 + vec2(time * 0.35, time * 0.21));
+	float b = water_noise(p * 1.6 - vec2(time * 0.27, time * 0.31) + 17.3);
+	return pow(1.0 - abs(a - b), 10.0);
+}
+
+/* View space Z of a depth buffer value. */
+float water_view_z(float depth)
+{
+	float ndc = depth * 2.0 - 1.0;
+	if (gl_ProjectionMatrix[3][3] == 0.0) {
+		return -gl_ProjectionMatrix[3][2] / (ndc + gl_ProjectionMatrix[2][2]);
+	}
+	return (ndc - gl_ProjectionMatrix[3][2]) / gl_ProjectionMatrix[2][2];
+}
+
+/* World position of the solid scene behind this fragment at view depth viewz: along the same view
+ * ray, so no viewport size is needed (split screen and letterbox included). */
+vec3 water_scene_pos(vec3 I, float viewz, mat4 viewinv)
+{
+	vec3 p = (gl_ProjectionMatrix[3][3] == 0.0) ? I * (viewz / min(I.z, -1e-4)) : vec3(I.xy, viewz);
+	return (viewinv * vec4(p, 1.0)).xyz;
+}
+
+void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow, vec3 deep, float depth_height, float rough,
+                   float chroma, vec4 waves, vec2 dir, float foam_amount, float foam_scale, vec2 foam_types,
+                   float time, vec4 env_mirror, float env_on, vec3 horizon, sampler2D scol, sampler2D sdepth,
+                   float exposure, float gamma, float contrast, vec2 caustics, out vec4 result)
+{
+	vec3 P = (viewinv * vec4(I, 1.0)).xyz;
+	vec3 V = scene_view_vector(I);
+	if (dot(N, V) < 0.0) {
+		N = -N;
+	}
+	float NdotV = max(dot(N, V), 0.0);
+	float fresnel = 0.02 + 0.98 * pow(1.0 - NdotV, 5.0);
+
+	/* Seen from below: what is above shows through the Snell window, total reflection outside it. */
+	/* The side of the drawn face, not the height: near the surface a wave crest rises above the camera
+	 * and is still seen from above. */
+	vec3 face = cross(dFdx(P), dFdy(P));
+	face *= sign(face.z);
+	if (dot(face, viewinv[3].xyz - P) < 0.0 && gl_ProjectionMatrix[3][3] == 0.0) {
+		vec3 inner = deep * mix(vec3(1.0), shallow, 0.5);
+		vec3 through = inner;
+		float cost2 = 1.0 - 1.33 * 1.33 * (1.0 - NdotV * NdotV);
+		if (cost2 > 0.0) {
+			vec3 above = horizon;
+			vec3 up_view = normalize(vec3(0.0, 0.0, 1.0) * mat3(viewinv));
+			vec2 flat_up_xy = up_view.xy;
+			ivec2 bsize = textureSize(sdepth, 0);
+			if (bsize.x > 1 && textureSize(scol, 0).x > 1) {
+				vec2 buv = gl_FragCoord.xy / vec2(bsize);
+				vec2 ruv = clamp(buv + (N.xy + flat_up_xy) * 0.08, vec2(0.001), vec2(0.999));
+				if (textureLod(sdepth, ruv, 0.0).x < 1.0) {
+					above = game_view_untransform(textureLod(scol, ruv, 0.0).rgb, exposure, gamma, contrast);
+				}
+			}
+			/* Ripples lens the light: without this a plain sky reads as a flat color. */
+			above *= clamp(1.0 + 2.0 * dot(N.xy + flat_up_xy, vec2(0.6, 0.8)), 0.65, 1.35);
+			float reflected = 0.02 + 0.98 * pow(1.0 - sqrt(cost2), 5.0);
+			through = mix(above, inner, reflected);
+		}
+		result = vec4(through, 1.0);
+		return;
+	}
+
+	/* Body of the water: the scene behind it, tinted by the water column. */
+	vec3 body = deep * mix(vec3(1.0), shallow, 0.5);
+	float column = 1e5;
+	ivec2 size = textureSize(sdepth, 0);
+	if (size.x > 1 && textureSize(scol, 0).x > 1) {
+		vec2 uv = gl_FragCoord.xy / vec2(size);
+		float depth = textureLod(sdepth, uv, 0.0).x;
+		if (depth < 1.0) {
+			column = max(P.z - water_scene_pos(I, water_view_z(depth), viewinv).z, 0.0);
+		}
+		/* Bend the lookup by the ripples, less in shallow water; never pick something in front. */
+		vec3 flat_up = vec3(0.0, 0.0, 1.0) * mat3(viewinv);
+		vec2 bend = (N.xy - normalize(flat_up).xy * sign(dot(flat_up, V))) * 0.06 * clamp(column, 0.0, 1.0);
+		vec2 ruv = clamp(uv + bend, vec2(0.001), vec2(0.999));
+		float rdepth = textureLod(sdepth, ruv, 0.0).x;
+		if (water_view_z(rdepth) > I.z) {
+			ruv = uv;
+			rdepth = depth;
+		}
+		vec2 split = (length(bend) > 1e-5 ? normalize(bend) : vec2(1.0, 0.0)) * chroma * clamp(column, 0.0, 1.0) / vec2(size);
+		vec3 behind = vec3(textureLod(scol, ruv + split, 0.0).r, textureLod(scol, ruv, 0.0).g,
+		                   textureLod(scol, ruv - split, 0.0).b);
+		behind = game_view_untransform(behind, exposure, gamma, contrast);
+		float rcolumn = 1e5;
+		if (rdepth < 1.0) {
+			vec3 bottom = water_scene_pos(I, water_view_z(rdepth), viewinv);
+			rcolumn = max(P.z - bottom.z, 0.0);
+			if (caustics.x > 0.0) {
+				behind *= 1.0 + 2.0 * caustics.x * water_caustics(bottom.xy * caustics.y, time) *
+				                smoothstep(0.0, 0.3, rcolumn) * exp(-0.3 * rcolumn);
+			}
+		}
+		float t = smoothstep(0.0, 1.0, clamp(rcolumn / max(depth_height, 0.01), 0.0, 1.0));
+		body = mix(behind * mix(vec3(1.0), shallow, clamp(t * 2.0 + 0.3, 0.0, 1.0)), deep, t);
+	}
+
+	vec3 sky = (env_on > 0.5) ? env_mirror.rgb : horizon;
+	if (unfplanarenabled > 0.5) {
+		/* Mirrored camera capture, shifted by how much the ripples tilt the flat surface. */
+		vec4 clip = unfplanarviewproj * vec4(P, 1.0);
+		if (clip.w > 0.0) {
+			vec3 up = normalize(vec3(0.0, 0.0, 1.0) * mat3(viewinv));
+			vec2 ruv = clamp(clip.xy / clip.w * 0.5 + 0.5 + (N.xy - up.xy * sign(dot(up, V))) * 0.08,
+			                 vec2(0.001), vec2(0.999));
+			sky = game_view_untransform(textureLod(unfplanartex, ruv, 0.0).rgb, exposure, gamma, contrast);
+		}
+	}
+	vec3 color = mix(body, sky, fresnel);
+
+	/* Sun and lamp glints. */
+	float power = 180.0 / max(rough * rough, 0.0025);
+	for (int i = 0; i < NUM_LIGHTS; i++) {
+		vec3 l;
+		float atten;
+		if (!scene_light_dir(i, I, l, atten)) {
+			continue;
+		}
+		float NdotH = max(dot(N, normalize(l + V)), 0.0);
+		vec3 glint = SCENE_LIGHT(i).specular.rgb * pow(NdotH, power) * min((power + 8.0) / 200.0, 4.0);
+		/* The shadow lookup only where the highlight shows. */
+		if (max(glint.r, max(glint.g, glint.b)) > 0.002) {
+			color += glint * scene_light_visibility(i, I, N, max(dot(N, l), 0.0), atten);
+		}
+	}
+
+	/* Foam. */
+	float foam = 0.0;
+	if (foam_amount > 0.0) {
+		float edge = foam_types.x * (1.0 - smoothstep(0.0, 0.3, column));
+		float crest = foam_types.y * smoothstep(0.45, 0.85, wave_height) * min(waves.z * 8.0, 1.0);
+		/* Both are zero on most pixels, and the foam with them: no noise there. */
+		if (edge > 0.0 || crest > 0.0) {
+			vec2 q = P.xy * 3.0 * foam_scale;
+			float n = water_noise(q + time * 0.35) * 0.6 + water_noise(q * 2.7 - time * 0.55) * 0.4;
+			foam = smoothstep(0.75 - 0.6 * edge, 0.95 - 0.5 * edge, n + 0.35 * edge) * edge;
+			foam = max(foam, smoothstep(0.45, 0.8, n) * crest);
+			foam *= clamp(foam_amount * 2.0, 0.0, 1.0);
+		}
+	}
+	/* Only foamy pixels pay the second light loop. */
+	if (foam > 0.0) {
+		vec3 foam_light = horizon * 0.5;
+		for (int i = 0; i < NUM_LIGHTS; i++) {
+			vec3 l;
+			float atten;
+			if (!scene_light_dir(i, I, l, atten)) {
+				continue;
+			}
+			foam_light += SCENE_LIGHT(i).diffuse.rgb * max(dot(N, l), 0.0) *
+			              scene_light_visibility(i, I, N, max(dot(N, l), 0.0), atten);
+		}
+		color = mix(color, min(foam_light, vec3(1.0)) * 0.9, foam);
+	}
+
+	result = vec4(color, 1.0);
+}

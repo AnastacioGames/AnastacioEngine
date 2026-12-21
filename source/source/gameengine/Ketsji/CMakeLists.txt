@@ -210,6 +210,7 @@ set(SRC
 	KX_VertexProxy.cpp
 	KX_VFogGlow.cpp
 	KX_VisibilityActuator.cpp
+	KX_WaterVolume.cpp
 	KX_WorldInfo.cpp
 	KX_WorldIpoController.cpp
 	KX_CollisionContactPoints.cpp
@@ -347,6 +348,7 @@ set(SRC
 	KX_VertexProxy.h
 	KX_VFogGlow.h
 	KX_VisibilityActuator.h
+	KX_WaterVolume.h
 	KX_WorldInfo.h
 	KX_WorldIpoController.h
 	KX_CollisionContactPoints.h

@@ -8,6 +8,60 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-21 - Água: flutuação, gotas na lente, demo de praia e otimização
+
+- `KX_GameObject.getWaterHeight(x, y)`: altura da superfície com as ondas, ou `None` fora da água.
+- Material > Water Shader > **Lens Drops** (`water_lens_drops`, padrão 0 = desligado): gotas por 4 s
+  depois que a câmera sai da água.
+- Demo `tools/debug/cenas/criar_demo_praia.py`.
+- CPU: cena sem material de água não faz mais nada por quadro; a linha d'água testa os triângulos no
+  espaço local (1,38 → 0,72 ms numa grade de 160x160, com a câmera perto da água); o reflexo planar não
+  redesenha a cena com a água escondida ou fora da tela (0,14 → 0,003 ms de CPU na cena de teste).
+- GPU (não medido): a onda da crista só é calculada com cristas ligadas, e o segundo laço de luzes só
+  roda em pixel com espuma.
+- GPU (medido na demo em 1920x1080): passe principal de 3,71 para 2,76 ms. O gradiente dos ripples sai de
+  uma leitura de ruído em vez de três, a espuma só calcula ruído onde há borda ou crista e usa a onda já
+  calculada para a normal, e a sombra do brilho só é consultada onde há brilho.
+- Culling: a caixa do objeto com água cresce pelo alcance das ondas (câmera, sombra, oclusão e reflexo);
+  caixa predefinida pelo usuário não muda. Teleporte da câmera não gera gotas.
+- Corrigido (revisão do Codex): água inclinada usava o ponto errado da malha; a margem da busca de
+  triângulos não era garantida; trocar de uma câmera submersa para outra criaria gotas; a folga do
+  reflexo planar passa a seguir a altura das ondas.
+
+## 2026-12-21 - Água: reflexo planar opcional
+
+- Material > Water Shader > Reflection: Sky Only (padrão) ou Planar 256/512/1024, que reflete também os
+  objetos (`GameSettings.water_planar_size`, RNA `water_reflection`).
+- Correção: a água é salva como material opaco e entrava no batching estático (automático ou manual),
+  perdendo a própria matriz. Agora fica sempre fora.
+- Testado no Windows (cena com e sem a opção). Sem commit, aguardando aceite visual.
+
+## 2026-12-21 - Água: ondas na malha, linha d'água, cáusticas e poeira
+
+- Corrigido: as ondas não moviam os vértices (o `USE_WATER` era ligado depois de gerar o shader).
+- A água grava profundidade; o lado de baixo é decidido pela face desenhada; o volume submerso usa os
+  triângulos deslocados da malha.
+- Cáusticas procedurais (`water_caustics_strength`/`_scale`) e poeira (`water_dust`), com controles no
+  painel Water Shader.
+
+## 2026-12-21 - Água: volume submerso (fase 3)
+
+- Material > Water Shader > Underwater: caixa abaixo do plano (`water_volume_depth`), em arame no editor.
+- Câmera dentro da caixa: névoa por distância na cor da água (ou Custom Fog), distorção e linha d'água
+  por pixel. A superfície vista de baixo mostra o céu dentro da janela de Snell e reflexão total fora.
+
+## 2026-12-21 - Água: superfície e espuma (fases 1 e 2)
+
+- **Add > Water** e painel **Material > Water Shader**: quatro ondas Gerstner, ondulação procedural, refração
+  com cor por profundidade, reflexo do céu, brilho do sol e espuma nas margens e nas cristas. Sem textura nem nós.
+- Campos, tipos, bits e nomes Python iguais aos da Range 1.8: um `.range` dela abre com os ajustes de água
+  preservados. O shader é nosso; o efeito embaixo d'água ainda não é desenhado (fase 3).
+- Correções para arquivos da Range 1.7/1.8, mesmo sem água: o versioning 1.6.N voltava a ser pulado, e
+  as nuvens dela ligavam a lua pré-calculada.
+- A viewport só faz Backface Culling com a própria opção (antes, qualquer bit de `game.flag`).
+- Testado no Windows em GPU AMD com `tools/debug/cenas/criar_cena_agua.py`. Web, Android, GPU fraca,
+  câmera ortográfica, split screen e MSAA ainda não testados.
+
 ## 2026-12-20 - UI Tree: Screen por cima do HUD bloqueia o clique
 
 - Corrigido: com uma Screen de menu aberta (ex.: Pause) por cima do HUD, o clique ou a tecla avancava o Dialogue Box do HUD de baixo. Agora o menu consome a entrada; o Dialogo da propria Screen continua avancando.

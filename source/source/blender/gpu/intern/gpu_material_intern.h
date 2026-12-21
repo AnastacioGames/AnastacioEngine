@@ -136,6 +136,9 @@ struct GPUMaterial {
 	float foliagetime;
 
 	bool use_foliage;
+	bool use_water;
+	int waterwavesloc, waterdirloc;
+	float water_foam[2]; /* edges, crests (0 or 1) */
 	bool use_simple_profile; /* Material Profile Simple: skips PCSS, cascaded sun shadow, Probe Volume and SSS */
 
 	/* Shadow data for the fixed-function scene-light loop read by node_bsdf_principled() et al

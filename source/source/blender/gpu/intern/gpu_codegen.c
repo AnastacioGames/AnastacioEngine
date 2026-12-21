@@ -4220,6 +4220,9 @@ GPUPass *GPU_generate_pass(
 	if (use_foliage) {
 		flags |= GPU_SHADER_FLAGS_FOLIAGE;
 	}
+	if (stages && stages->water) {
+		flags |= GPU_SHADER_FLAGS_WATER;
+	}
 	if (vertcode) {
 		flags |= GPU_SHADER_FLAGS_USER_CODE;
 	}

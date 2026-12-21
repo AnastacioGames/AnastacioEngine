@@ -4064,6 +4064,7 @@ bool KX_Scene::MergeScene(KX_Scene *other)
 	}
 
 	m_bucketmanager->Merge(other->GetBucketManager(), this);
+	m_waterState.hasWater |= other->m_waterState.hasWater;
 	m_boundingBoxManager->Merge(other->GetBoundingBoxManager());
 	m_rendererManager->Merge(other->GetTextureRendererManager());
 	m_componentManager.Merge(other->GetPythonComponentManager());

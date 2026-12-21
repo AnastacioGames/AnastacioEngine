@@ -210,7 +210,9 @@ static std::string predefinedUniformsName[RAS_2DFilter::MAX_PREDEFINED_UNIFORM_T
 	"ge_TAAJitter", // GE_TAA_JITTER_UNIFORM
 	"ge_TAAParams", // GE_TAA_PARAMS_UNIFORM
 	"ge_TAAVelocity", // GE_TAA_VELOCITY_UNIFORM
-	"ge_TAAUpscale" // GE_TAA_UPSCALE_UNIFORM
+	"ge_TAAUpscale", // GE_TAA_UPSCALE_UNIFORM
+
+	"water_data[0]" // GE_UNDERWATER_UNIFORM
 };
 
 RAS_2DFilter::RAS_2DFilter(RAS_2DFilterData& data)
@@ -849,6 +851,10 @@ void RAS_2DFilter::BindUniforms(RAS_Rasterizer *rasty, RAS_ICanvas *canvas, cons
 				SetUniform(m_predefinedUniforms[GE_VFOG_SHADOWCOLOR0_UNIFORM + i], kVFogShadowColorUnit + i);
 			}
 		}
+	}
+
+	if (m_predefinedUniforms[GE_UNDERWATER_UNIFORM] != -1) {
+		glUniform4fv(m_predefinedUniforms[GE_UNDERWATER_UNIFORM], 8, m_buildInFilters.underwater_data);
 	}
 
 	/* BuildIn Uniforms */

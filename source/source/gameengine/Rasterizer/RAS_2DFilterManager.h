@@ -79,11 +79,13 @@ public:
 		/* The scene's compositor nodes (KX_CompositorFilter), last of the built-in passes */
 		FILTERPASS_COMPOSITOR   = 25,
 		/* Temporal anti-aliasing (RAS_TAA2DFilter.glsl), right after Tonemap, before FXAA */
-		FILTERPASS_TAA          = 26
+		FILTERPASS_TAA          = 26,
+		/* Camera inside a water volume (RAS_Underwater2DFilter.glsl), over the fog and before DOF */
+		FILTERPASS_UNDERWATER   = 27
 	};
 	/* Number of steps reserved for BuildInFilters, this means that any filters added later will be relocated to later steps.
 	 * It must be past the last reserved pass: with 17 the custom filter of index 0 landed on FILTERPASS_LENSFLARE. */
-	const int reservedPassIndex = FILTERPASS_TAA + 1;
+	const int reservedPassIndex = FILTERPASS_UNDERWATER + 1;
 	/* Textures drawn before the compositor pass (input chains of its Blur / Lens Distortion nodes):
 	 * reserved indices far past any custom filter, rendered right before FILTERPASS_COMPOSITOR. */
 	static const unsigned int FILTERPASS_COMPOSITOR_CACHE = 0x40000000;

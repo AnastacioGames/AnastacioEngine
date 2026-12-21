@@ -634,6 +634,9 @@ static bool BL_DrawOrderMatters(const Material *ma)
 	if ((ma->mode & MA_TRANSP) && (ma->mode & MA_ZTRANSP) && blend == GEMAT_SOLID) {
 		blend = GEMAT_ALPHA;
 	}
+	if (ma->game.flag & GEMAT_WATER) {
+		blend = GEMAT_ALPHA;
+	}
 	return ELEM(blend, GEMAT_ALPHA, GEMAT_ALPHA_SORT, GEMAT_ADD) || (ma->mode2 & MA_DEPTH_TRANSP) ||
 	       ma->material_type == MA_TYPE_WIRE || BL_MaterialUsesWireframe(ma);
 }
@@ -1828,7 +1831,7 @@ static void BL_PrepareMeshes(const std::vector<Object *>& objects, BL_PreparedMe
 				const Material *ma = entry.materials[m];
 				// GPU Skinning materials have bone attributes (see BL_ConvertMesh()).
 				const int boneFormat = (entry.boneData && (ma->shade_flag & MA_SKINNING)) ? (1 << 16) : 0;
-				const BL_CookedSlotFlags slot = {{1, (ma->game.flag & GEMAT_INVISIBLE) == 0, (ma->game.flag & GEMAT_BACKCULL) == 0,
+				const BL_CookedSlotFlags slot = {{1, (ma->game.flag & GEMAT_INVISIBLE) == 0, (ma->game.flag & GEMAT_BACKCULL) == 0 || (ma->game.flag & GEMAT_UNDERWATER) != 0,
 				                                  (ma->game.flag & GEMAT_NOPHYSICS) == 0, ma->material_type == MA_TYPE_WIRE,
 				                                  BL_MaterialUsesWireframe(ma), format | boneFormat, BL_DrawOrderMatters(ma)}};
 				slots[m] = slot;
@@ -4163,12 +4166,25 @@ static bool BL_AutoStaticBatchCandidate(KX_GameObject *gameobj, Object *blendero
 	return true;
 }
 
+/* Water is saved as an opaque material but drawn in the alpha pass, and needs its own object matrix
+ * (waves) and planar reflector: it never batches, even with Static Batch set on the object. */
+static bool BL_ObjectHasWater(Object *blenderobj)
+{
+	for (short i = 1; i <= blenderobj->totcol; ++i) {
+		const Material *ma = give_current_material(blenderobj, i);
+		if (ma && (ma->game.flag & GEMAT_WATER)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void BL_StaticBatchObjects(EXP_ListValue<KX_GameObject> *objectlist, bool autoBatch)
 {
 	std::vector<KX_GameObject *> batchObjects;
 	for (KX_GameObject *gameobj : objectlist) {
 		Object *blenderobj = gameobj->GetBlenderObject();
-		if (!blenderobj || !gameobj->GetMeshUser() || gameobj->GetDeformer()) {
+		if (!blenderobj || !gameobj->GetMeshUser() || gameobj->GetDeformer() || BL_ObjectHasWater(blenderobj)) {
 			continue;
 		}
 		if (!(blenderobj->gameflag2 & OB_STATIC_BATCH) &&
@@ -4795,7 +4811,17 @@ void BL_PostConvertBlenderObjects(KX_Scene *kxscene, const BL_SceneConverter& sc
 			for (RAS_MeshMaterial *meshmat : mesh->GetMeshMaterialList()) {
 				RAS_IMaterial *mat = meshmat->GetBucket()->GetMaterial();
 				Material *ma = mat->GetBlenderMaterial();
-				if (!ma || !ma->use_nodes || !ma->nodetree) {
+				if (!ma) {
+					continue;
+				}
+				// Water material with planar reflection: the mirror is the object's own XY plane.
+				if (ma->game.flag & GEMAT_WATER) {
+					if (ma->game.water_planar_size > 0) {
+						kxscene->GetTextureRendererManager()->AddPlanarReflector(gameobj, ma->game.water_planar_size, 1000.0f);
+					}
+					continue;
+				}
+				if (!ma->use_nodes || !ma->nodetree) {
 					continue;
 				}
 

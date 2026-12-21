@@ -41,9 +41,13 @@ struct GPUTexture;
 class KX_PlanarReflector : public KX_PlanarMap
 {
 private:
+	bool IsMirrorOnScreen(KX_Camera *sceneCamera) const;
+
 	/// 2D render target owned here (no material texture user, unlike KX_PlanarMap).
 	GPUTexture *m_tex;
 	int m_size;
+	/// False while the camera is behind the mirror: the texture then holds an old view.
+	bool m_valid;
 	/// Capturing camera's projection * view of the last render, read by node_planar_reflection().
 	mt::mat4 m_viewProjection;
 

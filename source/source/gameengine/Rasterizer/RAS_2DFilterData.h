@@ -202,6 +202,9 @@ typedef struct BuildInFilters {
 	/// Colored Shadows targets of the same lamps (0 = none).
 	unsigned int vfog_shadow_color_tex[VFOG_SHADOWS];
 
+	/* Underwater (GEMAT_UNDERWATER), filled by KX_UpdateWaterVolume: layout in RAS_Underwater2DFilter.glsl. */
+	float underwater_data[8 * 4];
+
 	/* Lens Flare (native World weather) */
 	bool useLensFlare;
 	float flare_time;

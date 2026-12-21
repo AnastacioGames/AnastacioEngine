@@ -78,6 +78,8 @@
 #include "KX_NetworkMessageScene.h" //Needed for sendMessage()
 #include "KX_ObstacleSimulation.h"
 #include "KX_Scene.h"
+#include "KX_WaterVolume.h"
+#include "KX_KetsjiEngine.h"
 #include "KX_LodLevel.h"
 #include "KX_LodManager.h"
 #include "KX_ImpostorAtlasDeformer.h"
@@ -423,6 +425,7 @@ void KX_GameObject_Mathutils_Callback_Init(void)
 /* ------- python stuff ---------------------------------------------------*/
 PyMethodDef KX_GameObject::Methods[] = {
 	{"applyForce", (PyCFunction)KX_GameObject::sPyApplyForce, METH_VARARGS},
+	{"getWaterHeight", (PyCFunction)KX_GameObject::sPyGetWaterHeight, METH_VARARGS},
 	{"applyTorque", (PyCFunction)KX_GameObject::sPyApplyTorque, METH_VARARGS},
 	{"applyRotation", (PyCFunction)KX_GameObject::sPyApplyRotation, METH_VARARGS},
 	{"applyMovement", (PyCFunction)KX_GameObject::sPyApplyMovement, METH_VARARGS},
@@ -2895,3 +2898,15 @@ PyObject *KX_GameObject::pyattr_get_particles_mix(EXP_PyObjectPlus *self_v, cons
 }
 
 #endif // WITH_PYTHON
+
+PyObject *KX_GameObject::PyGetWaterHeight(PyObject *args)
+{
+	float x, y, z;
+	if (!PyArg_ParseTuple(args, "ff:getWaterHeight", &x, &y)) {
+		return nullptr;
+	}
+	if (KX_WaterHeight(this, x, y, (float)KX_GetActiveEngine()->GetLogicTime(), z)) {
+		return PyFloat_FromDouble(z);
+	}
+	Py_RETURN_NONE;
+}

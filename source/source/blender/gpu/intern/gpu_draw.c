@@ -2476,7 +2476,7 @@ static int gpu_object_material_bind_impl(int nr, void *attribs)
 			gpu_material_zoffset(mat->zoffs);
 
 			if (GMS.backface_culling) {
-				if (mat->game.flag)
+				if (mat->game.flag & GEMAT_BACKCULL)
 					glEnable(GL_CULL_FACE);
 				else
 					glDisable(GL_CULL_FACE);
