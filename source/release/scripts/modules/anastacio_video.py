@@ -178,6 +178,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         self._alpha = 0.0
         self._fade_dir = 0
         self._fade_clock = None
+        self._finishing = False
         self._cues = []
         self._draw_registered = False
 
@@ -237,7 +238,8 @@ class VideoPlayer(Range.types.KX_PythonComponent):
 
     @property
     def playing(self):
-        return self._playing
+        # still true while the fade out runs, so a Play brick keeps waiting for "finished"
+        return self._playing or self._finishing
 
     @property
     def duration(self):
@@ -326,6 +328,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
     def _start_playing(self):
         self._playing = True
         self.finished = False
+        self._finishing = False
         if self.fullscreen:
             self._ensure_filter()
             self._set_fade(1)
@@ -416,13 +419,22 @@ class VideoPlayer(Range.types.KX_PythonComponent):
 
     def _finish(self):
         self._playing = False
-        self.finished = True
         if self._handle:
             self._handle.stop()
             self._handle = None
         self._restore_scene()
         if self.fullscreen:
             self._hide()
+            if self._fade_dir:
+                # "finished" only comes out after the fade out: a brick that removes the
+                # scene on Finished would otherwise kill the fade before it runs
+                self._finishing = True
+                return
+        self._complete_finish()
+
+    def _complete_finish(self):
+        self._finishing = False
+        self.finished = True
         logic.sendMessage(FINISHED_SUBJECT, self.object.name, "", self.object)
         if self.on_finished:
             self.on_finished(self)
@@ -460,6 +472,8 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         self._read_messages()
         if self._fade_dir and self._filter is not None:
             self._step_fade()
+        if self._finishing and not self._fade_dir:
+            self._complete_finish()
         if not self._playing:
             if self._seeked:
                 self._seeked = False
