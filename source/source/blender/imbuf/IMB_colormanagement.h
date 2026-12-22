@@ -83,6 +83,7 @@ void IMB_colormanagement_colorspace_to_scene_linear_v4(float pixel[4], bool pred
 
 void IMB_colormanagement_scene_linear_to_colorspace_v3(float pixel[3], struct ColorSpace *colorspace);
 
+bool IMB_colormanagement_colorspace_is_plain_srgb_to_linear(struct ColorSpace *colorspace);
 void IMB_colormanagement_colorspace_to_scene_linear(float *buffer, int width, int height, int channels, struct ColorSpace *colorspace, bool predivide);
 
 void IMB_colormanagement_scene_linear_to_display_v3(float pixel[3], struct ColorManagedDisplay *display);

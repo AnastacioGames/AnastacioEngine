@@ -24,6 +24,7 @@
 
 #include "BLI_math.h"
 #include "BLI_utildefines.h"
+#include "BLI_task.h"
 
 #include "imbuf.h"
 #include "IMB_imbuf_types.h"
@@ -832,6 +833,34 @@ void IMB_partial_rect_from_float(ImBuf *ibuf, float *buffer, int x, int y, int w
 	ibuf->userflags &= ~IB_RECT_INVALID;
 }
 
+typedef struct FloatFromRectJob {
+	float *rect_float;
+	const uchar *rect;
+	int width;
+	bool direct_linear; /* byte sRGB -> linear in one table pass, skipping the OCIO step */
+} FloatFromRectJob;
+
+static void float_from_rect_row_func(void *__restrict userdata, const int y, const ParallelRangeTLS *__restrict UNUSED(tls))
+{
+	const FloatFromRectJob *job = userdata;
+	IMB_buffer_float_from_byte(job->rect_float + (size_t)y * job->width * 4, job->rect + (size_t)y * job->width * 4,
+	                           job->direct_linear ? IB_PROFILE_LINEAR_RGB : IB_PROFILE_SRGB, IB_PROFILE_SRGB,
+	                           false, job->width, 1, job->width, job->width);
+}
+
+static void premultiply_row_func(void *__restrict userdata, const int y, const ParallelRangeTLS *__restrict UNUSED(tls))
+{
+	const FloatFromRectJob *job = userdata;
+	float *cp = job->rect_float + (size_t)y * job->width * 4;
+	int x;
+	for (x = 0; x < job->width; x++, cp += 4) {
+		const float val = cp[3];
+		cp[0] *= val;
+		cp[1] *= val;
+		cp[2] *= val;
+	}
+}
+
 void IMB_float_from_rect(ImBuf *ibuf)
 {
 	float *rect_float;
@@ -858,16 +887,30 @@ void IMB_float_from_rect(ImBuf *ibuf)
 			return;
 	}
 
-	/* first, create float buffer in non-linear space */
-	IMB_buffer_float_from_byte(rect_float, (unsigned char *) ibuf->rect, IB_PROFILE_SRGB, IB_PROFILE_SRGB,
-	                           false, ibuf->x, ibuf->y, ibuf->x, ibuf->x);
+	/* first, create float buffer in non-linear space (rows are independent: run them in parallel) */
+	{
+		FloatFromRectJob job = {rect_float, (const uchar *)ibuf->rect, ibuf->x,
+		                        IMB_colormanagement_colorspace_is_plain_srgb_to_linear(ibuf->rect_colorspace)};
+		ParallelRangeSettings settings;
+		BLI_parallel_range_settings_defaults(&settings);
+		settings.use_threading = ((size_t)ibuf->x * ibuf->y > 65536);
+		BLI_task_parallel_range(0, ibuf->y, &job, float_from_rect_row_func, &settings);
+	}
 
 	/* then make float be in linear space */
-	IMB_colormanagement_colorspace_to_scene_linear(rect_float, ibuf->x, ibuf->y, ibuf->channels,
-	                                               ibuf->rect_colorspace, false);
+	if (!IMB_colormanagement_colorspace_is_plain_srgb_to_linear(ibuf->rect_colorspace)) {
+		IMB_colormanagement_colorspace_to_scene_linear(rect_float, ibuf->x, ibuf->y, ibuf->channels,
+		                                               ibuf->rect_colorspace, false);
+	}
 
 	/* byte buffer is straight alpha, float should always be premul */
-	IMB_premultiply_rect_float(rect_float, ibuf->channels, ibuf->x, ibuf->y);
+	if (ibuf->channels == 4) {
+		FloatFromRectJob job = {rect_float, NULL, ibuf->x, false};
+		ParallelRangeSettings settings;
+		BLI_parallel_range_settings_defaults(&settings);
+		settings.use_threading = ((size_t)ibuf->x * ibuf->y > 65536);
+		BLI_task_parallel_range(0, ibuf->y, &job, premultiply_row_func, &settings);
+	}
 
 	if (ibuf->rect_float == NULL) {
 		ibuf->rect_float = rect_float;

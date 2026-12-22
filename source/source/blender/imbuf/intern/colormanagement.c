@@ -1959,6 +1959,47 @@ void IMB_colormanagement_colorspace_to_scene_linear_v4(float pixel[4], bool pred
 	}
 }
 
+/* True when converting 8-bit values of this colour space to scene linear equals the plain sRGB decode table
+ * (checked on all 256 levels, 1% relative / 1e-4 absolute). Cached per colour space. AGE_CM_FAST=0 disables. */
+bool IMB_colormanagement_colorspace_is_plain_srgb_to_linear(struct ColorSpace *colorspace)
+{
+	static ColorSpace *cached_cs = NULL;
+	static bool cached_res = false;
+	float buf[256 * 4];
+	int i, k;
+	const char *env = getenv("AGE_CM_FAST");
+
+	if (colorspace == NULL || (env && env[0] == '0')) {
+		return false;
+	}
+	if (colorspace == cached_cs) {
+		return cached_res;
+	}
+	for (i = 0; i < 256; i++) {
+		const float v = (float)i / 255.0f;
+		buf[i * 4 + 0] = v;
+		buf[i * 4 + 1] = v;
+		buf[i * 4 + 2] = v;
+		buf[i * 4 + 3] = 1.0f;
+	}
+	IMB_colormanagement_colorspace_to_scene_linear(buf, 256, 1, 4, colorspace, false);
+	cached_res = true;
+	for (i = 0; i < 256 && cached_res; i++) {
+		const float ref = srgb_to_linearrgb((float)i / 255.0f);
+		for (k = 0; k < 3; k++) {
+			if (fabsf(buf[i * 4 + k] - ref) > 1e-4f + 0.01f * ref) {
+				cached_res = false;
+				break;
+			}
+		}
+		if (fabsf(buf[i * 4 + 3] - 1.0f) > 1e-6f) {
+			cached_res = false;
+		}
+	}
+	cached_cs = colorspace;
+	return cached_res;
+}
+
 typedef struct ToLinearJob {
 	OCIO_ConstProcessorRcPtr *processor;
 	float *buffer;
