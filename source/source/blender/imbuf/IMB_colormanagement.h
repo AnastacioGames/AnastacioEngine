@@ -101,6 +101,12 @@ struct ImBuf *IMB_colormanagement_imbuf_for_write(struct ImBuf *ibuf, bool save_
                                                   const struct ColorManagedViewSettings *view_settings,
                                                   const struct ColorManagedDisplaySettings *display_settings,
                                                   struct ImageFormatData *image_format_data);
+/* Same, but byte_only leaves the float buffer untouched (for movie writers that only read the byte rect). */
+struct ImBuf *IMB_colormanagement_imbuf_for_write_ex(struct ImBuf *ibuf, bool save_as_render, bool allocate_result,
+                                                     bool byte_only,
+                                                     const struct ColorManagedViewSettings *view_settings,
+                                                     const struct ColorManagedDisplaySettings *display_settings,
+                                                     struct ImageFormatData *image_format_data);
 
 void IMB_colormanagement_buffer_make_display_space(float *buffer, unsigned char *display_buffer,
                                                    int width, int height, int channels, float dither,

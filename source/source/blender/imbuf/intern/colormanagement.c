@@ -26,6 +26,8 @@
 
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
+#include "PIL_time.h"
 
 #include "DNA_color_types.h"
 #include "DNA_image_types.h"
@@ -1254,12 +1256,14 @@ typedef struct DisplayBufferThread {
 	int channels;
 	float dither;
 	bool is_data;
+	bool fast_srgb; /* Scene linear -> sRGB byte without OCIO (verified by a probe). */
 
 	const char *byte_colorspace;
 	const char *float_colorspace;
 } DisplayBufferThread;
 
 typedef struct DisplayBufferInitData {
+	bool fast_srgb;
 	ImBuf *ibuf;
 	ColormanageProcessor *cm_processor;
 	const float *buffer;
@@ -1311,6 +1315,7 @@ static void display_buffer_init_handle(void *handle_v, int start_line, int tot_l
 	handle->channels = channels;
 	handle->dither = dither;
 	handle->is_data = is_data;
+	handle->fast_srgb = init_data->fast_srgb;
 
 	handle->byte_colorspace = init_data->byte_colorspace;
 	handle->float_colorspace = init_data->float_colorspace;
@@ -1394,6 +1399,10 @@ static void display_buffer_apply_get_linear_buffer(DisplayBufferThread *handle, 
 	}
 }
 
+/* Profiling only (AGE_RENDER_PROFILE): summed thread-time of the three steps below, in seconds. */
+double g_age_cm_prof[3] = {0.0, 0.0, 0.0};
+static int g_age_cm_prof_on = -1;
+
 static void *do_display_buffer_apply_thread(void *handle_v)
 {
 	DisplayBufferThread *handle = (DisplayBufferThread *) handle_v;
@@ -1405,6 +1414,17 @@ static void *do_display_buffer_apply_thread(void *handle_v)
 	int height = handle->tot_line;
 	float dither = handle->dither;
 	bool is_data = handle->is_data;
+
+	if (handle->fast_srgb && handle->buffer && display_buffer_byte) {
+		/* Plain scene linear -> sRGB: the table based conversion is far cheaper than the OCIO CPU path. */
+		const double t0 = g_age_cm_prof_on > 0 ? PIL_check_seconds_timer() : 0.0;
+		IMB_buffer_byte_from_float(display_buffer_byte, handle->buffer, channels, 0.0f,
+		                           IB_PROFILE_SRGB, IB_PROFILE_LINEAR_RGB, false, width, height, width, width);
+		if (g_age_cm_prof_on > 0) {
+			g_age_cm_prof[2] += PIL_check_seconds_timer() - t0;
+		}
+		return NULL;
+	}
 
 	if (cm_processor == NULL) {
 		if (display_buffer_byte && display_buffer_byte != handle->byte_buffer) {
@@ -1422,9 +1442,17 @@ static void *do_display_buffer_apply_thread(void *handle_v)
 		float *linear_buffer = MEM_mallocN(((size_t)channels) * width * height * sizeof(float),
 		                                   "color conversion linear buffer");
 
+		double prof_t0 = 0.0, prof_t1 = 0.0, prof_t2 = 0.0;
+		if (g_age_cm_prof_on < 0) {
+			const char *e = getenv("AGE_RENDER_PROFILE");
+			g_age_cm_prof_on = (e && atoi(e) > 0) ? 1 : 0;
+		}
+		if (g_age_cm_prof_on) prof_t0 = PIL_check_seconds_timer();
+
 		display_buffer_apply_get_linear_buffer(handle, height, linear_buffer, &is_straight_alpha);
 
 		predivide = is_straight_alpha == false;
+		if (g_age_cm_prof_on) prof_t1 = PIL_check_seconds_timer();
 
 		if (is_data) {
 			/* special case for data buffers - no color space conversions,
@@ -1436,6 +1464,7 @@ static void *do_display_buffer_apply_thread(void *handle_v)
 			IMB_colormanagement_processor_apply(cm_processor, linear_buffer, width, height, channels,
 			                                    predivide);
 		}
+		if (g_age_cm_prof_on) prof_t2 = PIL_check_seconds_timer();
 
 		/* copy result to output buffers */
 		if (display_buffer_byte) {
@@ -1443,6 +1472,12 @@ static void *do_display_buffer_apply_thread(void *handle_v)
 			IMB_buffer_byte_from_float(display_buffer_byte, linear_buffer,
 			                           channels, dither, IB_PROFILE_SRGB, IB_PROFILE_SRGB,
 			                           predivide, width, height, width, width);
+			if (g_age_cm_prof_on) {
+				const double t3 = PIL_check_seconds_timer();
+				g_age_cm_prof[0] += prof_t1 - prof_t0;
+				g_age_cm_prof[1] += prof_t2 - prof_t1;
+				g_age_cm_prof[2] += t3 - prof_t2;
+			}
 		}
 
 		if (display_buffer) {
@@ -1469,9 +1504,12 @@ static void *do_display_buffer_apply_thread(void *handle_v)
 }
 
 static void display_buffer_apply_threaded(ImBuf *ibuf, float *buffer, unsigned char *byte_buffer, float *display_buffer,
-                                          unsigned char *display_buffer_byte, ColormanageProcessor *cm_processor)
+                                          unsigned char *display_buffer_byte, ColormanageProcessor *cm_processor,
+                                          bool fast_srgb)
 {
 	DisplayBufferInitData init_data;
+
+	init_data.fast_srgb = fast_srgb;
 
 	init_data.ibuf = ibuf;
 	init_data.cm_processor = cm_processor;
@@ -1523,6 +1561,46 @@ static bool is_ibuf_rect_in_display_space(ImBuf *ibuf, const ColorManagedViewSet
 	return false;
 }
 
+/* True when the OCIO display transform equals the plain linear -> sRGB table conversion (within one 8-bit
+ * level), checked on a ramp of grey and tinted samples. Set AGE_CM_FAST=0 to disable the shortcut. */
+static bool colormanage_processor_is_plain_srgb(ColormanageProcessor *cm_processor)
+{
+	enum { N = 512 };
+	float buf[N * 4];
+	float ref[N * 4];
+	int i, k;
+	const char *env = getenv("AGE_CM_FAST");
+
+	if (cm_processor == NULL || (env && env[0] == '0')) {
+		return false;
+	}
+	for (i = 0; i < N; i++) {
+		const float v = (i == 0) ? 0.0f : 0.001f * expf((float)i / (float)(N - 1) * 8.3f); /* 0, 0.001 .. 4 */
+		const float m[3] = {1.0f, 0.5f, 0.2f};
+		const int rot = i % 3;
+		for (k = 0; k < 3; k++) {
+			buf[i * 4 + k] = v * m[(k + rot) % 3];
+		}
+		buf[i * 4 + 3] = 1.0f;
+	}
+	memcpy(ref, buf, sizeof(buf));
+	IMB_colormanagement_processor_apply(cm_processor, buf, N, 1, 4, false);
+	{
+		unsigned char fast[N * 4];
+		IMB_buffer_byte_from_float(fast, ref, 4, 0.0f, IB_PROFILE_SRGB, IB_PROFILE_LINEAR_RGB, false, N, 1, N, N);
+		for (i = 0; i < N; i++) {
+			for (k = 0; k < 3; k++) {
+				const int a = fast[i * 4 + k];
+				const int b = (int)unit_float_to_uchar_clamp(buf[i * 4 + k]);
+				if (abs(a - b) > 1) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
 static void colormanage_display_buffer_process_ex(ImBuf *ibuf, float *display_buffer, unsigned char *display_buffer_byte,
                                                   const ColorManagedViewSettings *view_settings,
                                                   const ColorManagedDisplaySettings *display_settings)
@@ -1542,8 +1620,15 @@ static void colormanage_display_buffer_process_ex(ImBuf *ibuf, float *display_bu
 	if (skip_transform == false)
 		cm_processor = IMB_colormanagement_display_processor_new(view_settings, display_settings);
 
-	display_buffer_apply_threaded(ibuf, ibuf->rect_float, (unsigned char *) ibuf->rect,
-	                              display_buffer, display_buffer_byte, cm_processor);
+	{
+		const bool fast_srgb = cm_processor && display_buffer_byte && !display_buffer && ibuf->rect_float &&
+		                       ibuf->channels == 4 && ibuf->dither == 0.0f && ibuf->float_colorspace == NULL &&
+		                       (ibuf->colormanage_flag & IMB_COLORMANAGE_IS_DATA) == 0 &&
+		                       colormanage_processor_is_plain_srgb(cm_processor);
+
+		display_buffer_apply_threaded(ibuf, ibuf->rect_float, (unsigned char *) ibuf->rect,
+		                              display_buffer, display_buffer_byte, cm_processor, fast_srgb);
+	}
 
 	if (cm_processor)
 		IMB_colormanagement_processor_free(cm_processor);
@@ -1942,19 +2027,21 @@ void IMB_colormanagement_pixel_to_display_space_v3(float result[3], const float 
 }
 
 static void colormanagement_imbuf_make_display_space(ImBuf *ibuf, const ColorManagedViewSettings *view_settings,
-                                                     const ColorManagedDisplaySettings *display_settings, bool make_byte)
+                                                     const ColorManagedDisplaySettings *display_settings, bool make_byte,
+                                                     bool byte_only)
 {
 	if (!ibuf->rect && make_byte)
 		imb_addrectImBuf(ibuf);
 
-	colormanage_display_buffer_process_ex(ibuf, ibuf->rect_float, (unsigned char *)ibuf->rect,
+	/* byte_only: the float buffer is left linear and untouched (callers that only read the byte rect). */
+	colormanage_display_buffer_process_ex(ibuf, byte_only ? NULL : ibuf->rect_float, (unsigned char *)ibuf->rect,
 	                                      view_settings, display_settings);
 }
 
 void IMB_colormanagement_imbuf_make_display_space(ImBuf *ibuf, const ColorManagedViewSettings *view_settings,
                                                   const ColorManagedDisplaySettings *display_settings)
 {
-	colormanagement_imbuf_make_display_space(ibuf, view_settings, display_settings, false);
+	colormanagement_imbuf_make_display_space(ibuf, view_settings, display_settings, false, false);
 }
 
 /* prepare image buffer to be saved on disk, applying color management if needed
@@ -1970,6 +2057,17 @@ void IMB_colormanagement_imbuf_make_display_space(ImBuf *ibuf, const ColorManage
  */
 ImBuf *IMB_colormanagement_imbuf_for_write(ImBuf *ibuf, bool save_as_render, bool allocate_result, const ColorManagedViewSettings *view_settings,
                                            const ColorManagedDisplaySettings *display_settings, ImageFormatData *image_format_data)
+{
+	return IMB_colormanagement_imbuf_for_write_ex(ibuf, save_as_render, allocate_result, false, view_settings,
+	                                              display_settings, image_format_data);
+}
+
+/* byte_only: only the byte rect is made display space; the float buffer is neither copied nor transformed
+ * (movie writers read the byte rect only). Float results are not valid for the caller afterwards. */
+ImBuf *IMB_colormanagement_imbuf_for_write_ex(ImBuf *ibuf, bool save_as_render, bool allocate_result, bool byte_only,
+                                              const ColorManagedViewSettings *view_settings,
+                                              const ColorManagedDisplaySettings *display_settings,
+                                              ImageFormatData *image_format_data)
 {
 	ImBuf *colormanaged_ibuf = ibuf;
 	bool do_colormanagement;
@@ -2000,7 +2098,7 @@ ImBuf *IMB_colormanagement_imbuf_for_write(ImBuf *ibuf, bool save_as_render, boo
 				ibuf->mall |= IB_rect;
 			}
 
-			if (ibuf->rect_float && (ibuf->mall & IB_rectfloat) == 0) {
+			if (!byte_only && ibuf->rect_float && (ibuf->mall & IB_rectfloat) == 0) {
 				ibuf->rect_float = MEM_dupallocN(ibuf->rect_float);
 				ibuf->mall |= IB_rectfloat;
 			}
@@ -2061,9 +2159,10 @@ ImBuf *IMB_colormanagement_imbuf_for_write(ImBuf *ibuf, bool save_as_render, boo
 		}
 
 		/* perform color space conversions */
-		colormanagement_imbuf_make_display_space(colormanaged_ibuf, view_settings, display_settings, make_byte);
+		byte_only = byte_only && make_byte;
+		colormanagement_imbuf_make_display_space(colormanaged_ibuf, view_settings, display_settings, make_byte, byte_only);
 
-		if (colormanaged_ibuf->rect_float) {
+		if (colormanaged_ibuf->rect_float && !byte_only) {
 			/* float buffer isn't linear anymore,
 			 * image format write callback should check for this flag and assume
 			 * no space conversion should happen if ibuf->float_colorspace != NULL

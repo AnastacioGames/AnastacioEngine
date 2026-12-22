@@ -141,10 +141,11 @@ static int do_write_image_or_movie(Render *re, Main *bmain, Scene *scene, bMovie
  * sequencer, compositor, movie write/encode and everything else (scene update, callbacks). */
 static struct {
 	double seq, comp, write, render, total;
+	double w_convert, w_append; /* inside write: render result -> byte image, movie append */
 	double frame_start;
 	int frames;
 	int level; /* -1 = not read yet */
-} g_render_prof = {0, 0, 0, 0, 0, 0, 0, -1};
+} g_render_prof = {0, 0, 0, 0, 0, 0, 0, 0, 0, -1};
 
 static int render_prof_level(void)
 {
@@ -155,6 +156,7 @@ static int render_prof_level(void)
 	return g_render_prof.level;
 }
 
+extern double g_age_cm_prof[3];
 static void render_prof_print(const char *tag)
 {
 	const int n = g_render_prof.frames;
@@ -162,11 +164,14 @@ static void render_prof_print(const char *tag)
 		return;
 	}
 	const double other = g_render_prof.total - g_render_prof.render - g_render_prof.write;
-	printf("[AGE-PROFILE] %s frames=%d  per-frame ms: total=%.1f render=%.1f (seq=%.1f comp=%.1f) write/encode=%.1f other=%.1f  => %.2f fps\n",
+	printf("[AGE-PROFILE] %s frames=%d  per-frame ms: total=%.1f render=%.1f (seq=%.1f comp=%.1f) write/encode=%.1f (to-byte=%.1f append=%.1f) other=%.1f  => %.2f fps\n",
 	       tag, n, 1000.0 * g_render_prof.total / n, 1000.0 * g_render_prof.render / n,
 	       1000.0 * g_render_prof.seq / n, 1000.0 * g_render_prof.comp / n,
-	       1000.0 * g_render_prof.write / n, 1000.0 * other / n,
+	       1000.0 * g_render_prof.write / n, 1000.0 * g_render_prof.w_convert / n,
+	       1000.0 * g_render_prof.w_append / n, 1000.0 * other / n,
 	       (g_render_prof.total > 0.0) ? n / g_render_prof.total : 0.0);
+	printf("[AGE-PROFILE] colour->byte thread-ms/frame (sum over threads): copy=%.1f ocio=%.1f float->byte+dither=%.1f\n",
+	       1000.0 * g_age_cm_prof[0] / n, 1000.0 * g_age_cm_prof[1] / n, 1000.0 * g_age_cm_prof[2] / n);
 	fflush(stdout);
 }
 
@@ -3543,13 +3548,20 @@ bool RE_WriteRenderViewsMovie(
 		int view_id;
 		for (view_id = 0; view_id < totvideos; view_id++) {
 			const char *suffix = BKE_scene_multiview_view_id_suffix_get(&scene->r, view_id);
+			const double prof_t0 = render_prof_level() ? PIL_check_seconds_timer() : 0.0;
 			ImBuf *ibuf = render_result_rect_to_ibuf(rr, &scene->r, view_id);
 
-			IMB_colormanagement_imbuf_for_write(ibuf, true, false, &scene->view_settings,
-			                                    &scene->display_settings, &scene->r.im_format);
+			/* The movie writer only reads the byte rect: skip the float copy and transform. */
+			IMB_colormanagement_imbuf_for_write_ex(ibuf, true, false, true, &scene->view_settings,
+			                                       &scene->display_settings, &scene->r.im_format);
+			const double prof_t1 = prof_t0 > 0.0 ? PIL_check_seconds_timer() : 0.0;
 
 			ok &= mh->append_movie(movie_ctx_arr[view_id], rd, preview ? scene->r.psfra : scene->r.sfra, scene->r.cfra,
 			                       (int *) ibuf->rect, ibuf->x, ibuf->y, suffix, reports);
+			if (prof_t0 > 0.0) {
+				g_render_prof.w_convert += prof_t1 - prof_t0;
+				g_render_prof.w_append += PIL_check_seconds_timer() - prof_t1;
+			}
 
 			/* imbuf knows which rects are not part of ibuf */
 			IMB_freeImBuf(ibuf);

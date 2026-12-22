@@ -30,6 +30,8 @@
 #include <libavutil/rational.h>
 #include <libavutil/samplefmt.h>
 #include <libswscale/swscale.h>
+#include <libavutil/imgutils.h>
+#include <libavutil/pixdesc.h>
 
 #include "MEM_guardedalloc.h"
 
@@ -37,6 +39,8 @@
 
 #include "BLI_blenlib.h"
 #include "BLI_threads.h"
+#include "BLI_task.h"
+#include "PIL_time.h"
 
 #ifdef WITH_AUDASPACE
 #  include <AUD_Device.h>
@@ -58,6 +62,9 @@
 #include "ffmpeg_compat.h"
 
 struct StampData;
+
+#define SWS_SLICES 8
+#define SWS_SLICE_PAD 8
 
 typedef struct FFMpegContext {
 	int ffmpeg_type;
@@ -83,6 +90,8 @@ typedef struct FFMpegContext {
 	AVFrame *current_frame;
 	AVFrame *rgb_frame;  /* BGR32 staging frame, reused across frames (NULL when encoding BGR32 directly). */
 	struct SwsContext *img_convert_ctx;
+	struct SwsContext *slice_ctx[SWS_SLICES];  /* One per band: sws contexts are not thread-safe. */
+	AVFrame *slice_frame[SWS_SLICES];
 
 	/* Live capture (screencast): fast encoder preset, no legacy x264 expert options and
 	 * leave CPU for the editor/game. Set with BKE_ffmpeg_context_realtime_set(). */
@@ -405,6 +414,82 @@ static int write_video_frame(FFMpegContext *context, RenderData *rd, int cfra, A
 	return success;
 }
 
+/* Parallel BGR32 -> encoder format conversion. The picture is split into SWS_SLICES horizontal
+ * bands; each band converts its rows plus SWS_SLICE_PAD extra rows on both sides (so the vertical
+ * chroma filter sees the same neighbours as a whole-frame pass) into its own buffer, and only the
+ * band's own rows are copied to the destination. */
+typedef struct SwsSliceJob {
+	FFMpegContext *context;
+	AVFrame *src, *dst;
+	int width, height, pix_fmt, planes, chroma_h;
+	bool ok;
+} SwsSliceJob;
+
+static void sws_slice_func(void *__restrict userdata, const int i, const ParallelRangeTLS *__restrict UNUSED(tls))
+{
+	SwsSliceJob *job = userdata;
+	FFMpegContext *ctx = job->context;
+	const int band = (job->height / SWS_SLICES) & ~15;
+	const int y0 = i * band;
+	const int y1 = (i == SWS_SLICES - 1) ? job->height : y0 + band;
+	const int s0 = MAX2(0, y0 - SWS_SLICE_PAD);
+	const int s1 = MIN2(job->height, y1 + SWS_SLICE_PAD);
+	const int sh = s1 - s0;
+	int p;
+
+	if (ctx->slice_ctx[i] == NULL) {
+		ctx->slice_ctx[i] = sws_getContext(job->width, sh, AV_PIX_FMT_BGR32, job->width, sh, job->pix_fmt,
+		                                   SWS_BICUBIC, NULL, NULL, NULL);
+		ctx->slice_frame[i] = alloc_picture(job->pix_fmt, job->width, sh);
+		if (ctx->slice_ctx[i] == NULL || ctx->slice_frame[i] == NULL) {
+			job->ok = false;
+			return;
+		}
+	}
+	{
+		const uint8_t *src_data[4] = {job->src->data[0] + (size_t)s0 * job->src->linesize[0], NULL, NULL, NULL};
+		int src_ls[4] = {job->src->linesize[0], 0, 0, 0};
+		AVFrame *tmp = ctx->slice_frame[i];
+		sws_scale(ctx->slice_ctx[i], src_data, src_ls, 0, sh, tmp->data, tmp->linesize);
+		for (p = 0; p < job->planes; p++) {
+			const int shift = (p == 1 || p == 2) ? job->chroma_h : 0;
+			const int rows = ((y1 - y0) + (1 << shift) - 1) >> shift;
+			const int first = (y0 - s0) >> shift;
+			const int dfirst = y0 >> shift;
+			const int bytes = av_image_get_linesize(job->pix_fmt, job->width, p);
+			int r;
+			for (r = 0; r < rows; r++) {
+				memcpy(job->dst->data[p] + (size_t)(dfirst + r) * job->dst->linesize[p],
+				       tmp->data[p] + (size_t)(first + r) * tmp->linesize[p], bytes);
+			}
+		}
+	}
+}
+
+static void convert_to_encoder_format(FFMpegContext *context, AVFrame *rgb_frame, AVCodecContext *c)
+{
+	const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(c->pix_fmt);
+	const int planes = av_pix_fmt_count_planes(c->pix_fmt);
+	if (desc && (desc->flags & AV_PIX_FMT_FLAG_PLANAR) && planes >= 1 && planes <= 4 &&
+	    !(desc->flags & AV_PIX_FMT_FLAG_PAL) && c->height >= SWS_SLICES * 32)
+	{
+		SwsSliceJob job;
+		ParallelRangeSettings settings;
+		job.context = context; job.src = rgb_frame; job.dst = context->current_frame;
+		job.width = c->width; job.height = c->height; job.pix_fmt = c->pix_fmt;
+		job.planes = planes; job.chroma_h = desc->log2_chroma_h; job.ok = true;
+		BLI_parallel_range_settings_defaults(&settings);
+		settings.min_iter_per_thread = 1;
+		BLI_task_parallel_range(0, SWS_SLICES, &job, sws_slice_func, &settings);
+		if (job.ok) {
+			return;
+		}
+	}
+	sws_scale(context->img_convert_ctx, (const uint8_t *const *) rgb_frame->data,
+	          rgb_frame->linesize, 0, c->height,
+	          context->current_frame->data, context->current_frame->linesize);
+}
+
 /* read and encode a frame of audio from the buffer */
 static AVFrame *generate_video_frame(FFMpegContext *context, uint8_t *pixels, ReportList *reports)
 {
@@ -461,9 +546,7 @@ static AVFrame *generate_video_frame(FFMpegContext *context, uint8_t *pixels, Re
 	}
 
 	if (c->pix_fmt != AV_PIX_FMT_BGR32) {
-		sws_scale(context->img_convert_ctx, (const uint8_t *const *) rgb_frame->data,
-		          rgb_frame->linesize, 0, c->height,
-		          context->current_frame->data, context->current_frame->linesize);
+		convert_to_encoder_format(context, rgb_frame, c);
 	}
 
 	/* The frame holds the encoder's format after the conversion above (it was
@@ -1403,8 +1486,25 @@ int BKE_ffmpeg_append(void *context_v, RenderData *rd, int start_frame, int fram
 //	write_audio_frames(frame / (((double)rd->frs_sec) / rd->frs_sec_base));
 
 	if (context->video_stream) {
+		static int prof_level = -1, prof_calls = 0;
+		static double prof_yuv = 0.0, prof_enc = 0.0;
+		if (prof_level < 0) {
+			const char *env = getenv("AGE_RENDER_PROFILE");
+			prof_level = (env && env[0] && env[0] != '0') ? 1 : 0;
+		}
+		const double prof_t0 = prof_level ? PIL_check_seconds_timer() : 0.0;
 		avframe = generate_video_frame(context, (unsigned char *) pixels, reports);
+		const double prof_t1 = prof_level ? PIL_check_seconds_timer() : 0.0;
 		success = (avframe && write_video_frame(context, rd, frame - start_frame, avframe, reports));
+		if (prof_level) {
+			prof_yuv += prof_t1 - prof_t0;
+			prof_enc += PIL_check_seconds_timer() - prof_t1;
+			if (++prof_calls % 30 == 0) {
+				printf("[AGE-PROFILE] ffmpeg append: to-YUV(sws)=%.1f ms  encode+mux=%.1f ms per frame\n",
+				       1000.0 * prof_yuv / prof_calls, 1000.0 * prof_enc / prof_calls);
+				fflush(stdout);
+			}
+		}
 
 		if (context->ffmpeg_autosplit) {
 			if (avio_tell(context->outfile->pb) > FFMPEG_AUTOSPLIT_SIZE) {
@@ -1497,6 +1597,13 @@ static void end_ffmpeg_impl(FFMpegContext *context, int is_autosplit)
 	}
 	MEM_SAFE_FREE(context->audio_float_buffer);
 
+	{
+		int k;
+		for (k = 0; k < SWS_SLICES; k++) {
+			if (context->slice_ctx[k]) { sws_freeContext(context->slice_ctx[k]); context->slice_ctx[k] = NULL; }
+			if (context->slice_frame[k]) { delete_picture(context->slice_frame[k]); context->slice_frame[k] = NULL; }
+		}
+	}
 	if (context->img_convert_ctx != NULL) {
 		sws_freeContext(context->img_convert_ctx);
 		context->img_convert_ctx = NULL;
