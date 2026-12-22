@@ -90,6 +90,7 @@ typedef struct FFMpegContext {
 	AVFrame *current_frame;
 	AVFrame *rgb_frame;  /* BGR32 staging frame, reused across frames (NULL when encoding BGR32 directly). */
 	struct SwsContext *img_convert_ctx;
+	bool bt709;  /* RGB -> YUV with BT.709 coefficients (10-bit H.264 and ProRes outputs). */
 	struct SwsContext *slice_ctx[SWS_SLICES];  /* One per band: sws contexts are not thread-safe. */
 	AVFrame *slice_frame[SWS_SLICES];
 
@@ -418,6 +419,15 @@ static int write_video_frame(FFMpegContext *context, RenderData *rd, int cfra, A
  * bands; each band converts its rows plus SWS_SLICE_PAD extra rows on both sides (so the vertical
  * chroma filter sees the same neighbours as a whole-frame pass) into its own buffer, and only the
  * band's own rows are copied to the destination. */
+static void sws_apply_colorspace(FFMpegContext *context, struct SwsContext *sws)
+{
+	if (context->bt709 && sws) {
+		const int *coef = sws_getCoefficients(SWS_CS_ITU709);
+		/* source: full-range RGB; destination: limited-range YUV */
+		sws_setColorspaceDetails(sws, coef, 1, coef, 0, 0, 1 << 16, 1 << 16);
+	}
+}
+
 typedef struct SwsSliceJob {
 	FFMpegContext *context;
 	AVFrame *src, *dst;
@@ -440,6 +450,7 @@ static void sws_slice_func(void *__restrict userdata, const int i, const Paralle
 	if (ctx->slice_ctx[i] == NULL) {
 		ctx->slice_ctx[i] = sws_getContext(job->width, sh, AV_PIX_FMT_BGR32, job->width, sh, job->pix_fmt,
 		                                   SWS_BICUBIC, NULL, NULL, NULL);
+		sws_apply_colorspace(ctx, ctx->slice_ctx[i]);
 		ctx->slice_frame[i] = alloc_picture(job->pix_fmt, job->width, sh);
 		if (ctx->slice_ctx[i] == NULL || ctx->slice_frame[i] == NULL) {
 			job->ok = false;
@@ -657,8 +668,14 @@ static AVStream *alloc_video_stream(FFMpegContext *context, RenderData *rd, int 
 	AVCodecContext *c;
 	const AVCodec *codec;
 	AVDictionary *opts = NULL;
+	const bool tenbit_h264 = (codec_id == FFMPEG_CODEC_H264_10BIT);
 
 	error[0] = '\0';
+
+	if (tenbit_h264) {
+		codec_id = AV_CODEC_ID_H264;
+	}
+	context->bt709 = tenbit_h264 || codec_id == AV_CODEC_ID_PRORES;
 
 	st = avformat_new_stream(of, NULL);
 	if (!st) return NULL;
@@ -756,7 +773,14 @@ static AVStream *alloc_video_stream(FFMpegContext *context, RenderData *rd, int 
 	/* Deprecated and not doing anything since July 2015, deleted in recent ffmpeg */
 	//c->me_method = ME_EPZS;
 
-	codec = avcodec_find_encoder(c->codec_id);
+	codec = NULL;
+	if (codec_id == AV_CODEC_ID_PRORES) {
+		/* prores_ks (profile selectable, 10-bit) rather than the default prores_aw. */
+		codec = avcodec_find_encoder_by_name("prores_ks");
+	}
+	if (!codec) {
+		codec = avcodec_find_encoder(c->codec_id);
+	}
 	if (!codec)
 		return NULL;
 
@@ -785,6 +809,24 @@ static AVStream *alloc_video_stream(FFMpegContext *context, RenderData *rd, int 
 		/* arghhhh ... */
 		c->pix_fmt = AV_PIX_FMT_YUV420P;
 		c->codec_tag = (('D' << 24) + ('I' << 16) + ('V' << 8) + 'X');
+	}
+
+	if (tenbit_h264) {
+		c->pix_fmt = AV_PIX_FMT_YUV420P10LE;
+		if (!context->realtime && c->max_b_frames == 0) {
+			c->max_b_frames = 3;  /* the legacy settings had none; B-frames code grain far better */
+		}
+	}
+	else if (codec_id == AV_CODEC_ID_PRORES) {
+		c->pix_fmt = AV_PIX_FMT_YUV422P10LE;
+		av_dict_set(&opts, "profile", "hq", 0);
+		av_dict_set(&opts, "vendor", "apl0", 0);
+	}
+	if (context->bt709) {
+		c->colorspace = AVCOL_SPC_BT709;
+		c->color_primaries = AVCOL_PRI_BT709;
+		c->color_trc = AVCOL_TRC_BT709;
+		c->color_range = AVCOL_RANGE_MPEG;
 	}
 
 	if (codec_id == AV_CODEC_ID_H264) {
@@ -854,8 +896,16 @@ static AVStream *alloc_video_stream(FFMpegContext *context, RenderData *rd, int 
 		av_dict_set(&opts, "x264-params", "subme=1", 0);
 	}
 
+	if (tenbit_h264 && !context->realtime) {
+		/* aq-mode 3 keeps bits in dark areas (the default AQ starves them and bands). */
+		av_dict_set(&opts, "x264-params", "aq-mode=3", 0);
+	}
+
 	if (avcodec_open2(c, codec, &opts) < 0) {
 		BLI_strncpy(error, IMB_ffmpeg_last_error(), error_size);
+		if (tenbit_h264) {
+			BLI_snprintf(error + strlen(error), error_size - strlen(error), " (this libx264 may not support 10-bit; use H.264 or ProRes)");
+		}
 		av_dict_free(&opts);
 		return NULL;
 	}
@@ -870,6 +920,7 @@ static AVStream *alloc_video_stream(FFMpegContext *context, RenderData *rd, int 
 
 	context->img_convert_ctx = sws_getContext(c->width, c->height, AV_PIX_FMT_BGR32, c->width, c->height, c->pix_fmt, SWS_BICUBIC,
 	                                          NULL, NULL, NULL);
+	sws_apply_colorspace(context, context->img_convert_ctx);
 	return st;
 }
 

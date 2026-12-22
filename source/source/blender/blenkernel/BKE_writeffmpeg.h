@@ -30,6 +30,9 @@
 extern "C" {
 #endif
 
+/* Pseudo codec id stored in RenderData.ffcodecdata.codec: H.264 encoded as 10-bit 4:2:0 (BT.709). */
+#define FFMPEG_CODEC_H264_10BIT 0x2640010
+
 enum {
 	FFMPEG_MPEG1    = 0,
 	FFMPEG_MPEG2    = 1,
