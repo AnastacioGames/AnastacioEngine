@@ -225,6 +225,16 @@ def _load(entry, module, classname):
         entry.editor = getattr(cls, "Editor", None)
         entry.requires = getattr(cls, "requires", None)
         entry.meta = _read_meta(cls)
+    except ModuleNotFoundError as e:
+        # The script itself is not in the .range, next to it or in //scripts: one quiet line, not a traceback
+        # (the game folder or the text can come later; Reload tries again).
+        if getattr(e, "name", None) == module.split(".")[0]:
+            key = (module, classname, "missing")
+            if key not in _printed:
+                _printed.add(key)
+                print("Component %s.%s: script not found, editor preview off." % (module, classname))
+        else:
+            _report("%s.%s" % (module, classname), "editor import")
     except Exception:
         # Console only: Add and Reload already report it, and game code that
         # can't be imported here is still a valid component.
