@@ -6596,7 +6596,8 @@ static void gpu_lamp_csm_auto_bias(GPULamp *lamp)
 	}
 	const float texel = (2.0f / sx) / (float)lamp->size;
 	const float depthRange = 2.0f / sz;
-	const float strength = max_ff(la->bias, 0.0f);
+	/* la->bias defaults to 0.1, so x10 makes the default Strength mean 1 (unit scale). */
+	const float strength = 10.0f * max_ff(la->bias, 0.0f);
 	const float texelDepth = strength * texel / depthRange;
 
 	if (la->shadowmap_type == LA_SHADMAP_VARIANCE) {
@@ -6604,9 +6605,11 @@ static void gpu_lamp_csm_auto_bias(GPULamp *lamp)
 		return;
 	}
 
-	/* Half a texel of depth (the shader adds the slope term), plus a 1-texel normal offset. */
-	lamp->bias = max_ff(0.5f * texelDepth, 1e-6f);
-	lamp->slopebias = strength * texel;
+	/* One texel of depth (the shader adds the slope term) plus a 1.5-texel normal offset: the PCF/PCSS
+	 * filters sample neighbours beyond one texel, and half a texel left acne stripes on tilted
+	 * receivers that only a higher Strength removed. */
+	lamp->bias = max_ff(1.0f * texelDepth, 1e-6f);
+	lamp->slopebias = 1.5f * strength * texel;
 }
 
 /* Editor only: copy the values the shaders read live so editing them just redraws. */
