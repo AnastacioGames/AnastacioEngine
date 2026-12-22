@@ -48,6 +48,7 @@
 #include "BLI_math.h"
 #include "BLI_math_color.h"
 #include "BLI_string.h"
+#include "BLI_task.h"
 #include "BLI_threads.h"
 #include "BLI_rect.h"
 
@@ -1958,6 +1959,27 @@ void IMB_colormanagement_colorspace_to_scene_linear_v4(float pixel[4], bool pred
 	}
 }
 
+typedef struct ToLinearJob {
+	OCIO_ConstProcessorRcPtr *processor;
+	float *buffer;
+	int width, channels;
+	bool predivide;
+} ToLinearJob;
+
+static void to_linear_rows_func(void *__restrict userdata, const int y, const ParallelRangeTLS *__restrict UNUSED(tls))
+{
+	const ToLinearJob *job = userdata;
+	OCIO_PackedImageDesc *img = OCIO_createOCIO_PackedImageDesc(
+	        job->buffer + (size_t)y * job->width * job->channels, job->width, 1, job->channels, sizeof(float),
+	        (size_t)job->channels * sizeof(float),
+	        (size_t)job->channels * sizeof(float) * job->width);
+	if (job->predivide)
+		OCIO_processorApply_predivide(job->processor, img);
+	else
+		OCIO_processorApply(job->processor, img);
+	OCIO_PackedImageDescRelease(img);
+}
+
 void IMB_colormanagement_colorspace_to_scene_linear(float *buffer, int width, int height, int channels, struct ColorSpace *colorspace, bool predivide)
 {
 	OCIO_ConstProcessorRcPtr *processor;
@@ -1971,19 +1993,12 @@ void IMB_colormanagement_colorspace_to_scene_linear(float *buffer, int width, in
 	processor = colorspace_to_scene_linear_processor(colorspace);
 
 	if (processor) {
-		OCIO_PackedImageDesc *img;
-
-		img = OCIO_createOCIO_PackedImageDesc(
-		        buffer, width, height, channels, sizeof(float),
-		        (size_t)channels * sizeof(float),
-		        (size_t)channels * sizeof(float) * width);
-
-		if (predivide)
-			OCIO_processorApply_predivide(processor, img);
-		else
-			OCIO_processorApply(processor, img);
-
-		OCIO_PackedImageDescRelease(img);
+		/* Rows are independent and OCIO processors are thread safe: split the image across the task pool. */
+		ToLinearJob job = {processor, buffer, width, channels, predivide};
+		ParallelRangeSettings settings;
+		BLI_parallel_range_settings_defaults(&settings);
+		settings.use_threading = ((size_t)width * height > 65536);
+		BLI_task_parallel_range(0, height, &job, to_linear_rows_func, &settings);
 	}
 }
 
