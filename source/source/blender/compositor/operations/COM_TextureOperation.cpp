@@ -120,8 +120,17 @@ void TextureBaseOperation::executePixelSampled(float output[4], float x, float y
 		v += 0.5f / cy;
 	}
 
-	this->m_inputSize->readSampled(textureSize, x, y, sampler);
-	this->m_inputOffset->readSampled(textureOffset, x, y, sampler);
+	/* White noise ignores the coordinates: skip reading the size/offset sockets for every pixel. */
+	const bool coord_free = (m_texture != NULL && m_texture->type == TEX_NOISE &&
+	                         !(m_texture->use_nodes && m_texture->nodetree != NULL));
+	if (coord_free) {
+		textureSize[0] = textureSize[1] = textureSize[2] = textureSize[3] = 0.0f;
+		textureOffset[0] = textureOffset[1] = textureOffset[2] = textureOffset[3] = 0.0f;
+	}
+	else {
+		this->m_inputSize->readSampled(textureSize, x, y, sampler);
+		this->m_inputOffset->readSampled(textureOffset, x, y, sampler);
+	}
 
 	vec[0] = textureSize[0] * (u + textureOffset[0]);
 	vec[1] = textureSize[1] * (v + textureOffset[1]);

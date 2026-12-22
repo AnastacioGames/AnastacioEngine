@@ -322,8 +322,13 @@ float BLI_thread_frand(int thread)
 	return BLI_rng_get_float(&rng_tab[thread]);
 }
 
+/* Each generator on its own cache line: neighbouring per-thread generators shared lines and the threads
+ * invalidated each other's cache on every call (visible in the compositor noise texture). */
 struct RNG_THREAD_ARRAY {
-	RNG rng_tab[BLENDER_MAX_THREADS];
+	struct {
+		RNG rng;
+		char pad[64];
+	} rng_tab[BLENDER_MAX_THREADS];
 };
 
 RNG_THREAD_ARRAY *BLI_rng_threaded_new(void)
@@ -332,7 +337,7 @@ RNG_THREAD_ARRAY *BLI_rng_threaded_new(void)
 	RNG_THREAD_ARRAY *rngarr = MEM_mallocN(sizeof(RNG_THREAD_ARRAY), "random_array");
 
 	for (i = 0; i < BLENDER_MAX_THREADS; i++) {
-		BLI_rng_srandom(&rngarr->rng_tab[i], (unsigned int)clock());
+		BLI_rng_srandom(&rngarr->rng_tab[i].rng, (unsigned int)clock());
 	}
 
 	return rngarr;
@@ -345,7 +350,7 @@ void BLI_rng_threaded_free(struct RNG_THREAD_ARRAY *rngarr)
 
 int BLI_rng_thread_rand(RNG_THREAD_ARRAY *rngarr, int thread)
 {
-	return BLI_rng_get_int(&rngarr->rng_tab[thread]);
+	return BLI_rng_get_int(&rngarr->rng_tab[thread].rng);
 }
 
 /* ********* Low-discrepancy sequences ************** */
