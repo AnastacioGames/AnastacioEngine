@@ -1706,13 +1706,21 @@ def setup_game_logic(obj, tree=None):
             controller.mode = "MODULE"
             controller.module = "range_ui_runtime.main"
             sensor.link(controller)
+        tree = tree or _baked_tree()
+        # Com a árvore à vista, só cria as propriedades que algum nó usa: quem
+        # renomeou "som"/"volume" não ganha as originais de volta.
+        used = None
+        if tree is not None:
+            used = {getattr(n, "prop_name", None) for n in tree.nodes}
         for name, kind, value in GAME_PROPS:
-            if name not in game.properties:
-                bpy.ops.object.game_property_new(type=kind, name=name)
-                game.properties[name].value = value
+            if name in game.properties:
+                continue
+            if used is not None and not name.startswith("ui_") and name not in used:
+                continue
+            bpy.ops.object.game_property_new(type=kind, name=name)
+            game.properties[name].value = value
         # Só HUD, sem menu: nenhum botão vai ligar o HUD nem abrir a tela
         # "Menu" dos valores padrão, então ele começa visível.
-        tree = tree or _baked_tree()
         if tree is not None and not any(_is_screen(n) and not n.ui_hud for n in tree.nodes):
             game.properties["ui_hud"].value = True
             game.properties["ui_screen"].value = ""

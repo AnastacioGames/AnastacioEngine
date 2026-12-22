@@ -1004,8 +1004,15 @@ def main(cont):
     if ui is None:
         try:
             import ui_tree_data
-        except ImportError:
-            print("[UI] text ui_tree_data.py not found; use Bake UI in the editor")
+        except ImportError as exc:
+            # A engine também levanta ImportError quando o texto existe mas não
+            # compila: separa os dois casos para a mensagem não enganar.
+            import bpy
+            if "ui_tree_data.py" in bpy.data.texts:
+                print("[UI] text ui_tree_data.py exists but failed to load (%s); "
+                      "see the error above and use Bake UI again" % exc)
+            else:
+                print("[UI] text ui_tree_data.py not found; use Bake UI in the editor")
             owner["_ui_tree"] = False
             return
         ui = owner["_ui_tree"] = UIRuntime(ui_tree_data.DATA, owner)
