@@ -40,6 +40,7 @@
 #include "BLI_blenlib.h"
 #include "BLI_threads.h"
 #include "BLI_task.h"
+#include "BLI_math.h"
 #include "PIL_time.h"
 
 #ifdef WITH_AUDASPACE
@@ -90,6 +91,7 @@ typedef struct FFMpegContext {
 	AVFrame *current_frame;
 	AVFrame *rgb_frame;  /* BGR32 staging frame, reused across frames (NULL when encoding BGR32 directly). */
 	struct SwsContext *img_convert_ctx;
+	bool float_input;  /* Frames arrive as 16-bit RGBA (from the float render result) instead of 8-bit BGR32. */
 	bool bt709;  /* RGB -> YUV with BT.709 coefficients (10-bit H.264 and ProRes outputs). */
 	struct SwsContext *slice_ctx[SWS_SLICES];  /* One per band: sws contexts are not thread-safe. */
 	AVFrame *slice_frame[SWS_SLICES];
@@ -448,7 +450,8 @@ static void sws_slice_func(void *__restrict userdata, const int i, const Paralle
 	int p;
 
 	if (ctx->slice_ctx[i] == NULL) {
-		ctx->slice_ctx[i] = sws_getContext(job->width, sh, AV_PIX_FMT_BGR32, job->width, sh, job->pix_fmt,
+		ctx->slice_ctx[i] = sws_getContext(job->width, sh, ctx->float_input ? AV_PIX_FMT_RGBA64LE : AV_PIX_FMT_BGR32,
+		                                   job->width, sh, job->pix_fmt,
 		                                   SWS_BICUBIC, NULL, NULL, NULL);
 		sws_apply_colorspace(ctx, ctx->slice_ctx[i]);
 		ctx->slice_frame[i] = alloc_picture(job->pix_fmt, job->width, sh);
@@ -502,7 +505,40 @@ static void convert_to_encoder_format(FFMpegContext *context, AVFrame *rgb_frame
 }
 
 /* read and encode a frame of audio from the buffer */
-static AVFrame *generate_video_frame(FFMpegContext *context, uint8_t *pixels, ReportList *reports)
+typedef struct FloatRowsJob {
+	const float *src;
+	uint8_t *dst;
+	int width, height;
+	size_t linesize;
+	bool from_float;
+	const uint8_t *src8;
+} FloatRowsJob;
+
+/* One source row (bottom-up in Blender) -> one vertically flipped RGBA64 row. */
+static void float_rows_func(void *__restrict userdata, const int y, const ParallelRangeTLS *__restrict UNUSED(tls))
+{
+	const FloatRowsJob *job = userdata;
+	uint16_t *d = (uint16_t *)(job->dst + (size_t)(job->height - 1 - y) * job->linesize);
+	int x;
+	if (job->from_float) {
+		const float *s = job->src + (size_t)y * job->width * 4;
+		for (x = 0; x < job->width; x++, s += 4, d += 4) {
+			/* Opaque output: premultiplied colour over black is the colour itself. */
+			const float px[4] = {s[0], s[1], s[2], 1.0f};
+			unsigned short o[4];
+			linearrgb_to_srgb_ushort4(o, px);
+			d[0] = o[0]; d[1] = o[1]; d[2] = o[2]; d[3] = 65535;
+		}
+	}
+	else {
+		const uint8_t *s = job->src8 + (size_t)y * job->width * 4;
+		for (x = 0; x < job->width; x++, s += 4, d += 4) {
+			d[0] = s[0] * 257; d[1] = s[1] * 257; d[2] = s[2] * 257; d[3] = 65535;
+		}
+	}
+}
+
+static AVFrame *generate_video_frame(FFMpegContext *context, uint8_t *pixels, const float *rectf, ReportList *reports)
 {
 	uint8_t *rendered_frame;
 
@@ -514,7 +550,7 @@ static AVFrame *generate_video_frame(FFMpegContext *context, uint8_t *pixels, Re
 	if (c->pix_fmt != AV_PIX_FMT_BGR32) {
 		/* Allocated once per stream instead of once per frame. */
 		if (context->rgb_frame == NULL) {
-			context->rgb_frame = alloc_picture(AV_PIX_FMT_BGR32, width, height);
+			context->rgb_frame = alloc_picture(context->float_input ? AV_PIX_FMT_RGBA64LE : AV_PIX_FMT_BGR32, width, height);
 			if (!context->rgb_frame) {
 				BKE_report(reports, RPT_ERROR, "Could not allocate temporary frame");
 				return NULL;
@@ -531,7 +567,17 @@ static AVFrame *generate_video_frame(FFMpegContext *context, uint8_t *pixels, Re
 	/* Do RGBA-conversion and flipping in one step depending
 	 * on CPU-Endianess */
 
-	if (ENDIAN_ORDER == L_ENDIAN) {
+	if (context->float_input) {
+		FloatRowsJob job;
+		ParallelRangeSettings settings;
+		job.src = rectf; job.src8 = rendered_frame; job.from_float = (rectf != NULL);
+		job.dst = rgb_frame->data[0]; job.width = width; job.height = height;
+		job.linesize = (size_t)rgb_frame->linesize[0];
+		BLI_parallel_range_settings_defaults(&settings);
+		settings.min_iter_per_thread = 16;
+		BLI_task_parallel_range(0, height, &job, float_rows_func, &settings);
+	}
+	else if (ENDIAN_ORDER == L_ENDIAN) {
 		/* RGBA bytes already are BGR32 on little endian: only the vertical flip is needed. */
 		int y;
 		for (y = 0; y < height; y++) {
@@ -918,7 +964,9 @@ static AVStream *alloc_video_stream(FFMpegContext *context, RenderData *rd, int 
 
 	context->current_frame = alloc_picture(c->pix_fmt, c->width, c->height);
 
-	context->img_convert_ctx = sws_getContext(c->width, c->height, AV_PIX_FMT_BGR32, c->width, c->height, c->pix_fmt, SWS_BICUBIC,
+	context->float_input = context->bt709;
+	context->img_convert_ctx = sws_getContext(c->width, c->height, context->float_input ? AV_PIX_FMT_RGBA64LE : AV_PIX_FMT_BGR32,
+	                                          c->width, c->height, c->pix_fmt, SWS_BICUBIC,
 	                                          NULL, NULL, NULL);
 	sws_apply_colorspace(context, context->img_convert_ctx);
 	return st;
@@ -1524,8 +1572,8 @@ static void write_audio_frames(FFMpegContext *context, double to_pts)
 }
 #endif
 
-int BKE_ffmpeg_append(void *context_v, RenderData *rd, int start_frame, int frame, int *pixels,
-                      int rectx, int recty, const char *suffix, ReportList *reports)
+static int ffmpeg_append_impl(void *context_v, RenderData *rd, int start_frame, int frame, int *pixels,
+                              const float *rectf, int rectx, int recty, const char *suffix, ReportList *reports)
 {
 	FFMpegContext *context = context_v;
 	AVFrame *avframe;
@@ -1544,7 +1592,7 @@ int BKE_ffmpeg_append(void *context_v, RenderData *rd, int start_frame, int fram
 			prof_level = (env && env[0] && env[0] != '0') ? 1 : 0;
 		}
 		const double prof_t0 = prof_level ? PIL_check_seconds_timer() : 0.0;
-		avframe = generate_video_frame(context, (unsigned char *) pixels, reports);
+		avframe = generate_video_frame(context, (unsigned char *) pixels, rectf, reports);
 		const double prof_t1 = prof_level ? PIL_check_seconds_timer() : 0.0;
 		success = (avframe && write_video_frame(context, rd, frame - start_frame, avframe, reports));
 		if (prof_level) {
@@ -1570,6 +1618,24 @@ int BKE_ffmpeg_append(void *context_v, RenderData *rd, int start_frame, int fram
 	write_audio_frames(context, (frame - start_frame) / (((double)rd->frs_sec) / (double)rd->frs_sec_base));
 #endif
 	return success;
+}
+
+int BKE_ffmpeg_append(void *context_v, RenderData *rd, int start_frame, int frame, int *pixels,
+                      int rectx, int recty, const char *suffix, ReportList *reports)
+{
+	return ffmpeg_append_impl(context_v, rd, start_frame, frame, pixels, NULL, rectx, recty, suffix, reports);
+}
+
+bool BKE_ffmpeg_wants_float(void *context_v)
+{
+	const FFMpegContext *context = context_v;
+	return context && context->float_input && context->video_stream != NULL;
+}
+
+int BKE_ffmpeg_append_float(void *context_v, RenderData *rd, int start_frame, int frame, const float *rectf,
+                            int rectx, int recty, const char *suffix, ReportList *reports)
+{
+	return ffmpeg_append_impl(context_v, rd, start_frame, frame, NULL, rectf, rectx, recty, suffix, reports);
 }
 
 static void end_ffmpeg_impl(FFMpegContext *context, int is_autosplit)

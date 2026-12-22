@@ -65,6 +65,10 @@ struct Scene;
 
 int BKE_ffmpeg_start(void *context_v, struct Scene *scene, struct RenderData *rd, int rectx, int recty, struct ReportList *reports, bool preview, const char *suffix);
 void BKE_ffmpeg_end(void *context_v);
+/* 10-bit outputs take the linear float render result and convert it to 16-bit sRGB themselves. */
+bool BKE_ffmpeg_wants_float(void *context_v);
+int BKE_ffmpeg_append_float(void *context_v, struct RenderData *rd, int start_frame, int frame, const float *rectf,
+                            int rectx, int recty, const char *suffix, struct ReportList *reports);
 int BKE_ffmpeg_append(void *context_v, struct RenderData *rd, int start_frame, int frame, int *pixels,
                       int rectx, int recty, const char *suffix, struct ReportList *reports);
 void BKE_ffmpeg_filepath_get(char *string, struct RenderData *rd, bool preview, const char *suffix);

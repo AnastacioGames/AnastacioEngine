@@ -101,6 +101,9 @@ struct ImBuf *IMB_colormanagement_imbuf_for_write(struct ImBuf *ibuf, bool save_
                                                   const struct ColorManagedViewSettings *view_settings,
                                                   const struct ColorManagedDisplaySettings *display_settings,
                                                   struct ImageFormatData *image_format_data);
+/* True when the display transform for these settings is plain scene linear -> sRGB (see AGE_CM_FAST). */
+bool IMB_colormanagement_display_is_plain_srgb(const struct ColorManagedViewSettings *view_settings,
+                                               const struct ColorManagedDisplaySettings *display_settings);
 /* Same, but byte_only leaves the float buffer untouched (for movie writers that only read the byte rect). */
 struct ImBuf *IMB_colormanagement_imbuf_for_write_ex(struct ImBuf *ibuf, bool save_as_render, bool allocate_result,
                                                      bool byte_only,

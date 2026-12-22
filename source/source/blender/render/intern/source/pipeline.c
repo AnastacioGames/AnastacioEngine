@@ -3551,6 +3551,20 @@ bool RE_WriteRenderViewsMovie(
 			const double prof_t0 = render_prof_level() ? PIL_check_seconds_timer() : 0.0;
 			ImBuf *ibuf = render_result_rect_to_ibuf(rr, &scene->r, view_id);
 
+			if (mh->wants_float && mh->append_movie_float && mh->wants_float(movie_ctx_arr[view_id]) &&
+			    ibuf->rect_float && ibuf->channels == 4 && scene->r.im_format.planes != R_IMF_PLANES_RGBA &&
+			    IMB_colormanagement_display_is_plain_srgb(&scene->view_settings, &scene->display_settings))
+			{
+				/* 10-bit writers: hand over the linear float result, it is converted to 16-bit sRGB there. */
+				ok &= mh->append_movie_float(movie_ctx_arr[view_id], rd, preview ? scene->r.psfra : scene->r.sfra,
+				                             scene->r.cfra, ibuf->rect_float, ibuf->x, ibuf->y, suffix, reports);
+				if (prof_t0 > 0.0) {
+					g_render_prof.w_append += PIL_check_seconds_timer() - prof_t0;
+				}
+				IMB_freeImBuf(ibuf);
+				continue;
+			}
+
 			/* The movie writer only reads the byte rect: skip the float copy and transform. */
 			IMB_colormanagement_imbuf_for_write_ex(ibuf, true, false, true, &scene->view_settings,
 			                                       &scene->display_settings, &scene->r.im_format);

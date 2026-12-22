@@ -39,6 +39,10 @@ typedef struct bMovieHandle {
 	                   struct ReportList *reports, bool preview, const char *suffix);
 	int (*append_movie)(void *context_v, struct RenderData *rd, int start_frame, int frame, int *pixels,
 	                    int rectx, int recty, const char *suffix, struct ReportList *reports);
+	/* optional: 16-bit capable writers take the linear float result directly (see BKE_ffmpeg_append_float) */
+	bool (*wants_float)(void *context_v);
+	int (*append_movie_float)(void *context_v, struct RenderData *rd, int start_frame, int frame, const float *rectf,
+	                          int rectx, int recty, const char *suffix, struct ReportList *reports);
 	void (*end_movie)(void *context_v);
 	int (*get_next_frame)(void *context_v, struct RenderData *rd, struct ReportList *reports); /* optional */
 	void (*get_movie_path)(char *string, struct RenderData *rd, bool preview, const char *suffix); /* optional */

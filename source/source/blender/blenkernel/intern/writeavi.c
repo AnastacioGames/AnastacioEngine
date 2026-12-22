@@ -89,6 +89,8 @@ bMovieHandle *BKE_movie_handle_get(const char imtype)
 	mh.end_movie = end_stub;
 	mh.get_next_frame = NULL;
 	mh.get_movie_path = NULL;
+	mh.wants_float = NULL;
+	mh.append_movie_float = NULL;
 	mh.context_create = context_create_stub;
 	mh.context_free = context_free_stub;
 
@@ -107,6 +109,8 @@ bMovieHandle *BKE_movie_handle_get(const char imtype)
 	if (ELEM(imtype, R_IMF_IMTYPE_FFMPEG, R_IMF_IMTYPE_H264, R_IMF_IMTYPE_XVID, R_IMF_IMTYPE_THEORA)) {
 		mh.start_movie = BKE_ffmpeg_start;
 		mh.append_movie = BKE_ffmpeg_append;
+		mh.wants_float = BKE_ffmpeg_wants_float;
+		mh.append_movie_float = BKE_ffmpeg_append_float;
 		mh.end_movie = BKE_ffmpeg_end;
 		mh.get_movie_path = BKE_ffmpeg_filepath_get;
 		mh.context_create = BKE_ffmpeg_context_create;

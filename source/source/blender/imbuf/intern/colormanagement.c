@@ -1601,6 +1601,18 @@ static bool colormanage_processor_is_plain_srgb(ColormanageProcessor *cm_process
 	return true;
 }
 
+bool IMB_colormanagement_display_is_plain_srgb(const ColorManagedViewSettings *view_settings,
+                                               const ColorManagedDisplaySettings *display_settings)
+{
+	ColormanageProcessor *cm_processor = IMB_colormanagement_display_processor_new(view_settings, display_settings);
+	const bool plain = colormanage_processor_is_plain_srgb(cm_processor);
+
+	if (cm_processor) {
+		IMB_colormanagement_processor_free(cm_processor);
+	}
+	return plain;
+}
+
 static void colormanage_display_buffer_process_ex(ImBuf *ibuf, float *display_buffer, unsigned char *display_buffer_byte,
                                                   const ColorManagedViewSettings *view_settings,
                                                   const ColorManagedDisplaySettings *display_settings)
