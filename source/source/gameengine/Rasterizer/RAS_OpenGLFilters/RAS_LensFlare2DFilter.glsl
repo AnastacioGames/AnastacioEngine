@@ -85,6 +85,43 @@ vec3 lensflare(vec2 uv, vec2 pos, float sunscale, float timer, float quality)
 	return c;
 }
 
+/* Only the very bright pixels (the sun, its glints on water, lamps) feed the streaks. */
+vec3 flare_bright(vec2 uv)
+{
+	vec3 c = texture(bgl_RenderedTexture, clamp(uv, 0.0, 1.0)).rgb;
+	float l = dot(c, vec3(0.333));
+	return c * smoothstep(0.8, 1.05, l);
+}
+
+/* Anamorphic streak: the bright pixels smeared sideways, bluish like a cinema lens. */
+vec3 flare_streak(vec2 uv)
+{
+	float step_px = max(bgl_RenderedTextureHeight / 720.0, 0.5) / bgl_RenderedTextureWidth;
+	vec3 sum = vec3(0.0);
+	for (int i = 1; i <= 8; i++) {
+		float o = float(i);
+		float w = exp(-0.3 * o);
+		float d = o * o * 1.3 * step_px;
+		sum += (flare_bright(uv + vec2(d, 0.0)) + flare_bright(uv - vec2(d, 0.0))) * w;
+	}
+	return sum * vec3(0.5, 0.72, 1.0) * 0.22;
+}
+
+/* Rays toward the sun: each pixel gathers the bright pixels on the line to the sun. */
+vec3 flare_rays(vec2 uv, vec2 sun_uv)
+{
+	vec2 dir = (sun_uv - uv) * 0.45 / 10.0;
+	vec3 sum = vec3(0.0);
+	float w = 1.0;
+	vec2 p = uv;
+	for (int i = 0; i < 10; i++) {
+		p += dir;
+		sum += flare_bright(p) * w;
+		w *= 0.86;
+	}
+	return sum * vec3(1.0, 0.92, 0.75) * 0.09;
+}
+
 void main()
 {
 #ifdef USE_CORE_PROFILE
@@ -110,11 +147,19 @@ void main()
 		visibility = 0.0;
 	}
 
+	/* Streaks of the bright glints on the water and the lamps: Low quality skips them. */
+	if (ge_LensFlareParams.w < 1.5) {
+		renderedTex.rgb += flare_streak(texcoord) * intensity;
+	}
+
 	/* Sun hidden or off screen: every pixel takes this branch together, so the
 	 * flare math below (pow/noise per pixel) costs nothing on weak GPUs. */
 	if (visibility <= 0.0) {
 		gl_FragColor = renderedTex;
 		return;
+	}
+	if (ge_LensFlareParams.w < 1.5) {
+		renderedTex.rgb += flare_rays(texcoord, ge_LensFlareSunPos) * intensity * visibility;
 	}
 
 	float xconv = bgl_RenderedTextureWidth / bgl_RenderedTextureHeight;

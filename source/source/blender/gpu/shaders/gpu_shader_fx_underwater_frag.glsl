@@ -45,7 +45,7 @@ float caustics(vec2 p, float time)
 {
 	float a = noise(p * 1.6 + vec2(time * 0.35, time * 0.21));
 	float b = noise(p * 1.6 - vec2(time * 0.27, time * 0.31) + 17.3);
-	return pow(1.0 - abs(a - b), 10.0);
+	return pow(1.0 - abs(a - b), 16.0);
 }
 
 /* Specks fixed in the world and slowly drifting, on four shells around the camera. */
@@ -128,7 +128,7 @@ void main()
 	if (water_data[7].x > 0.0) {
 		vec3 bottom = front + ray;
 		float column = water_data[4].z - bottom.z;
-		color.rgb *= 1.0 + 2.0 * water_data[7].x * caustics(bottom.xy * water_data[7].y, t) *
+		color.rgb *= 1.0 + 1.4 * water_data[7].x * caustics(bottom.xy * water_data[7].y, t) *
 		             smoothstep(0.05, 0.35, column) * exp(-0.3 * max(column, 0.0));
 	}
 	/* Looking up, the water ends at the surface (it writes no depth). Only for rays steep enough to

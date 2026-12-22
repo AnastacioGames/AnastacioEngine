@@ -2114,6 +2114,29 @@ void RNA_def_world(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Atmospheric Sky", "Render background with a realistic sky");
 	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
 
+	/* Names of Range Engine 1.8 (20/12) for the sky clouds, straight on the World; they drive the same
+	 * data as World.weather.use_clouds / cloud_* so scripts written for Range keep working. */
+	prop = RNA_def_property(srna, "use_sky_clouds", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "weather_flag", WO_WEATHER_CLOUDS);
+	RNA_def_property_ui_text(prop, "Sky Clouds", "Draw animated clouds in the atmospheric sky");
+	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
+
+	prop = RNA_def_property(srna, "cloud_coverage", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_range(prop, 0.0, 1.0);
+	RNA_def_property_ui_text(prop, "Coverage", "Fraction of the sky covered by clouds");
+	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
+
+	prop = RNA_def_property(srna, "cloud_scale", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_range(prop, 0.0001, FLT_MAX);
+	RNA_def_property_ui_range(prop, 0.01, 10.0, 1, 3);
+	RNA_def_property_ui_text(prop, "Scale", "Size of the cloud formations");
+	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
+
+	prop = RNA_def_property(srna, "cloud_detail", PROP_INT, PROP_NONE);
+	RNA_def_property_range(prop, 1, 8);
+	RNA_def_property_ui_text(prop, "Detail", "Strength of small variations along cloud edges");
+	RNA_def_property_update(prop, NC_WORLD | ND_WORLD_DRAW, "rna_World_update");
+
 	static const EnumPropertyItem sky_type_items[] = {
 		{0, "FLAT", 0, "Flat", "Horizon color only"},
 		{1, "GRADIENT", 0, "Gradient", "Blend from horizon to zenith color"},

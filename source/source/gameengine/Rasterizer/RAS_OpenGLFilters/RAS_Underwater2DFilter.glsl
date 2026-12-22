@@ -53,7 +53,7 @@ float caustics(vec2 p, float time)
 {
 	float a = noise(p * 1.6 + vec2(time * 0.35, time * 0.21));
 	float b = noise(p * 1.6 - vec2(time * 0.27, time * 0.31) + 17.3);
-	return pow(1.0 - abs(a - b), 10.0);
+	return pow(1.0 - abs(a - b), 16.0);
 }
 
 /* Specks fixed in the world and slowly drifting, on four shells around the camera. */
@@ -86,11 +86,11 @@ vec3 lens_drops(vec2 uv, float aspect, float time, float amount)
 		p.y += time * (0.15 + 0.5 * hash2(vec2(column, float(layer))));
 		vec2 cell = floor(p);
 		float pick = hash2(cell + 17.0 * float(layer));
-		if (pick > 0.55 * amount) {
+		if (pick > 0.22 * amount) {
 			continue;
 		}
 		vec2 center = 0.3 + 0.4 * vec2(hash2(cell + 3.1), hash2(cell + 7.7));
-		float radius = (0.12 + 0.18 * hash2(cell + 11.3)) * sqrt(amount);
+		float radius = (0.10 + 0.12 * hash2(cell + 11.3)) * sqrt(amount);
 		vec2 d = (fract(p) - center) / radius;
 		d.y *= 0.8;
 		float r = length(d);
@@ -185,11 +185,15 @@ void main()
 			float strength = mod(packed, 128.0) / 100.0;
 			float elapsed = floor(packed / 128.0) / 100.0;
 			float start = water_data[6].y - elapsed;
-			/* Round drops running down on top of the film, drying out over the first 15 seconds. */
+			/* Round drops running down on top of the film, drying out over the first 8 seconds. */
 			float aspect = abs(dFdy(uv.y) / max(abs(dFdx(uv.x)), 1e-6));
-			vec3 round_drop = lens_drops(uv, aspect, water_data[6].y, strength * clamp(1.0 - elapsed / 15.0, 0.0, 1.0));
-			gl_FragColor = vec4(lens_water(uv, elapsed, strength, water_data[6].y, fract(start * 0.173) * 10.0,
-			                               round_drop), 1.0);
+			vec3 round_drop = lens_drops(uv, aspect, water_data[6].y, strength * clamp(1.0 - elapsed / 8.0, 0.0, 1.0));
+			vec3 lens = lens_water(uv, elapsed, strength, water_data[6].y, fract(start * 0.173) * 10.0, round_drop);
+			/* Eyes adapting to the light: coming out of the dim water the picture starts overexposed and washed
+			 * toward white, then settles in a couple of seconds. */
+			float glare = exp(-elapsed * 1.2);
+			lens = mix(lens, vec3(dot(lens, vec3(0.3333))), 0.35 * glare) * (1.0 + 0.7 * glare);
+			gl_FragColor = vec4(lens, 1.0);
 			return;
 		}
 		gl_FragColor = texture(bgl_RenderedTexture, uv);
@@ -207,7 +211,7 @@ void main()
 	if (water_data[7].x > 0.0) {
 		vec3 bottom = front + ray;
 		float column = water_data[4].z - bottom.z;
-		color.rgb *= 1.0 + 2.0 * water_data[7].x * caustics(bottom.xy * water_data[7].y, t) *
+		color.rgb *= 1.0 + 1.4 * water_data[7].x * caustics(bottom.xy * water_data[7].y, t) *
 		             smoothstep(0.05, 0.35, column) * exp(-0.3 * max(column, 0.0));
 	}
 	/* Looking up, the water ends at the surface (it writes no depth). Only for rays steep enough to

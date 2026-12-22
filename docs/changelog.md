@@ -77,6 +77,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Testado no Windows em GPU AMD com `tools/debug/cenas/criar_cena_agua.py`. Web, Android, GPU fraca,
   câmera ortográfica, split screen e MSAA ainda não testados.
 
+## 2026-12-21 - Agua: sol, cor, sombras, espuma de contato, flare e slots de textura
+
+- Superficie: reflexo do sol com lobo largo (trilha) e lobo fino (brilhos nas ondulacoes); agua funda mais escura; o corpo da agua escurece onde a luz esta bloqueada (sombras de objetos); espuma de contato em volta de objetos que atravessam a superficie (8 leituras de profundidade, so qualidade Media/Alta).
+- Cameras: efeito de adaptacao de exposicao ao sair da agua; menos gotas redondas na lente (secam em 8 s); caustica do fundo sincronizada com a da superficie (jogo e viewport).
+- Lens Flare: raio horizontal (anamorfico) e raios em direcao ao sol alimentados pelos pixels muito brilhantes (reflexos do sol nas ondas, lampadas); qualidade Media/Alta.
+- Materiais de agua: slot de textura 0 = mapa de normais, slot 1 = imagem de caustica (como na Range 20/12). Sem DNA novo.
+- World: aliases RNA `use_sky_clouds`, `cloud_coverage`, `cloud_scale`, `cloud_detail` (nomes da Range) sobre os campos de clima ja existentes; painel Grass Shader em box.
+- Custo na GPU, Web, Android e split screen ainda nao medidos/testados. `cloud_density`, `cloud_wind` e Custom Sky Shader dependem de DNA (rebuild unico).
+
 ## 2026-12-20 - UI Tree: Screen por cima do HUD bloqueia o clique
 
 - Corrigido: com uma Screen de menu aberta (ex.: Pause) por cima do HUD, o clique ou a tecla avancava o Dialogue Box do HUD de baixo. Agora o menu consome a entrada; o Dialogo da propria Screen continua avancando.

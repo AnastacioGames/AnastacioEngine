@@ -1407,18 +1407,21 @@ class PARTICLE_PT_draw(ParticleButtonsPanel, Panel):
 
         # Game hair settings with the same layout as Range Engine 1.8.
         if context.scene.render.engine == 'BLENDER_GAME' and part.type == 'HAIR':
-            layout.prop(part, "use_grass_shader")
+            box = layout.box()
+            box.label("Grass Shader")
+            row = box.row(align=True)
+            row.prop(part, "use_grass_shader")
             if part.use_grass_shader:
-                layout.prop(part, "use_grass_lighting")
-                row = layout.row(align=True)
+                row.prop(part, "use_grass_lighting")
+                row = box.row(align=True)
                 row.prop(part, "particle_size")
                 row.prop(part, "size_random", text="Random Size", slider=True)
-                row = layout.row(align=True)
+                row = box.row(align=True)
                 row.prop(part, "grass_lod_start")
                 row.prop(part, "grass_lod_end")
             if part.use_grass_shader or part.render_type == 'OBJECT':
-                layout.prop(part, "grass_preview_limit")
-                layout.prop(part, "instance_orientation")
+                box.prop(part, "grass_preview_limit")
+                box.prop(part, "instance_orientation")
 
         row = layout.row()
         row.prop(part, "draw_method", expand=True)

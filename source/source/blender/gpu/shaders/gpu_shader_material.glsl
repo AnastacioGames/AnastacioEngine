@@ -8365,8 +8365,8 @@ vec3 water_noise_grad(vec2 p)
 }
 
 /* wave_height: the wave at this pixel, normalized to -1..1, for the crest foam. */
-void water_normal(vec3 I, mat4 viewinv, vec4 waves, vec2 dir, float scale, float strength, float time, out vec3 N,
-                  out float wave_height)
+void water_normal(vec3 I, mat4 viewinv, vec4 waves, vec2 dir, float scale, float strength, float time, sampler2D nmap,
+                  float nmap_on, out vec3 N, out float wave_height)
 {
 	vec3 P = (viewinv * vec4(I, 1.0)).xyz;
 	vec2 drift;
@@ -8390,6 +8390,13 @@ void water_normal(vec3 I, mat4 viewinv, vec4 waves, vec2 dir, float scale, float
 		freq *= 2.3;
 		amp *= 0.75;
 	}
+	/* Normal map of the material's first texture slot: two copies drifting against each other. */
+	if (nmap_on > 0.0) {
+		vec2 uv = P.xy / (max(scale, 0.01) * 2.0);
+		vec3 t1 = textureLod(nmap, uv + wind * 0.05, 0.0).xyz * 2.0 - 1.0;
+		vec3 t2 = textureLod(nmap, uv * 1.7 - wind * 0.04 + 0.37, 0.0).xyz * 2.0 - 1.0;
+		slope -= (t1.xy / max(t1.z, 0.25) + t2.xy / max(t2.z, 0.25)) * 0.5 * strength * 0.35;
+	}
 	vec3 nw = normalize(vec3(-slope, 1.0));
 	N = normalize(nw * mat3(viewinv));
 	wave_height = wave.z;
@@ -8402,6 +8409,17 @@ float water_caustics(vec2 p, float time)
 	float a = water_noise(p * 1.6 + vec2(time * 0.35, time * 0.21));
 	float b = water_noise(p * 1.6 - vec2(time * 0.27, time * 0.31) + 17.3);
 	return pow(1.0 - abs(a - b), 16.0);
+}
+
+/* The caustics of the material's second texture slot when it has an image, else the procedural ones. */
+float water_caustics_any(vec2 p, float time, sampler2D ctex, float ctex_on)
+{
+	if (ctex_on > 0.0) {
+		float a = textureLod(ctex, p * 0.25 + vec2(time * 0.02, time * 0.013), 1.0).r;
+		float b = textureLod(ctex, p * 0.2 - vec2(time * 0.017, time * 0.022) + 0.5, 1.0).r;
+		return min(a, b) * 1.8;
+	}
+	return water_caustics(p, time);
 }
 
 /* View space Z of a depth buffer value. */
@@ -8473,7 +8491,8 @@ float water_foam_density(vec2 P, float scale, float time, float edge, float cres
 void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow, vec3 deep, float depth_height, float rough,
                    float chroma, vec4 waves, vec2 dir, float foam_amount, float foam_scale, vec3 foam_types,
                    float time, vec4 env_mirror, float env_on, vec3 horizon, sampler2D scol, sampler2D sdepth,
-                   float exposure, float gamma, float contrast, vec2 caustics, out vec4 result)
+                   float exposure, float gamma, float contrast, vec2 caustics, sampler2D ctex, float ctex_on,
+                   out vec4 result)
 {
 	vec3 P = (viewinv * vec4(I, 1.0)).xyz;
 	vec3 V = scene_view_vector(I);
@@ -8516,12 +8535,42 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 	/* Body of the water: the scene behind it, tinted by the water column. */
 	vec3 body = deep * mix(vec3(1.0), shallow, 0.5);
 	float column = 1e5;
+	float contact = 0.0;
 	ivec2 size = textureSize(sdepth, 0);
 	if (size.x > 1 && textureSize(scol, 0).x > 1) {
 		vec2 uv = gl_FragCoord.xy / vec2(size);
 		float depth = textureLod(sdepth, uv, 0.0).x;
 		if (depth < 1.0) {
 			column = max(P.z - water_scene_pos(I, water_view_z(depth), viewinv).z, 0.0);
+		}
+		/* Contact foam: objects that pierce the surface (pillars, rocks) get a ring of foam around them.
+		 * Eight depth taps on a world radius find the nearest part of the scene at or above the water level. */
+		if (foam_amount > 0.0 && foam_types.x > 0.0 && foam_types.z > 0.5) {
+			const float ring = 0.45;
+			float dist = (gl_ProjectionMatrix[3][3] == 0.0) ? max(-I.z, 0.1) : 1.0;
+			float px = clamp(ring * gl_ProjectionMatrix[1][1] / dist * 0.5 * float(size.y), 1.0, 96.0);
+			for (int k = 0; k < 8; k++) {
+				float a = 0.7853982 * float(k);
+				vec2 tuv = uv + vec2(cos(a), sin(a)) * px / vec2(size);
+				if (tuv.x < 0.0 || tuv.y < 0.0 || tuv.x > 1.0 || tuv.y > 1.0) {
+					continue;
+				}
+				float td = textureLod(sdepth, tuv, 0.0).x;
+				if (td >= 1.0) {
+					continue;
+				}
+				float tz = water_view_z(td);
+				vec2 tn = tuv * 2.0 - 1.0;
+				vec3 tv = (gl_ProjectionMatrix[3][3] == 0.0)
+				              ? vec3((tn.x + gl_ProjectionMatrix[2][0]) * -tz / gl_ProjectionMatrix[0][0],
+				                     (tn.y + gl_ProjectionMatrix[2][1]) * -tz / gl_ProjectionMatrix[1][1], tz)
+				              : vec3((tn.x - gl_ProjectionMatrix[3][0]) / gl_ProjectionMatrix[0][0],
+				                     (tn.y - gl_ProjectionMatrix[3][1]) / gl_ProjectionMatrix[1][1], tz);
+				vec3 tp = (viewinv * vec4(tv, 1.0)).xyz;
+				if (tp.z > P.z - 0.03) {
+					contact = max(contact, 1.0 - clamp(length(tp.xy - P.xy) / ring, 0.0, 1.0));
+				}
+			}
 		}
 		/* Bend the lookup by the ripples, less in shallow water; never pick something in front. */
 		vec3 flat_up = vec3(0.0, 0.0, 1.0) * mat3(viewinv);
@@ -8541,12 +8590,14 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 			vec3 bottom = water_scene_pos(I, water_view_z(rdepth), viewinv);
 			rcolumn = max(P.z - bottom.z, 0.0);
 			if (caustics.x > 0.0) {
-				behind *= 1.0 + 1.4 * caustics.x * water_caustics(bottom.xy * caustics.y, time) *
+				behind *= 1.0 + 1.4 * caustics.x * water_caustics_any(bottom.xy * caustics.y, time, ctex, ctex_on) *
 				                smoothstep(0.0, 0.3, rcolumn) * exp(-0.3 * rcolumn);
 			}
 		}
 		float t = smoothstep(0.0, 1.0, clamp(rcolumn / max(depth_height, 0.01), 0.0, 1.0));
 		body = mix(behind * mix(vec3(1.0), shallow, clamp(t * 2.0 + 0.3, 0.0, 1.0)), deep, t);
+		/* Deep water absorbs more light: darker toward the bottom of the column. */
+		body *= 1.0 - 0.3 * t;
 	}
 
 	vec3 sky = (env_on > 0.5) ? env_mirror.rgb : horizon;
@@ -8560,6 +8611,26 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 			sky = game_view_untransform(textureLod(unfplanartex, ruv, 0.0).rgb, exposure, gamma, contrast);
 		}
 	}
+	/* Shadows of objects fall on the water too: dim the body where the lights are blocked. */
+	float lit_w = 0.0, lit_v = 0.0;
+	for (int i = 0; i < NUM_LIGHTS; i++) {
+		vec3 l;
+		float atten;
+		if (!scene_light_dir(i, I, l, atten)) {
+			continue;
+		}
+		float nl = max(dot(N, l), 0.0);
+		if (nl <= 0.0) {
+			continue;
+		}
+		vec3 dc = SCENE_LIGHT(i).diffuse.rgb;
+		float w = dc.r + dc.g + dc.b;
+		lit_w += w;
+		lit_v += w * scene_light_visibility(i, I, N, nl, atten);
+	}
+	if (lit_w > 0.0) {
+		body *= mix(0.6, 1.0, lit_v / lit_w);
+	}
 	vec3 color = mix(body, sky, fresnel);
 
 	/* Sun and lamp glints. */
@@ -8571,7 +8642,11 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 			continue;
 		}
 		float NdotH = max(dot(N, normalize(l + V)), 0.0);
-		vec3 glint = SCENE_LIGHT(i).specular.rgb * pow(NdotH, power) * min((power + 8.0) / 200.0, 4.0);
+		/* Main lobe, a wide soft glow that draws the sun trail, and a narrow lobe that sparkles on the fine ripples. */
+		float lobe = pow(NdotH, power) * min((power + 8.0) / 200.0, 4.0);
+		lobe += 0.12 * pow(NdotH, power * 0.06);
+		lobe += 0.6 * pow(NdotH, power * 6.0) * min((power * 6.0 + 8.0) / 200.0, 4.0);
+		vec3 glint = SCENE_LIGHT(i).specular.rgb * lobe;
 		/* The shadow lookup only where the highlight shows. */
 		if (max(glint.r, max(glint.g, glint.b)) > 0.002) {
 			color += glint * scene_light_visibility(i, I, N, max(dot(N, l), 0.0), atten);
@@ -8586,7 +8661,7 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 		if (foam_types.z > 1.5 && foam_types.x > 0.0 && column < 0.5) {
 			shore += (water_noise(P.xy * 2.0 * foam_scale + time * 0.2) - 0.5) * 0.14;
 		}
-		float edge = foam_types.x * (1.0 - smoothstep(0.0, 0.3, shore));
+		float edge = foam_types.x * max(1.0 - smoothstep(0.0, 0.3, shore), smoothstep(0.0, 0.6, contact));
 		/* The wave is the sum of four sines (-1..1): its tops rarely pass 0.7, so the foam starts early on them. */
 		float crest = foam_types.y * smoothstep(0.42, 0.8, wave_height) * min(waves.z * 8.0, 1.0);
 		/* Both are zero on most pixels, and the foam with them: no noise there. */

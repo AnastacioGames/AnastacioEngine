@@ -5489,9 +5489,25 @@ static GPUNodeLink *gpu_material_water(Scene *scene, GPUMaterial *mat, Material 
 #define TIME GPU_material_builtin(mat, GPU_TIME)
 #define VALUE(ptr) GPU_dynamic_uniform(ptr, GPU_DYNAMIC_NONE, NULL)
 
+	/* Texture slot 0: normal map, slot 1: caustics image (like the Range Engine). A slot without an image
+	 * passes the scene color as a placeholder sampler that the shader ignores (flag 0). */
+	static float tex_on = 1.0f, tex_off = 0.0f;
+	Tex *slot_tex[2] = {NULL, NULL};
+	for (int i = 0; i < 2; i++) {
+		MTex *mt = ma->mtex[i];
+		if (mt && mt->tex && mt->tex->type == TEX_IMAGE && mt->tex->ima && !(ma->septex & (1 << i))) {
+			slot_tex[i] = mt->tex;
+		}
+	}
+#define SLOT_SAMPLER(i) (slot_tex[i] ? GPU_image(slot_tex[i]->ima, &slot_tex[i]->iuser, true) : \
+	GPU_dynamic_texture_ptr(GPU_texture_global_scene_color_ptr(), GPU_DYNAMIC_SAMPLER_2DBUFFER, NULL))
+#define SLOT_FLAG(i) GPU_uniform(slot_tex[i] ? &tex_on : &tex_off)
+
+	GPU_texture_scene_color_request();
 	GPU_link(mat, "water_normal", VIEW, VIEWINV, VALUE(&game->water_wave_speed), VALUE(game->water_wave_direction),
 	         GPU_dynamic_uniform(&game->water_normal_scale, GPU_DYNAMIC_NONE, NULL),
-	         GPU_dynamic_uniform(&game->water_normal_strength, GPU_DYNAMIC_NONE, NULL), TIME, &normal, &wave_height);
+	         GPU_dynamic_uniform(&game->water_normal_strength, GPU_DYNAMIC_NONE, NULL), TIME,
+	         SLOT_SAMPLER(0), SLOT_FLAG(0), &normal, &wave_height);
 
 	GPU_link(mat, "shade_view", VIEW, &env_view);
 	GPU_link(mat, "shade_norm", normal, &env_vn);
@@ -5527,8 +5543,10 @@ static GPUNodeLink *gpu_material_water(Scene *scene, GPUMaterial *mat, Material 
 	         GPU_uniform(&vs->exposure), GPU_uniform(&vs->gamma),
 	         GPU_uniform(color_management ? gpu_view_transform_contrast(vs) : &no_contrast),
 	         VALUE(&game->water_caustics_strength), /* strength, scale */
-	         &out);
+	         SLOT_SAMPLER(1), SLOT_FLAG(1), &out);
 	return out;
+#undef SLOT_SAMPLER
+#undef SLOT_FLAG
 #undef VIEW
 #undef VIEWINV
 #undef TIME
