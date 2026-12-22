@@ -24,6 +24,7 @@
 
 
 #include "BLI_utildefines.h"
+#include "BLI_task.h"
 #include "BLI_math_color.h"
 #include "BLI_math_interp.h"
 #include "MEM_guardedalloc.h"
@@ -1128,11 +1129,25 @@ static ImBuf *scaledowny(struct ImBuf *ibuf, int newy)
 }
 
 
-static ImBuf *scaleupx(struct ImBuf *ibuf, int newx)
+typedef struct ScaleUpJob {
+	const uchar *rect_src; const float *rectf_src;
+	uchar *rect_dst; float *rectf_dst;
+	int src_w, newx, size; /* size = pixels per source row stride, new dims */
+	float add;
+	bool do_rect, do_float;
+} ScaleUpJob;
+
+static void scaleupx_row(void *__restrict userdata, const int row, const ParallelRangeTLS *__restrict UNUSED(tls))
 {
-	uchar *rect, *_newrect = NULL, *newrect;
-	float *rectf, *_newrectf = NULL, *newrectf;
-	float sample, add;
+	const ScaleUpJob *job = userdata;
+	const bool do_rect = job->do_rect, do_float = job->do_float;
+	const int newx = job->newx;
+	const float add = job->add;
+	const uchar *rect = job->rect_src + (size_t)row * job->src_w * 4;
+	const float *rectf = job->rectf_src + (size_t)row * job->src_w * 4;
+	uchar *newrect = job->rect_dst + (size_t)row * newx * 4;
+	float *newrectf = job->rectf_dst + (size_t)row * newx * 4;
+	float sample;
 	float val_a, nval_a, diff_a;
 	float val_b, nval_b, diff_b;
 	float val_g, nval_g, diff_g;
@@ -1141,38 +1156,8 @@ static ImBuf *scaleupx(struct ImBuf *ibuf, int newx)
 	float val_bf, nval_bf, diff_bf;
 	float val_gf, nval_gf, diff_gf;
 	float val_rf, nval_rf, diff_rf;
-	int x, y;
-	bool do_rect = false, do_float = false;
+	int x;
 
-	val_a = nval_a = diff_a = val_b = nval_b = diff_b = 0;
-	val_g = nval_g = diff_g = val_r = nval_r = diff_r = 0;
-	val_af = nval_af = diff_af = val_bf = nval_bf = diff_bf = 0;
-	val_gf = nval_gf = diff_gf = val_rf = nval_rf = diff_rf = 0;
-	if (ibuf == NULL) return(NULL);
-	if (ibuf->rect == NULL && ibuf->rect_float == NULL) return (ibuf);
-
-	if (ibuf->rect) {
-		do_rect = true;
-		_newrect = MEM_mallocN(newx * ibuf->y * sizeof(int), "scaleupx");
-		if (_newrect == NULL) return(ibuf);
-	}
-	if (ibuf->rect_float) {
-		do_float = true;
-		_newrectf = MEM_mallocN(newx * ibuf->y * sizeof(float) * 4, "scaleupxf");
-		if (_newrectf == NULL) {
-			if (_newrect) MEM_freeN(_newrect);
-			return(ibuf);
-		}
-	}
-
-	add = (ibuf->x - 1.001) / (newx - 1.0);
-
-	rect = (uchar *) ibuf->rect;
-	rectf = (float *) ibuf->rect_float;
-	newrect = _newrect;
-	newrectf = _newrectf;
-
-	for (y = ibuf->y; y > 0; y--) {
 
 		sample = 0;
 
@@ -1279,6 +1264,58 @@ static ImBuf *scaleupx(struct ImBuf *ibuf, int newx)
 			}
 			sample += add;
 		}
+}
+
+static ImBuf *scaleupx(struct ImBuf *ibuf, int newx)
+{
+	uchar *rect, *_newrect = NULL, *newrect;
+	float *rectf, *_newrectf = NULL, *newrectf;
+	float sample, add;
+	float val_a, nval_a, diff_a;
+	float val_b, nval_b, diff_b;
+	float val_g, nval_g, diff_g;
+	float val_r, nval_r, diff_r;
+	float val_af, nval_af, diff_af;
+	float val_bf, nval_bf, diff_bf;
+	float val_gf, nval_gf, diff_gf;
+	float val_rf, nval_rf, diff_rf;
+	int x, y;
+	bool do_rect = false, do_float = false;
+
+	val_a = nval_a = diff_a = val_b = nval_b = diff_b = 0;
+	val_g = nval_g = diff_g = val_r = nval_r = diff_r = 0;
+	val_af = nval_af = diff_af = val_bf = nval_bf = diff_bf = 0;
+	val_gf = nval_gf = diff_gf = val_rf = nval_rf = diff_rf = 0;
+	if (ibuf == NULL) return(NULL);
+	if (ibuf->rect == NULL && ibuf->rect_float == NULL) return (ibuf);
+
+	if (ibuf->rect) {
+		do_rect = true;
+		_newrect = MEM_mallocN(newx * ibuf->y * sizeof(int), "scaleupx");
+		if (_newrect == NULL) return(ibuf);
+	}
+	if (ibuf->rect_float) {
+		do_float = true;
+		_newrectf = MEM_mallocN(newx * ibuf->y * sizeof(float) * 4, "scaleupxf");
+		if (_newrectf == NULL) {
+			if (_newrect) MEM_freeN(_newrect);
+			return(ibuf);
+		}
+	}
+
+	add = (ibuf->x - 1.001) / (newx - 1.0);
+
+	rect = (uchar *) ibuf->rect;
+	rectf = (float *) ibuf->rect_float;
+	newrect = _newrect;
+	newrectf = _newrectf;
+
+	{
+		ScaleUpJob job = {(const uchar *)ibuf->rect, ibuf->rect_float, _newrect, _newrectf, ibuf->x, newx, 0, add, do_rect, do_float};
+		ParallelRangeSettings settings;
+		BLI_parallel_range_settings_defaults(&settings);
+		settings.use_threading = ((size_t)newx * ibuf->y > 65536);
+		BLI_task_parallel_range(0, ibuf->y, &job, scaleupx_row, &settings);
 	}
 
 	if (do_rect) {
@@ -1296,11 +1333,27 @@ static ImBuf *scaleupx(struct ImBuf *ibuf, int newx)
 	return(ibuf);
 }
 
-static ImBuf *scaleupy(struct ImBuf *ibuf, int newy)
+typedef struct ScaleUpYJob {
+	const uchar *rect_src_u; const float *rectf_src_u;
+	uchar *rect_dst; float *rectf_dst;
+	int skipx, newy;
+	float add;
+	bool do_rect, do_float;
+} ScaleUpYJob;
+
+static void scaleupy_col(void *__restrict userdata, const int col, const ParallelRangeTLS *__restrict UNUSED(tls))
 {
-	uchar *rect, *_newrect = NULL, *newrect;
-	float *rectf, *_newrectf = NULL, *newrectf;
-	float sample, add;
+	const ScaleUpYJob *job = userdata;
+	const bool do_rect = job->do_rect, do_float = job->do_float;
+	const int newy = job->newy, skipx = job->skipx;
+	const float add = job->add;
+	const int x = col + 1; /* the original loop counts x down from ibuf->x to 1 */
+	const uchar *rect = NULL;
+	const float *rectf = NULL;
+	uchar *newrect = NULL;
+	float *newrectf = NULL;
+	int y;
+	float sample;
 	float val_a, nval_a, diff_a;
 	float val_b, nval_b, diff_b;
 	float val_g, nval_g, diff_g;
@@ -1309,44 +1362,15 @@ static ImBuf *scaleupy(struct ImBuf *ibuf, int newy)
 	float val_bf, nval_bf, diff_bf;
 	float val_gf, nval_gf, diff_gf;
 	float val_rf, nval_rf, diff_rf;
-	int x, y, skipx;
-	bool do_rect = false, do_float = false;
-
 	val_a = nval_a = diff_a = val_b = nval_b = diff_b = 0;
 	val_g = nval_g = diff_g = val_r = nval_r = diff_r = 0;
 	val_af = nval_af = diff_af = val_bf = nval_bf = diff_bf = 0;
 	val_gf = nval_gf = diff_gf = val_rf = nval_rf = diff_rf = 0;
-	if (ibuf == NULL) return(NULL);
-	if (ibuf->rect == NULL && ibuf->rect_float == NULL) return (ibuf);
-
-	if (ibuf->rect) {
-		do_rect = true;
-		_newrect = MEM_mallocN(ibuf->x * newy * sizeof(int), "scaleupy");
-		if (_newrect == NULL) return(ibuf);
-	}
-	if (ibuf->rect_float) {
-		do_float = true;
-		_newrectf = MEM_mallocN(ibuf->x * newy * sizeof(float) * 4, "scaleupyf");
-		if (_newrectf == NULL) {
-			if (_newrect) MEM_freeN(_newrect);
-			return(ibuf);
-		}
-	}
-
-	add = (ibuf->y - 1.001) / (newy - 1.0);
-	skipx = 4 * ibuf->x;
-
-	rect = (uchar *) ibuf->rect;
-	rectf = (float *) ibuf->rect_float;
-	newrect = _newrect;
-	newrectf = _newrectf;
-
-	for (x = ibuf->x; x > 0; x--) {
 
 		sample = 0;
 		if (do_rect) {
-			rect = ((uchar *)ibuf->rect) + 4 * (x - 1);
-			newrect = _newrect + 4 * (x - 1);
+			rect = job->rect_src_u + 4 * (x - 1);
+			newrect = job->rect_dst + 4 * (x - 1);
 
 			val_a = rect[0];
 			nval_a = rect[skipx];
@@ -1371,8 +1395,8 @@ static ImBuf *scaleupy(struct ImBuf *ibuf, int newy)
 			rect += 2 * skipx;
 		}
 		if (do_float) {
-			rectf = ibuf->rect_float + 4 * (x - 1);
-			newrectf = _newrectf + 4 * (x - 1);
+			rectf = job->rectf_src_u + 4 * (x - 1);
+			newrectf = job->rectf_dst + 4 * (x - 1);
 
 			val_af = rectf[0];
 			nval_af = rectf[skipx];
@@ -1454,6 +1478,59 @@ static ImBuf *scaleupy(struct ImBuf *ibuf, int newy)
 			}
 			sample += add;
 		}
+}
+
+static ImBuf *scaleupy(struct ImBuf *ibuf, int newy)
+{
+	uchar *rect, *_newrect = NULL, *newrect;
+	float *rectf, *_newrectf = NULL, *newrectf;
+	float sample, add;
+	float val_a, nval_a, diff_a;
+	float val_b, nval_b, diff_b;
+	float val_g, nval_g, diff_g;
+	float val_r, nval_r, diff_r;
+	float val_af, nval_af, diff_af;
+	float val_bf, nval_bf, diff_bf;
+	float val_gf, nval_gf, diff_gf;
+	float val_rf, nval_rf, diff_rf;
+	int x, y, skipx;
+	bool do_rect = false, do_float = false;
+
+	val_a = nval_a = diff_a = val_b = nval_b = diff_b = 0;
+	val_g = nval_g = diff_g = val_r = nval_r = diff_r = 0;
+	val_af = nval_af = diff_af = val_bf = nval_bf = diff_bf = 0;
+	val_gf = nval_gf = diff_gf = val_rf = nval_rf = diff_rf = 0;
+	if (ibuf == NULL) return(NULL);
+	if (ibuf->rect == NULL && ibuf->rect_float == NULL) return (ibuf);
+
+	if (ibuf->rect) {
+		do_rect = true;
+		_newrect = MEM_mallocN(ibuf->x * newy * sizeof(int), "scaleupy");
+		if (_newrect == NULL) return(ibuf);
+	}
+	if (ibuf->rect_float) {
+		do_float = true;
+		_newrectf = MEM_mallocN(ibuf->x * newy * sizeof(float) * 4, "scaleupyf");
+		if (_newrectf == NULL) {
+			if (_newrect) MEM_freeN(_newrect);
+			return(ibuf);
+		}
+	}
+
+	add = (ibuf->y - 1.001) / (newy - 1.0);
+	skipx = 4 * ibuf->x;
+
+	rect = (uchar *) ibuf->rect;
+	rectf = (float *) ibuf->rect_float;
+	newrect = _newrect;
+	newrectf = _newrectf;
+
+	{
+		ScaleUpYJob job = {(const uchar *)ibuf->rect, ibuf->rect_float, _newrect, _newrectf, skipx, newy, add, do_rect, do_float};
+		ParallelRangeSettings settings;
+		BLI_parallel_range_settings_defaults(&settings);
+		settings.use_threading = ((size_t)ibuf->x * newy > 65536);
+		BLI_task_parallel_range(0, ibuf->x, &job, scaleupy_col, &settings);
 	}
 
 	if (do_rect) {

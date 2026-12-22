@@ -156,6 +156,7 @@ static int render_prof_level(void)
 	return g_render_prof.level;
 }
 
+static double g_seq_prof_ms[SEQ_PERF_TOT];
 extern double g_age_cm_prof[3];
 static void render_prof_print(const char *tag)
 {
@@ -172,6 +173,9 @@ static void render_prof_print(const char *tag)
 	       (g_render_prof.total > 0.0) ? n / g_render_prof.total : 0.0);
 	printf("[AGE-PROFILE] colour->byte thread-ms/frame (sum over threads): copy=%.1f ocio=%.1f float->byte+dither=%.1f\n",
 	       1000.0 * g_age_cm_prof[0] / n, 1000.0 * g_age_cm_prof[1] / n, 1000.0 * g_age_cm_prof[2] / n);
+	printf("[AGE-PROFILE] sequencer ms/frame by stage: image-load=%.1f movie=%.1f scene=%.1f preprocess(scale)=%.1f text=%.1f effects/blend=%.1f\n",
+	       g_seq_prof_ms[SEQ_PERF_IMAGE_LOAD] / n, g_seq_prof_ms[SEQ_PERF_MOVIE] / n, g_seq_prof_ms[SEQ_PERF_SCENE] / n,
+	       g_seq_prof_ms[SEQ_PERF_PREPROCESS] / n, g_seq_prof_ms[SEQ_PERF_TEXT] / n, g_seq_prof_ms[SEQ_PERF_EFFECT] / n);
 	fflush(stdout);
 }
 
@@ -2928,9 +2932,18 @@ static void do_render_all_options(Render *re)
 		/* note: do_render_seq() frees rect32 when sequencer returns float images */
 		if (!re->test_break(re->tbh)) {
 			const double prof_t0 = render_prof_level() ? PIL_check_seconds_timer() : 0.0;
+			if (prof_t0 > 0.0) {
+				BKE_sequencer_perf_begin_frame();
+			}
 			do_render_seq(re);
 			if (prof_t0 > 0.0) {
+				SeqPerfStats st;
+				int c;
 				g_render_prof.seq += PIL_check_seconds_timer() - prof_t0;
+				BKE_sequencer_perf_end_frame(&st);
+				for (c = 0; c < SEQ_PERF_TOT; c++) {
+					g_seq_prof_ms[c] += st.ms[c];
+				}
 			}
 			render_seq = true;
 		}
