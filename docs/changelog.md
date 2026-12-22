@@ -8297,3 +8297,12 @@ larguras e pontos escalados por `U.pixelsize`, pontos redondos (`GL_POINT_SMOOTH
 ## 2026-12-08 — Versão 0.7.3 em preparo
 
 - Notas em [release-notes-0.7.3.md](release-notes-0.7.3.md); seção 0.7.3 em [releases.md](releases.md).
+
+## 2026-12-22 - Sequencer: playhead não fica mais para trás do áudio
+
+- Causa: cena em Sync = "Play Every Frame" avançava 1 frame por tick, enquanto o áudio corre em tempo real; com o preview lento (projeto grande, zoom) o playhead atrasava e a diferença só crescia. O modo de descarte de frames também perdia a fração de frame a cada tick (`floor`).
+- Agora, em cena com strips no Sequencer, a reprodução descarta frames para acompanhar o relógio (a menos que o botão de play peça explicitamente sem descarte), e o descarte acumula a fração de frame. Cenas sem Sequencer não mudam. Compilado no Windows; falta o aceite visual no `espelho_montagem_v43.range`.
+
+## 2026-12-22 - Sequencer: botões de qualidade do preview
+
+- Barra flutuante no canto superior esquerdo do preview (Full, 100%, 75%, 50%, 25%) que troca o Proxy render size; o botão da qualidade atual fica laranja. O menu do cabeçalho continua. Só scripts Python (`sequencer_preview.py`, `sequencer_float.py`) e traduções. Falta o aceite visual.

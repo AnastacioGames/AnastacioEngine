@@ -254,6 +254,11 @@ class SequencerPreviewMove(Operator):
     def invoke(self, context, event):
         scene = context.scene
         mx, my = event.mouse_region_x, event.mouse_region_y
+        size = proxy_action_at(context, mx, my)
+        if size:
+            context.space_data.proxy_render_size = size
+            context.area.tag_redraw()
+            return {'CANCELLED'}  # so a vista muda: nada para desfazer
         active = _active(scene)
         from bl_operators import sequencer_text as texts
         action = texts.action_at(context, mx, my)
@@ -468,12 +473,49 @@ def _active(scene):
     return effects.source_of(seq) if seq.name.startswith(effects.ZOOM_PREFIX) else seq
 
 
+# qualidade do preview: botoes sobre a imagem (o menu Proxy render size do cabecalho continua la)
+PROXY_BAR = (("Preview quality", ""), ("Full", "proxy_FULL"), ("100%", "proxy_PROXY_100"), ("75%", "proxy_PROXY_75"),
+             ("50%", "proxy_PROXY_50"), ("25%", "proxy_PROXY_25"))
+
+
+def proxy_rects(context):
+    region = context.region
+    if (region is None or region.type != 'PREVIEW' or context.scene.sequence_editor is None or
+            context.space_data.display_mode != 'IMAGE' or not context.window_manager.sequencer_show_floating):
+        return []
+    scale = floating.ui_scale(context)
+    margin = int(8 * scale)
+    row = floating.layout_bar(context, PROXY_BAR, margin, 0, scale)
+    y = region.height - row[0][3] - margin
+    return [(x, y, w, h, label, action) for x, _y, w, h, label, action in row]
+
+
+def proxy_action_at(context, mx, my):
+    for x, y, w, h, _label, action in proxy_rects(context):
+        if action and x <= mx <= x + w and y <= my <= y + h:
+            return action[len("proxy_"):]
+    return None
+
+
+def draw_proxy_bar(context):
+    scale = floating.ui_scale(context)
+    current = context.space_data.proxy_render_size
+    for x, y, w, h, label, action in proxy_rects(context):
+        floating.draw_button(context.region, x, y, w, h, label, action, scale,
+                             chosen=bool(action) and action == "proxy_" + current)
+    bgl.glDisable(bgl.GL_BLEND)
+    bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
+
+
 def draw_overlay():
     context = bpy.context
     region = context.region
     scene = context.scene
     if (region is None or region.type != 'PREVIEW' or scene.sequence_editor is None or
-            context.space_data.display_mode != 'IMAGE' or context.screen.is_animation_playing):
+            context.space_data.display_mode != 'IMAGE'):
+        return
+    draw_proxy_bar(context)
+    if context.screen.is_animation_playing:
         return
     if context.window_manager.sequencer_show_thirds:
         bgl.glColor4f(0.75, 0.75, 0.75, 1.0)

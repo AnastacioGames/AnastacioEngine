@@ -513,15 +513,17 @@ def button_rects(context):
     return rects + _place(bar, x, y, step) + label
 
 
-def draw_button(region, x, y, w, h, label, action, scale):
+def draw_button(region, x, y, w, h, label, action, scale, chosen=False):
     bgl.glEnable(bgl.GL_BLEND)
     hover = _hover == [region.as_pointer(), action]
-    if hover:
+    if chosen:
+        bgl.glColor4f(0.85, 0.52, 0.12, 1.0)
+    elif hover:
         bgl.glColor4f(0.30, 0.45, 0.68, 1.0)
     else:
         bgl.glColor4f(0.12, 0.12, 0.13, 0.94)
     bgl.glRecti(x, y, x + w, y + h)
-    if hover:
+    if hover or chosen:
         bgl.glColor4f(0.75, 0.83, 0.95, 1.0)
     else:
         bgl.glColor4f(0.45, 0.45, 0.48, 1.0)
@@ -990,7 +992,8 @@ class SequencerFloatingHover(Operator):
                 rects = button_rects(context)
             elif region.type == 'PREVIEW':
                 from bl_operators import sequencer_text as texts
-                rects = texts.bar_rects(context)
+                from bl_operators import sequencer_preview as previews
+                rects = texts.bar_rects(context) + previews.proxy_rects(context)
         if rects:
             mx, my = event.mouse_x - region.x, event.mouse_y - region.y
             for x, y, w, h, _label, action in rects:

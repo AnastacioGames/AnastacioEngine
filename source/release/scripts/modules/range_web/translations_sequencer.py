@@ -13,6 +13,8 @@ TABLE = (
     ('Through Black', 'Pelo preto', 'Por negro', 'Через чёрный'),
     ('Through White', 'Pelo branco', 'Por blanco', 'Через белый'),
     ('Blurred', 'Desfocado', 'Desenfocado', 'С размытием'),
+    ('Preview quality', 'Qualidade da prévia', 'Calidad de la vista previa', 'Качество просмотра'),
+    ('Full', 'Completo', 'Completo', 'Полный'),
     ('Wipe Left', 'Varrer para a esquerda', 'Barrido a la izquierda', 'Шторка влево'),
     ('Wipe Right', 'Varrer para a direita', 'Barrido a la derecha', 'Шторка вправо'),
     ('Wipe Up', 'Varrer para cima', 'Barrido hacia arriba', 'Шторка вверх'),

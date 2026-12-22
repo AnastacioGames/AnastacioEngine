@@ -41,6 +41,7 @@
 #include "DNA_curve_types.h"
 #include "DNA_gpencil_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_sequence_types.h"
 #include "DNA_meta_types.h"
 #include "DNA_mask_types.h"
 #include "DNA_node_types.h"
@@ -3864,6 +3865,12 @@ static int screen_animation_step(bContext *C, wmOperator *UNUSED(op), const wmEv
 		else if (sad->flag & ANIMPLAY_FLAG_NO_SYNC) sync = 0;
 		else sync = (scene->flag & SCE_FRAME_DROP);
 
+		/* Video editing: with "Play Every Frame" a slow preview makes the playhead lag behind
+		 * the audio (which always runs in real time) and the error only grows. Drop frames instead. */
+		if (!sync && scene->ed && scene->ed->seqbase.first && (sad->flag & ANIMPLAY_FLAG_NO_SYNC) == 0) {
+			sync = 1;
+		}
+
 		if ((scene->audio.flag & AUDIO_SYNC) &&
 		    (sad->flag & ANIMPLAY_FLAG_REVERSE) == false &&
 		    isfinite(time = BKE_sound_sync_scene(scene)))
@@ -3893,7 +3900,12 @@ static int screen_animation_step(bContext *C, wmOperator *UNUSED(op), const wmEv
 				/* note: this is very simplistic,
 				 * its has problem that it may skip too many frames.
 				 * however at least this gives a less jittery playback */
-				const int step = max_ii(1, floor((wt->duration - sad->last_duration) * FPS));
+				/* keep the fractional part so rounding down does not lose time on every tick */
+				const double elapsed = (wt->duration - sad->last_duration) * FPS + sad->step_remainder;
+				const int step = max_ii(1, (int)floor(elapsed));
+				sad->step_remainder = (elapsed > (double)step) ? (elapsed - (double)step) : 0.0;
+				/* never carry more than a frame of debt, a long stall must not fast-forward later */
+				if (sad->step_remainder > 1.0) sad->step_remainder = 1.0;
 
 				/* skip frames */
 				if (sad->flag & ANIMPLAY_FLAG_REVERSE)
