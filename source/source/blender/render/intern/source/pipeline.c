@@ -136,6 +136,40 @@ Render R;
 
 static int do_write_image_or_movie(Render *re, Main *bmain, Scene *scene, bMovieHandle *mh, const int totvideos, const char *name_override);
 
+/* Export profiling (AGE_RENDER_PROFILE=1: summary every 30 frames and at the end; =2: also one line
+ * per frame). Wall-clock only, off by default and free when off. Splits each animation frame into
+ * sequencer, compositor, movie write/encode and everything else (scene update, callbacks). */
+static struct {
+	double seq, comp, write, render, total;
+	double frame_start;
+	int frames;
+	int level; /* -1 = not read yet */
+} g_render_prof = {0, 0, 0, 0, 0, 0, 0, -1};
+
+static int render_prof_level(void)
+{
+	if (g_render_prof.level < 0) {
+		const char *env = getenv("AGE_RENDER_PROFILE");
+		g_render_prof.level = (env && env[0] && env[0] != '0') ? ((env[0] == '2') ? 2 : 1) : 0;
+	}
+	return g_render_prof.level;
+}
+
+static void render_prof_print(const char *tag)
+{
+	const int n = g_render_prof.frames;
+	if (n <= 0) {
+		return;
+	}
+	const double other = g_render_prof.total - g_render_prof.render - g_render_prof.write;
+	printf("[AGE-PROFILE] %s frames=%d  per-frame ms: total=%.1f render=%.1f (seq=%.1f comp=%.1f) write/encode=%.1f other=%.1f  => %.2f fps\n",
+	       tag, n, 1000.0 * g_render_prof.total / n, 1000.0 * g_render_prof.render / n,
+	       1000.0 * g_render_prof.seq / n, 1000.0 * g_render_prof.comp / n,
+	       1000.0 * g_render_prof.write / n, 1000.0 * other / n,
+	       (g_render_prof.total > 0.0) ? n / g_render_prof.total : 0.0);
+	fflush(stdout);
+}
+
 static volatile int g_break = 0;
 static int thread_break(void *UNUSED(arg))
 {
@@ -2888,7 +2922,11 @@ static void do_render_all_options(Render *re)
 	else if (RE_seq_render_active(re->scene, &re->r)) {
 		/* note: do_render_seq() frees rect32 when sequencer returns float images */
 		if (!re->test_break(re->tbh)) {
+			const double prof_t0 = render_prof_level() ? PIL_check_seconds_timer() : 0.0;
 			do_render_seq(re);
+			if (prof_t0 > 0.0) {
+				g_render_prof.seq += PIL_check_seconds_timer() - prof_t0;
+			}
 			render_seq = true;
 		}
 
@@ -2898,7 +2936,11 @@ static void do_render_all_options(Render *re)
 	else {
 		re->pool = BKE_image_pool_new();
 
+		const double prof_t0 = render_prof_level() ? PIL_check_seconds_timer() : 0.0;
 		do_render_composite_fields_blur_3d(re);
+		if (prof_t0 > 0.0) {
+			g_render_prof.comp += PIL_check_seconds_timer() - prof_t0;
+		}
 
 		BKE_image_pool_free(re->pool);
 		re->pool = NULL;
@@ -3697,6 +3739,10 @@ void RE_BlenderAnim(Render *re, Main *bmain, Scene *scene, Object *camera_overri
 		for (nfra = sfra, scene->r.cfra = sfra; scene->r.cfra <= efra; scene->r.cfra++) {
 			char name[FILE_MAX];
 
+			if (render_prof_level()) {
+				g_render_prof.frame_start = PIL_check_seconds_timer();
+			}
+
 			/* Special case for 'mh->get_next_frame'
 			 * this overrides regular frame stepping logic */
 			if (mh && mh->get_next_frame) {
@@ -3824,16 +3870,37 @@ void RE_BlenderAnim(Render *re, Main *bmain, Scene *scene, Object *camera_overri
 			BLI_callback_exec(re->main, (ID *)scene, BLI_CB_EVT_RENDER_PRE);
 
 
+			const double prof_render_t0 = render_prof_level() ? PIL_check_seconds_timer() : 0.0;
 			do_render_all_options(re);
+			if (prof_render_t0 > 0.0) {
+				g_render_prof.render += PIL_check_seconds_timer() - prof_render_t0;
+			}
 			totrendered++;
 
 			if (re->test_break(re->tbh) == 0) {
-				if (!G.is_break)
+				if (!G.is_break) {
+					const double prof_write_t0 = render_prof_level() ? PIL_check_seconds_timer() : 0.0;
 					if (!do_write_image_or_movie(re, bmain, scene, mh, totvideos, NULL))
 						G.is_break = true;
+					if (prof_write_t0 > 0.0) {
+						g_render_prof.write += PIL_check_seconds_timer() - prof_write_t0;
+					}
+				}
 			}
 			else
 				G.is_break = true;
+
+			if (render_prof_level()) {
+				const double frame_time = PIL_check_seconds_timer() - g_render_prof.frame_start;
+				g_render_prof.total += frame_time;
+				g_render_prof.frames++;
+				if (render_prof_level() == 2) {
+					printf("[AGE-PROFILE] frame %d: %.1f ms\n", scene->r.cfra, 1000.0 * frame_time);
+				}
+				if (g_render_prof.frames % 30 == 0) {
+					render_prof_print("running");
+				}
+			}
 
 			if (G.is_break == true) {
 				/* remove touched file */
@@ -3876,7 +3943,14 @@ void RE_BlenderAnim(Render *re, Main *bmain, Scene *scene, Object *camera_overri
 
 	/* end movie */
 	if (is_movie) {
+		const double prof_close_t0 = render_prof_level() ? PIL_check_seconds_timer() : 0.0;
 		re_movie_free_all(re, mh, totvideos);
+		if (prof_close_t0 > 0.0) {
+			printf("[AGE-PROFILE] movie close/flush: %.2f s\n", PIL_check_seconds_timer() - prof_close_t0);
+		}
+	}
+	if (render_prof_level()) {
+		render_prof_print("final");
 	}
 
 	if (totskipped && totrendered == 0)

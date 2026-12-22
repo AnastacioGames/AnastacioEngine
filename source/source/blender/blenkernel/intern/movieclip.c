@@ -23,6 +23,7 @@
 
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
 
@@ -51,6 +52,8 @@
 #include "BLI_ghash.h"
 #include "BLI_math.h"
 #include "BLI_threads.h"
+
+#include "PIL_time.h"
 
 #include "BKE_animsys.h"
 #include "BKE_colortools.h"
@@ -287,7 +290,32 @@ static ImBuf *movieclip_load_movie_file(MovieClip *clip,
 	if (clip->anim) {
 		int fra = framenr - clip->start_frame + clip->frame_offset;
 
+		/* AGE_RENDER_PROFILE: time spent reading movie frames and how many were not sequential
+		 * (a seek can re-decode from the previous keyframe). */
+		static int prof_level = -1;
+		static int prof_last_fra = -2, prof_calls = 0, prof_jumps = 0;
+		static double prof_sec = 0.0;
+		if (prof_level < 0) {
+			const char *env = getenv("AGE_RENDER_PROFILE");
+			prof_level = (env && env[0] && env[0] != '0') ? 1 : 0;
+		}
+		const double prof_t0 = prof_level ? PIL_check_seconds_timer() : 0.0;
+
 		ibuf = IMB_anim_absolute(clip->anim, fra, tc, proxy);
+
+		if (prof_level) {
+			prof_sec += PIL_check_seconds_timer() - prof_t0;
+			prof_calls++;
+			if (fra != prof_last_fra + 1 && fra != prof_last_fra) {
+				prof_jumps++;
+			}
+			prof_last_fra = fra;
+			if (prof_calls % 30 == 0) {
+				printf("[AGE-PROFILE] movieclip: calls=%d non-sequential=%d read=%.1f ms/call\n",
+				       prof_calls, prof_jumps, 1000.0 * prof_sec / prof_calls);
+				fflush(stdout);
+			}
+		}
 	}
 
 	return ibuf;
