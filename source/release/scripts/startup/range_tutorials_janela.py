@@ -438,6 +438,8 @@ def _desenhar_tudo():
     item_alt = 40 * e
     conteudo = len(cats) * (item_alt + 4 * e)
     janela["rolagem_max"]["nav"] = max(0.0, conteudo - (lista_y1 - m0 - 12 * e))
+    if janela.pop("mostrar_cat", False):  # aberta numa categoria: rola a lista até ela
+        janela["rolagem"]["nav"] = max(0.0, (janela["cat"] + 1) * (item_alt + 4 * e) - (lista_y1 - m0 - 12 * e))
     janela["rolagem"]["nav"] = min(janela["rolagem"]["nav"], janela["rolagem_max"]["nav"])
     janela["regioes"]["nav"] = (x0, m0, x0 + nav, lista_y1)
     _recortar(x0, m0, x0 + nav, lista_y1)
@@ -547,6 +549,8 @@ def _desenhar_detalhes(item, nome_cat, progresso, x0, y0, x1, y1, alvos, sobre):
     e = rt._escala()
     nome, titulo, _, total, categoria = item
     situacao, passo = _estado_item(progresso, nome, total)
+    if situacao == "andando" and not rt.pode_continuar(nome):
+        situacao = "novo"  # sem a cena aberta, só dá para começar de novo
     if not _imagem(x0, y1 - 150 * e, x1, y1, rt.miniatura(nome), cobrir=True):
         _ret(x0, y1 - 150 * e, x1, y1, MINIATURAS[0], raio=8 * e)
         _icone_play((x0 + x1) / 2, y1 - 75 * e, 24 * e, (1, 1, 1))
@@ -617,6 +621,7 @@ class RANGE_OT_tutorials_window(Operator):
                       handle=bpy.types.WindowManager.draw_handler_add(_desenhar, ()))
         if self.category:
             janela["cat"] = next((i for i, c in enumerate(_dados()[0]) if c[0] == self.category), 0)
+            janela["mostrar_cat"] = True
         context.window_manager.modal_handler_add(self)
         rt._redesenhar()
         return {'RUNNING_MODAL'}

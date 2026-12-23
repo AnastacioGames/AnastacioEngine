@@ -74,7 +74,7 @@
       },
       "narracao": "",
       "checagem": {
-        "expr": "len([s for s in C.scene.sequence_editor.sequences if s.type == 'MOVIE']) >= 1"
+        "expr": "any(s.type == 'MOVIE' and s.filepath.endswith('clip_1_sea.mp4') for s in C.scene.sequence_editor.sequences)"
       },
       "destaque": "FILE_BROWSER",
       "alvo": {
@@ -91,7 +91,7 @@
       },
       "narracao": "",
       "checagem": {
-        "expr": "len([s for s in C.scene.sequence_editor.sequences if s.type == 'MOVIE']) >= 2"
+        "expr": "any(s.type == 'MOVIE' and s.filepath.endswith('clip_2_city.mp4') for s in C.scene.sequence_editor.sequences)"
       },
       "destaque": "FILE_BROWSER",
       "alvo": {
@@ -108,7 +108,7 @@
       },
       "narracao": "",
       "checagem": {
-        "expr": "len([s for s in C.scene.sequence_editor.sequences if s.type == 'MOVIE']) >= 3"
+        "expr": "any(s.type == 'MOVIE' and s.filepath.endswith('clip_3_balloon.mp4') for s in C.scene.sequence_editor.sequences)"
       },
       "destaque": "BAIXO",
       "dica": {

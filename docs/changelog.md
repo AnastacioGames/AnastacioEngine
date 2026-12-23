@@ -19,6 +19,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   mouse), porque a área do alvo não era redesenhada.
 - Correção de build: os itens H.264 10-bit e ProRes de `rna_scene.c` estavam fora de `ffmpeg_codec_items` e
   `makesrna` não compilava.
+- Revisão: tutorial com `pasta_midia` só retoma no meio com a cena dele aberta (senão começa de novo) e usa uma
+  pasta persistente (`datafiles/tutoriais_pratica`), para o projeto salvo não perder os vídeos; V1 exige o clipe
+  pedido em cada passo; o "?" rola a lista até a categoria; o gravador grava `VIDEO_PROPERTIES`;
+  `revisar_tutoriais.py` cobre os dois novos.
 - Teste: editor compilado no Ubuntu 24.04 (sem Cycles), os dois tutoriais percorridos em tela virtual com mouse
   simulado. Sem teste no Windows.
 

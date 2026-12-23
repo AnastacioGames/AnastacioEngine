@@ -495,6 +495,7 @@ def _ao_carregar(_):
     if _pendente:
         # Cena inicial aberta: agora começa o tutorial (na janela nova).
         nome, passo = _pendente.pop("nome"), _pendente.pop("passo", 0)
+        _cena_aberta[:] = [nome]
         midia = _pendente.pop("midia", "")
         _pendente.clear()
         janela = bpy.context.window_manager.windows[0]
@@ -502,16 +503,41 @@ def _ao_carregar(_):
             _abrir_midia(janela.screen, midia)
         bpy.ops.wm.range_tutorial_start({"window": janela, "screen": janela.screen}, 'INVOKE_DEFAULT',
                                         name=nome, step=passo, scene_loaded=True)
+    else:
+        del _cena_aberta[:]  # outro arquivo: a cena do tutorial não está mais aberta
 
 
-def _preparar_midia(nome):
-    """Copia a "pasta_midia" do roteiro para junto da cena temporária; devolve o destino ou ""."""
+_cena_aberta = []  # [nome] do tutorial cuja cena inicial é o arquivo aberto agora
+
+
+def _pasta_midia(nome):
+    """A "pasta_midia" do roteiro (só o nome), ou ""."""
     pasta = _ler_roteiro(nome).get("pasta_midia") or ""
     if not pasta or os.path.basename(pasta) != pasta or pasta in (".", ".."):
         return ""
-    origem, destino = os.path.join(PASTA, pasta), os.path.join(bpy.app.tempdir, pasta)
-    if not os.path.isdir(origem):
+    return pasta if os.path.isdir(os.path.join(PASTA, pasta)) else ""
+
+
+def pode_continuar(nome):
+    """Dá para retomar no meio? Com mídia, só com a cena do tutorial ainda aberta."""
+    return not _pasta_midia(nome) or _cena_aberta == [nome]
+
+
+def _pasta_copia(nome):
+    """Onde fica a cópia da cena. Com mídia, numa pasta que dura: o projeto salvo aponta para ela."""
+    if _pasta_midia(nome):
+        pratica = bpy.utils.user_resource('DATAFILES', "tutoriais_pratica", create=True)
+        if pratica:
+            return pratica
+    return bpy.app.tempdir
+
+
+def _preparar_midia(nome):
+    """Copia a "pasta_midia" do roteiro para junto da cópia da cena; devolve o destino ou ""."""
+    pasta = _pasta_midia(nome)
+    if not pasta:
         return ""
+    origem, destino = os.path.join(PASTA, pasta), os.path.join(_pasta_copia(nome), pasta)
     os.makedirs(destino, exist_ok=True)
     for arquivo in os.listdir(origem):
         if os.path.isfile(os.path.join(origem, arquivo)):
@@ -837,6 +863,9 @@ class RANGE_OT_tutorial_start(Operator):
         if self.step < 0:
             p = _progresso().get(self.name, {})
             self.step = 0 if p.get("feito") else p.get("passo", 0)
+        # Retomar sem os arquivos abertos não funciona: volta ao começo.
+        if self.step > 0 and not self.scene_loaded and not pode_continuar(self.name):
+            self.step = 0
         # Do começo, com cena inicial: abre a cena antes (pergunta se há mudanças não salvas).
         if self.step == 0 and not self.scene_loaded and os.path.isfile(os.path.join(PASTA, self.name, CENA)):
             if bpy.data.is_dirty:
@@ -852,8 +881,8 @@ class RANGE_OT_tutorial_start(Operator):
                 return {'CANCELLED'}
             self.step = max(self.step, 0)
             return self.comecar(context)
-        # Uma cópia temporária da cena: salvar no tutorial não estraga o original.
-        copia = os.path.join(bpy.app.tempdir, "tutorial_" + CENA)
+        # Uma cópia da cena: salvar no tutorial não estraga o original.
+        copia = os.path.join(_pasta_copia(self.name), "tutorial_" + CENA)
         shutil.copyfile(os.path.join(PASTA, self.name, CENA), copia)
         _pendente.update(nome=self.name, passo=0, midia=_preparar_midia(self.name))
         try:
@@ -1057,7 +1086,11 @@ class RANGE_OT_tutorial_record(Operator):
         if self.save_scene:
             # Como a cena está agora, antes do primeiro clique.
             bpy.ops.wm.save_as_mainfile(filepath=os.path.join(pasta, CENA), copy=True)
-        gravacao.update(passos=[], titulo=titulo, categoria=self.category.strip(), pasta=nome,
+        # Só há Video Properties na tela: já vale antes do primeiro clique visto pelo modal.
+        areas = context.window.screen.areas
+        video = (any(_area_e(a, "VIDEO_PROPERTIES") for a in areas) and
+                 not any(_area_e(a, "PROPERTIES") for a in areas))
+        gravacao.update(video=video, passos=[], titulo=titulo, categoria=self.category.strip(), pasta=nome,
                         ultimo=wm.ui_click_count(), janela=context.window.as_pointer(),
                         handle=bpy.types.WindowManager.draw_handler_add(_desenhar_gravacao, ()),
                         timer=wm.event_timer_add(0.2, context.window))
@@ -1068,6 +1101,12 @@ class RANGE_OT_tutorial_record(Operator):
     def modal(self, context, event):
         if not gravacao:
             return {'FINISHED'}
+        if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+            # ui_last_click só diz "PROPERTIES": o ponto do clique diz se era o Video Properties.
+            for area in context.window.screen.areas:
+                if (area.type == "PROPERTIES" and area.x <= event.mouse_x < area.x + area.width and
+                        area.y <= event.mouse_y < area.y + area.height):
+                    gravacao["video"] = _area_e(area, "VIDEO_PROPERTIES")
         if event.type == 'TIMER':
             if self.consumir(context.window_manager):
                 _redesenhar()
@@ -1098,6 +1137,8 @@ class RANGE_OT_tutorial_record(Operator):
         passo = _passo_do_clique(campos)
         if passo is None:
             return
+        if passo["alvo"]["area"] == "PROPERTIES" and gravacao.get("video"):
+            passo["destaque"] = passo["alvo"]["area"] = "VIDEO_PROPERTIES"
         no_menu = passo["alvo"]["regiao"] == "TEMPORARY"
         # Botão que abriu um menu e ainda espera o item (o menu pode ter sido fechado sem escolha,
         # ou o mouse passou por outros menus da barra).
