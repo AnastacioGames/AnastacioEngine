@@ -2945,6 +2945,93 @@ static ImBuf *seq_render_effect_strip_impl(
 	return out;
 }
 
+/* ---- Leitura antecipada de imagens de strips durante a exportacao ----
+ * Enquanto o quadro N e processado, uma thread decodifica o arquivo do quadro N+1 da mesma strip (sequencias PNG/JPEG).
+ * So ativo em render de animacao (G.is_rendering); o resultado e o mesmo IMB_loadiffname com as mesmas flags. */
+#define SEQ_PREFETCH_SLOTS 8
+typedef struct SeqPrefetch {
+	Sequence *seq;
+	char name[FILE_MAX];
+	int flag;
+	char colorspace[IM_MAX_SPACE];
+	ImBuf *ibuf;
+	ListBase threads;
+	bool running;
+} SeqPrefetch;
+static SeqPrefetch g_seq_prefetch[SEQ_PREFETCH_SLOTS];
+
+static void *seq_prefetch_thread(void *data)
+{
+	SeqPrefetch *pf = data;
+	pf->ibuf = IMB_loadiffname(pf->name, pf->flag, pf->colorspace);
+	return NULL;
+}
+
+static void seq_prefetch_join(SeqPrefetch *pf)
+{
+	if (pf->running) {
+		BLI_threadpool_end(&pf->threads);
+		pf->running = false;
+	}
+}
+
+static SeqPrefetch *seq_prefetch_slot(Sequence *seq)
+{
+	int i;
+	for (i = 0; i < SEQ_PREFETCH_SLOTS; i++) {
+		if (g_seq_prefetch[i].seq == seq) {
+			return &g_seq_prefetch[i];
+		}
+	}
+	for (i = 0; i < SEQ_PREFETCH_SLOTS; i++) {
+		if (g_seq_prefetch[i].seq == NULL) {
+			return &g_seq_prefetch[i];
+		}
+	}
+	return NULL;
+}
+
+/* Returns the prefetched image when it is the file asked for, otherwise NULL (caller loads it itself). */
+static ImBuf *seq_prefetch_take(Sequence *seq, const char *name, int flag, const char *colorspace)
+{
+	ImBuf *ibuf = NULL;
+	SeqPrefetch *pf = seq_prefetch_slot(seq);
+	if (pf == NULL || pf->seq != seq) {
+		return NULL;
+	}
+	seq_prefetch_join(pf);
+	if (pf->ibuf) {
+		if (pf->flag == flag && STREQ(pf->name, name) && STREQ(pf->colorspace, colorspace)) {
+			ibuf = pf->ibuf;
+		}
+		else {
+			IMB_freeImBuf(pf->ibuf);
+		}
+		pf->ibuf = NULL;
+	}
+	return ibuf;
+}
+
+static void seq_prefetch_start(Sequence *seq, const char *name, int flag, const char *colorspace)
+{
+	SeqPrefetch *pf = seq_prefetch_slot(seq);
+	if (pf == NULL) {
+		return;
+	}
+	seq_prefetch_join(pf);
+	if (pf->ibuf) {
+		IMB_freeImBuf(pf->ibuf);
+		pf->ibuf = NULL;
+	}
+	pf->seq = seq;
+	BLI_strncpy(pf->name, name, sizeof(pf->name));
+	pf->flag = flag;
+	BLI_strncpy(pf->colorspace, colorspace, sizeof(pf->colorspace));
+	BLI_threadpool_init(&pf->threads, seq_prefetch_thread, 1);
+	BLI_threadpool_insert(&pf->threads, pf);
+	pf->running = true;
+}
+
 static ImBuf *seq_render_image_strip(const SeqRenderData *context, Sequence *seq, float nr, float cfra)
 {
 	ImBuf *ibuf = NULL;
@@ -3041,7 +3128,21 @@ static ImBuf *seq_render_image_strip(const SeqRenderData *context, Sequence *seq
 	}
 	else {
 monoview_image:
-		if ((ibuf = IMB_loadiffname(name, flag, seq->strip->colorspace_settings.name))) {
+		const bool prefetching = G.is_rendering && !is_multiview;
+		ibuf = prefetching ? seq_prefetch_take(seq, name, flag, seq->strip->colorspace_settings.name) : NULL;
+		if (ibuf == NULL) {
+			ibuf = IMB_loadiffname(name, flag, seq->strip->colorspace_settings.name);
+		}
+		if (prefetching) {
+			StripElem *next = BKE_sequencer_give_stripelem(seq, (int)cfra + 1);
+			if (next && next != s_elem && !STREQ(next->name, s_elem->name)) {
+				char next_name[FILE_MAX];
+				BLI_join_dirfile(next_name, sizeof(next_name), seq->strip->dir, next->name);
+				BLI_path_abs(next_name, BKE_main_blendfile_path_from_global());
+				seq_prefetch_start(seq, next_name, flag, seq->strip->colorspace_settings.name);
+			}
+		}
+		if (ibuf) {
 			/* we don't need both (speed reasons)! */
 			if (ibuf->rect_float && ibuf->rect)
 				imb_freerectImBuf(ibuf);
