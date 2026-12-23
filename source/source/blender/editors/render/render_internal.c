@@ -116,6 +116,8 @@ typedef struct RenderJob {
 	ColorManagedDisplaySettings display_settings;
 	bool supports_glsl_draw;
 	bool interface_locked;
+	double anim_t0, anim_win_t0; /* animation progress: start and speed window (seconds) */
+	int anim_win_f0;
 } RenderJob;
 
 /* called inside thread! */
@@ -439,6 +441,48 @@ static void make_renderinfo_string(const RenderStats *rs,
 
 }
 
+/* Animation: done/total frames, percentage, speed (last ~30 s) and remaining time, in the info line. */
+static void render_anim_counts(RenderJob *rj, int *r_done, int *r_total)
+{
+	*r_total = max_ii(1, rj->scene->r.efra - rj->scene->r.sfra + 1);
+	*r_done = CLAMPIS(rj->scene->r.cfra - rj->scene->r.sfra, 0, *r_total);
+}
+
+static void render_anim_progress_text(RenderJob *rj, char *text)
+{
+	int done, total;
+	const double now = PIL_check_seconds_timer();
+	render_anim_counts(rj, &done, &total);
+	if (rj->anim_t0 == 0.0 || done < rj->anim_win_f0) {
+		rj->anim_t0 = rj->anim_win_t0 = now;
+		rj->anim_win_f0 = done;
+	}
+	if (now - rj->anim_win_t0 > 30.0) {
+		rj->anim_win_t0 = now;
+		rj->anim_win_f0 = done;
+	}
+	const double dt = now - rj->anim_win_t0;
+	double fps = (dt > 0.5 && done > rj->anim_win_f0) ? (done - rj->anim_win_f0) / dt : 0.0;
+	if (fps <= 0.0 && done > 0 && now > rj->anim_t0) {
+		fps = done / (now - rj->anim_t0);
+	}
+	const size_t len = strlen(text);
+	if (len + 96 >= IMA_MAX_RENDER_TEXT) {
+		return;
+	}
+	char *pos = text + len;
+	pos += sprintf(pos, IFACE_("| Frame %d/%d (%.0f%%) "), done + 1, total, 100.0 * done / total);
+	if (fps > 0.0) {
+		const int eta = (int)((total - done) / fps + 0.5);
+		if (eta >= 3600) {
+			sprintf(pos, IFACE_("| %.1f fps | %d:%02d:%02d left "), fps, eta / 3600, (eta / 60) % 60, eta % 60);
+		}
+		else {
+			sprintf(pos, IFACE_("| %.1f fps | %d:%02d left "), fps, eta / 60, eta % 60);
+		}
+	}
+}
+
 static void image_renderinfo_cb(void *rjv, RenderStats *rs)
 {
 	RenderJob *rj = rjv;
@@ -453,6 +497,9 @@ static void image_renderinfo_cb(void *rjv, RenderStats *rs)
 
 		make_renderinfo_string(rs, rj->scene, rj->v3d_override,
 		                       rr->error, rr->text);
+		if (rj->anim) {
+			render_anim_progress_text(rj, rr->text);
+		}
 	}
 
 	RE_ReleaseResult(rj->re);
@@ -465,6 +512,13 @@ static void image_renderinfo_cb(void *rjv, RenderStats *rs)
 static void render_progress_update(void *rjv, float progress)
 {
 	RenderJob *rj = rjv;
+
+	if (rj->anim) {
+		/* the bar covers the whole animation, by frames */
+		int done, total;
+		render_anim_counts(rj, &done, &total);
+		progress = done / (float)total; /* sequencer and tiles report their own, non-monotonic values */
+	}
 
 	if (rj->progress && *rj->progress != progress) {
 		*rj->progress = progress;
