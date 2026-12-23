@@ -998,11 +998,11 @@ class AnastacioLightmapSettings(bpy.types.PropertyGroup):
         name="Denoise", description="Smooths noise inside each island (allows fewer samples)",
         default=True)
     use_gpu: BoolProperty(
-        name="GPU", description="Bakes on the graphics card (CUDA/OpenCL) when Cycles finds one; "
+        name="GPU", description="Bakes on the graphics card (CUDA only; OpenCL was slower than the CPU) when Cycles finds one; "
         "usually faster than the CPU", default=True)
     samples: IntProperty(
-        name="Samples", description="Cycles samples per texel (more = less noise, slower bake)",
-        default=80, min=8, max=8192)
+        name="Samples", description="Cycles samples per texel (more = less noise, slower bake). The default of 32 is meant for Denoise on; raise it if you turn Denoise off",
+        default=32, min=8, max=8192)
     margin: IntProperty(
         name="Margin", description="Pixels that extend the baked islands (avoids dark seams)",
         default=4, min=0, max=32)
