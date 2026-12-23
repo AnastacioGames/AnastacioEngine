@@ -1,0 +1,26 @@
+# Cycles no bake: medição de base (Fase 0)
+
+Plano: deixar o bake de lightmap mais rápido sem mudar o visual (sem transplantar o Cycles 2.79).
+Cena controlada: `tools/debug/cenas/medir_bake_cycles.py` (sala 6x6x3, 3 caixas, SUN + POINT). Ruído: `comparar_bake_cycles.py`.
+Máquina: Ryzen 9 5900HX + Radeon RX 6800M (sem NVIDIA). Modo STATIC, atlas 1024.
+
+| Execução | Amostras | Denoise | Tempo | Ruído* |
+|---|---|---|---|---|
+| CPU | 32 | não | 23,0 s | 0,102 |
+| CPU | 32 | OIDN | 25,9 s | 0,022 |
+| CPU | 80 (padrão) | não | 54,7 s | 0,113 |
+| CPU | 80 | OIDN | 53,8 s | 0,017 |
+| CPU | 256 | não | 152,2 s | 0,110 |
+| CPU | 1024 | não | 581,2 s | 0,056 |
+| GPU (OpenCL) | 80 | não | 82,6 s | 0,113 |
+| CPU, modo AO | 80 | não | 15,7 s | 0,011 |
+
+\* Resíduo médio contra a mediana 3x3 (irradiância linear). O layout do atlas muda a cada bake (xatlas), então
+não dá para comparar texel a texel com uma referência. O piso de ~0,1 vem da quantização RGBM de 8 bits.
+
+## Conclusões
+- O bake em GPU (OpenCL) é **mais lento** que a CPU nesta máquina (82,6 s x 54,7 s): preferir CPU quando só houver OpenCL.
+- OIDN reduz o ruído cerca de 5x; 32 amostras + OIDN (25,9 s) ficam mais limpas que 256 sem denoise (152 s).
+  Candidato da Fase 1: baixar o padrão de 80 para ~32 quando o denoise está ligado (2x mais rápido). Falta conferir o visual no jogo.
+- Não há ganho de ruído de 32 para 256 amostras sem denoise porque o piso é a quantização, não o Cycles.
+- Não foi medido AO em GPU (bateria interrompida).
