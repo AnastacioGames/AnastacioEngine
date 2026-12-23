@@ -216,6 +216,17 @@ bool WM_jobs_test(wmWindowManager *wm, void *owner, int job_type)
 	return false;
 }
 
+/* Any job of this type, whoever owns it, running or about to run. */
+bool WM_jobs_type_running(wmWindowManager *wm, int job_type)
+{
+	for (wmJob *wm_job = wm->jobs.first; wm_job; wm_job = wm_job->next) {
+		if ((job_type == WM_JOB_TYPE_ANY || wm_job->job_type == job_type) && (wm_job->running || wm_job->suspended)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 float WM_jobs_progress(wmWindowManager *wm, void *owner)
 {
 	wmJob *wm_job = wm_job_find(wm, owner, WM_JOB_TYPE_ANY);

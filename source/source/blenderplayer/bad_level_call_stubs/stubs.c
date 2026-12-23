@@ -720,6 +720,7 @@ void WM_game_live_ui_begin(struct ARegion *game_region);
 void WM_game_live_ui_end(void);
 bool WM_game_live_ui_step(struct bContext *C);
 bool WM_game_live_ui_active(void);
+bool WM_jobs_type_running(struct wmWindowManager *wm, int job_type);
 void WM_game_locked_ui_draw(struct bContext *C, struct ARegion *game_ar);
 bool WM_logic_debug_wanted(void);
 void WM_logic_debug_pulses(void *const *bricks, int count);
@@ -755,6 +756,7 @@ void WM_game_live_ui_begin(struct ARegion *game_region) RET_NONE
 void WM_game_live_ui_end(void) RET_NONE
 bool WM_game_live_ui_step(struct bContext *C) RET_ZERO
 bool WM_game_live_ui_active(void) RET_ZERO
+bool WM_jobs_type_running(struct wmWindowManager *wm, int job_type) RET_ZERO
 void WM_game_locked_ui_draw(struct bContext *C, struct ARegion *game_ar) RET_NONE
 bool WM_logic_debug_wanted(void) RET_ZERO
 bool WM_game_embedded_draw_active(void) RET_ZERO

@@ -46,8 +46,10 @@
 #include "BKE_appdir.h"
 #include "BKE_blender_version.h"
 #include "BKE_global.h"
+#include "BKE_main.h"
 
 #include "DNA_ID.h"
+#include "DNA_windowmanager_types.h"
 
 #include "UI_interface_icons.h"
 
@@ -337,6 +339,15 @@ static PyObject *bpy_app_is_game_live_ui_get(PyObject *UNUSED(self), void *UNUSE
 	return PyBool_FromLong(WM_game_live_ui_active());
 }
 
+PyDoc_STRVAR(bpy_app_is_render_running_doc,
+"True while a render job (still image or animation) of the editor is running or ending, read-only"
+);
+static PyObject *bpy_app_is_render_running_get(PyObject *UNUSED(self), void *UNUSED(closure))
+{
+	wmWindowManager *wm = G.main ? G.main->wm.first : NULL;
+	return PyBool_FromLong(wm && WM_jobs_type_running(wm, WM_JOB_TYPE_RENDER));
+}
+
 static PyObject *bpy_app_driver_dict_get(PyObject *UNUSED(self), void *UNUSED(closure))
 {
 	if (bpy_pydriver_Dict == NULL) {
@@ -392,6 +403,7 @@ static PyGetSetDef bpy_app_getsets[] = {
 	{(char *)"tempdir", bpy_app_tempdir_get, NULL, (char *)bpy_app_tempdir_doc, NULL},
 	{(char *)"driver_namespace", bpy_app_driver_dict_get, NULL, (char *)bpy_app_driver_dict_doc, NULL},
 	{(char *)"is_game_live_ui", bpy_app_is_game_live_ui_get, NULL, (char *)bpy_app_is_game_live_ui_doc, NULL},
+	{(char *)"is_render_running", bpy_app_is_render_running_get, NULL, (char *)bpy_app_is_render_running_doc, NULL},
 
 	{(char *)"render_icon_size", bpy_app_preview_render_size_get, NULL, (char *)bpy_app_preview_render_size_doc, (void *)ICON_SIZE_ICON},
 	{(char *)"render_preview_size", bpy_app_preview_render_size_get, NULL, (char *)bpy_app_preview_render_size_doc, (void *)ICON_SIZE_PREVIEW},

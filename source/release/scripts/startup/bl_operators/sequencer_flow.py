@@ -295,6 +295,71 @@ class SequencerImportCuts(Operator):
         return {'FINISHED'}
 
 
+def _even_size(render, percentage):
+    """Largura e altura que ficam pares depois da porcentagem (H.264 exige)."""
+    sizes = []
+    for axis in ("resolution_x", "resolution_y"):
+        size = getattr(render, axis)
+        while size > 4 and (size * percentage // 100) % 2:
+            size -= 1
+        sizes.append(size)
+    return sizes
+
+
+def _set_h264(render, high_quality):
+    """H.264 em MP4 com AAC. 10 bits (`H264_10BIT`) evita faixas nas cenas escuras."""
+    render.image_settings.file_format = 'FFMPEG'
+    render.ffmpeg.format = 'MPEG4'
+    render.ffmpeg.codec = 'H264_10BIT' if high_quality else 'H264'
+    render.ffmpeg.constant_rate_factor = 'HIGH'
+    render.ffmpeg.audio_codec = 'AAC'
+    render.ffmpeg.audio_bitrate = 192
+    render.use_file_extension = False
+
+
+def _grain_scene(source, clip_path, out_path, percentage, amount):
+    """Cena temporaria que le o video ja montado e soma o grao no compositor.
+
+    O compositor nao enxerga o resultado do Sequencer, por isso o grao e uma segunda passada sobre
+    o arquivo da primeira. O som vem do proprio arquivo (tira de som), sem ferramenta externa."""
+    scene = bpy.data.scenes.new("age_export_grain")
+    sr, r = source.render, scene.render
+    r.fps, r.fps_base = sr.fps, sr.fps_base
+    r.resolution_x, r.resolution_y = _even_size(sr, percentage)
+    r.resolution_percentage = percentage
+    scene.frame_start, scene.frame_end = source.frame_start, source.frame_end
+    for prop in ("view_transform", "look", "exposure", "gamma"):
+        try:
+            setattr(scene.view_settings, prop, getattr(source.view_settings, prop))
+        except (AttributeError, TypeError):
+            pass
+    scene.display_settings.display_device = source.display_settings.display_device
+    r.use_sequencer = False
+    r.filepath = out_path
+    _set_h264(r, True)
+
+    clip = bpy.data.movieclips.load(clip_path)
+    clip.frame_start = source.frame_start  # o arquivo comeca no primeiro quadro do intervalo
+    scene.use_nodes = True
+    nodes, links = scene.node_tree.nodes, scene.node_tree.links
+    nodes.clear()
+    movie = nodes.new('CompositorNodeMovieClip')
+    movie.clip = clip
+    noise = nodes.new('CompositorNodeTexture')
+    noise.texture = bpy.data.textures.new("Film Grain AGE", type='NOISE')
+    mix = nodes.new('CompositorNodeMixRGB')
+    mix.blend_type = 'OVERLAY'
+    mix.inputs[0].default_value = amount
+    out = nodes.new('CompositorNodeComposite')
+    links.new(movie.outputs['Image'], mix.inputs[1])
+    links.new(noise.outputs[1], mix.inputs[2])
+    links.new(mix.outputs[0], out.inputs[0])
+
+    scene.sequence_editor_create()
+    scene.sequence_editor.sequences.new_sound("age_audio", clip_path, 1, source.frame_start)
+    return scene, clip
+
+
 class SequencerExportVideo(Operator):
     """Render the sequencer to an MP4 file (H.264 and AAC)"""
 
@@ -306,6 +371,19 @@ class SequencerExportVideo(Operator):
     filter_glob: StringProperty(default="*.mp4", options={'HIDDEN'})
     percentage: IntProperty(name="Size %", description="Percentage of the scene resolution", min=10, max=100,
                             default=100, subtype='PERCENTAGE')
+    quality: EnumProperty(
+        name="Quality",
+        items=[('STANDARD', "Standard (8-bit)", "H.264 8-bit: plays everywhere"),
+               ('HIGH', "High (10-bit)", "H.264 10-bit: no banding in dark scenes. YouTube accepts it; some "
+                                         "players (Windows Media Player) do not play it")],
+        default='STANDARD')
+    film_grain: BoolProperty(
+        name="Film Grain",
+        description="Add film grain in a second pass (the video is rendered twice: about twice the time)",
+        default=False)
+    grain_amount: FloatProperty(name="Grain Amount", min=0.01, max=1.0, default=0.15)
+
+    use_window: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -320,19 +398,10 @@ class SequencerExportVideo(Operator):
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
-    use_window: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
-
-    def execute(self, context):
-        scene = context.scene
+    # -- passadas ------------------------------------------------------------------------------------------------
+    def _first_pass(self, scene, path):
+        """Configura a cena para o Sequencer. Devolve a funcao que desfaz as mudancas."""
         render = scene.render
-        path = bpy.path.abspath(self.filepath)
-        if not path.lower().endswith(".mp4"):
-            path += ".mp4"
-        if not os.path.isdir(os.path.dirname(path)):
-            self.report({'ERROR'}, iface_("Folder not found: %s") % os.path.dirname(path))
-            return {'CANCELLED'}
-
-        # as configuracoes de render da cena voltam ao que eram quando o render termina ou e cancelado
         saved = []
 
         def keep(owner, prop, value):
@@ -344,38 +413,157 @@ class SequencerExportVideo(Operator):
         keep(render, "use_sequencer", True)
         keep(render.image_settings, "file_format", 'FFMPEG')
         keep(render.ffmpeg, "format", 'MPEG4')
-        keep(render.ffmpeg, "codec", 'H264')
+        keep(render.ffmpeg, "codec", 'H264_10BIT' if self.quality == 'HIGH' else 'H264')
         keep(render.ffmpeg, "constant_rate_factor", 'HIGH')
         keep(render.ffmpeg, "audio_codec", 'AAC')
         keep(render.ffmpeg, "audio_bitrate", 192)
         keep(render, "use_file_extension", False)
-        # H.264 pede largura e altura pares
-        for axis in ("resolution_x", "resolution_y"):
-            size = getattr(render, axis)
-            while size > 4 and (size * self.percentage // 100) % 2:
-                size -= 1
+        for axis, size in zip(("resolution_x", "resolution_y"), _even_size(render, self.percentage)):
             if size != getattr(render, axis):
                 keep(render, axis, size)
 
-        def restore(*_args):
-            for owner, prop, value in reversed(saved):
+        def restore():
+            while saved:
+                owner, prop, value = saved.pop()
                 setattr(owner, prop, value)
-            for handlers in (bpy.app.handlers.render_complete, bpy.app.handlers.render_cancel):
-                if restore in handlers:
-                    handlers.remove(restore)
+        return restore
 
-        if self.use_window and not bpy.app.background:
-            bpy.app.handlers.render_complete.append(restore)
-            bpy.app.handlers.render_cancel.append(restore)
-            if 'CANCELLED' in bpy.ops.render.render('INVOKE_DEFAULT', animation=True):
-                restore()
-                return {'CANCELLED'}
-        else:
+    def execute(self, context):
+        scene = context.scene
+        path = bpy.path.abspath(self.filepath)
+        if not path.lower().endswith(".mp4"):
+            path += ".mp4"
+        if not os.path.isdir(os.path.dirname(path)):
+            self.report({'ERROR'}, iface_("Folder not found: %s") % os.path.dirname(path))
+            return {'CANCELLED'}
+        # com grao, a primeira passada vai para um arquivo temporario ao lado do final
+        first = (path[:-4] + ".age_tmp.mp4") if self.film_grain else path
+        if self.film_grain and os.path.exists(first):
+            os.remove(first)
+
+        restore = self._first_pass(scene, first)
+        windowed = self.use_window and not bpy.app.background
+        if windowed:
+            _ExportChain.start(self, context, scene, restore, first, path)
+            return {'FINISHED'}
+        try:
+            bpy.ops.render.render(animation=True, scene=scene.name)
+        finally:
+            restore()
+        if self.film_grain:
+            grain, clip = _grain_scene(scene, first, path, self.percentage, self.grain_amount)
             try:
-                bpy.ops.render.render(animation=True, scene=scene.name)
+                bpy.ops.render.render(animation=True, scene=grain.name)
             finally:
-                restore()
+                _ExportChain.cleanup(grain, clip, first)
         return {'FINISHED'}
+
+
+class _ExportChain:
+    """Encadeia as passadas quando o render roda numa janela (a janela nao bloqueia o editor).
+
+    Cada passada e um trabalho do render; um temporizador espera o fim de uma antes de iniciar a proxima."""
+
+    active = None
+
+    @staticmethod
+    def cleanup(grain, clip, temp_path):
+        try:
+            if grain is not None:
+                sounds = [q.sound for q in grain.sequence_editor.sequences if q.type == 'SOUND']
+                for tex in [n.texture for n in grain.node_tree.nodes if n.type == 'TEXTURE']:
+                    bpy.data.textures.remove(tex)
+                bpy.data.scenes.remove(grain)
+                for sound in sounds:  # sem isto o projeto guardaria um som apontando para o arquivo temporario
+                    if sound.users == 0:
+                        bpy.data.sounds.remove(sound)
+            if clip is not None:
+                bpy.data.movieclips.remove(clip)
+        finally:
+            if temp_path and os.path.exists(temp_path) and temp_path.endswith(".age_tmp.mp4"):
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    pass
+
+    @classmethod
+    def start(cls, op, context, scene, restore, first, final):
+        cls.active = state = {"op": op, "scene": scene, "restore": restore, "first": first, "final": final,
+                              "stage": "first", "done": False, "cancelled": False, "grain": None, "clip": None,
+                              "percentage": op.percentage, "amount": op.grain_amount, "film_grain": op.film_grain}
+
+        def on_complete(*_args):
+            state["done"] = True
+
+        def on_cancel(*_args):
+            state["done"] = True
+            state["cancelled"] = True
+
+        state["handlers"] = (on_complete, on_cancel)
+        bpy.app.handlers.render_complete.append(on_complete)
+        bpy.app.handlers.render_cancel.append(on_cancel)
+        if 'CANCELLED' in bpy.ops.render.render('INVOKE_DEFAULT', animation=True):
+            cls._finish(state)
+            return
+        bpy.ops.sequencer.export_video_chain('INVOKE_DEFAULT')
+
+    @classmethod
+    def _finish(cls, state):
+        on_complete, on_cancel = state["handlers"]
+        for handlers, fn in ((bpy.app.handlers.render_complete, on_complete),
+                             (bpy.app.handlers.render_cancel, on_cancel)):
+            if fn in handlers:
+                handlers.remove(fn)
+        state["restore"]()
+        if state.get("screen_scene") is not None:
+            state["screen"].scene = state["screen_scene"]
+        cls.cleanup(state["grain"], state["clip"], state["first"] if state["film_grain"] else None)
+        cls.active = None
+
+
+class SequencerExportVideoChain(Operator):
+    """Wait for the render passes of Export Video"""
+
+    bl_idname = "sequencer.export_video_chain"
+    bl_label = "Export Video Passes"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        context.window_manager.modal_handler_add(self)
+        self._timer = context.window_manager.event_timer_add(0.5, context.window)
+        return {'RUNNING_MODAL'}
+
+    def _end(self, context):
+        context.window_manager.event_timer_remove(self._timer)
+        state = _ExportChain.active
+        if state is not None:
+            _ExportChain._finish(state)
+        return {'FINISHED'}
+
+    def modal(self, context, event):
+        state = _ExportChain.active
+        if state is None:
+            context.window_manager.event_timer_remove(self._timer)
+            return {'FINISHED'}
+        # o render so acabou de verdade quando o trabalho sai da lista: a janela ainda usa a cena dele
+        if event.type != 'TIMER' or not state["done"] or bpy.app.is_render_running:
+            return {'PASS_THROUGH'}
+        if state["cancelled"] or state["stage"] == "grain" or not state["film_grain"]:
+            return self._end(context)
+        # fim da primeira passada: o Sequencer volta ao normal e comeca a passada do grao
+        state["restore"]()
+        state["stage"], state["done"] = "grain", False
+        scene = state["scene"]
+        state["grain"], state["clip"] = _grain_scene(scene, state["first"], state["final"],
+                                                    state["percentage"], state["amount"])
+        # o render da janela usa a cena ativa dela: troca para a cena do grao e volta no fim
+        state["screen"], state["screen_scene"] = context.screen, context.screen.scene
+        context.screen.scene = state["grain"]
+        if 'CANCELLED' in bpy.ops.render.render('INVOKE_DEFAULT', animation=True):
+            self.report({'ERROR'}, iface_("Could not start the film grain pass"))
+            return self._end(context)
+        return {'RUNNING_MODAL'}
+
 
 
 PROJECT_SIZES = (
@@ -516,4 +704,5 @@ classes = (
     SequencerImportSubtitles,
     SequencerImportCuts,
     SequencerExportVideo,
+    SequencerExportVideoChain,
 )

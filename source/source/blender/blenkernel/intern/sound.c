@@ -879,8 +879,11 @@ void BKE_sound_update_scene(Main *bmain, struct Scene *scene)
 		}
 	}
 
-	while ((handle = AUD_getSet(scene->speaker_handles))) {
-		AUD_Sequence_remove(scene->sound_scene, handle);
+	/* a scene created at runtime (bpy.data.scenes.new) has no set yet */
+	if (scene->speaker_handles) {
+		while ((handle = AUD_getSet(scene->speaker_handles))) {
+			AUD_Sequence_remove(scene->sound_scene, handle);
+		}
 	}
 
 	if (scene->camera) {
@@ -889,7 +892,9 @@ void BKE_sound_update_scene(Main *bmain, struct Scene *scene)
 		AUD_Sequence_setAnimationData(scene->sound_scene, AUD_AP_ORIENTATION, CFRA, quat, 1);
 	}
 
-	AUD_destroySet(scene->speaker_handles);
+	if (scene->speaker_handles) {
+		AUD_destroySet(scene->speaker_handles);
+	}
 	scene->speaker_handles = new_set;
 }
 
