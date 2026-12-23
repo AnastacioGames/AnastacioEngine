@@ -541,7 +541,8 @@ def configure_bake_device(scene, use_gpu):
     old = (prefs.compute_device_type, scene.cycles.device,
            {d.id: d.use for d in prefs.devices})
     if use_gpu:
-        for kind in ('CUDA', 'OPENCL'):
+        # OpenCL is not tried: on the RX 6800M it baked slower than the CPU (82.6 s x 54.7 s, docs/cycles-bake-medicao.md).
+        for kind in ('CUDA',):
             if not any(d[1] == kind for d in _cycles.available_devices(kind)):
                 continue
             prefs.compute_device_type = kind
