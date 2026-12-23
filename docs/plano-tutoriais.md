@@ -84,6 +84,20 @@ Fundamentos que faltam para um iniciante montar um jogo do começo ao fim. Cada 
 | T5 | Cair e recomeçar | feito: 41 (`jogo_buraco`), falta aceite com janela |
 | T6 | Vencer e trocar de cena (a vida ficou fora: pede inimigo) | feito: 42 (`jogo_vitoria`), falta aceite com janela |
 
+### Edição de vídeo (categoria Video Editing)
+
+Cada tutorial continua o anterior. Botão de tutoriais no Video Properties abre a janela nesta categoria.
+
+| # | Tema | Status |
+|---|---|---|
+| V1 | Começando um vídeo (formato, seção Media, timeline) | reservado (2026-12-23, `claude/stoic-ritchie-x8skhe`) |
+| V2 | Cortar e juntar | reservado (2026-12-23, `claude/stoic-ritchie-x8skhe`) |
+| V3 | Títulos e textos | falta |
+| V4 | Transições e animações | falta |
+| V5 | Música e som | falta |
+| V6 | Cores e efeitos | falta |
+| V7 | Exportar o vídeo | falta |
+
 ### Falta (reservar antes de começar)
 
 | Área | Tema | Observação |
