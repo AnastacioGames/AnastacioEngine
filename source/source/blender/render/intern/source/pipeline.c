@@ -179,6 +179,58 @@ static void render_prof_print(const char *tag)
 	fflush(stdout);
 }
 
+/* Export progress: one line "[AGE-PROGRESS] ..." on stdout (background mode, at most every 2 s and on
+ * the last frame) and, when AGE_PROGRESS_FILE is set, the same data as a small text file that other
+ * programs can poll. Speed is the average of the last frames, so the ETA follows slowdowns. */
+typedef struct RenderProgress {
+	double t0, last_print, win_t0;
+	int win_f0;
+} RenderProgress;
+
+static void render_progress_update(RenderProgress *pg, int done, int total)
+{
+	const double now = PIL_check_seconds_timer();
+	if (pg->t0 == 0.0) {
+		pg->t0 = pg->last_print = pg->win_t0 = now;
+		pg->win_f0 = 0;
+		return;
+	}
+	if (now - pg->win_t0 > 30.0) { /* slide the speed window */
+		pg->win_t0 = now;
+		pg->win_f0 = done;
+	}
+	if (done < total && now - pg->last_print < 2.0) {
+		return;
+	}
+	pg->last_print = now;
+
+	const double win_dt = now - pg->win_t0;
+	const double fps = (win_dt > 0.5 && done > pg->win_f0) ? (done - pg->win_f0) / win_dt :
+	                   (now > pg->t0 ? done / (now - pg->t0) : 0.0);
+	const int eta = (fps > 0.0) ? (int)((total - done) / fps + 0.5) : -1;
+	const double pct = 100.0 * done / (double)(total > 0 ? total : 1);
+
+	if (G.background) {
+		if (eta >= 0) {
+			printf("[AGE-PROGRESS] frame %d/%d (%.0f%%) | %.1f fps | elapsed %d:%02d | remaining %d:%02d\n",
+			       done, total, pct, fps, (int)(now - pg->t0) / 60, (int)(now - pg->t0) % 60, eta / 60, eta % 60);
+		}
+		else {
+			printf("[AGE-PROGRESS] frame %d/%d (%.0f%%)\n", done, total, pct);
+		}
+		fflush(stdout);
+	}
+	const char *pf = getenv("AGE_PROGRESS_FILE");
+	if (pf && pf[0]) {
+		FILE *f = BLI_fopen(pf, "w");
+		if (f) {
+			fprintf(f, "done=%d\ntotal=%d\npercent=%.1f\nfps=%.2f\nelapsed_s=%d\neta_s=%d\nfinished=%d\n",
+			        done, total, pct, fps, (int)(now - pg->t0), eta, done >= total ? 1 : 0);
+			fclose(f);
+		}
+	}
+}
+
 static volatile int g_break = 0;
 static int thread_break(void *UNUSED(arg))
 {
@@ -3775,6 +3827,9 @@ void RE_BlenderAnim(Render *re, Main *bmain, Scene *scene, Object *camera_overri
 	re->flag |= R_ANIMATION;
 
 	{
+		RenderProgress progress = {0.0, 0.0, 0.0, 0};
+		render_progress_update(&progress, 0, efra - sfra + 1);
+
 		for (nfra = sfra, scene->r.cfra = sfra; scene->r.cfra <= efra; scene->r.cfra++) {
 			char name[FILE_MAX];
 
@@ -3939,6 +3994,10 @@ void RE_BlenderAnim(Render *re, Main *bmain, Scene *scene, Object *camera_overri
 				if (g_render_prof.frames % 30 == 0) {
 					render_prof_print("running");
 				}
+			}
+
+			if (G.is_break == false) {
+				render_progress_update(&progress, scene->r.cfra - sfra + 1, efra - sfra + 1);
 			}
 
 			if (G.is_break == true) {
