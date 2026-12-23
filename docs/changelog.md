@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-22 - Exportação de vídeo: velocidade, 10 bits, grão e progresso
+
+- **Velocidade.** Clipe de teste (Full HD, cenas escuras, Sequencer + grão): Sequencer 4,8 → 7,7 fps e grão 3,7 → 7,2 fps. Mudanças, todas com saída idêntica ao original (PSNR infinito sem grão): `sws_scale` e conversão float→byte em paralelo; conversão de cor OCIO por linhas em paralelo; sRGB→linear por tabela quando o espaço é sRGB simples (`IMB_colormanagement_colorspace_is_plain_srgb_to_linear`); `IMB_float_from_rect` e `scaleupx/scaleupy` em paralelo; ruído branco sem ler size/offset por pixel e um RNG por thread em linhas de cache separadas (falso compartilhamento); leitura antecipada (thread) do próximo arquivo de imagem de cada strip. GPU e codificação por hardware foram medidas e descartadas (ganho pequeno, exigem contexto GL no modo `-b`).
+- **Qualidade.** Codec `H264_10BIT` (`yuv420p10le`, BT.709) e `PRORES` no `ffcodecdata.codec`, sem campo novo no DNA. Caminho de 16 bits (resultado float do compositor → sRGB 16 bits → 10 bits) quando há buffer float, visão sRGB simples e sem alfa.
+- **Progresso.** `pipeline.c` imprime `[AGE-PROGRESS] frame N/T (P%) | fps | elapsed | remaining` e grava `AGE_PROGRESS_FILE` (`done`, `total`, `percent`, `fps`, `elapsed_s`, `eta_s`, `finished`). No editor, a informação do render mostra quadro/total, %, fps e tempo restante, e a barra cobre a animação inteira (antes enchia e zerava a cada quadro).
+- **Export Video do editor.** Novas opções `Quality` (8 ou 10 bits), `Film Grain` e `Grain Amount`; o grão é uma segunda passada sobre o arquivo da primeira, com o som levado junto, sem ferramenta externa. Novo `bpy.app.is_render_running`.
+- **Correção de falha.** `BKE_sound_update_scene` chamava `AUD_getSet` e `AUD_destroySet` com `speaker_handles` nulo em cena criada por `bpy.data.scenes.new`; o editor caía ao fim do render. Agora há checagem de nulo.
+- Guia: [exportacao-video.md](exportacao-video.md). Pendente: teste em Linux (libx264 10 bits) e aceite visual da barra no editor.
+
 ## 2026-12-21 - Video Player: Fade Out com Remove Scene e fade do objeto
 
 - Bug do Discord (Skorge Games): com Remove Scene no sensor Actuator Finished, o Fade Out nunca aparecia, porque a cena era removida no mesmo tick. Agora `finished`, `video_finished` e `on_finished` só saem depois do fade out; `playing` continua verdadeiro até lá, para o brick Play seguir esperando.
