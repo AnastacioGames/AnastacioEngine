@@ -12,7 +12,8 @@ roteiro.json:
 
 "checagem" do passo:
   "logica_ligada"                                nome em CHECAGENS (casos que pedem código)
-  {"area": "LOGIC_EDITOR"}                       existe uma área desse tipo
+  {"area": "LOGIC_EDITOR"}                       existe uma área desse tipo; "VIDEO_PROPERTIES" é o editor
+                                                 Video Properties e "PROPERTIES" só o Properties do jogo
   {"modo": "EDIT_MESH"}                          context.mode
   {"objeto": "Cube"} / {"ativo": "Cube"}         objeto existe / é o ativo
   {"expr": "len(D.objects) > 3"}                 Python (C = context, D = bpy.data, bpy); roda como
@@ -27,6 +28,8 @@ roteiro.json:
   {..., "menu": "Node Editor"}                                   item a marcar no menu que o botão abre
   {"no": "Jogar"}                                                nó (texto do Button da UI Tree, nome ou label)
 Sem alvo, o contorno vai na área de "destaque" (tipo do editor, ou "BAIXO").
+"pasta_midia" do roteiro: pasta de tutoriais/ com os arquivos de treino; é copiada para junto da
+cópia temporária da cena (caminhos "//pasta/arquivo") e o File Browser abre nela.
 "requer" do roteiro: "MESH_OT_x" de um addon; o tutorial só aparece com o addon ligado.
 "dica" do passo: aparece no cartão quando o usuário fica parado no passo (DICA_SEGUNDOS).
 
@@ -270,7 +273,7 @@ def _checagem(passo):
         return None
     testes = []
     if "area" in c:
-        testes.append(lambda ctx: any(a.type == c["area"] for a in ctx.screen.areas))
+        testes.append(lambda ctx: any(_area_e(a, c["area"]) for a in ctx.screen.areas))
     if "modo" in c:
         testes.append(lambda ctx: ctx.mode == c["modo"])
     if "objeto" in c:
@@ -403,7 +406,8 @@ def _redesenhar():
         if janela.screen.areas:
             janela.screen.areas[0].tag_redraw()
         for area in janela.screen.areas:
-            if area.type in ("INFO", "VIEW_3D"):  # aviso de gravação / painel do editor de passos
+            # aviso de gravação / painel do editor de passos / área com o quadro do alvo
+            if area.type in ("INFO", "VIEW_3D") or area.type in _areas_quadro:
                 area.tag_redraw()
 
 
@@ -420,8 +424,13 @@ def _parar():
     _redesenhar()
 
 
+# Áreas com quadro (o de agora e o anterior): sem redesenhar, o quadro não aparece nem some.
+_areas_quadro = ["", ""]
+
+
 def _quadro(alvo):
     """Quadro em volta de um botão, desenhado pela engine (ela é quem sabe onde o botão está)."""
+    _areas_quadro[:] = [alvo[0] if alvo else "", _areas_quadro[0] or _areas_quadro[1]]
     if hasattr(bpy.types.WindowManager, "ui_highlight_button"):
         # O item do menu aberto fica marcado o passo inteiro (o popup não é redesenhado pelo pisca).
         menu = (estado["roteiro"]["passos"][estado["passo"]].get("alvo") or {}).get("menu", "") if estado else ""
@@ -436,11 +445,21 @@ def _alvo_botao(context):
     alvo = estado["roteiro"]["passos"][estado["passo"]].get("alvo") or {}
     if "botao" not in alvo:
         return None
-    return _tipo_area(context.screen, alvo["area"]), alvo["regiao"], alvo["botao"]
+    tipo = _tipo_area(context.screen, alvo["area"])
+    # A engine só conhece o tipo da área: o Video Properties é um Properties.
+    return "PROPERTIES" if tipo == "VIDEO_PROPERTIES" else tipo, alvo["regiao"], alvo["botao"]
 
 
 def _tipo_area(tela, tipo):
     return min(tela.areas, key=lambda a: (a.y, a.x)).type if tipo == "BAIXO" else tipo
+
+
+def _area_e(area, tipo):
+    """A área é desse tipo? O Video Properties é um PROPERTIES com use_video_editor."""
+    if tipo in ("PROPERTIES", "VIDEO_PROPERTIES"):
+        video = area.type == "PROPERTIES" and getattr(area.spaces.active, "use_video_editor", False)
+        return video if tipo == "VIDEO_PROPERTIES" else area.type == "PROPERTIES" and not video
+    return area.type == tipo
 
 
 def _ir(delta):
@@ -476,10 +495,35 @@ def _ao_carregar(_):
     if _pendente:
         # Cena inicial aberta: agora começa o tutorial (na janela nova).
         nome, passo = _pendente.pop("nome"), _pendente.pop("passo", 0)
+        midia = _pendente.pop("midia", "")
         _pendente.clear()
         janela = bpy.context.window_manager.windows[0]
+        if midia:
+            _abrir_midia(janela.screen, midia)
         bpy.ops.wm.range_tutorial_start({"window": janela, "screen": janela.screen}, 'INVOKE_DEFAULT',
                                         name=nome, step=passo, scene_loaded=True)
+
+
+def _preparar_midia(nome):
+    """Copia a "pasta_midia" do roteiro para junto da cena temporária; devolve o destino ou ""."""
+    pasta = _ler_roteiro(nome).get("pasta_midia") or ""
+    if not pasta or os.path.basename(pasta) != pasta or pasta in (".", ".."):
+        return ""
+    origem, destino = os.path.join(PASTA, pasta), os.path.join(bpy.app.tempdir, pasta)
+    if not os.path.isdir(origem):
+        return ""
+    os.makedirs(destino, exist_ok=True)
+    for arquivo in os.listdir(origem):
+        if os.path.isfile(os.path.join(origem, arquivo)):
+            shutil.copyfile(os.path.join(origem, arquivo), os.path.join(destino, arquivo))
+    return destino
+
+
+def _abrir_midia(tela, pasta):
+    for area in tela.areas:
+        params = area.spaces.active.params if area.type == "FILE_BROWSER" else None
+        if params is not None:
+            params.directory = pasta + os.sep
 
 
 # ---------------------------------------------------------------- desenho
@@ -564,7 +608,9 @@ def _area_alvo(tela, passo):
         tipo = "NODE_EDITOR"
     else:
         tipo = _tipo_area(tela, alvo.get("area") or passo.get("destaque") or "")
-    return next((a for a in tela.areas if a.type == tipo), None)
+    if (alvo.get("area") or passo.get("destaque")) == "BAIXO":
+        return min(tela.areas, key=lambda a: (a.y, a.x))
+    return next((a for a in tela.areas if _area_e(a, tipo)), None)
 
 
 def _com_dica(passo):
@@ -617,8 +663,9 @@ def _desenhar_tudo():
             _devolver_recorte()
     elif "botao" not in alvo and passo.get("destaque"):
         tipo = _tipo_area(tela, passo["destaque"])
+        baixo = passo["destaque"] == "BAIXO"  # só a de baixo, mesmo com outra área do mesmo editor
         for a in tela.areas:
-            if a.type == tipo:
+            if (a == min(tela.areas, key=lambda b: (b.y, b.x))) if baixo else _area_e(a, tipo):
                 _contorno(a.x + 2, a.y + 2, a.x + a.width - 2, a.y + a.height - 2)
     _desenhar_cartao(tela, passo)
 
@@ -808,7 +855,7 @@ class RANGE_OT_tutorial_start(Operator):
         # Uma cópia temporária da cena: salvar no tutorial não estraga o original.
         copia = os.path.join(bpy.app.tempdir, "tutorial_" + CENA)
         shutil.copyfile(os.path.join(PASTA, self.name, CENA), copia)
-        _pendente.update(nome=self.name, passo=0)
+        _pendente.update(nome=self.name, passo=0, midia=_preparar_midia(self.name))
         try:
             bpy.ops.wm.open_mainfile(filepath=copia)
         finally:

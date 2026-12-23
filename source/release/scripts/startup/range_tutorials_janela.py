@@ -598,6 +598,8 @@ class RANGE_OT_tutorials_window(Operator):
 
     # Com um tópico, abre direto na aba Ajuda (o "i" do Outliner).
     topic = StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    # Com uma categoria, abre já filtrada nela (o botão do Video Properties).
+    category = StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def invoke(self, context, event):
         _fechar(context)
@@ -613,6 +615,8 @@ class RANGE_OT_tutorials_window(Operator):
                       rolagem_max={"nav": 0.0, "grade": 0.0, "indice": 0.0, "texto": 0.0},
                       regioes={}, mouse=(event.mouse_x, event.mouse_y),
                       handle=bpy.types.WindowManager.draw_handler_add(_desenhar, ()))
+        if self.category:
+            janela["cat"] = next((i for i, c in enumerate(_dados()[0]) if c[0] == self.category), 0)
         context.window_manager.modal_handler_add(self)
         rt._redesenhar()
         return {'RUNNING_MODAL'}

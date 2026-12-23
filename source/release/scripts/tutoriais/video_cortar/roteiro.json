@@ -1,0 +1,113 @@
+{
+  "titulo": {
+    "pt": "51. Edição de vídeo 2: cortar e juntar",
+    "en": "51. Video editing 2: cut and join",
+    "es": "51. Edición de video 2: cortar y unir"
+  },
+  "categoria": "Video Editing",
+  "pasta_midia": "video_midia",
+  "resumo": {
+    "pt": "Corte um clipe, apague o pedaço que sobra sem deixar buraco e encurte o final.",
+    "en": "Cut a clip, delete the leftover without leaving a gap and shorten the ending.",
+    "es": "Corta un clip, borra el sobrante sin dejar hueco y acorta el final."
+  },
+  "abertura": {
+    "pt": "Os três clipes já estão na linha do tempo. Vamos deixar o vídeo mais curto.",
+    "en": "The three clips are already on the timeline. Let's make the video shorter.",
+    "es": "Los tres clips ya están en la línea de tiempo. Vamos a acortar el video."
+  },
+  "encerramento": {
+    "pt": "Você cortou, apagou sem deixar buraco e aparou o final. Ctrl+Z desfaz qualquer passo.",
+    "en": "You cut, deleted without a gap and trimmed the ending. Ctrl+Z undoes any step.",
+    "es": "Cortaste, borraste sin dejar hueco y recortaste el final. Ctrl+Z deshace cualquier paso."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Clique na linha do tempo perto de 2+00 (2 segundos): o cursor azul vai para o meio do primeiro clipe.",
+        "en": "Click the timeline near 2+00 (2 seconds): the blue playhead goes to the middle of the first clip.",
+        "es": "Haz clic en la línea de tiempo cerca de 2+00 (2 segundos): el cursor azul va al medio del primer clip."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "40 <= C.scene.frame_current <= 80"
+      },
+      "destaque": "BAIXO",
+      "dica": {
+        "pt": "Clique com o botão esquerdo, num espaço vazio. 2+00 aparece na régua de baixo.",
+        "en": "Left-click an empty spot. 2+00 is on the ruler at the bottom.",
+        "es": "Haz clic izquierdo en un espacio vacío. 2+00 está en la regla de abajo."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Selecione o primeiro clipe (botão direito sobre ele).",
+        "en": "Select the first clip (right-click it).",
+        "es": "Selecciona el primer clip (clic derecho sobre él)."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "D.scenes[C.scene.name].sequence_editor.sequences_all['clip_1_sea.mp4'].select and C.scene.sequence_editor.active_strip == D.scenes[C.scene.name].sequence_editor.sequences_all['clip_1_sea.mp4']"
+      },
+      "destaque": "BAIXO"
+    },
+    {
+      "texto": {
+        "pt": "Clique em Cut Strip, o botão que aparece sobre o clipe.",
+        "en": "Click Cut Strip, the button above the clip.",
+        "es": "Haz clic en Cut Strip, el botón que aparece sobre el clip."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "len([s for s in C.scene.sequence_editor.sequences if s.type == 'MOVIE']) >= 4"
+      },
+      "destaque": "BAIXO"
+    },
+    {
+      "texto": {
+        "pt": "A segunda metade ficou selecionada. Clique em Delete and Close Gap.",
+        "en": "The second half is now selected. Click Delete and Close Gap.",
+        "es": "La segunda mitad quedó seleccionada. Haz clic en Delete and Close Gap."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "len([s for s in C.scene.sequence_editor.sequences if s.type == 'MOVIE']) == 3 and D.scenes[C.scene.name].sequence_editor.sequences_all['clip_1_sea.mp4'].frame_final_end < 100 and D.scenes[C.scene.name].sequence_editor.sequences_all['clip_2_city.mp4'].frame_final_start == D.scenes[C.scene.name].sequence_editor.sequences_all['clip_1_sea.mp4'].frame_final_end"
+      },
+      "destaque": "BAIXO",
+      "dica": {
+        "pt": "Apagou a parte errada? Ctrl+Z desfaz.",
+        "en": "Deleted the wrong part? Ctrl+Z undoes it.",
+        "es": "¿Borraste la parte equivocada? Ctrl+Z lo deshace."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Encurte o último clipe: botão direito na ponta direita dele, tecla G, mova para a esquerda e clique.",
+        "en": "Shorten the last clip: right-click its right end, press G, move left and click.",
+        "es": "Acorta el último clip: clic derecho en su punta derecha, tecla G, mueve a la izquierda y haz clic."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "D.scenes[C.scene.name].sequence_editor.sequences_all['clip_3_balloon.mp4'].frame_final_duration < 110"
+      },
+      "destaque": "BAIXO"
+    },
+    {
+      "texto": {
+        "pt": "Clique no botão de play (Alt+A) para assistir na prévia.",
+        "en": "Click the play button (Alt+A) to watch it in the preview.",
+        "es": "Haz clic en el botón play (Alt+A) para verlo en la vista previa."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.screen.is_animation_playing"
+      },
+      "destaque": "SEQUENCE_EDITOR",
+      "alvo": {
+        "area": "SEQUENCE_EDITOR",
+        "regiao": "HEADER",
+        "botao": "op:SCREEN_OT_animation_play"
+      }
+    }
+  ]
+}

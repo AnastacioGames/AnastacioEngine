@@ -85,6 +85,10 @@ class PROPERTIES_PT_navigation_bar(Panel):
             col.prop(wm, "ae_video_pin", text="", toggle=True,
                      icon_value=vicons.icon('pinned' if wm.ae_video_pin else 'pin'))
             col.separator()
+            tutorials = col.column()
+            tutorials.operator_context = 'INVOKE_DEFAULT'
+            tutorials.operator("wm.range_tutorials_window", text="", icon='HELP').category = "Video Editing"
+            col.separator()
             sub = col.column()
             sub.enabled = ed is not None and len(ed.sequences) > 0
             sub.operator("sequencer.export_video", text="", icon_value=vicons.icon('export'))
