@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 - Exportação: áudio compatível com FFmpeg 4.4 e aviso de falha
+
+- `writeffmpeg.c` e `FFMPEGWriter.cpp` (audaspace) preenchem `AVFrame.channels`. O FFmpeg 4.4 recusa o quadro só com `channel_layout`, e a exportação saía sem som e sem aviso. O 4.0.2 aceita os dois casos.
+- Falha ao codificar áudio agora vira erro no fim da exportação; na gravação de tela, vira aviso.
+- Windows: DLLs locais em `lib/win64_vc15/ffmpeg` (fora do git) trocadas de 4.0.2 sem SSE/SSSE3 por 4.4.6 com SIMD, mesmas versões de DLL; headers e `.lib` seguem 4.0.2. CPU do jogo com vídeo 4K30: 322% para 241% de um núcleo.
+- Testado com as duas versões: 18 combinações de vídeo e áudio e 7 codecs só de som. Gravação de tela do runtime gera vídeo e trilha AAC completos na 4.4.6 (cena de teste muda). Não testados: aviso de falha na tela, gravação com som audível e Linux.
+
 ## 2026-12-24 - Video Player: tela cheia sem copiar o quadro
 
 - `anastacio_video.py` reaproveita um buffer (`video.refresh(buffer, "RGBA")` + `bgl.Buffer` sobre a mesma memória) em vez de ler `video.image`, que alocava uma cópia do quadro inteiro a cada quadro novo. Só o primeiro quadro usa `video.image` (o tamanho do vídeo só é conhecido depois dele).

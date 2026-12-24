@@ -108,6 +108,8 @@ typedef struct FFMpegContext {
 	int audio_outbuf_size;
 #endif
 	double audio_time;
+	bool audio_failed;  /* An audio packet could not be encoded or written. */
+	bool audio_failed_reported;
 	bool audio_deinterleave;
 	int audio_sample_size;
 
@@ -196,6 +198,10 @@ static int write_audio_frame(FFMpegContext *context)
 	frame->format = c->sample_fmt;
 #ifdef FFMPEG_HAVE_FRAME_CHANNEL_LAYOUT
 	frame->channel_layout = c->channel_layout;
+#ifndef FFMPEG_HAVE_CH_LAYOUT
+	/* FFmpeg 4.4 refuses the frame (EINVAL) when only the layout is set; 4.0 did not check. */
+	frame->channels = c->channels;
+#endif
 #endif
 #ifdef FFMPEG_HAVE_CH_LAYOUT
 	/* Encoders check the new layout field (FFmpeg 5.1+): without it every audio frame was refused. */
@@ -222,7 +228,7 @@ static int write_audio_frame(FFMpegContext *context)
 	                         context->audio_input_samples * FFMPEG_CTX_CHANNELS(c) * context->audio_sample_size, 1);
 
 	if (avcodec_encode_audio2(c, &pkt, frame, &got_output) < 0) {
-		// XXX error("Error writing audio packet");
+		av_frame_free(&frame);
 		return -1;
 	}
 
@@ -1563,10 +1569,15 @@ static void write_audio_frames(FFMpegContext *context, double to_pts)
 	int finished = 0;
 
 	while (context->audio_stream && !finished) {
-		if ((context->audio_time >= to_pts) ||
-		    (write_audio_frame(context)))
-		{
+		if (context->audio_time >= to_pts) {
 			finished = 1;
+		}
+		else {
+			const int result = write_audio_frame(context);
+			if (result < 0) {
+				context->audio_failed = true;
+			}
+			finished = (result != 0);
 		}
 	}
 }
@@ -1616,6 +1627,11 @@ static int ffmpeg_append_impl(void *context_v, RenderData *rd, int start_frame, 
 
 #ifdef WITH_AUDASPACE
 	write_audio_frames(context, (frame - start_frame) / (((double)rd->frs_sec) / (double)rd->frs_sec_base));
+	if (context->audio_failed && !context->audio_failed_reported) {
+		/* The video goes on, but the user must know the file has missing sound. */
+		context->audio_failed_reported = true;
+		BKE_report(reports, RPT_ERROR, "Audio encoding failed: the exported file has missing sound");
+	}
 #endif
 	return success;
 }
@@ -2153,6 +2169,12 @@ void BKE_ffmpeg_audio_flush(void *context_v, double to_time)
 #else
 	UNUSED_VARS(context, to_time);
 #endif
+}
+
+bool BKE_ffmpeg_audio_failed(void *context_v)
+{
+	const FFMpegContext *context = context_v;
+	return context && context->audio_failed;
 }
 
 void BKE_ffmpeg_screencast_settings(RenderData *rd, int fps, int crf, int audio_rate)
