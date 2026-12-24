@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Undo com contexto copiado usava a cena já liberada (AddressSanitizer)
+
+- `bpy.ops.ed.undo`/`redo` com override que traz `scene` (o usual `bpy.context.copy()`) passava a cena
+  antiga aos handlers `undo_post`/`redo_post`: leitura de memória liberada.
+- Primeira rodada da lista do CI com AddressSanitizer: 81 de 84, os 3 erros eram este; passam corrigidos.
+
 ## 2026-12-24 — Vértice após `mesh.destruct()` e filtros com valores enormes
 
 - Vértices, polígonos e as listas deles obtidos antes de `mesh.destruct()` liam memória liberada; agora

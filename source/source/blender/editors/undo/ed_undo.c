@@ -28,6 +28,7 @@
 #include "CLG_log.h"
 
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
 
 #include "BLI_utildefines.h"
 #include "BLI_callbacks.h"
@@ -162,6 +163,13 @@ static int ed_undo_step(bContext *C, int step, const char *undoname, ReportList 
 	{
 		Main *bmain = CTX_data_main(C);
 		scene = CTX_data_scene(C);
+		/* A context override from Python (bpy.context.copy()) still points to the scene the undo freed. */
+		if (BLI_findindex(&bmain->scene, scene) == -1) {
+			scene = bmain->scene.first;
+			if (CTX_wm_screen(C) && BLI_findindex(&bmain->screen, CTX_wm_screen(C)) != -1) {
+				scene = CTX_wm_screen(C)->scene;
+			}
+		}
 		wm->op_undo_depth++;
 		BLI_callback_exec(bmain, &scene->id, step_for_callback > 0 ? BLI_CB_EVT_UNDO_POST : BLI_CB_EVT_REDO_POST);
 		wm->op_undo_depth--;
