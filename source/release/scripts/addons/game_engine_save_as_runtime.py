@@ -116,6 +116,11 @@ def WriteRuntime(player_path, output_path, copy_python, overwrite_lib, copy_dlls
     finally:
         shutil.rmtree(tempdir)
 
+    # Without an extension (Linux) the output name can end up being the scene file itself.
+    if bpy.data.filepath and os.path.realpath(output_path) == os.path.realpath(bpy.data.filepath):
+        report({'ERROR'}, "Choose an output name different from the current file")
+        return False
+
     # Create a new file for the bundled runtime
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     output = open(output_path, 'wb')
@@ -188,13 +193,17 @@ def WriteRuntime(player_path, output_path, copy_python, overwrite_lib, copy_dlls
             src = os.path.join(blender_dir, file)
             dst = os.path.join(runtime_dir, file)
             shutil.copy2(src, dst)
-        # Linux: the player looks for its shared libraries in $ORIGIN/lib (RPATH).
-        if os.name == 'posix' and sys.platform != 'darwin':
-            lib_dir = os.path.join(blender_dir, "lib")
-            if os.path.isdir(lib_dir):
-                shutil.copytree(lib_dir, os.path.join(runtime_dir, "lib"), dirs_exist_ok=True, symlinks=True)
-            for file in [i for i in os.listdir(blender_dir) if i.endswith('.so')]:
-                shutil.copy2(os.path.join(blender_dir, file), os.path.join(runtime_dir, file))
+        print("done")
+
+    # Linux: the player looks for its shared libraries in $ORIGIN/lib (RPATH) and does not start
+    # without them, so this is not optional.
+    if os.name == 'posix' and sys.platform != 'darwin':
+        print("Copying libraries...", end=" ")
+        lib_dir = os.path.join(blender_dir, "lib")
+        if os.path.isdir(lib_dir):
+            shutil.copytree(lib_dir, os.path.join(runtime_dir, "lib"), dirs_exist_ok=True, symlinks=True)
+        for file in [i for i in os.listdir(blender_dir) if i.endswith('.so')]:
+            shutil.copy2(os.path.join(blender_dir, file), os.path.join(runtime_dir, file))
         print("done")
 
     if copy_dlls and os.path.isdir(os.path.join(blender_dir, "blender.crt")):
@@ -303,11 +312,11 @@ class SaveAsRuntime(bpy.types.Operator):
         blender_bin_dir = os.path.dirname(blender_bin_path)
         ext = os.path.splitext(blender_bin_path)[-1].lower()
 
-    default_player_path = os.path.join(blender_bin_dir, 'RangeRuntime' + ext)
-    if sys.platform == 'win32':
-        new_player_path = os.path.join(blender_bin_dir, 'AnastacioRuntime.exe')
-        if os.path.isfile(new_player_path) or not os.path.isfile(default_player_path):
-            default_player_path = new_player_path
+    default_player_path = os.path.join(blender_bin_dir, 'AnastacioRuntime' + ext)
+    if not os.path.isfile(default_player_path):
+        old_player_path = os.path.join(blender_bin_dir, 'RangeRuntime' + ext)
+        if os.path.isfile(old_player_path):
+            default_player_path = old_player_path
     player_path: StringProperty(
             name="Player Path",
             description="The path to the player to use",
@@ -379,7 +388,8 @@ class SaveAsRuntime(bpy.types.Operator):
     def invoke(self, context, event):
         if not self.filepath:
             ext = '.app' if sys.platform == 'darwin' else os.path.splitext(bpy.app.binary_path)[-1]
-            self.filepath = bpy.path.ensure_ext(bpy.data.filepath, ext)
+            # ext is empty on Linux: drop .range, or the default would overwrite the scene.
+            self.filepath = os.path.splitext(bpy.data.filepath)[0] + ext
 
         wm = context.window_manager
         wm.fileselect_add(self)

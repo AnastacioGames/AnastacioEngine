@@ -52,7 +52,7 @@ def ignore_dev_files(_directory, names):
     # __pycache__ fica de fora: o Python do jogo refaz a partir do .py, e são os caminhos mais longos.
     return {name for name in names
             if name == "__pycache__" or name.lower() in DEV_NAMES or name.lower().endswith(DEV_SUFFIXES)
-            or name.lower().endswith(("_tests.exe", "_test.exe"))}
+            or name.lower().endswith(("_tests.exe", "_test.exe", "_tests", "_test"))}
 
 
 def step(name):

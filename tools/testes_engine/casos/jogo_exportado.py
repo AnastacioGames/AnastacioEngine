@@ -4,11 +4,8 @@ import os, shutil
 EXT = '.exe' if os.name == 'nt' else ''
 
 CENA = '''
-import bpy.utils, importlib.util, os
-caminho = os.path.join(bpy.utils.resource_path('LOCAL'), 'scripts', 'addons', 'game_engine_save_as_runtime.py')
-spec = importlib.util.spec_from_file_location('exportar_teste', caminho)
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
+import addon_utils, os
+addon_utils.enable('game_engine_save_as_runtime')
 cube = bpy.data.objects['Cube']
 cube.name = 'Marcado'
 cube.game.physics_type = 'NO_COLLISION'
@@ -16,8 +13,8 @@ bpy.context.scene.game_settings.show_fullscreen = False  # tela cheia não abre 
 pasta = os.path.join(os.path.dirname(saida), 'pacote')
 os.makedirs(pasta)
 ext = '.exe' if os.name == 'nt' else ''
-player = os.path.join(os.path.dirname(bpy.app.binary_path), 'AnastacioRuntime' + ext)
-assert m.WriteRuntime(player, os.path.join(pasta, 'Jogo' + ext), True, True, True, False, True)
+# pelo operador, com os padrões que o menu File > Export usa (player e bibliotecas)
+assert bpy.ops.wm.save_as_runtime(filepath=os.path.join(pasta, 'Jogo' + ext)) == {'FINISHED'}
 '''
 
 
@@ -28,7 +25,9 @@ def testar(t):
     if os.name == 'nt':
         partes = ('Jogo.exe', 'python311.dll', 'blender.crt/blender.crt.manifest', '2.79/python/lib/encodings/__init__.py')
     else:
-        partes = ('Jogo', 'lib/libOpenColorIO.so.1')
+        partes = ('Jogo', 'lib/libpython3.11.so.1.0')
+        # o nome do .so muda com a distro (Ubuntu 22.04: .so.1; 24.04: .so.2.x)
+        assert list(pasta.glob('lib/libOpenColorIO.so.*')), 'faltou o OpenColorIO no pacote'
         assert list(pasta.glob('2.79/python/lib/**/encodings/__init__.py')), 'faltou a biblioteca Python no pacote'
     for parte in partes:
         assert (pasta / parte).exists(), 'faltou no pacote: ' + parte

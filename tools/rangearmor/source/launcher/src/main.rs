@@ -109,6 +109,12 @@ fn launch(matches: &ArgMatches) -> Result<std::process::ExitStatus, String> {
 
     let mut command = Command::new(&engine);
     command.current_dir(&data_dir);
+    // In the C/POSIX locale the runtime's Python cannot start from a folder with
+    // accents ("init_fs_encoding" fatal error), so give it a UTF-8 one.
+    #[cfg(target_os = "linux")]
+    if is_c_locale(|name| env::var_os(name).map(|value| value.to_string_lossy().into_owned())) {
+        command.env_remove("LC_ALL").env("LC_CTYPE", "C.UTF-8");
+    }
     // AnastacioRuntime is not reliable when it receives a relative project path:
     // depending on its installation layout it can resolve it against the
     // launcher directory rather than `current_dir`. Pass the validated full
@@ -120,6 +126,15 @@ fn launch(matches: &ArgMatches) -> Result<std::process::ExitStatus, String> {
     command
         .status()
         .map_err(|error| format!("Could not start {}: {error}", engine.display()))
+}
+
+/// Whether the effective LC_CTYPE is unset, C or POSIX.
+#[cfg(any(target_os = "linux", test))]
+fn is_c_locale(var: impl Fn(&str) -> Option<String>) -> bool {
+    let value = ["LC_ALL", "LC_CTYPE", "LANG"]
+        .iter()
+        .find_map(|name| var(name).filter(|value| !value.is_empty()));
+    matches!(value.as_deref(), None | Some("C") | Some("POSIX"))
 }
 
 fn resolve_runtime(path: PathBuf) -> PathBuf {
@@ -214,6 +229,23 @@ mod tests {
         fs::write(&old, b"old").unwrap();
         assert_eq!(resolve_runtime(old.clone()), old);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_c_like_locales_are_replaced() {
+        let env_of = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|pair| pair.0 == name)
+                    .map(|pair| pair.1.to_owned())
+            }
+        };
+        assert!(is_c_locale(env_of(&[])));
+        assert!(is_c_locale(env_of(&[("LANG", "POSIX")])));
+        assert!(is_c_locale(env_of(&[("LC_ALL", "C"), ("LANG", "pt_BR.UTF-8")])));
+        assert!(!is_c_locale(env_of(&[("LANG", "pt_BR.UTF-8")])));
+        assert!(!is_c_locale(env_of(&[("LC_ALL", ""), ("LC_CTYPE", "C.UTF-8")])));
     }
 
     #[test]
