@@ -71,5 +71,10 @@ Fica desligado por padrão. Precisa do HIP SDK 7.2 para compilar e da `amdhip64_
 
 Sem a DLL ou sem o kernel da placa, o HIP não aparece na lista e o bake usa a CPU (testado).
 
+### Texturas de imagem em HIP (testado)
+`tools/debug/cenas/testar_bake_texturas.py` compara CPU e GPU texel a texel: PNG 8/16 bits, cinza, JPG, EXR half/float, imagem gerada,
+filtros Closest/Linear/Cubic, extensões Repeat/Clip/Extend, projeção BOX, alfa e ambiente com imagem. Diferença máxima de 0,0034.
+Lightmap INDIRECT 1024 com quatro texturas 2048 (2 rodadas): CPU 29,9 s, HIP 19,0 s; a diferença entre os dois é a mesma que há entre dois bakes na CPU.
+
 ### Não testado
-Texturas de imagem e render F12 em HIP, outras placas AMD, Linux, e o ganho dos texels em CUDA (sem NVIDIA nesta máquina).
+Render F12 em HIP, outras placas AMD, Linux, e o ganho dos texels em CUDA (sem NVIDIA nesta máquina).
