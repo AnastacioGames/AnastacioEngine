@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-17 (`HEAD` `e29f357b`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2026-12-24 (`HEAD` `ee8a8b14`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -13,11 +13,11 @@ Caminhos abaixo relativos a `source/source/gameengine/`.
 
 ---
 
-## `Ketsji/KX_Scene.cpp` (5.364 linhas)
+## `Ketsji/KX_Scene.cpp` (5.365 linhas)
 
 Cena em execução: dona dos objetos, listas de render, câmera ativa e bindings Python. Cutscene e Trace Rail ficam em
 `Ketsji/KX_SceneCutscene.cpp` (mesma classe `KX_Scene`). O header é
-`Ketsji/KX_Scene.h` (982 linhas).
+`Ketsji/KX_Scene.h` (987 linhas).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
@@ -32,7 +32,7 @@ Cena em execução: dona dos objetos, listas de render, câmera ativa e bindings
 | Debug (desenho e ImGui) | `GetDebugDraw` 2734, `DrawDebug` 2739, `RenderDebugProperties` 2776, `RenderDebugPropertiesImGui` 2829, `FlushDebugDraw` 2979, `AddObjectDebugProperties` 1270 |
 | Frame lógico | `LogicBeginFrame` 2994, `LogicUpdateFrame` 3333, `LogicEndFrame` 3359, `UpdateParents` 3382 |
 | Animação | `AddAnimatedObject` 3011, `UpdateAnimPoseTask` 3099, `UpdateAnimDeformTask` 3129, `UpdateAnimations` 3097, `UpdateAnimationDeformers` 3324 |
-| Render | `RenderBuckets` 3405, `RenderTextureRenderers` 3435, `Get2DFilterManager` 4220, `Render2DFilters` 4225 |
+| Render | `RenderBuckets` 3405, `RenderTextureRenderers` 3435, `Get2DFilterManager` 4221, `Render2DFilters` 4226 |
 | LOD | `UpdateObjectLods` 3441, hysteresis 2185–2200 |
 | Partículas GPU | `UpdateGpuParticleEmitters` 3562, listas de emissores/colisores 2219–2250 |
 | Sombras (listas) | casters estáticos/dinâmicos e flag "dirty" 2255–2298 |
@@ -41,8 +41,8 @@ Cena em execução: dona dos objetos, listas de render, câmera ativa e bindings
 | Iluminação (flag) | `Get/SetUseLightScatter` 2582–2587 |
 | Cutscene e Trace Rail (em `Ketsji/KX_SceneCutscene.cpp`, 901 linhas) | `SetCutsceneManager` 153, `StopCutscene` 164, `RestartCutscene` 174, `UpdateCutscene` 185, `StartTraceRail` 241, `StartTraceRailOrigin` 295, `UpdateTraceRail` 361, `UpdateCutscenePaths` 467, `TakePendingCutsceneEvents` 518, `DispatchCutsceneEvents` 574 (~300 linhas), `ClearCutsceneSpawnedObjects` 877, `GetCutsceneManager` 893 |
 | Busca e texto (`static`, em `KX_SceneCutscene.cpp`) | `FindObjectWithComponent` 526, `FindGameObject` 548, `GetLocalizedText` 566 |
-| Callbacks de Python | `RunDrawingCallbacks` 4304, `RunOnRemoveCallbacks` 4321 |
-| Bindings Python (3014–fim) | `Type` 3043, `Methods[]` 3068, `Attributes[]` 3441, `Map_*`/`Seq_Contains` (`static`) 3085–3186, `pyattr_*` 3225–3428, métodos (`addObject` 3466, `end`, `restart`, `replace`, `suspend`, `resume`, `play_cutscene`, `get`…) 3466–3692, `ConvertPythonToScene` 5308 |
+| Callbacks de Python | `RunDrawingCallbacks` 4305, `RunOnRemoveCallbacks` 4322 |
+| Bindings Python (3014–fim) | `Type` 3043, `Methods[]` 3068, `Attributes[]` 3441, `Map_*`/`Seq_Contains` (`static`) 3085–3186, `pyattr_*` 3225–3428, métodos (`addObject` 3466, `end`, `restart`, `replace`, `suspend`, `resume`, `play_cutscene`, `get`…) 3466–3692, `ConvertPythonToScene` 5309 |
 
 Observações: `DispatchCutsceneEvents` e `AddReplicaObject` são as funções mais longas; a remoção de objetos tem
 cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`, `NewRemoveObject`,
@@ -134,24 +134,24 @@ Um corpo físico (rigid/soft/personagem) e seus motion states. O header é `CcdP
 
 ---
 
-## `Converter/BL_BlenderDataConversion.cpp` (4.892 linhas)
+## `Converter/BL_BlenderDataConversion.cpp` (4.918 linhas)
 
 Conversão do `.blend` para objetos do runtime. O header é `BL_BlenderDataConversion.h` (111 linhas).
 
 | Domínio | Funções (linha inicial) |
 |---|---|
 | Utilitários | `BL_ConvertKeyCode` 470, `BL_GetUvRgba` 475 |
-| Materiais e malhas | `BL_ConvertMaterial` 515, `BL_ConvertMesh` 713, `BL_ComputeVertexBoneData` 913, `BL_ConvertDerivedMeshToArray` 1295 |
-| Deformers e ações | `BL_ConvertDeformer` 1876, `BL_ConvertAction(s)` 834–843 |
-| Física e gráfico | `BL_IsAutoOccluder` 2008 (Automatic Occluders), `BL_CreateGraphicObjectNew` 2054, `BL_CreatePhysicsObjectNew` 2082 |
-| LOD, animação, culling | `BL_LodManagerFromBlenderObject` 2149, `BL_AnimationEventManagerFromBlenderObject` 2165, `activityCullingInfoFromBlenderObject` 2179 |
-| Luz, câmera, speaker | `BL_GameLightFromBlenderLamp` 2212, `BL_GameCameraFromBlenderCamera` 2282, `BL_SpeakerFromBlenderSpeaker` 2363 |
-| Objeto de jogo | `BL_GameObjectFromBlenderObject` 2495 (~180 linhas) |
-| Pose, constraints, fundo | `BL_GetActivePoseChannel` 2726, `BL_GetActiveConstraint` 2741, `BL_SetBlenderSceneBackground` 2764 |
-| Componentes e cutscene | `BL_ConvertComponentsObject` 2775, `BL_ConvertCutscene` 2998 |
-| Conversão de objeto único | `bl_ConvertBlenderObject_Single` 2860 |
-| **Passagem principal** | `BL_ConvertBlenderObjects` 3143–3842 (**uma função de ~700 linhas** que converte os objetos da cena) |
-| Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4589, `BL_ConvertCustomMouseCursor` 4871 |
+| Materiais e malhas | `BL_ConvertMaterial` 515, `BL_ConvertMesh` 716, `BL_ComputeVertexBoneData` 916, `BL_ConvertDerivedMeshToArray` 1298 |
+| Deformers e ações | `BL_ConvertDeformer` 1879, `BL_ConvertAction(s)` 834–843 |
+| Física e gráfico | `BL_IsAutoOccluder` 2011 (Automatic Occluders), `BL_CreateGraphicObjectNew` 2057, `BL_CreatePhysicsObjectNew` 2085 |
+| LOD, animação, culling | `BL_LodManagerFromBlenderObject` 2152, `BL_AnimationEventManagerFromBlenderObject` 2168, `activityCullingInfoFromBlenderObject` 2182 |
+| Luz, câmera, speaker | `BL_GameLightFromBlenderLamp` 2215, `BL_GameCameraFromBlenderCamera` 2285, `BL_SpeakerFromBlenderSpeaker` 2366 |
+| Objeto de jogo | `BL_GameObjectFromBlenderObject` 2498 (~180 linhas) |
+| Pose, constraints, fundo | `BL_GetActivePoseChannel` 2729, `BL_GetActiveConstraint` 2744, `BL_SetBlenderSceneBackground` 2767 |
+| Componentes e cutscene | `BL_ConvertComponentsObject` 2778, `BL_ConvertCutscene` 3001 |
+| Conversão de objeto único | `bl_ConvertBlenderObject_Single` 2863 |
+| **Passagem principal** | `BL_ConvertBlenderObjects` 3146–3845 (**uma função de ~700 linhas** que converte os objetos da cena) |
+| Pós-conversão e cursor | `BL_PostConvertBlenderObjects` 4605, `BL_ConvertCustomMouseCursor` 4897 |
 
 Observação: `BL_ConvertBlenderObjects` concentra a conversão numa só função; mudanças aqui exigem ler o
 trecho inteiro, não só um método.
@@ -171,14 +171,14 @@ Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `
 | Cenas | `AddScene` 1441, `ConvertAndAddScene` 1543, `PreloadScene` 1548, `RemoveScene` 1553, `ReplaceScene` 1568, `SuspendScene` 1585, `ResumeScene` 1590 |
 | Taxas e flags | `SetTicRate` 1616, `SetUseFixedTimestep` 1709, `SetShadowCulling` 1757, `SetDynamicResolution` 1762 |
 
-## `Ketsji/KX_RenderPipeline.cpp` (1.567 linhas)
+## `Ketsji/KX_RenderPipeline.cpp` (1.569 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
-| Névoa volumétrica | `KX_FillVolumetricFog` 337 |
-| Frame | **`Render`** 587 (sombras, câmeras, filtros), `RenderCollisionDepthBuffer` 878 |
-| Câmeras e visibilidade | `GetCameraRenderData` 921, `GetRenderData` 967, `GetVisibleMeshes` 1065, `RenderCamera` 1081 |
-| Pós-render | `PostRenderScene` 1294 (2D filters, offscreen final) |
+| Névoa volumétrica | `KX_FillVolumetricFog` 338 |
+| Frame | **`Render`** 588 (sombras, câmeras, filtros), `RenderCollisionDepthBuffer` 879 |
+| Câmeras e visibilidade | `GetCameraRenderData` 922, `GetRenderData` 968, `GetVisibleMeshes` 1066, `RenderCamera` 1082 |
+| Pós-render | `PostRenderScene` 1295 (2D filters, offscreen final) |
 
 ## `Converter/BL_Converter.cpp` (2.406 linhas)
 

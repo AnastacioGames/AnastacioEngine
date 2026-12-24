@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 - Export Video: grão em 8 bits e limpeza em caso de falha
+
+- A passada do Film Grain gravava sempre em 10 bits; agora segue a Quality escolhida.
+- Erro ao montar ou iniciar a passada do grão agora remove a cena temporária, o `.age_tmp.mp4` e os handlers.
+- `tools/test_export_video.py` ganhou o caso de 8 bits com grão.
+- Mapas de código atualizados (`check_docs.py --fix`), que deixavam o CI "Checks" vermelho.
+
 ## 2026-12-23 — Tutoriais de edição de vídeo (V1 e V2) e botão no Video Properties
 
 - Categoria **Video Editing** com "Começando um vídeo" (`video_comecar`) e "Cortar e juntar" (`video_cortar`),

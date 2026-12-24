@@ -1,4 +1,4 @@
-"""Teste da exportacao de video (8 bits, 10 bits e grao de filme), sem depender de nenhum projeto.
+"""Teste da exportacao de video (8 e 10 bits, com e sem grao de filme), sem depender de nenhum projeto.
 
 Uso (com o motor em modo de lote):
     AnastacioEngine -b -P tools/test_export_video.py -- [pasta_de_saida]
@@ -85,7 +85,8 @@ def main():
         print("[TESTE] aviso: ffprobe nao encontrado; so confere que os arquivos foram criados")
 
     scene = build_scene()
-    for name, quality, grain in (("8bit", 'STANDARD', False), ("10bit", 'HIGH', False), ("10bit_grao", 'HIGH', True)):
+    for name, quality, grain in (("8bit", 'STANDARD', False), ("10bit", 'HIGH', False), ("8bit_grao", 'STANDARD', True),
+                                 ("10bit_grao", 'HIGH', True)):
         run_case(scene, folder, name, quality, grain)
 
     failed = [r for r in results if not r[1]]

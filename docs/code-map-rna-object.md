@@ -4,7 +4,7 @@
 (física de jogo, destruição, explosivo, deformação, partículas GPU, reverb, raio, rede, LOD). Não descreve
 arquitetura.
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-24 (`HEAD` `ee8a8b14`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Cada arquivo tem duas metades: callbacks `rna_*` (get, set, update) dentro de `#ifdef RNA_RUNTIME` e definições
@@ -30,7 +30,7 @@ zero não servir (arquivos da Range original são lidos como 1.6.101: rodam o ve
 `rna_object.c` (`rna_GameObjectSettings_use_explosive_set` e vizinhos); os `*_set` internos de cada sistema ficam
 em `rna_object_game.c`.
 
-## `source/source/blender/makesrna/intern/rna_object.c` (4.116 linhas)
+## `source/source/blender/makesrna/intern/rna_object.c` (4.120 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -48,7 +48,7 @@ em `rna_object_game.c`.
 | Definições: auxiliares | `rna_def_vertex_group` 1904, `rna_def_material_slot` 1968, `rna_def_game_object_activity_culling` 2009 |
 | Definições: jogo | `rna_def_game_state_name` 2049, `rna_def_logic_brick_group` 2072, `rna_def_object_game_components` 2109, **`rna_def_object_game_settings`** 2137 (≈470 linhas: física, colisão, estados) |
 | Definições: coleções e veículo | `rna_def_object_constraints` 2677, `rna_def_object_modifiers` 2725, `rna_def_object_vertex_groups` 2810, `rna_def_object_lodlevel` 2859, `rna_def_object_wheel_settings` 2935, `rna_def_object_gear_ratio` 3049, `rna_def_object_animation_event` 3067 |
-| Definição principal | **`rna_def_object`** 3117 (≈870 linhas), `rna_def_dupli_object` 3993, `rna_def_object_base` 4051, `RNA_def_object` 4096 |
+| Definição principal | **`rna_def_object`** 3117 (≈870 linhas), `rna_def_dupli_object` 3997, `rna_def_object_base` 4055, `RNA_def_object` 4100 |
 
 ## `source/source/blender/makesrna/intern/rna_object_game.c` (1.619 linhas)
 

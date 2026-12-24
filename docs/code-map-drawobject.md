@@ -3,7 +3,7 @@
 Índice de `drawobject.c`: como cada tipo de objeto aparece na 3D View (empties, lâmpadas, câmeras, mesh, curvas,
 texto, partículas, edit mode, bounds, seleção), com os overlays da engine. Não descreve arquitetura.
 
-**Linhas conferidas em 2026-12-10 (`HEAD` `3717a213`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-24 (`HEAD` `ee8a8b14`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números deste mapa.
 
 Passes, grade, seleção por região e offscreen ficam em [code-map-view3d-draw.md](code-map-view3d-draw.md).
@@ -28,7 +28,7 @@ adiar para o passe transparente com `ED_view3d_after_add` (como empty e câmera)
 **Reverb area.** Não há função própria aqui: o RNA troca o `empty_drawtype` para cubo ou esfera
 (`rna_reverb_area_sync_empty_draw`, em `rna_object_game.c`) e `drawaxes` desenha.
 
-## `source/source/blender/editors/space_view3d/drawobject.c` (10.309 linhas)
+## `source/source/blender/editors/space_view3d/drawobject.c` (10.335 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -50,9 +50,9 @@ adiar para o passe transparente com `ED_view3d_after_add` (como empty e câmera)
 | Metaball e force field | `drawmball` 8195, `draw_forcefield` 8302 |
 | Bounds, colisão e texspace | `draw_box` 8451, `draw_bb_quadric` 8468, `overlay_wire_smooth_begin` 8519, `draw_bounding_volume` 8540, `draw_bounding_volume_ex` 8538 (OBB e Character), `drawtexspace` 8628 |
 | Contorno, wire, hooks, cores | `draw_object_selected_outline` 8666, `draw_wire_extra` 8729, `draw_hooks` 8767, `draw_rigid_body_pivot` 8793, `draw_object_wire_color` 8826, `draw_object_matcap_check` 8892, `draw_rigidbody_shape` 8920 |
-| Objeto: núcleo e seleção | **`draw_object_impl`** 8968 (≈820 linhas), `draw_object_select` 9788 |
-| Seleção por cor (backbuffer) | `bbs_mesh_verts` 9865, `bbs_mesh_wire` 9887, `bbs_mesh_solid_EM` 9934, `bbs_mesh_solid_faces` 10009, `draw_object_backbufsel` 10026 |
-| Instâncias, preview de LOD e entrada | `draw_object_instance` 10151, `impostor_preview_begin` 10176, `impostor_preview_end` 10221, **`draw_object`** 10256 (log de draw lento) |
+| Objeto: núcleo e seleção | **`draw_object_impl`** 8968 (≈820 linhas), `draw_object_select` 9814 |
+| Seleção por cor (backbuffer) | `bbs_mesh_verts` 9891, `bbs_mesh_wire` 9913, `bbs_mesh_solid_EM` 9960, `bbs_mesh_solid_faces` 10035, `draw_object_backbufsel` 10052 |
+| Instâncias, preview de LOD e entrada | `draw_object_instance` 10177, `impostor_preview_begin` 10202, `impostor_preview_end` 10247, **`draw_object`** 10282 (log de draw lento) |
 
 ## Blocos dentro de `draw_object_impl`
 
