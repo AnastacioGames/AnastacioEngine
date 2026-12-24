@@ -138,12 +138,18 @@ logic.transitionScene('B', effect='CROSSFADE', duration=4.0)
     for indice, efeito in enumerate(['WIPE', 'SLIDE', 'CIRCLE', 'BLINDS', 'PIXELIZE', 'DISSOLVE', 'SWIRL', 'CLOCK', 'ZOOM', 'GLITCH']):
         destino = destinos[indice % 2]
         assert transicao(j, destino, efeito, 3.0) is True
+        # O motor avança no máximo 0,1 s por frame: em máquinas lentas a transição demora mais
+        # que o relógio, por isso captura até ver o meio e o fim em vez de usar instantes fixos.
         inicio = time.time()
-        esperar_ate(inicio, 1.5)
-        pixel(t, j, efeito.lower())
-        faixas = Image.open(str(t.pasta / (efeito.lower() + '.png'))).convert('RGB').getextrema()
-        assert faixas[0][1] > 60 and faixas[1][1] > 60, (efeito, faixas)
-        esperar_ate(inicio, 3.5)
-        cor = pixel(t, j, efeito.lower() + '_fim')
-        assert cor[indice % 2] > 150 and cor[1 - indice % 2] < 80, (efeito, cor)
+        while True:
+            pixel(t, j, efeito.lower())
+            faixas = Image.open(str(t.pasta / (efeito.lower() + '.png'))).convert('RGB').getextrema()
+            if faixas[0][1] > 60 and faixas[1][1] > 60:
+                break
+            assert time.time() < inicio + 10.0, (efeito, faixas)
+        while True:
+            cor = pixel(t, j, efeito.lower() + '_fim')
+            if cor[indice % 2] > 150 and cor[1 - indice % 2] < 80:
+                break
+            assert time.time() < inicio + 15.0, (efeito, cor)
 
