@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Referência Python: exemplos nas entradas mais usadas
+
+- Exemplos curtos em `bge.logic`, `KX_GameObject`, `KX_Scene.addObject` e no personagem
+  (`walkDirection`, `jump`); documentados os argumentos opcionais de `saveGlobalDict`/`loadGlobalDict`.
+- Os 18 exemplos correram em modo headless no Linux; ficaram por confirmar o clique do rato e a entrega
+  de `obj.sendMessage`. Sphinx não foi construído.
+
 ## 2026-12-24 — Pré-voo Web com ecrã de erros e novos avisos do Scene Doctor
 
 - Pré-voo Web: quando há problemas (após exportar, no botão de teste ou num relatório JSON importado), a

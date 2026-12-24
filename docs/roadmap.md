@@ -240,7 +240,7 @@ Ordem combinada:
    - `jogo_particulas_setup` (cobertura 0), `jogo_microfone_real` e `jogo_som_microfone` (sem microfone),
      `jogo_exportado` (o build local não tem o que o export precisa).
 2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; falta levantar outros crashes reproduzíveis.
-3. **Criadores:** exemplos na referência Python. Falta testar à mão o ecrã de erros do pré-voo Web (pacote real,
+3. **Criadores:** falta testar à mão o ecrã de erros do pré-voo Web (pacote real,
    Windows) e os avisos novos do Scene Doctor no painel.
 4. **Plataformas:** export Linux (RangeArmor) e runtime Web de ponta a ponta no Linux.
 5. **Performance:** só o lado da CPU.
