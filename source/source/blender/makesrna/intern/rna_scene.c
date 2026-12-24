@@ -6748,6 +6748,10 @@ static void rna_def_scene_ffmpeg_settings(BlenderRNA *brna)
 		{AV_CODEC_ID_QTRLE, "QTRLE", 0, "QT rle / QT Animation", ""},
 		{AV_CODEC_ID_THEORA, "THEORA", 0, "Theora", ""},
 		{AV_CODEC_ID_VP9, "WEBM", 0, "WEBM / VP9", ""},
+		{FFMPEG_CODEC_H264_10BIT, "H264_10BIT", 0, "H.264 10-bit",
+		 "H.264 with 10-bit 4:2:0 (BT.709) and adaptive quantization tuned for dark scenes; needs a 10-bit libx264"},
+		{AV_CODEC_ID_PRORES, "PRORES", 0, "ProRes HQ (master)",
+		 "Apple ProRes 422 HQ, 10-bit: near-lossless master, large files (use with Quicktime)"},
 		{0, NULL, 0, NULL, NULL}
 	};
 
@@ -6809,10 +6813,6 @@ static void rna_def_scene_ffmpeg_settings(BlenderRNA *brna)
 	RNA_def_property_enum_items(prop, ffmpeg_format_items);
 	RNA_def_property_enum_default(prop, FFMPEG_MKV);
 	RNA_def_property_ui_text(prop, "Container", "Output file container");
-		{FFMPEG_CODEC_H264_10BIT, "H264_10BIT", 0, "H.264 10-bit",
-		 "H.264 with 10-bit 4:2:0 (BT.709) and adaptive quantization tuned for dark scenes; needs a 10-bit libx264"},
-		{AV_CODEC_ID_PRORES, "PRORES", 0, "ProRes HQ (master)",
-		 "Apple ProRes 422 HQ, 10-bit: near-lossless master, large files (use with Quicktime)"},
 	RNA_def_property_update(prop, NC_SCENE | ND_RENDER_OPTIONS, "rna_FFmpegSettings_codec_settings_update");
 
 	prop = RNA_def_property(srna, "codec", PROP_ENUM, PROP_NONE);

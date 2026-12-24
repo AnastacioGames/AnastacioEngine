@@ -84,6 +84,26 @@ Fundamentos que faltam para um iniciante montar um jogo do começo ao fim. Cada 
 | T5 | Cair e recomeçar | feito: 41 (`jogo_buraco`), falta aceite com janela |
 | T6 | Vencer e trocar de cena (a vida ficou fora: pede inimigo) | feito: 42 (`jogo_vitoria`), falta aceite com janela |
 
+### Edição de vídeo (categoria Video Editing)
+
+Cada tutorial continua o anterior. Botão de tutoriais no Video Properties abre a janela nesta categoria.
+
+- Clipes de treino: `tutoriais/video_midia/` (`tools/tutoriais/desenhar_clipes.py`). O roteiro pede a pasta com
+  `"pasta_midia"`; o sistema a copia para junto da cena temporária e abre o File Browser nela.
+- Cenas iniciais: `tools/tutoriais/criar_inicio_video.py` (precisa de janela; em Linux sem tela, `xvfb-run`).
+- Testados em Linux com tela virtual e mouse simulado; falta o aceite no Windows.
+- Para o V7: a cena tem End em 360; depois do V2 sobra tela preta no fim, ensinar a ajustar o End antes de exportar.
+
+| # | Tema | Status |
+|---|---|---|
+| V1 | Começando um vídeo (formato, arquivos, linha do tempo) | feito: 50 (`video_comecar`), falta aceite com janela |
+| V2 | Cortar e juntar | feito: 51 (`video_cortar`), falta aceite com janela |
+| V3 | Títulos e textos | falta |
+| V4 | Transições e animações | falta |
+| V5 | Música e som | falta |
+| V6 | Cores e efeitos | falta |
+| V7 | Exportar o vídeo | falta |
+
 ### Falta (reservar antes de começar)
 
 | Área | Tema | Observação |

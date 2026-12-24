@@ -100,9 +100,12 @@ rt._parar()
 cena = os.path.join(rt.PASTA, NOME, rt.CENA)
 if os.path.isfile(cena):  # como o tutorial faz: abre uma cópia na pasta temporária
     import shutil
-    copia = os.path.join(bpy.app.tempdir, 'tutorial_' + rt.CENA)
+    copia = os.path.join(rt._pasta_copia(NOME), 'tutorial_' + rt.CENA)
     shutil.copyfile(cena, copia)
+    midia = rt._preparar_midia(NOME)
     bpy.ops.wm.open_mainfile(filepath=copia)
+    if midia:
+        rt._abrir_midia(bpy.context.window_manager.windows[0].screen, midia)
 else:
     bpy.ops.wm.read_homefile()
 os.environ['NOME_TUTORIAL'] = NOME
