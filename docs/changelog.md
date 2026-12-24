@@ -13,6 +13,24 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - `anastacio_video.py` reaproveita um buffer (`video.refresh(buffer, "RGBA")` + `bgl.Buffer` sobre a mesma memória) em vez de ler `video.image`, que alocava uma cópia do quadro inteiro a cada quadro novo. Só o primeiro quadro usa `video.image` (o tamanho do vídeo só é conhecido depois dele).
 - Testado no runtime (Windows, H.264 e VP9 1080p30): textura na GPU igual ao quadro decodificado após pausa, seek pausado e replay; fim e loop corretos. Linux não testado.
 
+## 2026-12-23 — Tutoriais de edição de vídeo (V1 e V2) e botão no Video Properties
+
+- Categoria **Video Editing** com "Começando um vídeo" (`video_comecar`) e "Cortar e juntar" (`video_cortar`),
+  em pt, en e es, com três clipes próprios em `tutoriais/video_midia/`.
+- Video Properties: botão "?" na coluna lateral abre a janela de Tutoriais já nessa categoria.
+- Tutoriais: destaque `VIDEO_PROPERTIES` separado do Properties do jogo; `"pasta_midia"` no roteiro; o contorno
+  `BAIXO` pega só a área de baixo.
+- Correção: o quadro piscante não aparecia sozinho em áreas fora da 3D View e da barra do topo (só ao passar o
+  mouse), porque a área do alvo não era redesenhada.
+- Correção de build: os itens H.264 10-bit e ProRes de `rna_scene.c` estavam fora de `ffmpeg_codec_items` e
+  `makesrna` não compilava.
+- Revisão: tutorial com `pasta_midia` só retoma no meio com a cena dele aberta (senão começa de novo) e usa uma
+  pasta persistente (`datafiles/tutoriais_pratica`), para o projeto salvo não perder os vídeos; V1 exige o clipe
+  pedido em cada passo; o "?" rola a lista até a categoria; o gravador grava `VIDEO_PROPERTIES`;
+  `revisar_tutoriais.py` cobre os dois novos.
+- Teste: editor compilado no Ubuntu 24.04 (sem Cycles), os dois tutoriais percorridos em tela virtual com mouse
+  simulado. Sem teste no Windows.
+
 ## 2026-12-22 - Exportação de vídeo: velocidade, 10 bits, grão e progresso
 
 - **Velocidade.** Clipe de teste (Full HD, cenas escuras, Sequencer + grão): Sequencer 4,8 → 7,7 fps e grão 3,7 → 7,2 fps. Mudanças, todas com saída idêntica ao original (PSNR infinito sem grão): `sws_scale` e conversão float→byte em paralelo; conversão de cor OCIO por linhas em paralelo; sRGB→linear por tabela quando o espaço é sRGB simples (`IMB_colormanagement_colorspace_is_plain_srgb_to_linear`); `IMB_float_from_rect` e `scaleupx/scaleupy` em paralelo; ruído branco sem ler size/offset por pixel e um RNG por thread em linhas de cache separadas (falso compartilhamento); leitura antecipada (thread) do próximo arquivo de imagem de cada strip. GPU e codificação por hardware foram medidas e descartadas (ganho pequeno, exigem contexto GL no modo `-b`).

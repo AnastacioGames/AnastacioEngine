@@ -1,0 +1,138 @@
+{
+  "titulo": {
+    "pt": "50. Edição de vídeo 1: começando um vídeo",
+    "en": "50. Video editing 1: starting a video",
+    "es": "50. Edición de video 1: empezar un video"
+  },
+  "categoria": "Video Editing",
+  "pasta_midia": "video_midia",
+  "resumo": {
+    "pt": "Escolha o formato e coloque três clipes na linha do tempo.",
+    "en": "Pick the format and put three clips on the timeline.",
+    "es": "Elige el formato y pon tres clips en la línea de tiempo."
+  },
+  "abertura": {
+    "pt": "Vamos montar um vídeo com três clipes de treino.",
+    "en": "Let's build a video from three practice clips.",
+    "es": "Vamos a montar un video con tres clips de práctica."
+  },
+  "encerramento": {
+    "pt": "Os três clipes estão na linha do tempo. No tutorial 2 você corta e junta.",
+    "en": "The three clips are on the timeline. Tutorial 2 cuts and joins them.",
+    "es": "Los tres clips están en la línea de tiempo. En el tutorial 2 los cortas y unes."
+  },
+  "passos": [
+    {
+      "texto": {
+        "pt": "Arquivos em cima à esquerda, prévia no meio, Video Properties à direita, linha do tempo embaixo. Clique em Next.",
+        "en": "Files top left, preview in the middle, Video Properties on the right, timeline at the bottom. Click Next.",
+        "es": "Archivos arriba a la izquierda, vista previa en el centro, Video Properties a la derecha, línea de tiempo abajo. Haz clic en Next."
+      },
+      "narracao": "",
+      "checagem": null,
+      "destaque": "VIDEO_PROPERTIES"
+    },
+    {
+      "texto": {
+        "pt": "Em Video Properties, clique em 16:9 para um vídeo deitado, como o do YouTube.",
+        "en": "In Video Properties, click 16:9 for a landscape video, as on YouTube.",
+        "es": "En Video Properties, haz clic en 16:9 para un video horizontal, como en YouTube."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.scene.render.resolution_x == 1920 and C.scene.render.resolution_y == 1080"
+      },
+      "destaque": "VIDEO_PROPERTIES",
+      "alvo": {
+        "area": "VIDEO_PROPERTIES",
+        "regiao": "WINDOW",
+        "botao": "16:9"
+      },
+      "dica": {
+        "pt": "9:16 é o formato em pé; este tutorial usa 16:9.",
+        "en": "9:16 is the upright format; this tutorial uses 16:9.",
+        "es": "9:16 es el formato vertical; este tutorial usa 16:9."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Nos arquivos, clique uma vez em clip_1_sea.mp4.",
+        "en": "In the files, click clip_1_sea.mp4 once.",
+        "es": "En los archivos, haz clic una vez en clip_1_sea.mp4."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(a.spaces.active.params.filename == 'clip_1_sea.mp4' for a in C.screen.areas if a.type == 'FILE_BROWSER')"
+      },
+      "destaque": "FILE_BROWSER"
+    },
+    {
+      "texto": {
+        "pt": "Clique no botão + para colocar o clipe na linha do tempo.",
+        "en": "Click the + button to put the clip on the timeline.",
+        "es": "Haz clic en el botón + para poner el clip en la línea de tiempo."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'MOVIE' and s.filepath.endswith('clip_1_sea.mp4') for s in C.scene.sequence_editor.sequences)"
+      },
+      "destaque": "FILE_BROWSER",
+      "alvo": {
+        "area": "FILE_BROWSER",
+        "regiao": "HEADER",
+        "botao": "op:SEQUENCER_OT_media_add"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique em clip_2_city.mp4 e no + : ele entra logo depois do primeiro.",
+        "en": "Click clip_2_city.mp4 and then +: it goes right after the first one.",
+        "es": "Haz clic en clip_2_city.mp4 y en +: entra justo después del primero."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'MOVIE' and s.filepath.endswith('clip_2_city.mp4') for s in C.scene.sequence_editor.sequences)"
+      },
+      "destaque": "FILE_BROWSER",
+      "alvo": {
+        "area": "FILE_BROWSER",
+        "regiao": "HEADER",
+        "botao": "op:SEQUENCER_OT_media_add"
+      }
+    },
+    {
+      "texto": {
+        "pt": "Agora arraste clip_3_balloon.mp4 para a linha do tempo, depois do segundo clipe.",
+        "en": "Now drag clip_3_balloon.mp4 onto the timeline, after the second clip.",
+        "es": "Ahora arrastra clip_3_balloon.mp4 a la línea de tiempo, después del segundo clip."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "any(s.type == 'MOVIE' and s.filepath.endswith('clip_3_balloon.mp4') for s in C.scene.sequence_editor.sequences)"
+      },
+      "destaque": "BAIXO",
+      "dica": {
+        "pt": "Se preferir, clique no arquivo e no + como antes.",
+        "en": "You can also click the file and then +, as before.",
+        "es": "También puedes hacer clic en el archivo y en +, como antes."
+      }
+    },
+    {
+      "texto": {
+        "pt": "Clique no botão de play (Alt+A) para assistir na prévia.",
+        "en": "Click the play button (Alt+A) to watch it in the preview.",
+        "es": "Haz clic en el botón play (Alt+A) para verlo en la vista previa."
+      },
+      "narracao": "",
+      "checagem": {
+        "expr": "C.screen.is_animation_playing"
+      },
+      "destaque": "SEQUENCE_EDITOR",
+      "alvo": {
+        "area": "SEQUENCE_EDITOR",
+        "regiao": "HEADER",
+        "botao": "op:SCREEN_OT_animation_play"
+      }
+    }
+  ]
+}

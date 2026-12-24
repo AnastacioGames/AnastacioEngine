@@ -630,3 +630,24 @@ SOLUCOES["editor_texto_codigo"] = [
     _TXT + "bpy.ops.text.save_as(o, filepath=os.path.join(os.path.dirname(D.filepath), 'Text.py'), "
     "check_existing=False)",
 ]
+
+# Edição de vídeo: os clipes estão na pasta que o File Browser mostra.
+_SEQ = "C.scene.sequence_editor.sequences_all"
+_MIDIA = "from bl_operators.sequencer_media import add_media; add_media(C.scene, os.path.join(rt._pasta_copia(NOME), 'video_midia', '%s'))"
+SOLUCOES["video_comecar"] = [
+    NADA,
+    "C.scene.render.resolution_x, C.scene.render.resolution_y = 1920, 1080",
+    "area('FILE_BROWSER').spaces.active.params.filename = 'clip_1_sea.mp4'",
+    _MIDIA % "clip_1_sea.mp4",
+    _MIDIA % "clip_2_city.mp4",
+    _MIDIA % "clip_3_balloon.mp4",
+    "bpy.ops.screen.animation_play()",
+]
+SOLUCOES["video_cortar"] = [
+    "C.scene.frame_set(60)",
+    "s = " + _SEQ + "['clip_1_sea.mp4']; s.select = True; C.scene.sequence_editor.active_strip = s",
+    "from bl_operators.sequencer_float import cut_at; cut_at(C.scene, " + _SEQ + "['clip_1_sea.mp4'], 60)",
+    "bpy.ops.sequencer.ripple_delete()",
+    "s = " + _SEQ + "['clip_3_balloon.mp4']; s.frame_final_end = s.frame_final_start + 66",
+    "bpy.ops.screen.animation_play()",
+]

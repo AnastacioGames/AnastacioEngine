@@ -966,13 +966,40 @@ def video_player(t):
     return t
 
 
+def _linha_do_tempo(t, pecas, y=262):
+    t.ret(70, y - 14, 570, y + 50, (40, 44, 56), 8)
+    for x0, x1, cor in pecas:
+        t.ret(x0, y, x1, y + 36, cor, 6)
+
+
+def video_comecar(t):
+    t = Tela((228, 238, 250), (204, 220, 244))
+    _tela(t, 170, 36, 470, 216, (60, 120, 180))
+    t.circulo(240, 100, 24, (255, 214, 120))
+    _play(t, 320, 126, 36, BRANCO, AZUL)
+    _linha_do_tempo(t, ((82, 230, AZUL), (236, 370, VERDE)))
+    t.seta(520, 150, 440, 250, DOURADO[1], 8, 22)
+    return t
+
+
+def video_cortar(t):
+    t = Tela((236, 244, 232), (214, 232, 208))
+    _linha_do_tempo(t, ((82, 250, AZUL), (262, 400, VERMELHO), (412, 558, VERDE)), 170)
+    t.linha([(256, 70), (256, 250)], TINTA, 5)
+    for y in (64, 92):
+        t.circulo(226, y, 13, None, TINTA, 6)
+    t.linha([(236, 72), (286, 130)], TINTA, 6)
+    t.linha([(236, 86), (290, 50)], TINTA, 6)
+    return t
+
+
 CAPAS = {f.__name__: f for f in [basico_interface, basico_transformar, basico_primeiro_jogo] + [
     camera_foco, casas_brasileiras, ceu_entardecer, chuva_nevoa, compositing_efeitos, cutscene_abertura, decimate_hq,
     destruicao_bomba, editor_texto_codigo, exportar_desktop, jogo_moedas, jogo_pontos, jogo_pular, jogo_camera, jogo_buraco, jogo_vitoria, modelar_fase, material_basico, luz_basica, som_evento, criar_objetos, animar_porta, primeiro_script, exportar_web, glsl_node, lod_automatico, logica_andar, logica_arvore_andar,
     material_atlas_paleta, microfone_pular, mind_map_barra, minimap_radar, occlusion_culling, performance_medir,
     personagem_postura, probe_volume_luz, rec_play_gravar, screencast_gravar, shader_preset, smart_wizard_girador,
     som_world_sound, sombra_realista, ssgi_luz, texto_caixa_dialogo, track_pista, ui_tree_hud, ui_tree_menu,
-    veiculo_carro, video_player]}
+    veiculo_carro, video_player, video_comecar, video_cortar]}
 
 
 def main():
