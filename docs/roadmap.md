@@ -238,11 +238,12 @@ Ordem combinada:
    - `editor_previa_*` (parte), `editor_camera_hud`, `editor_empty_hud`, `editor_light_hud`, `editor_guias_recuo`:
      imagem vazia ou sem mudança sob GL por software; conferir numa máquina com GPU.
    - `jogo_particulas_setup` (cobertura 0), `jogo_microfone_real` e `jogo_som_microfone` (sem microfone),
-     `jogo_exportado` (o build local não tem o que o export precisa).
+     `jogo_exportado` (precisa de um pacote com `2.79/python` e `lib/`; passa num pacote local).
 2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; falta levantar outros crashes reproduzíveis.
 3. **Criadores:** falta testar à mão o ecrã de erros do pré-voo Web (pacote real,
    Windows) e os avisos novos do Scene Doctor no painel.
-4. **Plataformas:** export Linux (RangeArmor) e runtime Web de ponta a ponta no Linux.
+4. **Plataformas:** export Linux verificado sob Xvfb; falta publicar o `Launcher` recompilado, validar em máquina
+   limpa com GPU e reduzir o `lib/` do jogo (435 MB). Falta o runtime Web de ponta a ponta no Linux.
 5. **Performance:** só o lado da CPU.
 
 ### Carregamento mais rápido ("Cozinhar")

@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Export de jogo no Linux de ponta a ponta
+
+- Testado com pacote montado por `package-runtime.sh` sob Xvfb/llvmpipe: Export to Desktop (cook, `tar.xz`,
+  execução do arquivo extraído) e Save As Runtime. `jogo_exportado` passa num pacote.
+- Corrigido: o Save As Runtime pelo menu não copiava `lib/`, apontava para um player inexistente
+  (`RangeRuntime`) e propunha o próprio `.range` como saída; o launcher define `LC_CTYPE=C.UTF-8` em locale
+  C/POSIX (pasta com acentos impedia o Python de arrancar); binários de teste deixam de ir no jogo.
+- O `Launcher` Linux publicado ainda é o antigo: precisa ser recompilado e publicado.
+
 ## 2026-12-24 — Referência Python: exemplos nas entradas mais usadas
 
 - Exemplos curtos em `bge.logic`, `KX_GameObject`, `KX_Scene.addObject` e no personagem
