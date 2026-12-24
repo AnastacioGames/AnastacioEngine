@@ -9,9 +9,20 @@ L, A = 960, 540
 CENA = '''
 sc = bpy.context.scene
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = %d, %d, 100
-bpy.ops.mesh.primitive_plane_add(radius=20)
+# cena própria (a cena padrão já mudou câmera e céu): cubo preto contra fundo liso, com a borda direita
+# dele em x=630, linha 270
+for ob in list(sc.objects):
+    if ob.type != 'CAMERA':
+        sc.objects.unlink(ob)
+sc.world.sky_type = 'FLAT'
+sc.world.horizon_color = (0.8, 0.8, 0.8)
+sc.world.light_settings.use_environment_light = False
+bpy.ops.mesh.primitive_cube_add(radius=1, location=(0, 0, 0))
 for i in range(-3, 4):
-    bpy.ops.mesh.primitive_cube_add(location=(i * 3, 6, 1))
+    bpy.ops.mesh.primitive_cube_add(radius=1, location=(i * 3, 6, 4.5))
+sc.camera.location = (0, -8, 0)
+sc.camera.rotation_euler = (1.5707963, 0, 0)
+sc.camera.data.lens, sc.camera.data.sensor_width = 35, 32
 cam = sc.camera.data
 cam.gpu_dof.focus_distance = 2.0
 g = cam.game_fx
@@ -53,12 +64,12 @@ def testar(t):
     py(e, RENDER % ('False', off_png))
     py(e, RENDER % ('True', on_png))
 
-    # largura do borrão na borda direita do cubo da frente (linha 290): pixels entre 10% e 90% do
+    # largura do borrão na borda direita do cubo da frente (linha 270): pixels entre 10% e 90% do
     # degrau; o brilho de cada lado muda com o shading, a largura vem do DOF
     def largura(png):
-        # do primeiro pixel que sai do escuro do cubo até chegar a 90% do valor em x=560
+        # do primeiro pixel que sai do escuro do cubo até chegar a 90% do valor em x=670
         im = Image.open(png).convert('L')
-        v = [im.getpixel((x, 290)) for x in range(490, 561)]
+        v = [im.getpixel((x, 270)) for x in range(590, 671)]
         fim = v[0] + (v[-1] - v[0]) * 0.9
         ini = next(k for k, c in enumerate(v) if c > v[0] + 10)
         return next(k for k, c in enumerate(v) if c >= fim) - ini

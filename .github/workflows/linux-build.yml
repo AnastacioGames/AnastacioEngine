@@ -86,7 +86,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     container: ubuntu:22.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Git para o checkout
         run: apt-get update && apt-get install -y git
@@ -99,15 +99,17 @@ jobs:
         run: |
           bash tools/linux/container-deps-22.04.sh
           apt-get update
-          apt-get install -y xvfb python3 python3-pil xz-utils libgl1-mesa-dri
+          apt-get install -y xvfb python3 python3-pil xz-utils libgl1-mesa-dri ffmpeg
       - name: Extrair
         run: tar -C pacote -xJf pacote/build-linux-editor-bin.tar.xz
-      # Só os casos que passam sob Xvfb; as prévias do viewport e o que depende de GPU ficam de fora
+      # Só os casos que passam sob Xvfb; o que depende de GPU ou do pacote de release fica de fora
       # (rodar a lista inteira numa máquina com GPU: rodar.py sem argumento).
       - name: Testes de jogo e editor
         env:
           ANASTACIO_EDITOR: ${{ github.workspace }}/pacote/bin/AnastacioEngine
           ANASTACIO_TELA_VIRTUAL: "1"
+          # sem placa de som no runner: o OpenAL toca num dispositivo mudo (testes de som)
+          ALSOFT_DRIVERS: "null"
         run: xvfb-run -a python3 tools/testes_engine/rodar.py --lista tools/testes_engine/ci_linux.txt
       - uses: actions/upload-artifact@v4
         if: failure()

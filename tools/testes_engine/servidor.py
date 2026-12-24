@@ -134,6 +134,12 @@ def cmd_tela(p):
     return p['arquivo']
 
 
+def cmd_janela(_p):
+    """Onde a janela está (origem embaixo à esquerda) e em que DISPLAY, para quem captura por fora."""
+    w = bpy.context.window_manager.windows[0]
+    return {'x': w.x, 'y': w.y, 'largura': w.width, 'altura': w.height, 'display': os.environ.get('DISPLAY')}
+
+
 def cmd_evento(p):
     """Um evento real na fila; x e y contam do canto superior esquerdo, como nos prints."""
     janela = bpy.context.window_manager.windows[0]

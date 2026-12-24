@@ -9,6 +9,7 @@ L, A = 960, 540
 CENA = '''
 sc = bpy.context.scene
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = %d, %d, 100
+sc.world.sky_type = 'FLAT'  # o ruído do céu atmosférico padrão dilui a medida de nitidez
 bpy.ops.mesh.primitive_plane_add(radius=20)
 for i in range(-3, 4):
     bpy.ops.mesh.primitive_cube_add(location=(i * 3, 6, 1))
@@ -36,7 +37,9 @@ resultado = 'ok'
 
 
 def nitidez(png):
-    return ImageStat.Stat(Image.open(png).convert('L').filter(ImageFilter.FIND_EDGES)).mean[0]
+    im = Image.open(png).convert('L').filter(ImageFilter.FIND_EDGES)
+    # FIND_EDGES copia a moldura de 1 px do original: ela dominava a média
+    return ImageStat.Stat(im.crop((1, 1, im.width - 1, im.height - 1))).mean[0]
 
 
 def testar(t):

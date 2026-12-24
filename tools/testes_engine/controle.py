@@ -272,7 +272,22 @@ class Editor:
         linha = self.canal.readline()
         if not linha:
             raise ConnectionError('o editor fechou ou caiu durante: ' + cmd)
-        return json.loads(linha)
+        r = json.loads(linha)
+        if cmd == 'tela' and r['ok'] and self.ARQUIVO == SESSAO and sys.platform.startswith('linux'):
+            self._tela_preta(dados['arquivo'])
+        return r
+
+    def _tela_preta(self, arquivo):
+        """Sob Xvfb com Mesa por software o print do editor (lê o front buffer) sai todo preto, com a
+        janela desenhada certo. Nesse caso, e só nele, refaz o print a partir do próprio servidor X."""
+        from PIL import Image, ImageGrab
+        with Image.open(arquivo) as im:
+            if im.convert('RGB').getbbox():
+                return
+        j = self.pedir('janela')['resultado']
+        tela = ImageGrab.grab(xdisplay=j['display'])
+        topo = tela.height - j['y'] - j['altura']
+        tela.crop((j['x'], topo, j['x'] + j['largura'], topo + j['altura'])).convert('RGB').save(arquivo)
 
 
 class Jogo(Editor):
