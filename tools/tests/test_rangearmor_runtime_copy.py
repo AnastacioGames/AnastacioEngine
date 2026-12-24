@@ -71,6 +71,7 @@ class RuntimeCopy(unittest.TestCase):
             import common as real_common
         common.resolve_runtime.side_effect = real_common.resolve_runtime
         common.ignore_dev_files.side_effect = real_common.ignore_dev_files
+        common.long_path.side_effect = real_common.long_path
         with tempfile.TemporaryDirectory(prefix='Armor cópia ') as directory:
             root = Path(directory)
             source = root / 'installation'

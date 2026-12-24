@@ -200,7 +200,8 @@ class PythonTest(unittest.TestCase):
             f = analyze(src).findings
             self.assertEqual(ids(f), ["WEB-PY-001"], src)
             self.assertIn("import Range", f[0].fix)
-        self.assertEqual(ids(analyze("import bge\n", available=None).findings), ["WEB-PY-001"])
+        # Sem a lista de modulos do runtime nao da para afirmar que o import falha (bge e apelido de Range).
+        self.assertEqual(ids(analyze("import bge\n", available=None).findings), [])
         self.assertEqual(ids(analyze("import Range\n", available=STDLIB | {"Range"}).findings), [])
 
     def test_syntax_error(self):
