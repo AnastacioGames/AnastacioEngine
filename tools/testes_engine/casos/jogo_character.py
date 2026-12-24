@@ -35,4 +35,4 @@ def testar(t):
     j.esperar(frames=120)
     z2, voltou = j.py(codigo=BASE + "resultado = [c.worldPosition.z, char.onGround]")
     assert voltou and abs(z2 - z0) < 0.15, 'não voltou ao chão (z %s, esperado %s)' % (z2, z0)
-    t.nota('chão z %.2f, x %.2f, pulo z %.2f' % (z0, x, z1))
+    t.nota('chão z %.2f, x %.2f, pulo z %.2f, %.1f fps' % (z0, x, z1, j.estado()['fps']))

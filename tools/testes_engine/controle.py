@@ -258,6 +258,15 @@ class Jogo(Editor):
             return r['resultado']
         return chamar
 
+    def esperar(self, frames=1):
+        """Em blocos: num render muito lento, muitos frames num só pedido passariam o limite do socket."""
+        while True:
+            bloco = min(frames, 10)
+            r = self.__getattr__('esperar')(frames=bloco)
+            frames -= bloco
+            if frames <= 0:
+                return r
+
     def fechar(self):
         try:
             self.pedir('fechar')

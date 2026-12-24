@@ -35,4 +35,4 @@ def testar(t):
     j.esperar(frames=30)
     x = j.py(codigo="resultado = cena().objects['Cube'].worldPosition.x")
     assert x > 0.3, 'velocidade em x não moveu o cubo (x=%s)' % x
-    t.nota('caindo %.2f, parado %.2f, x %.2f' % (caindo, parado, x))
+    t.nota('caindo %.2f, parado %.2f, x %.2f, %.1f fps' % (caindo, parado, x, j.estado()['fps']))

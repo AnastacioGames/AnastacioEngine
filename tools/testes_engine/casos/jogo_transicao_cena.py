@@ -51,6 +51,16 @@ def pixel(t, j, nome):
     return cor
 
 
+def pixel_ate(t, j, nome, inicio, condicao):
+    """Captura até `condicao(cor)`: o motor avança no máximo 0,1 s por frame, por isso em máquinas lentas
+    a transição acaba depois do tempo de relógio."""
+    while True:
+        cor = pixel(t, j, nome)
+        if condicao(cor):
+            return cor
+        assert time.time() < inicio + 30.0, (nome, cor)
+
+
 def cenas(j):
     return [c['nome'] for c in j.estado()['cenas']]
 
@@ -82,18 +92,15 @@ def testar(t):
     esperar_ate(inicio, DURACAO * 0.75)
     cor = pixel(t, j, 'fade_75')
     assert cor[0] < 40 and cor[1] > 40, 'cena nova clareando: %s' % (cor,)
-    esperar_ate(inicio, DURACAO + 0.5)
-    verde = pixel(t, j, 'fade_fim')
-    assert verde[1] > 150 and verde[0] < 80, verde
+    pixel_ate(t, j, 'fade_fim', inicio, lambda c: c[1] > 150 and c[0] < 80)
 
     assert transicao(j, 'A', 'CROSSFADE') is True
     inicio = time.time()
     esperar_ate(inicio, DURACAO * 0.5)
     cor = pixel(t, j, 'crossfade_50')
     assert cor[0] > 60 and cor[1] > 60, 'as duas cenas misturadas: %s' % (cor,)
-    esperar_ate(inicio, DURACAO + 0.5)
-    cor = pixel(t, j, 'crossfade_fim')
-    assert cor[0] > 150 and cor[1] < 80, cor
+    # No fim sobra só a cena nova, sem restos da antiga.
+    pixel_ate(t, j, 'crossfade_fim', inicio, lambda c: c[0] > 200 and c[1] < 30)
 
     # Duração zero é a troca simples.
     assert transicao(j, 'B', 'FADE', 0.0) is True
