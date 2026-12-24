@@ -15,8 +15,10 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Correção: sem `numpy` o editor caía (segfault) ao iniciar; `AUD_initPython` passa a devolver NULL quando o módulo não é criado.
 - Testes que passam a funcionar no Linux: `editor_abrir_ctrl_sem_historico`, o guia de multiplayer
   (`rodar_guia_multiplayer.sh`) e as cenas dos guias (`ANASTACIO_DOCS_GUIAS`).
-- Teste: Ubuntu 24.04, tela virtual, sem GPU: os casos da lista passaram duas vezes seguidas (o
-  `editor_abrir_ctrl_sem_historico`, uma). Sem teste no Windows.
+- Testes ajustados para máquinas lentas: `jogo_animacao`, `jogo_character` e `jogo_fisica` limitam a um passo de
+  lógica por frame (entraram na lista); `jogo_transicao_cena` captura até ver o meio e o fim de cada efeito.
+- Teste: Ubuntu 24.04, tela virtual, sem GPU: os 56 casos de então passaram duas vezes seguidas (o
+  `editor_abrir_ctrl_sem_historico`, uma); os quatro ajustados passaram uma vez depois. Sem teste no Windows.
 
 ## 2026-12-23 — Tutoriais de edição de vídeo (V1 e V2) e botão no Video Properties
 

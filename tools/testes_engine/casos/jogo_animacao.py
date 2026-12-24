@@ -1,6 +1,8 @@
 """playAction toca uma action de posição: o cubo chega ao fim e para lá (modo PLAY)."""
 
 CENA = '''
+# Um passo de lógica por frame: sem isto, um render lento faz vários e esperar(frames=N) passa mais tempo de jogo.
+bpy.context.scene.game_settings.sleep_timer = 1  # "Sleep Timer" é o máximo de passos por frame
 cube = bpy.data.objects['Cube']
 cube.location = (0, 0, 0)
 cube.keyframe_insert('location', frame=1)

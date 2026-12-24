@@ -24,12 +24,15 @@ editor_sculpt_dyntopo_undo
 editor_toolshelf_local
 editor_undo_nos_pintura
 editor_usar_ambiente_no_jogo
+jogo_animacao
 jogo_boundbox
 jogo_box_frustum
 jogo_ccd
+jogo_character
 jogo_color_grading_painel
 jogo_draw_debugger
 jogo_draw_passes
+jogo_fisica
 jogo_grass
 jogo_grass_lod
 jogo_interior_assar
