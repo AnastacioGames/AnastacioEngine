@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — `actuator.navmesh = None` derrubava o jogo
+
+- O atuador de steering desreferenciava um ponteiro nulo ao limpar a navmesh. Achado pelo fuzz da API;
+  coberto em `jogo_api_argumentos`.
+
 ## 2026-12-24 — Testes no CI do Linux: mais 22 casos
 
 - O print do editor lê o front buffer, que sob Xvfb com Mesa por software vem todo preto; o `controle.py`

@@ -3,6 +3,10 @@
 CENA = '''
 cube = bpy.data.objects['Cube']
 cube.game.physics_type = 'RIGID_BODY'
+vazio = bpy.data.objects.new('Vazio', None)
+bpy.context.scene.objects.link(vazio)
+bpy.context.scene.objects.active = vazio
+bpy.ops.logic.actuator_add(type='STEERING', object='Vazio')
 '''
 
 
@@ -24,4 +28,11 @@ for slot in (-1, 0, 7, 8, 1000000):
 resultado = erros
 """)
     assert [s for s in erros if s != 0] == [-1, 7, 8, 1000000], erros  # o slot 0 pode ter textura
+    j.esperar(frames=5)
+    # None limpa a navmesh do atuador de steering (derrubava o jogo).
+    assert j.py(codigo="""
+a = cena().objects['Vazio'].actuators[0]
+a.navmesh = None
+resultado = a.navmesh is None
+""")
     j.esperar(frames=5)
