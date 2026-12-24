@@ -15,6 +15,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Medição (Linux, Xvfb, sem GPU, poucos FPS, cubo a 1 u/s, `tic rate` 60): sem Fixed Timestep, limite 1 ou 5, um passo
   por quadro (0,12x e 0,08x do tempo real, conforme o FPS); com Fixed Timestep, limite 1 deu 0,05x (3,2 FPS) e
   limite 5 deu 0,24x (2,8 FPS). Traduções pt, es e ru atualizadas. Sem teste no Windows.
+- `bge.logic.rst` (`getMaxLogicFrame`/`setMaxLogicFrame`): tirado o "não afeta a física" e o limite "1..5".
 
 ## 2026-12-24 — Testes de jogo e editor no CI do Linux
 
