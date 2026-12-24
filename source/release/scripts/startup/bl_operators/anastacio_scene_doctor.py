@@ -594,6 +594,94 @@ def rule_instancing_unique_meshes(scene, objects):
     return issues
 
 
+# Vertex groups the GPU takes (GPU_MAX_SKINNING_BONES), and the size from which CPU skinning is worth a hint.
+GPU_SKIN_MAX_GROUPS = 64
+GPU_SKIN_MIN_VERTS = 2000
+
+
+def rule_gpu_skinning(scene, objects):
+    """Skinned meshes left on the CPU: GPU Skinning chosen but no material has it on (the engine falls
+    back), too many vertex groups, or a heavy mesh still on a CPU method. Same rule as the converter:
+    parented to the armature, Armature as the first modifier."""
+    armatures = {}
+    for ob in objects:
+        if (ob.type == 'MESH' and ob.parent is not None and ob.parent.type == 'ARMATURE' and ob.modifiers
+                and ob.modifiers[0].type == 'ARMATURE'):
+            armatures.setdefault(ob.parent, []).append(ob)
+
+    issues = []
+    for armob, meshes in sorted(armatures.items(), key=lambda a: a[0].name):
+        arm = armob.data
+        meshes = sorted(meshes, key=lambda o: o.name)
+        on_gpu = arm.deform_method == 'BGE_GPU'
+        over = [ob for ob in meshes if len(ob.vertex_groups) > GPU_SKIN_MAX_GROUPS]
+        if on_gpu and over:
+            issues.append(Issue(
+                "gpu_skinning_groups", armob.name, 'MEDIUM',
+                tip_("%s: %d mesh(es) with too many vertex groups for GPU Skinning") % (armob.name, len(over)),
+                tip_("The GPU takes up to %d vertex groups per mesh; above that the game skins it on the CPU. "
+                     "Split the mesh or remove unused groups.") % GPU_SKIN_MAX_GROUPS, over))
+
+        fits = [ob for ob in meshes if ob not in over]
+        if on_gpu:
+            cpu = [ob for ob in fits if not any(m and m.use_gpu_skinning for m in ob.data.materials)]
+        elif sum(len(ob.data.vertices) for ob in fits) >= GPU_SKIN_MIN_VERTS:
+            cpu = fits
+        else:
+            cpu = []
+        if not cpu:
+            continue
+
+        # Instancing is ignored on a material with GPU Skinning: leave those choices to the author.
+        mats = {m for ob in cpu for m in ob.data.materials if m}
+        fixable = (all(any(m for m in ob.data.materials) for ob in cpu)
+                   and not any(m.use_instancing for m in mats))
+        fix = None
+        if fixable:
+            def fix(arm=arm, mats=tuple(mats)):
+                method = arm.deform_method
+                old = [(m, m.use_gpu_skinning) for m in mats]
+                arm.deform_method = 'BGE_GPU'
+                for m in mats:
+                    m.use_gpu_skinning = True
+
+                def revert():
+                    arm.deform_method = method
+                    for m, value in old:
+                        m.use_gpu_skinning = value
+                return revert
+
+        if on_gpu:
+            title = tip_("%s: GPU Skinning is on, but %d mesh(es) stay on the CPU") % (armob.name, len(cpu))
+            detail = tip_("GPU Skinning also has to be on in a material of the mesh (Material > Options); "
+                          "without it the game skins the mesh on the CPU.")
+        else:
+            title = tip_("%s deforms %d mesh(es) on the CPU") % (armob.name, len(cpu))
+            detail = tip_("GPU Skinning (Armature > Deform) moves this work to the graphics card. It uses the 4 "
+                          "strongest bones per vertex, so check the animation after changing it.")
+        issues.append(Issue("gpu_skinning_off", armob.name, 'MEDIUM' if on_gpu else 'LOW', title, detail,
+                            cpu, fix))
+    return issues
+
+
+def rule_tessellation(scene, objects):
+    """Information only: tessellation is silently ignored in the browser and on GPUs below OpenGL 4.0."""
+    mats = {}
+    for ob in objects:
+        for slot in ob.material_slots:
+            ma = slot.material
+            if ma is not None and getattr(ma.game_settings, "tessellation_level", 0) > 0:
+                mats.setdefault(ma, set()).add(ob)
+    if not mats:
+        return []
+    users = sorted({ob for obs in mats.values() for ob in obs}, key=lambda o: o.name)
+    return [Issue(
+        "tessellation_fallback", "all", 'LOW',
+        tip_("%d material(s) use tessellation") % len(mats),
+        tip_("Tessellation needs OpenGL 4.0. In the browser and on older GPUs the material is drawn without it, "
+             "with no error: the relief disappears. Check that the game still looks right without it."), users)]
+
+
 # Probe Volume GI: probes per quality (engine KX_ProbeVolume, qualityMaxProbes) and the default spacing.
 PROBE_VOLUME_MAX = {0: 64, 1: 128, 2: 256}
 PROBE_VOLUME_SPACING = 4.0
@@ -612,6 +700,31 @@ def _probe_volume_quality(ob):
 def _probe_volume_dims(half, spacing):
     dims = [max(2, int(math.ceil(2.0 * h / spacing - 1e-6)) + 1) for h in half]
     return dims, dims[0] * dims[1] * dims[2]
+
+
+def _probe_volume_baked_ao(objects):
+    """Meshes inside any probe volume with a material that has a texture on Ambient (baked AO or light)."""
+    boxes = []
+    for ob in objects:
+        if ob.type == 'EMPTY' and "probe_volume" in ob.game.properties:
+            scale = ob.matrix_world.to_scale()
+            half = [max(abs(scale[i]) * ob.empty_draw_size, 0.01) for i in range(3)]
+            boxes.append((ob.matrix_world.translation, half))
+    if not boxes:
+        return []
+
+    def baked(ma):
+        return ma is not None and any(
+            slot and slot.use and slot.texture and slot.use_map_ambient for slot in ma.texture_slots)
+
+    found = []
+    for ob in objects:
+        if ob.type != 'MESH' or not any(baked(slot.material) for slot in ob.material_slots):
+            continue
+        p = ob.matrix_world.translation
+        if any(all(abs(p[i] - c[i]) <= half[i] for i in range(3)) for c, half in boxes):
+            found.append(ob)
+    return sorted(found, key=lambda o: o.name)
 
 
 def rule_probe_volume(scene, objects):
@@ -679,6 +792,14 @@ def rule_probe_volume(scene, objects):
                      "meshes. A wall or floor without collision is not seen: the probes behind it can leak "
                      "light through. Give the walls and floors collision (Static) or move the volume."),
                 sorted(loose, key=lambda o: o.name)))
+    baked = _probe_volume_baked_ao(objects)
+    if baked:
+        issues.append(Issue(
+            "probe_volume_baked_ao", scene.name, 'LOW',
+            tip_("%d object(s) with baked AO inside a Light Probe Volume") % len(baked),
+            tip_("Their materials use a texture on Ambient. The probe grid already darkens the indirect light "
+                 "there, so the shadow can count twice. Compare in the game and lower or turn off that "
+                 "texture influence if it looks too dark."), baked))
     fx = getattr(scene, "scenefx_settings", None)
     volumes = [ob for ob in objects if ob.type == 'EMPTY' and "probe_volume" in ob.game.properties]
     if volumes and fx is not None and not fx.use_ssao:
@@ -965,6 +1086,8 @@ RULES = (
     rule_sounds,
     rule_scripts_every_frame,
     rule_probe_volume,
+    rule_gpu_skinning,
+    rule_tessellation,
     rule_auto_occlusion,
     rule_shadow_culling,
     rule_legacy_shadow_bias,

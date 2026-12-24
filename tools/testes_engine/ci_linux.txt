@@ -20,6 +20,7 @@ editor_previa_camera_lens
 editor_previa_compositor
 editor_previa_filtros2d
 editor_redo_editmode
+editor_scene_doctor_avisos
 editor_sculpt_dyntopo_undo
 editor_sem_numpy
 editor_toolshelf_local
