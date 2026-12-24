@@ -2,7 +2,7 @@
 # Uso:
 #   AnastacioEngine.exe -b --factory-startup -P tools/debug/cenas/medir_bake_cycles.py -- <pasta> <rotulo> <modo> <gpu 0|1> <samples> <resolucao> <denoise 0|1>
 #   modo: INDIRECT | AO | STATIC
-# Grava <pasta>/<rotulo>.npy (RGBA float32) e imprime "BAKE_MEDIDA rotulo segundos".
+# Grava <pasta>/<rotulo>.npy (RGBA float32), <rotulo>_faces.npy (pontos fixos por face) e imprime "BAKE_MEDIDA rotulo segundos".
 # Comparar com tools/debug/cenas/comparar_bake_cycles.py.
 import bpy, bmesh, sys, os, time, math
 import numpy as np
@@ -85,5 +85,21 @@ print("BAKE_RESULTADO", sorted(r))
 img = bpy.data.images.get(sc.ae_lightmap)
 if img is not None:
     w, h = img.size
-    np.save(os.path.join(out, tag + ".npy"), np.array(img.pixels[:], np.float32).reshape(h, w, 4))
+    px = np.array(img.pixels[:], np.float32).reshape(h, w, 4)
+    np.save(os.path.join(out, tag + ".npy"), px)
+    # Irradiancia em 16x16 pontos fixos de cada face, lida pelo UV: comparavel entre execucoes, mesmo
+    # com o atlas empacotado em outra ordem. Linhas = faces (objetos em ordem alfabetica).
+    lin = (px[..., :3] * px[..., 3:4] * 8.0) ** 2
+    g = np.linspace(0.06, 0.94, 16)
+    s_, t_ = [v.ravel()[:, None] for v in np.meshgrid(g, g)]
+    faces = []
+    for ob in sorted((o for o in sc.objects if o.type == 'MESH'), key=lambda o: o.name):
+        uvs = ob.data.uv_layers["Lightmap"].data
+        for poly in ob.data.polygons:
+            c = [np.array(uvs[i].uv) for i in poly.loop_indices]
+            uv = (c[0] * (1 - s_) + c[1] * s_) * (1 - t_) + (c[3] * (1 - s_) + c[2] * s_) * t_
+            x = np.clip((uv[:, 0] * w).astype(int), 0, w - 1)
+            y = np.clip((uv[:, 1] * h).astype(int), 0, h - 1)
+            faces.append(lin[y, x])
+    np.save(os.path.join(out, tag + "_faces.npy"), np.array(faces, np.float32))
 print("BAKE_MEDIDA %s %.2f" % (tag, dt))
