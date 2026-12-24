@@ -346,7 +346,7 @@ ccl_device_forceinline bool cardinal_curve_intersect(
 
 				float3 dp_st = (3 * curve_coef[3] * i_st + 2 * curve_coef[2]) * i_st + curve_coef[1];
 				if(dot(tg, dp_st)< 0)
-					dp_st *= -1;
+					dp_st *= -1.0f;
 				if(dot(dp_st, -p_st) + p_curr.z * dp_st.z < 0) {
 					tree++;
 					level = tree & -tree;
@@ -354,7 +354,7 @@ ccl_device_forceinline bool cardinal_curve_intersect(
 				}
 				float3 dp_en = (3 * curve_coef[3] * i_en + 2 * curve_coef[2]) * i_en + curve_coef[1];
 				if(dot(tg, dp_en) < 0)
-					dp_en *= -1;
+					dp_en *= -1.0f;
 				if(dot(dp_en, p_en) - p_curr.z * dp_en.z < 0) {
 					tree++;
 					level = tree & -tree;
@@ -437,10 +437,10 @@ ccl_device_forceinline bool cardinal_curve_intersect(
 
 				float3 dp_st = (3 * curve_coef[3] * i_st + 2 * curve_coef[2]) * i_st + curve_coef[1];
 				if(dot(tg, dp_st)< 0)
-					dp_st *= -1;
+					dp_st *= -1.0f;
 				float3 dp_en = (3 * curve_coef[3] * i_en + 2 * curve_coef[2]) * i_en + curve_coef[1];
 				if(dot(tg, dp_en) < 0)
-					dp_en *= -1;
+					dp_en *= -1.0f;
 
 				if(flags & CURVE_KN_BACKFACING && (dot(dp_st, -p_st) + t * dp_st.z < 0 || dot(dp_en, p_en) - t * dp_en.z < 0 || isect->t < t || t <= 0.0f)) {
 					correction = (-tb + rootd) * 0.5f * invcyla;
