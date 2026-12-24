@@ -234,11 +234,14 @@ Ordem combinada:
 
 1. **Testes automáticos no CI do Linux:** o job `game-tests` roda os casos de `tools/testes_engine/ci_linux.txt`.
    Falta triar os que ficaram de fora e passar para a lista o que for consertado:
-   - `jogo_interior_impostor`: pixels diferentes do esperado sob Xvfb, sem saber se é o render por software ou um bug.
-   - `editor_previa_*` (parte), `editor_camera_hud`, `editor_empty_hud`, `editor_light_hud`, `editor_guias_recuo`:
-     imagem vazia ou sem mudança sob GL por software; conferir numa máquina com GPU.
-   - `jogo_particulas_setup` (cobertura 0), `jogo_microfone_real` e `jogo_som_microfone` (sem microfone),
-     `jogo_exportado` (precisa de um pacote com `2.79/python` e `lib/`; passa num pacote local).
+   - `jogo_interior_impostor`: com um Sol na cena, o cartão do impostor desaparece (variante `pbr_sol`);
+     confirmar com GPU.
+   - `jogo_particulas_setup`, `editor_previa_particulas*`: sob llvmpipe o jogo não desenha partículas;
+     `_edicao` não reflete a edição da curva.
+   - `editor_previa_baked_lighting`: vista Material preta com Baked Lighting. A confirmar também com GPU: com
+     o céu atmosférico padrão e Environment Lighting, a vista Material não mostra os objetos.
+   - `jogo_exportado`: precisa do pacote de release (Python incluído).
+   - `jogo_transicao_cena`: falha em máquina carregada (amostra do crossfade); confirmar no CI.
 2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; falta levantar outros crashes reproduzíveis.
 3. **Criadores:** falta testar à mão o ecrã de erros do pré-voo Web (pacote real,
    Windows) e os avisos novos do Scene Doctor no painel.

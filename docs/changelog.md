@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Testes no CI do Linux: mais 22 casos
+
+- O print do editor lê o front buffer, que sob Xvfb com Mesa por software vem todo preto; o `controle.py`
+  refaz então a captura a partir do servidor X. `editor_previa_dof` e `editor_previa_motion_blur` deixam de
+  depender da cena padrão.
+- O job `game-tests` instala `ffmpeg`, usa OpenAL mudo (`ALSOFT_DRIVERS=null`; a captura real de microfone
+  não é exercitada) e tem limite de 60 min. A lista passou de 62 para 84 casos.
+
 ## 2026-12-24 — Export de jogo no Linux de ponta a ponta
 
 - Testado com pacote montado por `package-runtime.sh` sob Xvfb/llvmpipe: Export to Desktop (cook, `tar.xz`,
