@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Jogo congelava sem GPU (llvmpipe) por causa do filtro anisotrópico
+
+- Sem GPU (VM, contêiner, CI), um único desenho podia nunca terminar: as threads do llvmpipe ficavam a 100% no
+  filtro anisotrópico do Mesa 23.2.1. Travava `jogo_character` e `jogo_fisica` no CI, por volta do frame 180-210.
+- Com renderizador `llvmpipe` a anisotropia máxima agora é 1 (vale para o padrão 8x do player, `-n` e a API).
+- Reproduzido num contêiner Ubuntu 22.04 com o Mesa do CI; com a correção, os 61 casos de `ci_linux.txt` passam.
+  Não reproduz no Mesa 25.2. Sem teste no Windows (o trecho só muda com llvmpipe).
+
 ## 2026-12-24 — Dois crashes da API Python com argumentos errados
 
 - `obj.replacePhysicsShape(obj)` (a própria forma) usava memória já liberada e abortava o jogo.

@@ -263,6 +263,12 @@ void gpu_extensions_init(void)
 		GG.driver = GPU_DRIVER_ANY;
 	}
 
+	/* Software GL (no GPU: VM, container, CI): the anisotropic filter of llvmpipe can run for minutes
+	 * in one draw and freeze the game (Mesa 23.2.1). It also costs a lot on the CPU, so keep it off. */
+	if (strstr(renderer, "llvmpipe")) {
+		GG.max_anisotropy = 1.0f;
+	}
+
 	/* Best guess from the name: Intel except Arc; AMD APUs are named "... Graphics" (Radeon(TM)
 	 * Graphics, Radeon 780M Graphics, Vega 8 Graphics) while dedicated cards carry RX/Pro. */
 	if (GG.device == GPU_DEVICE_SOFTWARE) {
