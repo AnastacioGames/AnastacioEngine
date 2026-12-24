@@ -215,6 +215,11 @@ Este roteiro prepara o **RangeRuntime** para Linux x86_64. A base CMake do proje
 e a variante ja foi compilada, executada e empacotada em Linux real. As notas historicas abaixo permanecem
 para explicar a evolucao do port.
 
+> **FFmpeg no Linux (estado atual):** desde 2026-12-18 (commit 38e56132) os presets `linux-runtime` e
+> `linux-editor` ligam `WITH_CODEC_FFMPEG`. Os releases ate a 0.7.4 (2026-12-15) sao anteriores e saem sem FFmpeg
+> (`bpy.app.ffmpeg.supported` = `False`; sem Video Player nem exportacao de video). Onde o texto abaixo diz que o
+> FFmpeg fica desligado, descreve aquela epoca.
+
 ## Escopo inicial
 
 O preset `linux-runtime` compila somente o player, com OpenGL/X11, Python, SDL e OpenAL (e OpenColorIO 1.x desde
@@ -244,7 +249,8 @@ confirma Python/bpy operacionais)** depois de seis bugs reais encontrados e corr
    `AVFormatContext::filename`, todos removidos do FFmpeg ha varios anos. Mesmo caso do item 2 em escopo:
    **`WITH_CODEC_FFMPEG` desligado** para o preset `linux-editor`. Sem isso, o RangeEngine linux nao exporta
    video nem tem os codecs FFmpeg da libavformat/libavcodec do sistema; import/export de imagem estatica via
-   OpenImageIO continua ligado normalmente.
+   OpenImageIO continua ligado normalmente. (Situacao de 2026-09-15: o codigo foi portado depois e o preset liga o
+   FFmpeg desde 2026-12-18.)
 4. **`strcmp` sem declaracao implicita** — `source/blender/editors/interface/interface_context_menu.c` usava
    `strcmp` (via `BLI_string.h`) sem incluir `<string.h>` diretamente; o gcc do Ubuntu 24.04 trata declaracao
    implicita de funcao como erro (`-Werror=implicit-function-declaration`). Corrigido com
@@ -270,7 +276,7 @@ Bug menor adicional, sem relacao com portabilidade Linux especificamente: o `ins
 esse arquivo nunca existiu no repositorio (nao ha historico git dele). Guardado com `if(EXISTS ...)`, igual ao
 padrao ja usado para outros datafiles opcionais nesse mesmo arquivo.
 
-`WITH_*` do preset apos essa rodada:
+`WITH_*` do preset apos aquela rodada (2026-09-15; hoje `WITH_OPENCOLORIO` e `WITH_CODEC_FFMPEG` estao ligados):
 
 - **Ligados**: `WITH_COMPOSITOR`, `WITH_OPENIMAGEIO` (import/export de imagem parada em nodes de
   material/textura e no editor de imagem).
@@ -482,7 +488,7 @@ O script instala as dependencias pelo apt, o CMake pelo pip (>=3.28, o do 22.04 
 isolado, compila os dois presets e gera `build-linux/dist/AnastacioEngine-<versao>-linux-x86_64.tar.xz`. No 22.04
 a Embree so vem como `libembree3.so` (sem as bibliotecas por componente); `FindEmbree.cmake` aceita isso. Para
 conferir o pacote: `objdump -T` dos binarios sem simbolo acima de `GLIBC_2.35` e `ldd ./RangeEngine | grep "not found"`
-vazio. **Audio (2026-09-30):** o FFmpeg fica desligado no Linux e o `aud` le tudo pela libsndfile; a do 22.04
+vazio. **Audio (2026-09-30):** o FFmpeg ficava desligado no Linux (ligado desde 2026-12-18) e o `aud` lia tudo pela libsndfile; a do 22.04
 (1.0.31) nao le MP3, entao o script compila a 1.2.2 com MPEG em `/usr/local` e confere que o tarball leva essa.
 OpenColorIO (2026-09-30): o container usa a OCIO 1.1.1 do apt (`libopencolorio-dev`, API 1.x) e os presets
 Linux ligam `WITH_OPENCOLORIO`; o pacote leva `lib/libOpenColorIO.so.1` e `2.79/datafiles/colormanagement`, que o

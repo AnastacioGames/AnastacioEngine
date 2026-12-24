@@ -8,6 +8,7 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 ## Sumário
 
 - [Web: microtravadas 0.7.x](#web-microtravadas-07x)
+- [Editor de vídeo](#editor-de-vídeo)
 - [Grama e partículas Hair da Range 1.8](#grama-e-partículas-hair-da-range-18-compatibilidade-provisória)
 - [IA para criadores de jogos (MCP)](#ia-para-criadores-de-jogos-mcp)
 - [Nodes GLSL por arquivo](#nodes-glsl-por-arquivo)
@@ -50,10 +51,20 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 
 ## Web: microtravadas 0.7.x
 
-Correção feita em 14/12 (ver [changelog](changelog.md)), falta o aceite. Relato do musikai (Discord, 11 e
+Correção feita em 14/12 e publicada na 0.7.4 (ver [changelog](changelog.md)), falta o aceite. Relato do musikai (Discord, 11 e
 12/12/2026), com `025_enemy_circle_respawn_blf.range` e um Ping Pong, que não temos aqui.
 
-- Falta: aceite no navegador do usuário, resposta do musikai (Hz do monitor, navegador, `.range`) e entrar num release.
+- Falta: aceite no navegador do usuário e resposta do musikai (Hz do monitor, navegador, `.range`).
+
+## Editor de vídeo
+
+Video Properties e Sequencer ([plano](sequencer-plano-clipchamp.md), [exportação](exportacao-video.md)), posteriores à 0.7.4.
+
+- Falta o aceite do usuário das fases 1 a 8 e a primeira versão publicada.
+- Exportação: rodar `tools/test_export_video_linux.sh` no Linux (libx264 10 bits), rodar no Windows o caso de 8 bits
+  com grão e conferir a barra de progresso no editor.
+- Tutoriais: V1 e V2 só testados no Linux com tela virtual (falta Windows e aceite); V3 a V7 por fazer
+  ([plano](plano-tutoriais.md)).
 
 ## Grama e partículas Hair da Range 1.8 (compatibilidade provisória)
 
@@ -81,17 +92,12 @@ Até lá, não salvar por cima de arquivos da Range na AGE: campos desconhecidos
 
 ## IA para criadores de jogos (MCP)
 
-Fora da engine, no repo `anastacio-docs` (já no `main`):
-MCP `anastacio-api` (referência da API fatiada, já publicada), MCP `anastacio-criador` (editor e jogo, modo A:
-o MCP abre o editor com janela visível) e o skill `criar-jogo-anastacio`. O skill `api-anastacio` deste repo
-usa o primeiro.
+Ferramentas no repo `anastacio-docs`: MCP `anastacio-api` (referência da API), MCP `anastacio-criador` (editor,
+jogo e Video Sequencer) e o skill `criar-jogo-anastacio`. O skill `api-anastacio` deste repo usa o primeiro.
+O modo B (conectar no editor já aberto) é o addon **Controle por IA** (`source/release/scripts/addons/anastacio_controle_ia`).
 
-- **Testado com a engine instalada (2026-11-22):** lista em `anastacio-docs/docs/testes-pendentes.md`. Os dois
-  skills também passaram em sessão nova. O crash de `wm.open_mainfile` não era da engine: o MCP passava um contexto
-  montado antes do carregamento (ponteiros liberados); corrigido no `servidor_editor.py`.
-- **Adiado, exige mudar a engine:** modo B (a IA conecta no editor que o usuário já abriu, por um complemento
-  "Ativar controle por IA", desligado por padrão). Não fazer sem decisão. Assistente de IA dentro do editor:
-  descartado por ora.
+- Falta o aceite visual do modo B ([plano](https://github.com/AnastacioGames/anastacio-docs/blob/main/docs/plano-ia-criador.md)).
+- Assistente de IA dentro do editor: descartado por ora.
 - `tools/testes_engine/controle.py` continua ferramenta interna dos agentes da engine; não é o MCP do criador.
 
 ## Nodes GLSL por arquivo
@@ -143,9 +149,12 @@ luz do ambiente.
 
 ## Água realista
 
-- [plano-agua-realista.md](plano-agua-realista.md), revisado em 2026-12-21: material de água nativo,
-  espuma e volume submerso, com os nomes de campos da Range 1.8. Fases 1, 2 e 3 feitas, mais cáusticas e poeira da fase 4, aguardando aceite. Planar Reflection opcional também feito.
-  Fases 1 a 5 feitas. Falta: aceite, textura de normal opcional, custo de GPU (2,76 ms a 1080p na demo) e Web/Android. Reimplementar, sem copiar código ou texturas.
+Água nativa ([plano](plano-agua-realista.md)): fases 1 a 5 e Planar Reflection no `main`, depois da 0.7.4
+(testadas no Windows; ver changelog de 2026-12-21).
+
+- Falta: aceite visual do usuário, custo de GPU (passe principal 2,76 ms a 1080p na demo), avisos em
+  `platform_limits.py` e testar Web/Android, GPU fraca, câmera ortográfica, split screen e MSAA.
+- Reimplementar, sem copiar código ou texturas da Range.
 
 ## TAA e upscaling
 
@@ -387,7 +396,7 @@ Editor compilado com i18n e painel Web traduzido no Windows (ver changelog de 20
 - **Cycles OpenCL no Linux com GPU AMD:** sem máquina para testar (WSL não serve). Roteiro: Preferences > System >
   Cycles Compute Device = OpenCL, Render Device = GPU Compute, renderizar a cena padrão e bake de AO comparando com
   a CPU. Cubins CUDA sm_75/86/89/120 no release, só sm_120 testado em hardware. OSL desligado.
-- **FFmpeg 5+/OpenColorIO 2.x (2026-10-13):** compila no Ubuntu 24.04 e no Windows; o pacote Linux liga o FFmpeg desde 2026-12-18 (Video Player não rodava no Linux); falta o CI/Linux compilar e testar com `tools/linux/video_texture_test.py`.
+- **FFmpeg 5+/OpenColorIO 2.x (2026-10-13):** compila no Ubuntu 24.04 e no Windows; os presets Linux ligam o FFmpeg desde 2026-12-18, mas nenhum release publicado tem ainda (até a 0.7.4 o Video Player não roda no Linux); falta o CI/Linux compilar e testar com `tools/linux/video_texture_test.py`.
 
 ### Cutscene nativo
 
@@ -408,7 +417,7 @@ Letterbox também feitos em 2026-11-01; vistos no Windows em 2026-11-29 (Tab tes
 Plano escrito em 2026-11-06: botão próprio com ícone de gravação, captura ao vivo do personagem, saída em
 keyframes e em take próprio, gravação em camadas. Painel Motion Recording (só configuração) na aba Render em
 2026-11-06. Fases 1, 2 (captura e Action) e 2.5 (Takes, Max Duration, contador) feitas em 2026-11-06; 2.6 (Play Take no Cutscene), 3 (filhos e NLA) 4 (WASD e contagem), 5 (camadas, Watch, Rerecord), 6 (Movie) e 7 (Take em DNA, reprodução exata; pose por osso só reservada) também; próxima: Fase 8. Ver [plano](gravacao-de-movimento-plan.md).
-Blocos 1 e 2 do [roteiro](rec-play-roteiro-teste.md) aceitos com janela em 2026-11-12 (com Play on Start e o fix do arraste rápido); blocos 3 e 4 aceitos em 2026-11-13 (Stop/Skip agora desligam a animação do Take, 1cd768d2e); blocos 5-7 conferidos por script em 2026-11-29 (`tools/debug/rec_blocos567.py`), sem aceite com janela. Animação com Sample Rate baixo corrigida no mesmo dia (registrada em todo passo).
+Blocos 1 e 2 do [roteiro](rec-play-roteiro-teste.md) aceitos com janela em 2026-11-12 (com Play on Start e o fix do arraste rápido); blocos 3 e 4 aceitos em 2026-11-13 (Stop/Skip agora desligam a animação do Take, 1cd768d2e); blocos 5-7 conferidos por script em 2026-11-29 (`tools/debug/rec_blocos567.py`), sem aceite com janela. Falta também conferir à mão F10/Esc durante a gravação, personagem físico e objeto parentado a osso, e capturar a pose por osso. Animação com Sample Rate baixo corrigida no mesmo dia (registrada em todo passo).
 
 ### World Status
 
@@ -533,9 +542,6 @@ assinado, controles por toque e sensores, validados em aparelho físico. Publica
 decisão do usuário. Plano em [android-export-plan.md](android-export-plan.md) e
 [android-touch-controls-plan.md](android-touch-controls-plan.md). Rota nativa (NDK) abandonada; iOS fora do escopo.
 
-- **Release sem template Android (2026-10-13):** zip Windows da 0.5.0 sem `web/android-template` e tar Linux sem
-  `web/`. Corrigido no código (`stage_release_web.py`, `android.template_dir()`); falta publicar a versão
-  corrigida e rodar o pacote Linux com o script novo.
 - **Alternância manual de controles para menus (2026-10-14):** layout `race` + alternância aprovados no APK do Find X3 Pro
   em 2026-11-12 (menu, retorno, rotação; demo `demos/ToqueCelular`). Aprovado no itch.io real (página em rascunho,
   PC e celular, opção mobile + paisagem) em 2026-11-12; falta o RolimaRacer real.
@@ -571,12 +577,13 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 
 ### Outros
 
+- **UI Tree, Block HUD Input / Freeze HUD (2026-12-20):** falta conferir Web/Android.
 - **Associação de arquivos**: abrir `.blend` e `.range` direto com os executáveis adequados (instalação/registro
   no Windows, duplo clique).
   Registro/remoção (`-r`/`-u`) e comandos do Registro validados em 2026-09-24; falta somente validar o duplo clique no Explorer.
 - **Export to Desktop (2026-11-16)**: primeira página vista em português por print em 2026-11-29; falta o aceite visual da janela com o usuário (temas e idiomas), exportar e
-  abrir no Linux (bancada) e o primeiro release sem o asset `RangeArmor-*.zip` (`Launcher.exe` no pacote pelo
-  `stage_release_windows.py`; no Linux o launcher precisa entrar em `2.79/scripts/export_desktop/launcher/`).
+  abrir no Linux (bancada) e conferir o `Launcher` nos pacotes publicados sem o asset `RangeArmor-*`
+  (0.7.3 e 0.7.4; no Linux ele precisa estar em `2.79/scripts/export_desktop/launcher/`).
 - **Criptografia real dos arquivos do jogo**: o `.rasec` é só ofuscação com chave fixa. Estudar o SPINDLE
   (`SpindleEncryption.h`, caminho opcional do player) para uma chave por jogo; tarefa separada.
 - **Auditoria de `source/blender`** ([relatório](relatorio-varredura-bugs-silenciosos.md)): os 26 itens têm

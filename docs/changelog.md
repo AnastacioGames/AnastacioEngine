@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 - Registros que faltavam (20 a 22/12)
+
+- Auto Bias do CSM: a Strength passa a ser o Bias x10 (o padrão 0,1 vale 1) e o bias ficou maior contra acne
+  (c7873d36).
+- UI Tree: a mensagem separa `ui_tree_data.py` ausente de falha ao carregar; Setup Game Logic só cria as
+  propriedades que algum nó usa, além das `ui_*` (f2584ed5).
+- Editor de componentes: script não encontrado vira uma linha curta no console, sem traceback (0ae57bad).
+- Preferências: escolher um preset de tema atualiza o Global Theme (e88fb70b); menus de preset não repetem o mesmo
+  arquivo do sistema e do usuário (0ac38cfa).
+
 ## 2026-12-24 - Export Video: grão em 8 bits e limpeza em caso de falha
 
 - A passada do Film Grain gravava sempre em 10 bits; agora segue a Quality escolhida.
