@@ -344,7 +344,7 @@ PyObject *KX_Mesh::PyGetVertex(PyObject *args, PyObject *kwds)
 		return nullptr;
 	}
 
-	return (new KX_VertexProxy(darray, vertexindex))->NewProxy(true);
+	return (new KX_VertexProxy(this, darray, vertexindex))->NewProxy(true);
 }
 
 PyObject *KX_Mesh::PyGetPolygon(PyObject *args, PyObject *kwds)

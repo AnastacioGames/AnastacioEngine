@@ -153,7 +153,7 @@ unsigned int KX_MeshBuilderSlot::get_size_cb()
 
 PyObject *KX_MeshBuilderSlot::get_item_vertices_cb(unsigned int index)
 {
-	KX_VertexProxy *vert = new KX_VertexProxy(m_array, index);
+	KX_VertexProxy *vert = new KX_VertexProxy(this, m_array, index);
 
 	return vert->NewProxy(true);
 }

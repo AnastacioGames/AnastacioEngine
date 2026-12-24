@@ -45,9 +45,11 @@ class KX_VertexProxy : public EXP_Value
 protected:
 	unsigned int m_vertexIndex;
 	RAS_DisplayArray *m_array;
+	/// Proxy of who owns m_array (mesh or mesh builder), null ref once it is freed (mesh.destruct()).
+	PyObject *m_owner;
 
 public:
-	KX_VertexProxy(RAS_DisplayArray *array, unsigned int vertexIndex);
+	KX_VertexProxy(EXP_PyObjectPlus *owner, RAS_DisplayArray *array, unsigned int vertexIndex);
 	virtual ~KX_VertexProxy();
 
 	unsigned int GetVertexIndex() const;
@@ -55,6 +57,7 @@ public:
 
 	// stuff for cvalue related things
 	std::string GetName();
+	virtual bool py_is_valid();
 
 	static PyObject *pyattr_get_x(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef);
 	static PyObject *pyattr_get_y(EXP_PyObjectPlus *self_v, const EXP_PYATTRIBUTE_DEF *attrdef);

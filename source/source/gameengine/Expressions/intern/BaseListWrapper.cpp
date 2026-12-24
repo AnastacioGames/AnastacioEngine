@@ -67,7 +67,7 @@ bool EXP_BaseListWrapper::CheckValid(EXP_BaseListWrapper *list)
 	}
 
 	EXP_PyObjectPlus *ref = EXP_PROXY_REF(proxy);
-	if (!ref) {
+	if (!ref || !ref->py_is_valid()) {
 		return false;
 	}
 

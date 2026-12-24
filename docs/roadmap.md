@@ -242,11 +242,7 @@ Ordem combinada:
      o céu atmosférico padrão e Environment Lighting, a vista Material não mostra os objetos.
    - `jogo_exportado`: precisa do pacote de release (Python incluído).
    - `jogo_transicao_cena`: falha em máquina carregada (amostra do crossfade); confirmar no CI.
-2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; o fuzz da API Python terminou. Faltam:
-   - vértices/polígonos obtidos antes de `mesh.destruct()` apontam para memória liberada (suspeita pela
-     leitura do código e por um crash do fuzz em `vertex.UV`; não reproduzido isolado);
-   - `filterManager.changeSSAOValues` e `changeLightScatterValues` com `NaN` travam o desenho sob llvmpipe
-     (conferir com GPU; recusar `NaN` resolve).
+2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; o fuzz da API Python terminou.
 3. **Criadores:** falta testar à mão o ecrã de erros do pré-voo Web (pacote real,
    Windows) e os avisos novos do Scene Doctor no painel.
 4. **Plataformas:** export Linux verificado sob Xvfb; falta publicar o `Launcher` recompilado, validar em máquina

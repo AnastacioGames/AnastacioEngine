@@ -171,7 +171,7 @@ public: \
 	static PyObject * \
 	sPy##method_name(PyObject * self, PyObject * args, PyObject * kwds) \
 	{ \
-		if (EXP_PROXY_REF(self) == nullptr) { \
+		if (EXP_PROXY_REF(self) == nullptr || !EXP_PROXY_REF(self)->py_is_valid()) { \
 			PyErr_SetString(PyExc_RuntimeError, \
 							#class_name "." #method_name "() - " \
 							EXP_PROXY_ERROR_MSG); \
@@ -185,7 +185,7 @@ public: \
 	static PyObject * \
 	sPy##method_name(PyObject * self, PyObject * args) \
 	{ \
-		if (EXP_PROXY_REF(self) == nullptr) { \
+		if (EXP_PROXY_REF(self) == nullptr || !EXP_PROXY_REF(self)->py_is_valid()) { \
 			PyErr_SetString(PyExc_RuntimeError, \
 							#class_name "." #method_name "() - " \
 							EXP_PROXY_ERROR_MSG); return nullptr; \
@@ -203,7 +203,7 @@ public: \
 	static PyObject * \
 	sPy##method_name(PyObject * self, PyObject *) \
 	{ \
-		if (EXP_PROXY_REF(self) == nullptr) { \
+		if (EXP_PROXY_REF(self) == nullptr || !EXP_PROXY_REF(self)->py_is_valid()) { \
 			PyErr_SetString(PyExc_RuntimeError, \
 							#class_name "." #method_name "() - " \
 							EXP_PROXY_ERROR_MSG); return nullptr; \
@@ -216,7 +216,7 @@ public: \
 	static PyObject * \
 	sPy##method_name(PyObject * self, PyObject * value) \
 	{ \
-		if (EXP_PROXY_REF(self) == nullptr) { \
+		if (EXP_PROXY_REF(self) == nullptr || !EXP_PROXY_REF(self)->py_is_valid()) { \
 			PyErr_SetString(PyExc_RuntimeError, \
 							#class_name "." #method_name "(value) - " \
 							EXP_PROXY_ERROR_MSG); return nullptr; \
@@ -229,7 +229,7 @@ public: \
 	static PyObject * \
 	sPy##method_name(PyObject * self, PyObject * args, PyObject * kwds) \
 	{ \
-		if (EXP_PROXY_REF(self) == nullptr) { \
+		if (EXP_PROXY_REF(self) == nullptr || !EXP_PROXY_REF(self)->py_is_valid()) { \
 			PyErr_SetString(PyExc_RuntimeError, \
 							#class_name "." #method_name "(...) - " \
 							EXP_PROXY_ERROR_MSG); return nullptr; \
@@ -243,7 +243,7 @@ public: \
 	static PyObject * \
 	sPy##method_name(PyObject * self, PyObject * args) \
 	{ \
-		if (EXP_PROXY_REF(self) == nullptr) { \
+		if (EXP_PROXY_REF(self) == nullptr || !EXP_PROXY_REF(self)->py_is_valid()) { \
 			PyErr_SetString(PyExc_RuntimeError, \
 							#class_name "." #method_name "(...) - " \
 							EXP_PROXY_ERROR_MSG); \
@@ -258,7 +258,7 @@ public: \
 	static PyObject * \
 	sPy##method_name(PyObject * self, PyObject * value) \
 	{ \
-		if (EXP_PROXY_REF(self) == nullptr) { \
+		if (EXP_PROXY_REF(self) == nullptr || !EXP_PROXY_REF(self)->py_is_valid()) { \
 			PyErr_SetString(PyExc_RuntimeError, \
 							#class_name "." #method_name "(value) - " \
 							EXP_PROXY_ERROR_MSG); \
@@ -274,7 +274,7 @@ public: \
 	static PyObject * \
 	sPy##method_name(PyObject * self, PyObject *) \
 	{ \
-		if (EXP_PROXY_REF(self) == nullptr) { \
+		if (EXP_PROXY_REF(self) == nullptr || !EXP_PROXY_REF(self)->py_is_valid()) { \
 			PyErr_SetString(PyExc_RuntimeError, \
 							#class_name "." #method_name "() - " \
 							EXP_PROXY_ERROR_MSG); \

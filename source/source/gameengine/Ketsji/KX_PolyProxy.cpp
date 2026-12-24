@@ -95,12 +95,19 @@ PyAttributeDef KX_PolyProxy::Attributes[] = {
 
 KX_PolyProxy::KX_PolyProxy(KX_Mesh *mesh, const RAS_Mesh::PolygonInfo& polygon)
 	:m_mesh(mesh),
-	m_polygon(polygon)
+	m_polygon(polygon),
+	m_meshProxy(mesh->GetProxy())
 {
+}
+
+bool KX_PolyProxy::py_is_valid()
+{
+	return EXP_PROXY_REF(m_meshProxy) != nullptr;
 }
 
 KX_PolyProxy::~KX_PolyProxy()
 {
+	Py_DECREF(m_meshProxy);
 }
 
 
@@ -186,7 +193,7 @@ unsigned int KX_PolyProxy::py_get_vertices_size()
 
 PyObject *KX_PolyProxy::py_get_vertices_item(unsigned int index)
 {
-	KX_VertexProxy *vert = new KX_VertexProxy(m_polygon.array, m_polygon.indices[index]);
+	KX_VertexProxy *vert = new KX_VertexProxy(m_mesh, m_polygon.array, m_polygon.indices[index]);
 
 	return vert->NewProxy(true);
 }

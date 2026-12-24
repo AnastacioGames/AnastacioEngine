@@ -1459,6 +1459,17 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, removeFilter, " removeFilter(index)")
 	Py_RETURN_NONE;
 }
 
+/* Samples or steps per pixel from Python: a huge value froze the game in one draw, NaN has no int. */
+static bool clampSampleCount(float &value, float max, const char *name)
+{
+	if (!std::isfinite(value)) {
+		PyErr_Format(PyExc_ValueError, "%s must be a finite number", name);
+		return false;
+	}
+	value = std::max(1.0f, std::min(value, max));
+	return true;
+}
+
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeFxaaValues, "changeFxaaValues(enabled)")
 {
 	int enabled;
@@ -1582,6 +1593,10 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightSc
 		return nullptr;
 	}
 
+	if (step_max != -1 && !clampSampleCount(step_max, 256.0f, "changeLightScatterValues: step_max")) {
+		return nullptr;
+	}
+
 	RAS_2DFilter *Scatter = GetFilterPass(FILTERPASS_LIGHTSCATTER, true);
 
 	if (!Scatter) {
@@ -1625,6 +1640,10 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSRValues, "changeSSRValues(enable
 	float bias, max_distance;
 
 	if (!PyArg_ParseTuple(args, "i|fff:changeSSRValues", &enabled, &step_max, &bias, &max_distance)) {
+		return nullptr;
+	}
+
+	if (step_max != -1 && !clampSampleCount(step_max, 512.0f, "changeSSRValues: step_max")) {
 		return nullptr;
 	}
 
@@ -1736,6 +1755,10 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSAOValues, "changeSSAOValues(enab
 	float strength, distance, attenuation;
 
 	if (!PyArg_ParseTuple(args, "i|ffff:changeSSAOValues", &enabled, &samples, &strength, &distance, &attenuation)) {
+		return nullptr;
+	}
+
+	if (samples != -1 && !clampSampleCount(samples, 256.0f, "changeSSAOValues: samples")) {
 		return nullptr;
 	}
 

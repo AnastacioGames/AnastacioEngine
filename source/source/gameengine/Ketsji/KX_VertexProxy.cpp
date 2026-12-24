@@ -498,14 +498,21 @@ int KX_VertexProxy::pyattr_set_normal(EXP_PyObjectPlus *self_v, const struct EXP
 	return PY_SET_ATTR_FAIL;
 }
 
-KX_VertexProxy::KX_VertexProxy(RAS_DisplayArray *array, unsigned int vertexIndex)
+KX_VertexProxy::KX_VertexProxy(EXP_PyObjectPlus *owner, RAS_DisplayArray *array, unsigned int vertexIndex)
 	:m_vertexIndex(vertexIndex),
-	m_array(array)
+	m_array(array),
+	m_owner(owner->GetProxy())
 {
+}
+
+bool KX_VertexProxy::py_is_valid()
+{
+	return EXP_PROXY_REF(m_owner) != nullptr;
 }
 
 KX_VertexProxy::~KX_VertexProxy()
 {
+	Py_DECREF(m_owner);
 }
 
 unsigned int KX_VertexProxy::GetVertexIndex() const

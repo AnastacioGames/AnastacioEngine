@@ -45,6 +45,8 @@ class KX_PolyProxy : public EXP_Value
 protected:
 	KX_Mesh *m_mesh;
 	RAS_Mesh::PolygonInfo m_polygon;
+	/// Proxy of m_mesh, null ref once the mesh is freed (mesh.destruct()).
+	PyObject *m_meshProxy;
 
 public:
 	KX_PolyProxy(KX_Mesh *mesh, const RAS_Mesh::PolygonInfo& polygon);
@@ -52,6 +54,7 @@ public:
 
 	// stuff for cvalue related things
 	virtual std::string GetName();
+	virtual bool py_is_valid();
 
 	const RAS_Mesh::PolygonInfo& GetPolygon() const;
 

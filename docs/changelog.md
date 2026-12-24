@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Vértice após `mesh.destruct()` e filtros com valores enormes
+
+- Vértices, polígonos e as listas deles obtidos antes de `mesh.destruct()` liam memória liberada; agora
+  levantam exceção. Vale também para os métodos (`v.getXYZ()`).
+- `changeSSAOValues`, `changeLightScatterValues` e `changeSSRValues`: um milhão de amostras/passos travava
+  o desenho (não era `NaN`, como anotado antes); o valor passa a ser limitado (256/256/512) e `NaN` dá
+  `ValueError`. Testes em `jogo_api_argumentos`.
+
 ## 2026-12-24 — `actuator.navmesh = None` derrubava o jogo
 
 - O atuador de steering desreferenciava um ponteiro nulo ao limpar a navmesh. Achado pelo fuzz da API;
