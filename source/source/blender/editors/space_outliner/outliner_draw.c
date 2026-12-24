@@ -1973,8 +1973,10 @@ static void outliner_draw_tree_element(
 			        block, UI_BTYPE_BUT, "WM_OT_range_tutorials_window", WM_OP_INVOKE_DEFAULT, ICON_INFO,
 			        startx + offsx, *starty, UI_UNIT_X, UI_UNIT_Y,
 			        TIP_("What is this and how to use it"));
-			RNA_string_set(UI_but_operator_ptr_get(help_but), "topic",
-			               (tselem->nr == 1) ? "external_files" : "game_library");
+			PointerRNA *help_ptr = UI_but_operator_ptr_get(help_but);
+			if (help_ptr) {
+				RNA_string_set(help_ptr, "topic", (tselem->nr == 1) ? "external_files" : "game_library");
+			}
 		}
 
 		/* Game Library (outliner_tree.c's glib_root, TSE_ID_BASE with nr == 5). */
@@ -1989,7 +1991,10 @@ static void outliner_draw_tree_element(
 				        block, UI_BTYPE_BUT, "WM_OT_link_to_libload", WM_OP_INVOKE_DEFAULT, ICON_ZOOMIN,
 				        action_x, *starty, UI_UNIT_X, UI_UNIT_Y,
 				        TIP_("Add an external file to the Game Library: loaded once when the game starts"));
-				RNA_boolean_set(UI_but_operator_ptr_get(add_but), "game_library", true);
+				PointerRNA *add_ptr = UI_but_operator_ptr_get(add_but);
+				if (add_ptr) {
+					RNA_boolean_set(add_ptr, "game_library", true);
+				}
 			}
 			else if ((under_ext || under_glib) && tselem->type == 0 && tselem->id && GS(tselem->id->name) == ID_LI) {
 				PointerRNA lib_ptr;
@@ -2014,7 +2019,10 @@ static void outliner_draw_tree_element(
 				        marked ? TIP_("In the Game Library: its objects load once when the game starts. Click: take it out") :
 				                 TIP_("Put the whole scene in the Game Library: its objects (cameras excepted) load once "
 				                      "when the game starts and Add Object finds them in any scene"));
-				RNA_string_set(UI_but_operator_ptr_get(sce_but), "scene", tselem->id->name + 2);
+				PointerRNA *sce_ptr = UI_but_operator_ptr_get(sce_but);
+				if (sce_ptr) {
+					RNA_string_set(sce_ptr, "scene", tselem->id->name + 2);
+				}
 			}
 			else if (under_glib && tselem->type == 0 && tselem->id && GS(tselem->id->name) == ID_OB) {
 				uiBut *rem_but = uiDefIconButO(
@@ -2022,8 +2030,10 @@ static void outliner_draw_tree_element(
 				        but_x, *starty, UI_UNIT_X, UI_UNIT_Y,
 				        TIP_("Take out of the Game Library: loads with its scene again"));
 				PointerRNA *rem_ptr = UI_but_operator_ptr_get(rem_but);
-				RNA_boolean_set(rem_ptr, "remove", true);
-				RNA_string_set(rem_ptr, "object", tselem->id->name + 2);
+				if (rem_ptr) {
+					RNA_boolean_set(rem_ptr, "remove", true);
+					RNA_string_set(rem_ptr, "object", tselem->id->name + 2);
+				}
 			}
 		}
 
@@ -2036,8 +2046,10 @@ static void outliner_draw_tree_element(
 			        action_x, *starty, UI_UNIT_X, UI_UNIT_Y,
 			        TIP_("Import this Text into the current file"));
 			PointerRNA *import_ptr = UI_but_operator_ptr_get(import_but);
-			RNA_string_set(import_ptr, "filepath", ((Library *)tselem->id)->filepath);
-			RNA_string_set(import_ptr, "text", te->name);
+			if (import_ptr) {
+				RNA_string_set(import_ptr, "filepath", ((Library *)tselem->id)->filepath);
+				RNA_string_set(import_ptr, "text", te->name);
+			}
 		}
 
 		/* "Scenes" root (outliner_tree.c's scenes_root, TSE_ID_BASE with nr == 3):
@@ -2050,7 +2062,9 @@ static void outliner_draw_tree_element(
 			        action_x, *starty, UI_UNIT_X, UI_UNIT_Y,
 			        TIP_("Add a new scene"));
 			PointerRNA *addptr = UI_but_operator_ptr_get(addbut);
-			RNA_string_set(addptr, "name", "OUTLINER_MT_scene_add");
+			if (addptr) {
+				RNA_string_set(addptr, "name", "OUTLINER_MT_scene_add");
+			}
 		}
 
 		/* closed item, we draw the icons, not when it's a scene, or master-server list though */

@@ -234,13 +234,12 @@ Ordem combinada:
 
 1. **Testes automáticos no CI do Linux:** o job `game-tests` roda os casos de `tools/testes_engine/ci_linux.txt`.
    Falta triar os que ficaram de fora e passar para a lista o que for consertado:
-   - `jogo_animacao`, `jogo_character`, `jogo_fisica` e `jogo_interior_impostor`: falham sob Xvfb, sem saber se é o
-     tempo dos frames na tela virtual ou um bug.
+   - `jogo_interior_impostor`: pixels diferentes do esperado sob Xvfb, sem saber se é o render por software ou um bug.
    - `editor_previa_*` (parte), `editor_camera_hud`, `editor_empty_hud`, `editor_light_hud`, `editor_guias_recuo`:
      imagem vazia ou sem mudança sob GL por software; conferir numa máquina com GPU.
    - `jogo_particulas_setup` (cobertura 0), `jogo_microfone_real` e `jogo_som_microfone` (sem microfone),
      `jogo_exportado` (o build local não tem o que o export precisa).
-2. **Mensagens de erro em vez de crash** (sem `numpy` o editor já não cai, mas parte da interface não carrega).
+2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; falta levantar outros crashes reproduzíveis.
 3. **Criadores:** tela de erros do pre-flight Web (passo 5), avisos do Scene Doctor, exemplos na referência Python.
 4. **Plataformas:** export Linux (RangeArmor) e runtime Web de ponta a ponta no Linux.
 5. **Performance:** só o lado da CPU.

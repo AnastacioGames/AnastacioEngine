@@ -21,6 +21,7 @@ editor_previa_compositor
 editor_previa_filtros2d
 editor_redo_editmode
 editor_sculpt_dyntopo_undo
+editor_sem_numpy
 editor_toolshelf_local
 editor_undo_nos_pintura
 editor_usar_ambiente_no_jogo

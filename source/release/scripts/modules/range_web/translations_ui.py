@@ -2,6 +2,7 @@
 # Chave = texto em ingles do codigo. Gerado a partir de tools/tests/web_profile/i18n_audit.py; edite a mao.
 
 PT_BR = {
+    "The library needs numpy, which is not installed": "A biblioteca precisa do numpy, que não está instalado",
     "0 = automatic (30 × Eye Separation)": "0 = automático (30 × Eye Separation)",
     "1024x1024 px": "1024x1024 px",
     "12 views, 30° apart": "12 vistas, a cada 30°",
@@ -1855,6 +1856,7 @@ PT_BR = {
 }
 
 ES = {
+    "The library needs numpy, which is not installed": "La biblioteca necesita numpy, que no está instalado",
     "0 = automatic (30 × Eye Separation)": "0 = automático (30 × Eye Separation)",
     "1024x1024 px": "1024x1024 px",
     "12 views, 30° apart": "12 vistas, cada 30°",
@@ -3708,6 +3710,7 @@ ES = {
 }
 
 RU = {
+    "The library needs numpy, which is not installed": "Для библиотеки нужен numpy, который не установлен",
     "0 = automatic (30 × Eye Separation)": "0 = автоматически (30 × Eye Separation)",
     "1024x1024 px": "1024x1024 px",
     "12 views, 30° apart": "12 видов через 30°",

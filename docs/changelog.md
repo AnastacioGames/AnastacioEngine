@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Sem `numpy` o editor carrega inteiro e não cai
+
+- Faltando o `numpy` (Linux usa o Python do sistema), o `import aud` falhava, `bl_operators` e `bl_ui` não
+  carregavam e o editor caía ao desenhar o Outliner.
+- `aud` carrega sem `numpy`; só `Sound.data()` e `Sound.buffer()` levantam `ImportError` com a explicação. A
+  biblioteca de formas do Sequencer avisa no painel.
+- Um módulo de `bl_operators`/`bl_ui` que falhe a importar já não desliga os outros (o erro sai no console).
+- `outliner_draw.c`: botões de operador não registrado deixam de escrever num ponteiro nulo.
+- Teste: caso `editor_sem_numpy` (no CI) e editor com janela em tela virtual, Linux. Sem teste no Windows.
+
 ## 2026-12-24 — Dica de "Max Logic Frames" (antes "Sleep Timer") corrigida
 
 - A dica de `scene.game_settings.sleep_timer` dizia que o valor era só do multiplayer e do limitador de FPS e que não
@@ -21,7 +31,7 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 - `linux-build.yml`: o job `game-tests` passa a rodar em push no `main` e em PR (antes só manual), com os casos de
   `tools/testes_engine/ci_linux.txt` (`rodar.py --lista`), sob Xvfb.
-- Correção: sem `numpy` o editor caía (segfault) ao iniciar; `AUD_initPython` passa a devolver NULL quando o módulo não é criado.
+- Correção: sem `numpy` o editor em background caía ao iniciar; `AUD_initPython` passa a devolver NULL quando o módulo não é criado.
 - Testes que passam a funcionar no Linux: `editor_abrir_ctrl_sem_historico`, o guia de multiplayer
   (`rodar_guia_multiplayer.sh`) e as cenas dos guias (`ANASTACIO_DOCS_GUIAS`).
 - Testes ajustados para máquinas lentas: `jogo_animacao`, `jogo_character` e `jogo_fisica` limitam a um passo de

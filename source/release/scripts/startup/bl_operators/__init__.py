@@ -103,10 +103,17 @@ import bpy
 if bpy.app.build_options.freestyle:
     _modules.append("freestyle")
 
-__import__(name=__name__, fromlist=_modules)
-_namespace = globals()
-_modules_loaded = [_namespace[name] for name in _modules]
-del _namespace
+# One by one: a module that fails to import (missing dependency, typo) must not take the others with it.
+_modules_loaded = []
+for _name in _modules:
+    try:
+        __import__(name=__name__, fromlist=[_name])
+        _modules_loaded.append(globals()[_name])
+    except Exception:
+        import traceback
+        print("%s: module %r was not loaded:" % (__name__, _name))
+        traceback.print_exc()
+del _name
 
 
 def register():

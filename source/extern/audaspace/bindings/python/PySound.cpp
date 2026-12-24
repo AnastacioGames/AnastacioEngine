@@ -75,6 +75,18 @@ using namespace aud;
 
 extern PyObject* AUDError;
 
+#ifndef __EMSCRIPTEN__
+/* numpy is only needed by data() and buffer(): without it the rest of aud keeps working. */
+static bool numpyAvailable = false;
+
+static bool checkNumpy(const char* method)
+{
+	if(!numpyAvailable)
+		PyErr_Format(PyExc_ImportError, "Sound.%s() needs numpy, which could not be imported. Install numpy in the engine's Python.", method);
+	return numpyAvailable;
+}
+#endif
+
 static void
 Sound_dealloc(Sound* self)
 {
@@ -133,6 +145,9 @@ Sound_data(Sound* self, PyObject* Py_UNUSED(ignored))
 static PyObject *
 Sound_data(Sound* self, PyObject* Py_UNUSED(ignored))
 {
+	if(!checkNumpy("data"))
+		return nullptr;
+
 	std::shared_ptr<ISound> sound = *reinterpret_cast<std::shared_ptr<ISound>*>(self->sound);
 
 	auto stream_buffer = std::dynamic_pointer_cast<StreamBuffer>(sound);
@@ -324,6 +339,9 @@ Sound_buffer(PyTypeObject* type, PyObject* args)
 {
 	PyArrayObject* array = nullptr;
 	double rate = RATE_INVALID;
+
+	if(!checkNumpy("buffer"))
+		return nullptr;
 
 	if(!PyArg_ParseTuple(args, "Od:buffer", &array, &rate))
 		return nullptr;
@@ -2054,7 +2072,9 @@ AUD_API Sound* checkSound(PyObject* sound)
 bool initializeSound()
 {
 #ifndef __EMSCRIPTEN__
-	import_array();
+	numpyAvailable = _import_array() >= 0;
+	if(!numpyAvailable)
+		PyErr_Clear();
 #endif
 
 	return PyType_Ready(&SoundType) >= 0;

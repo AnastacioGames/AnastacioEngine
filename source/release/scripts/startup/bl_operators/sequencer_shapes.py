@@ -14,9 +14,13 @@
 Cada item vira um PNG do tamanho do video (transparente em volta) em //age_biblioteca/, e entra na
 timeline como uma imagem comum: mover, escalar, animar e transicoes funcionam como nas outras.
 """
+import math
 import os
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    np = None  # only this library needs it; the panel says so
 
 import bpy
 import bpy.utils.previews
@@ -87,9 +91,8 @@ def _heart(x, y):
 
 
 def _arrow(angle):
-    c, s = np.cos(angle), np.sin(angle)
-
     def distance(x, y):
+        c, s = np.cos(angle), np.sin(angle)
         u, v = x * c + y * s, y * c - x * s
         return _polygon(u, v, [(-0.3, 0.055), (0.05, 0.055), (0.05, 0.15), (0.32, 0.0), (0.05, -0.15),
                                (0.05, -0.055), (-0.3, -0.055)])
@@ -177,10 +180,10 @@ ITEMS = (
     ('STAR', 'SHAPES', "Star", _shape(_star, YELLOW)),
     ('HEART', 'SHAPES', "Heart", _shape(_heart, RED)),
     ('ARROW_RIGHT', 'ARROWS', "Arrow Right", _shape(_arrow(0.0), RED)),
-    ('ARROW_LEFT', 'ARROWS', "Arrow Left", _shape(_arrow(np.pi), RED)),
-    ('ARROW_UP', 'ARROWS', "Arrow Up", _shape(_arrow(np.pi / 2), RED)),
-    ('ARROW_DOWN', 'ARROWS', "Arrow Down", _shape(_arrow(-np.pi / 2), RED)),
-    ('ARROW_DIAGONAL', 'ARROWS', "Diagonal Arrow", _shape(_arrow(-np.pi / 4), RED)),
+    ('ARROW_LEFT', 'ARROWS', "Arrow Left", _shape(_arrow(math.pi), RED)),
+    ('ARROW_UP', 'ARROWS', "Arrow Up", _shape(_arrow(math.pi / 2), RED)),
+    ('ARROW_DOWN', 'ARROWS', "Arrow Down", _shape(_arrow(-math.pi / 2), RED)),
+    ('ARROW_DIAGONAL', 'ARROWS', "Diagonal Arrow", _shape(_arrow(-math.pi / 4), RED)),
     ('CHECK', 'MARKS', "Check", _shape(lambda x, y: _union(_segment(x, y, -0.2, 0.0, -0.06, -0.15, 0.07),
                                                            _segment(x, y, -0.06, -0.15, 0.22, 0.16, 0.07)), GREEN)),
     ('CROSSMARK', 'MARKS', "Cross", _shape(lambda x, y: _union(_segment(x, y, -0.18, -0.18, 0.18, 0.18, 0.07),
@@ -356,6 +359,9 @@ class SequencerShapeAdd(Operator):
     color: FloatVectorProperty(name="Color", subtype='COLOR_GAMMA', size=3, min=0.0, max=1.0, default=WHITE)
 
     def execute(self, context):
+        if np is None:
+            self.report({'ERROR'}, iface_("The library needs numpy, which is not installed"))
+            return {'CANCELLED'}
         scene = context.scene
         try:
             made = add(scene, self.item, tuple(self.color) if self.use_color else None)
@@ -382,6 +388,9 @@ class PROPERTIES_PT_video_lib_shapes(Panel):
     @boxed
     def draw(self, context):
         layout = self.layout
+        if np is None:
+            layout.label(text="The library needs numpy, which is not installed", icon='ERROR')
+            return
         wm = context.window_manager
         layout.prop(wm, "ae_shape_search", text="", icon='VIEWZOOM')
         if not wm.ae_shape_search:
