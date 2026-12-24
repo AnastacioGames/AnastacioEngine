@@ -2166,7 +2166,14 @@ bool device_hip_init()
 	initialized = true;
 #ifdef _WIN32
 	/* The DLL is delay-loaded: calling into it when it is missing would crash. */
-	if(LoadLibraryA("amdhip64_7.dll") == NULL) {
+	HMODULE dll = LoadLibraryA("amdhip64_7.dll");
+	const char *sdk = getenv("HIP_PATH");
+	if(dll == NULL && sdk != NULL) {
+		/* The SDK installer sets HIP_PATH but does not add its bin folder to PATH. */
+		const string path = string(sdk) + "\\bin\\amdhip64_7.dll";
+		dll = LoadLibraryExA(path.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+	}
+	if(dll == NULL) {
 		VLOG(1) << "HIP runtime (amdhip64_7.dll) not found.";
 		return false;
 	}

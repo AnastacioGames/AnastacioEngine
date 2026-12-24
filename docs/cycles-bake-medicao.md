@@ -43,3 +43,33 @@ Implementada em `device_cpu.cpp` (`thread_shader`): cada texel para quando o err
 
 Ganho de 8–13 % com ruído levemente maior: na cena de teste quase todos os texels têm variância alta (luz direta), então poucos
 convergem cedo. Não vale ligar por padrão. Pode compensar em cenas com muita área vazia/AO simples; medir numa cena real antes.
+
+## Fase 3: só os texels do objeto, e HIP (AMD)
+O Cycles mandava o atlas inteiro ao dispositivo para cada objeto, quase todo vazio. Agora manda só os texels que o objeto cobre
+(`render/bake.cpp`, vale para CPU, CUDA e HIP). O `device_hip.cpp` leva o bake às placas AMD com o mesmo kernel da CUDA (`kernel.cu`).
+
+Medição de 2026-12-24, máquina sem outra carga pesada, perfil de energia "Silent", variantes intercaladas, atlas 1024 com denoise:
+
+| Modo | Amostras | Rodadas | CPU antes | CPU agora | HIP (RX 6800M) |
+|---|---|---|---|---|---|
+| STATIC | 32 | 3 (média) | 27,3 s | 18,1 s | 10,6 s |
+| STATIC | 80 | 1 | 58,3 s | 35,9 s | 17,1 s |
+| INDIRECT | 32 | 1 | 39,0 s | 24,3 s | 16,2 s |
+| AO | 32 | 1 | 10,5 s | 7,2 s | 7,6 s |
+
+Em bakes muito pequenos (AO em 256) a CPU foi mais rápida: a GPU perde tempo na preparação.
+
+O visual foi comparado em pontos fixos de cada face (`<rotulo>_faces.npy`), que não dependem do layout do atlas. A correlação fica em
+0,9996–0,9999 em STATIC e INDIRECT e 0,999 em AO; em STATIC, na média de 6 bakes de cada em 512, HIP e CPU diferem 0,04 % por face
+(mediana; máximo 3,3 % numa face quase preta).
+Essa comparação substitui o "ruído" das tabelas acima, que era um resíduo contra a mediana e só serve como indicação.
+
+### Como ligar o HIP
+Fica desligado por padrão. Precisa do HIP SDK 7.2 para compilar e da `amdhip64_7.dll` para rodar (procurada no PATH e em `HIP_PATH\bin`).
+1. CMake com `WITH_CYCLES_DEVICE_HIP=ON` e `HIP_SDK_ROOT` apontando para o SDK.
+2. Compilar o kernel da placa com `tools/debug/hip/compilar_kernel_hip.ps1` e pôr o `.hipfb` em `2.79/scripts/addons/cycles/lib/`.
+
+Sem a DLL ou sem o kernel da placa, o HIP não aparece na lista e o bake usa a CPU (testado).
+
+### Não testado
+Texturas de imagem e render F12 em HIP, outras placas AMD, Linux, e o ganho dos texels em CUDA (sem NVIDIA nesta máquina).
