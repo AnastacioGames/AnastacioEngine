@@ -3,6 +3,7 @@
 
   python tools/testes_engine/rodar.py              (todos)
   python tools/testes_engine/rodar.py jogo_         (só os que têm "jogo_" no nome)
+  python tools/testes_engine/rodar.py --lista tools/testes_engine/ci_linux.txt   (nomes exatos, um por linha)
 
 Cada caso é um casos/<nome>.py com `def testar(t)`: usa t.gerar() para criar a cena,
 t.jogo() / t.editor() para dirigir e `assert` para conferir. Tudo invisível.
@@ -97,8 +98,17 @@ def main():
     sys.stdout.reconfigure(errors='replace')  # nomes de microfone podem fugir da codificação do console
     filtro = sys.argv[1] if len(sys.argv) > 1 else ''
     # a exportação vai por último: depois dela os jogos seguintes abriram até 20x mais devagar
-    arquivos = sorted((a for a in CASOS.glob('*.py') if not a.name.startswith('_') and filtro in a.stem),
-                      key=lambda a: (a.stem == 'jogo_exportado', a.stem))
+    arquivos = [a for a in CASOS.glob('*.py') if not a.name.startswith('_')]
+    if filtro == '--lista':
+        linhas = Path(sys.argv[2]).read_text(encoding='utf-8').splitlines()
+        nomes = {l.strip() for l in linhas if l.strip() and not l.startswith('#')}
+        faltam = nomes - {a.stem for a in arquivos}
+        if faltam or not nomes:
+            sys.exit('lista vazia ou com casos que não existem: ' + ', '.join(sorted(faltam)))
+        arquivos = [a for a in arquivos if a.stem in nomes]
+    else:
+        arquivos = [a for a in arquivos if filtro in a.stem]
+    arquivos.sort(key=lambda a: (a.stem == 'jogo_exportado', a.stem))
     resultados = []
     for arquivo in arquivos:
         t = Teste(arquivo.stem)
