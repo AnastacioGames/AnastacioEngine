@@ -17,7 +17,9 @@ ITEM_2 = (277, 117)      # segundo da lista
 
 
 def clicar(e, xy, **mods):
-    escala = py(e, 'import ctypes\nresultado = ctypes.windll.user32.GetDpiForSystem() / 96')
+    # fora do Windows nao ha windll; a tela virtual do Linux abre em 100%
+    escala = py(e, 'import ctypes\nw = getattr(ctypes, "windll", None)\n'
+                   'resultado = w.user32.GetDpiForSystem() / 96 if w else 1.0')
     xy = (round(xy[0] * escala), round(xy[1] * escala))
     e.pedir('evento', tipo='MOUSEMOVE', valor='NOTHING', x=xy[0], y=xy[1])
     time.sleep(0.4)

@@ -66,6 +66,10 @@ static PyMethodDef meth_sound_from_pointer[] = {
 PyObject *AUD_initPython(void)
 {
 	PyObject *module = PyInit_aud();
+	/* Sem o numpy o import_array() falha; o erro fica pendente para quem inicializa. */
+	if (!module) {
+		return NULL;
+	}
 	PyModule_AddObject(module, "_sound_from_pointer", (PyObject *)PyCFunction_New(meth_sound_from_pointer, NULL));
 	PyDict_SetItemString(PyImport_GetModuleDict(), "aud", module);
 
