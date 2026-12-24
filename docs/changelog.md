@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Testes de jogo e editor no CI do Linux
+
+- `linux-build.yml`: o job `game-tests` passa a rodar em push no `main` e em PR (antes só manual), com os casos de
+  `tools/testes_engine/ci_linux.txt` (`rodar.py --lista`), sob Xvfb.
+- Correção: sem `numpy` o editor caía (segfault) ao iniciar; `AUD_initPython` passa a devolver NULL quando o módulo não é criado.
+- Testes que passam a funcionar no Linux: `editor_abrir_ctrl_sem_historico`, o guia de multiplayer
+  (`rodar_guia_multiplayer.sh`) e as cenas dos guias (`ANASTACIO_DOCS_GUIAS`).
+- Teste: Ubuntu 24.04, tela virtual, sem GPU: os casos da lista passaram duas vezes seguidas (o
+  `editor_abrir_ctrl_sem_historico`, uma). Sem teste no Windows.
+
 ## 2026-12-23 — Tutoriais de edição de vídeo (V1 e V2) e botão no Video Properties
 
 - Categoria **Video Editing** com "Começando um vídeo" (`video_comecar`) e "Cortar e juntar" (`video_cortar`),

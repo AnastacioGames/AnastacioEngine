@@ -1,4 +1,5 @@
 # Casos que o CI do Linux roda (game-tests em .github/workflows/linux-build.yml): passam sob Xvfb, sem GPU.
+editor_abrir_ctrl_sem_historico
 editor_ambiente_aba_world
 editor_ambiente_propria
 editor_ambiente_qualidade
