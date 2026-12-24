@@ -5265,10 +5265,11 @@ static void rna_def_scene_game_data(BlenderRNA *brna)
 	RNA_def_property_range(prop, 1, 10000);
 	RNA_def_property_ui_range(prop, 1, 10000, 1, 1);
 	RNA_def_property_int_default(prop, 5);
-	RNA_def_property_ui_text(prop, "Sleep Timer",
-	                         "Only used by online multiplayer (most logic steps run in one frame to catch up) "
-	                         "and by the frame rate limiter wait. A local game runs one logic step per "
-	                         "displayed frame, so this does not change its speed. "
+	RNA_def_property_ui_text(prop, "Max Logic Frames",
+	                         "The most logic and physics steps that can run for one displayed frame. Used only with "
+	                         "fixed steps (Fixed Timestep, Unlimited Frame Rate or browser pacing): below tic rate / "
+	                         "this value frames per second the game runs in slow motion. Without fixed steps each "
+	                         "frame runs one step and this value has no effect. "
 	                         "Python: logic.getMaxLogicFrame(), logic.setMaxLogicFrame()");
 	RNA_def_property_update(prop, NC_SCENE, NULL);
 

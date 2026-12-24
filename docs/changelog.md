@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Dica de "Max Logic Frames" (antes "Sleep Timer") corrigida
+
+- A dica de `scene.game_settings.sleep_timer` dizia que o valor era só do multiplayer e do limitador de FPS e que não
+  mudava a velocidade de um jogo local. Ele é o teto de passos fixos por quadro exibido; o nome passa a ser o do botão.
+- Medição (Linux, Xvfb, sem GPU, poucos FPS, cubo a 1 u/s, `tic rate` 60): sem Fixed Timestep, limite 1 ou 5, um passo
+  por quadro (0,12x e 0,08x do tempo real, conforme o FPS); com Fixed Timestep, limite 1 deu 0,05x (3,2 FPS) e
+  limite 5 deu 0,24x (2,8 FPS). Traduções pt, es e ru atualizadas. Sem teste no Windows.
+
 ## 2026-12-24 — Testes de jogo e editor no CI do Linux
 
 - `linux-build.yml`: o job `game-tests` passa a rodar em push no `main` e em PR (antes só manual), com os casos de
