@@ -240,7 +240,8 @@ Ordem combinada:
    - `jogo_particulas_setup` (cobertura 0), `jogo_microfone_real` e `jogo_som_microfone` (sem microfone),
      `jogo_exportado` (o build local não tem o que o export precisa).
 2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; falta levantar outros crashes reproduzíveis.
-3. **Criadores:** tela de erros do pre-flight Web (passo 5), avisos do Scene Doctor, exemplos na referência Python.
+3. **Criadores:** exemplos na referência Python. Falta testar à mão o ecrã de erros do pré-voo Web (pacote real,
+   Windows) e os avisos novos do Scene Doctor no painel.
 4. **Plataformas:** export Linux (RangeArmor) e runtime Web de ponta a ponta no Linux.
 5. **Performance:** só o lado da CPU.
 
@@ -337,8 +338,7 @@ Aberto:
 - **Build Linux com Python wasm32:** configure, build e carga no Chrome headless passam (alinhamento do `ImBuf`
   corrigido em 2026-10-13; ver `web-python-poc-plan.md`). Falta teste ponta a ponta jogável/visual antes de
   refazer o pacote Linux com `web/` (o atual usa `SKIP_WEB=1`).
-- **Pré-voo M1:** falta importar o relatório de erros de shader/Python no editor (passo 5, UI); hoje o
-  "Importar pré-voo Web" lê JSON manual.
+- **Pré-voo M1:** falta testar o ecrã de erros com um pacote Web real e no Windows.
 - **M4 (picos de frame no celular) adiado** em 2026-09-23: reabrir só se um jogo com filtros 2D medir mal.
 - **Reverb Area:** validar ouvindo no jogo real; no Web o EFX não existe no backend SDL (sem diferença audível,
   confirmado em 2026-10-07). Falta desenhar no viewport a zona de efeito total.

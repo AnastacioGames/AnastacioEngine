@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Pré-voo Web com ecrã de erros e novos avisos do Scene Doctor
+
+- Pré-voo Web: quando há problemas (após exportar, no botão de teste ou num relatório JSON importado), a
+  janela "Export to Web" mostra um por ecrã, com o registo do compilador ou o traceback, "Copy log" e
+  "Test again". 162 testes do perfil Web passam no Linux; falta um pacote Web real e Windows.
+- Scene Doctor: avisos de GPU Skinning (com correção reversível), Tessellation que some sem erro e AO
+  assado dentro de um Light Probe Volume. Teste `editor_scene_doctor_avisos` no CI; falta ver o painel
+  na janela e revisar as traduções es/ru.
+
 ## 2026-12-24 — Jogo congelava sem GPU (llvmpipe) por causa do filtro anisotrópico
 
 - Sem GPU (VM, contêiner, CI), um único desenho podia nunca terminar: as threads do llvmpipe ficavam a 100% no
