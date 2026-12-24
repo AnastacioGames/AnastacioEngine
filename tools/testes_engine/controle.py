@@ -228,6 +228,35 @@ def abrir_jogo(arquivo, visivel=False, espera=90, largura=1280, altura=720, env_
     raise TimeoutError('o jogo não respondeu; veja ' + str(log))
 
 
+def diagnosticar(pid):
+    """Jogo preso no Linux: estado e CPU de cada thread e a pilha que o motor grava ao receber SIGABRT."""
+    if not sys.platform.startswith('linux') or not pid:
+        return ''
+    tarefas = Path('/proc/%d/task' % pid)
+
+    def threads():
+        lidas = {}
+        for tarefa in tarefas.iterdir():
+            campos = (tarefa / 'stat').read_text().rsplit(')', 1)[1].split()
+            lidas[tarefa.name] = (campos[0], int(campos[11]) + int(campos[12]), (tarefa / 'wchan').read_text())
+        return lidas
+
+    try:
+        antes = threads()
+        time.sleep(2)
+        linhas = ['thread %s: estado %s, %d ticks de CPU em 2 s, espera em %s'
+                  % (t, estado, cpu - antes.get(t, (0, cpu))[1], espera) for t, (estado, cpu, espera) in threads().items()]
+        desde = time.time() - 1
+        os.kill(pid, signal.SIGABRT)
+        time.sleep(3)
+        for arquivo in Path(tempfile.gettempdir()).glob('*.crash.txt'):
+            if arquivo.stat().st_mtime >= desde:
+                linhas += arquivo.read_text(errors='replace').split('# backtrace')[-1].splitlines()[:30]
+    except OSError as erro:
+        return 'sem diagnóstico: %s' % erro
+    return '\n'.join(linhas)
+
+
 class Editor:
     """Conexão com o editor aberto. Qualquer comando do servidor vira um método."""
     ARQUIVO = SESSAO
@@ -268,8 +297,8 @@ class Jogo(Editor):
             except TimeoutError:
                 logs = sorted(PASTA.glob('jogo_*.log'), key=lambda a: a.stat().st_mtime)
                 fim = logs[-1].read_text(errors='replace').splitlines()[-15:] if logs else []
-                raise TimeoutError('o jogo parou de responder: %d de %d frames em %.0f s; fim do registo:\n%s'
-                                   % (feitos, frames, time.time() - inicio, '\n'.join(fim)))
+                raise TimeoutError('o jogo parou de responder: %d de %d frames em %.0f s; fim do registo:\n%s\n%s'
+                                   % (feitos, frames, time.time() - inicio, '\n'.join(fim), diagnosticar(ultimo_pid)))
             feitos += bloco
             if feitos >= frames:
                 return r
