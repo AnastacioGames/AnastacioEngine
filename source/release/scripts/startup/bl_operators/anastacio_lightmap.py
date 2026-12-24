@@ -542,7 +542,7 @@ def configure_bake_device(scene, use_gpu):
            {d.id: d.use for d in prefs.devices})
     if use_gpu:
         # OpenCL is not tried: on the RX 6800M it baked slower than the CPU (82.6 s x 54.7 s, docs/cycles-bake-medicao.md).
-        for kind in ('CUDA',):
+        for kind in ('CUDA', 'HIP'):
             if not any(d[1] == kind for d in _cycles.available_devices(kind)):
                 continue
             prefs.compute_device_type = kind
@@ -998,7 +998,7 @@ class AnastacioLightmapSettings(bpy.types.PropertyGroup):
         name="Denoise", description="Smooths noise inside each island (allows fewer samples)",
         default=True)
     use_gpu: BoolProperty(
-        name="GPU", description="Bakes on the graphics card (CUDA only; OpenCL was slower than the CPU) when Cycles finds one; "
+        name="GPU", description="Bakes on the graphics card when Cycles finds a supported one (CUDA, or HIP in builds with AMD support); "
         "usually faster than the CPU", default=True)
     samples: IntProperty(
         name="Samples", description="Cycles samples per texel (more = less noise, slower bake). The default of 32 is meant for Denoise on; raise it if you turn Denoise off",

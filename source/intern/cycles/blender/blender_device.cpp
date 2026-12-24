@@ -60,7 +60,8 @@ DeviceInfo blender_device_info(BL::UserPreferences& b_userpref, BL::Scene& b_sce
 			COMPUTE_DEVICE_CPU = 0,
 			COMPUTE_DEVICE_CUDA = 1,
 			COMPUTE_DEVICE_OPENCL = 2,
-			COMPUTE_DEVICE_NUM = 3,
+			COMPUTE_DEVICE_HIP = 3,
+			COMPUTE_DEVICE_NUM = 4,
 		};
 
 		ComputeDevice compute_device = (ComputeDevice)get_enum(cpreferences,
@@ -73,6 +74,9 @@ DeviceInfo blender_device_info(BL::UserPreferences& b_userpref, BL::Scene& b_sce
 			uint mask = DEVICE_MASK_CPU;
 			if(compute_device == COMPUTE_DEVICE_CUDA) {
 				mask |= DEVICE_MASK_CUDA;
+			}
+			else if(compute_device == COMPUTE_DEVICE_HIP) {
+				mask |= DEVICE_MASK_HIP;
 			}
 			else if(compute_device == COMPUTE_DEVICE_OPENCL) {
 				mask |= DEVICE_MASK_OPENCL;
