@@ -99,6 +99,28 @@ def main():
         for name, where in sorted(catalog.ACTIONS.items()):
             if where == step and name not in drawn.get("op", ()):
                 problems.append("window step %s does not draw operator %s" % (step, name))
+    # Tela dos erros do pré-voo: mostra o problema com o log e leva de volta ao teste.
+    drawn_text = []
+    rj._txt = lambda x, y, text, *a, **kw: drawn_text.append(text)
+    finding = results.Finding("WEB-GFX-002", 'ERROR', 'CONFIRMED', "broken", fix="line one\n" + "log " * 2000,
+                              location={"origin": "preflight"})
+    report = results.Report()
+    report.findings = [finding, results.Finding("WEB-PY-009", 'ERROR', 'CONFIRMED', "boom",
+                                                location={"origin": "preflight"})]
+    pw._last_report = report
+    janela.estado.clear()
+    janela.estado.update(passo="test", achados=0)
+    tela = janela.rd._Tela()
+    tela.e = 1.0  # em -b a escala da interface pode ser 0
+    janela.TELAS["preflight"](tela, 48.0, 90.0, 812.0, 400.0, 0.0, 0.0, 860.0, 68.0)
+    actions = {action for rect, action, value in tela.alvos}
+    if not {"achados", "copiar_previo", "op", "tela"} <= actions:
+        problems.append("preflight screen misses actions: %s" % sorted(actions))
+    if "WEB-GFX-002 broken" not in drawn_text or "line one" not in drawn_text or len(drawn_text) > 40:
+        problems.append("preflight screen text: %r" % drawn_text[:12])
+    if "line one" not in janela._texto_previo() or "WEB-PY-009  boom" not in janela._texto_previo():
+        problems.append("preflight log copy is incomplete")
+
     for name in sorted(set(catalog.PROPERTIES.values()) | set(catalog.ACTIONS.values())):
         if name not in catalog.STEPS:
             problems.append("unknown step " + name)

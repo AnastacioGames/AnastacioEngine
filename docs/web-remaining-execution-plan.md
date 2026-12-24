@@ -9,6 +9,9 @@ Roteiro das frentes Web que sobraram da rodada de 2026-09-20. Os marcos concluí
 - R1 (ABI dos callbacks de `Range.constraints`) e `aud` `METH_NOARGS`: corrigidos e validados no navegador.
 - Áudio AudioWorklet (2026-10-04): ouvido sem problemas no PC e no celular.
 
+M1 (diagnósticos de shader/Python e importação no editor, com tela de erros na janela Export to Web) concluído.
+A cobertura do pré-voo segue limitada aos caminhos executados: cena não visitada e shader não compilado ficam fora.
+
 A lista curta do que está aberto fica na seção Web do [roadmap](roadmap.md).
 
 ## Regras de trabalho
@@ -19,13 +22,6 @@ A lista curta do que está aberto fica na seção Web do [roadmap](roadmap.md).
 - Push/PR só com pedido do usuário.
 
 ## Em aberto
-
-### M1 — importar o pré-voo no editor
-
-O relatório estruturado de shader/Python existe (`Module.onDiagnostic`, estágio e `structured: true`).
-Falta o passo 5: importar o relatório de erros no editor pela UI. Hoje "Importar pré-voo Web" lê JSON
-manual. Arquivos: `tools/web/package-web.py` (coleta) e `source/release/scripts/modules/range_web/preflight.py`.
-O pré-voo só cobre caminhos executados: cena não visitada e shader não compilado ficam fora.
 
 ### SSAO na Web
 

@@ -678,6 +678,10 @@ def _passo_test(tela, x0, y0, x1, y1):
         rj._txt(x0, y - 8 * e, rj._cortar(_("Serving at %s") % servindo, x1 - x0, 14), rj.TEXTO, 14)
 
     base = y0 + 4 * e
+    achados = _achados_previo()
+    if achados:
+        tela.botao((x0, base + 42 * e, x0 + 240 * e, base + 76 * e),
+                   _("See the problems (%d)") % len(achados), "problemas")
     if servindo or local_server.editor_running():
         _op(tela, (x0, base, x0 + 170 * e, base + 34 * e), "range_web_stop_server", _("Stop server"))
     tela.botao((x1 - 170 * e, base, x1, base + 34 * e), _("Open folder"), "pasta",
@@ -749,7 +753,69 @@ def _tela_pronto(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
     _rodape(tela, fx0, fy0, fx1, fy1, [(_("Export again"), "tela", "export")], (_("Close"), "fechar", None))
 
 
-TELAS = {"erro": _tela_erro, "pronto": _tela_pronto}
+def _achados_previo():
+    """Resultados do pré-voo (rodado ou importado) no relatório atual."""
+    report = _pw()._last_report
+    return [a for a in report.findings if a.location.get("origin") == "preflight"] if report else []
+
+
+def _texto_previo():
+    """Os problemas do pré-voo com o log inteiro, para o botão Copiar log."""
+    from range_web.i18n import forcar_idioma, tr
+    linhas = []
+    with forcar_idioma(_):
+        for a in _achados_previo():
+            linhas.append("%s  %s" % (a.rule_id, tr(a.message)))
+            if a.fix:
+                linhas.append(tr(a.fix))
+            linhas.append("")
+    return "\n".join(linhas)
+
+
+def _tela_previo(tela, x0, y0, x1, y1, fx0, fy0, fx1, fy1):
+    """Erros do pré-voo, um por página, com a mensagem e o log do compilador ou o traceback."""
+    from range_web.i18n import tr
+    e = tela.e
+    achados = _achados_previo()
+    rj._ret(x0, y1 - 28 * e, x0 + 28 * e, y1, VERMELHO, raio=14 * e)
+    rj._icone_x(x0 + 14 * e, y1 - 14 * e, 7 * e, (1, 1, 1))
+    rj._txt(x0 + 40 * e, y1 - 20 * e, _("The browser found problems"), rj.TEXTO, 20)
+    total = len(achados)
+    pagina = max(0, min(estado.get("achados", 0), total - 1))
+    if total > 1:
+        rj._txt(x1 - 150 * e, y1 - 19 * e, "%d / %d" % (pagina + 1, total), rj.TEXTO_2, 13)
+        tela.botao((x1 - 78 * e, y1 - 25 * e, x1 - 40 * e, y1 - 3 * e), "<", "achados", (pagina - 1) % total)
+        tela.botao((x1 - 34 * e, y1 - 25 * e, x1, y1 - 3 * e), ">", "achados", (pagina + 1) % total)
+    y = y1 - 56 * e
+    if total:
+        achado = achados[pagina]
+        for linha in rd._linhas("%s  %s" % (achado.rule_id, tr(achado.message)), x1 - x0, 14, 4):
+            rj._txt(x0, y, linha, VERMELHO, 14)
+            y -= 20 * e
+        detalhe = tr(achado.fix).splitlines() if achado.fix else []
+        cabem = int((y - y0 - 30 * e) // (17 * e))
+        if detalhe and cabem > 0:
+            quebradas = []
+            for linha in detalhe:
+                if linha.strip() and len(quebradas) <= cabem:
+                    quebradas += rd._linhas(linha, x1 - x0 - 24 * e, 12, cabem)
+            cortado = len(quebradas) > cabem
+            if cortado:
+                quebradas = quebradas[:cabem - 1] + [_("Use Copy log to get the full text.")]
+            rj._ret(x0, y - 17 * e * len(quebradas), x1, y + 10 * e, rj.PAINEL, raio=6 * e)
+            y -= 6 * e
+            for linha in quebradas:
+                rj._txt(x0 + 12 * e, y, linha, rj.TEXTO_2, 12)
+                y -= 17 * e
+    else:
+        rj._txt(x0, y, _("Preflight found no problems."), rj.VERDE, 14)
+    if estado.get("copiado"):
+        rj._txt(x0, y0, _("Log copied."), rj.TEXTO_3, 12)
+    _rodape(tela, fx0, fy0, fx1, fy1, [(_("Previous"), "tela", "test"), (_("Copy log"), "copiar_previo", None)],
+            (_("Test again"), "op", ("range_web_preflight",)))
+
+
+TELAS = {"erro": _tela_erro, "pronto": _tela_pronto, "preflight": _tela_previo}
 
 
 DESENHOS = {"game": _passo_game, "controls": _passo_controls, "options": _passo_options,
@@ -821,7 +887,7 @@ def _desenhar_tudo_interno():
     # Passos: clicáveis, em qualquer ordem; os anteriores ao atual ficam verdes com o visto, como no Desktop.
     fase = estado.get("fase")
     atual = estado["passo"]
-    indice = catalog.STEPS.index("test" if fase == "pronto" else atual)  # pronto: o próximo é testar
+    indice = catalog.STEPS.index("test" if fase in ("pronto", "preflight") else atual)  # o próximo é testar
     faixa = 56 * e
     s1 = m1 - faixa
     largura_passo = (larg - 64 * e) / len(catalog.STEPS)
@@ -960,6 +1026,7 @@ class WM_OT_export_to_web(Operator):
     bl_label = "Export to Web"
 
     step: StringProperty(default="game", options={'HIDDEN', 'SKIP_SAVE'})
+    problems: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})  # abre nos erros do pré-voo
 
     @classmethod
     def poll(cls, context):
@@ -970,7 +1037,8 @@ class WM_OT_export_to_web(Operator):
         rj._aplicar_tema()
         self.chave = object()
         estado.update(chave=self.chave, janela=context.window.as_pointer(),
-                      passo=self.step if self.step in catalog.STEPS else "game", alvos=[], foco=None, fase=None,
+                      passo=self.step if self.step in catalog.STEPS else "game", alvos=[], foco=None,
+                      fase="preflight" if self.problems and _achados_previo() else None,
                       mouse=(event.mouse_x, event.mouse_y), ticks=0,
                       timer=context.window_manager.event_timer_add(0.1, context.window),
                       handle=bpy.types.WindowManager.draw_handler_add(_desenhar, ()))
@@ -1025,6 +1093,10 @@ class WM_OT_export_to_web(Operator):
                 if ocupado["op"] == "range_web_export":
                     # FINISHED com aviso (ZIP, validação) gerou o pacote: vai para Pronto, com o aviso em destaque.
                     estado["fase"] = "pronto" if ok else "erro"
+                # O pré-voo (do botão ou depois do export) achou problemas: mostra quais, em vez de só a contagem.
+                # Um teste que não rodou não deixa achados, e um export que parou mantém a tela de erro.
+                if ok and _achados_previo():
+                    estado["fase"] = "preflight"
             rt._redesenhar()
             return
         estado["ticks"] += 1
@@ -1053,6 +1125,11 @@ class WM_OT_export_to_web(Operator):
                 linhas += ["%s  %s" % (a.rule_id, a.message) for a in report.findings]
             context.window_manager.clipboard = "\n".join(linhas)
             estado["copiado"] = True
+        elif acao == "problemas":
+            estado.update(fase="preflight", achados=0, copiado=False)
+        elif acao == "copiar_previo":
+            context.window_manager.clipboard = _texto_previo()
+            estado["copiado"] = True
         elif acao == "prop":
             setattr(context.scene.range_web, valor[0], valor[1])
         elif acao == "achados":
@@ -1069,7 +1146,7 @@ class WM_OT_export_to_web(Operator):
                     return {'FINISHED'}
             elif nome == "range_web_import_preflight":
                 _fechar()  # o seletor de arquivos não abre por cima da janela
-                bpy.ops.scene.range_web_import_preflight('INVOKE_DEFAULT')
+                bpy.ops.scene.range_web_import_preflight('INVOKE_DEFAULT', reopen_window=True)
                 return {'FINISHED'}
             else:
                 _chamar(nome)

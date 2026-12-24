@@ -6,6 +6,9 @@ usuário em 2026-09-20 (ver [web-profile-validation-plan.md](web-profile-validat
 
 ## Pré-voo no navegador
 
+Na janela **Export to Web**, problemas achados pelo pré-voo (depois do export, no botão de teste ou importados de um
+JSON) aparecem numa tela própria, um por página, com o log do compilador ou o traceback e **Copiar log**.
+
 Abrir o pacote com `?preflight=1` mostra e expõe (`window.rangePreflight()`) o relatório `range-web-preflight` v1:
 isolamento de origem, WebGL, status/MIME/SHA-256 de cada arquivo contra o `manifest.json`, perda de contexto e
 erros de shader/Python extraídos do log. `PREFLIGHT_OUT=pf.json node tools/web/verify-package.cjs <url>` grava o

@@ -896,6 +896,8 @@ class SCENE_OT_range_web_import_preflight(Operator):
 
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'HIDDEN', 'SKIP_SAVE'})
     filter_glob: bpy.props.StringProperty(default="*.json", options={'HIDDEN'})
+    # A janela Export to Web fecha para o seletor de arquivos aparecer e volta nos erros importados.
+    reopen_window: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def invoke(self, context, event):
         context.window_manager.fileselect_add(self)
@@ -916,6 +918,8 @@ class SCENE_OT_range_web_import_preflight(Operator):
         _last_report.extend(found)
         _tell(self, {'WARNING' if found else 'INFO'},
                     _("Preflight: %d problem(s).") % len(found) if found else _("Preflight found no problems."))
+        if self.reopen_window and not bpy.app.background:
+            bpy.ops.wm.export_to_web('INVOKE_DEFAULT', step="test", problems=True)
         return {'FINISHED'}
 
 

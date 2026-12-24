@@ -622,6 +622,10 @@ TABLE = (
     ('It plays in the browser and on phones. The package is in:', 'Roda no navegador e em celulares. O pacote está em:', 'Funciona en el navegador y en teléfonos. El paquete está en:', 'Работает в браузере и на телефонах. Пакет находится в:'),
     ('Test the game', 'Testar o jogo', 'Probar el juego', 'Проверить игру'),
     ('Export again', 'Exportar de novo', 'Exportar de nuevo', 'Экспортировать снова'),
+    ('The browser found problems', 'O navegador achou problemas', 'El navegador encontró problemas', 'Браузер обнаружил проблемы'),
+    ('See the problems (%d)', 'Ver os problemas (%d)', 'Ver los problemas (%d)', 'Показать проблемы (%d)'),
+    ('Use Copy log to get the full text.', 'Use Copiar log para ter o texto inteiro.', 'Usa Copiar log para obtener el texto completo.', 'Полный текст: кнопка «Копировать лог».'),
+    ('Test again', 'Testar de novo', 'Probar de nuevo', 'Проверить снова'),
     # Logic Bricks Modern
     ('Brick Menu', 'Menu no brick', 'Menú en el brick', 'Меню блока'),
     ('Group move, pin, color and remove in a menu on the brick header', 'Reúne mover, fixar, cor e remover num menu no cabeçalho do brick', 'Agrupa mover, fijar, color y quitar en un menú en la cabecera del brick', 'Собирает перемещение, закрепление, цвет и удаление в меню заголовка блока'),
