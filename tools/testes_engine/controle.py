@@ -260,11 +260,18 @@ class Jogo(Editor):
 
     def esperar(self, frames=1):
         """Em blocos: num render muito lento, muitos frames num só pedido passariam o limite do socket."""
+        inicio, feitos = time.time(), 0
         while True:
-            bloco = min(frames, 10)
-            r = self.__getattr__('esperar')(frames=bloco)
-            frames -= bloco
-            if frames <= 0:
+            bloco = min(frames - feitos, 10)
+            try:
+                r = self.__getattr__('esperar')(frames=bloco)
+            except TimeoutError:
+                logs = sorted(PASTA.glob('jogo_*.log'), key=lambda a: a.stat().st_mtime)
+                fim = logs[-1].read_text(errors='replace').splitlines()[-15:] if logs else []
+                raise TimeoutError('o jogo parou de responder: %d de %d frames em %.0f s; fim do registo:\n%s'
+                                   % (feitos, frames, time.time() - inicio, '\n'.join(fim)))
+            feitos += bloco
+            if feitos >= frames:
                 return r
 
     def fechar(self):

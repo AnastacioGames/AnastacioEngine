@@ -119,7 +119,7 @@ def main():
         except AssertionError as erro:
             estado, detalhe = 'FALHOU', str(erro) or traceback.format_exc(limit=-1)
         except Exception:
-            estado, detalhe = 'ERRO', traceback.format_exc(limit=-3)
+            estado, detalhe = 'ERRO', traceback.format_exc()
         finally:
             t.fechar_tudo()
         tempo = time.time() - inicio
