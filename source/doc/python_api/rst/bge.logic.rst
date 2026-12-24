@@ -118,13 +118,46 @@ Variables
 
    .. note:: only python built in types such as int/string/bool/float/tuples/lists can be saved, GameObjects, Actuators etc will not work as expected.
 
+   .. code-block:: python
+
+      import bge
+
+      store = bge.logic.globalDict
+      store["score"] = store.get("score", 0) + 10  # survives scene and file changes
+
 .. data:: keyboard
 
    The current keyboard wrapped in an :class:`~bge.types.KX_PythonKeyboard` object.
 
+   Run it from an Always sensor with true pulse, so keys are read every frame.
+
+   .. code-block:: python
+
+      import bge
+
+      inputs = bge.logic.keyboard.inputs
+      obj = bge.logic.getCurrentController().owner
+
+      # active: held down. activated: only on the frame the key goes down.
+      if inputs[bge.events.WKEY].active:
+          obj.applyMovement((0.0, 0.1, 0.0), True)
+      if inputs[bge.events.SPACEKEY].activated:
+          print("jump")
+
 .. data:: mouse
 
    The current mouse wrapped in an :class:`~bge.types.KX_PythonMouse` object.
+
+   .. code-block:: python
+
+      import bge
+
+      mouse = bge.logic.mouse
+      mouse.visible = True
+
+      if mouse.inputs[bge.events.LEFTMOUSE].activated:
+          x, y = mouse.position  # 0.0 to 1.0, from the top left corner
+          print("click at", x, y)
 
 .. data:: motion
 
@@ -150,6 +183,19 @@ General functions
 
    :rtype: :class:`bge.types.SCA_PythonController`
 
+   .. code-block:: python
+
+      import bge
+
+      # Actuator "Motion" must be connected to this Python controller.
+      cont = bge.logic.getCurrentController()
+      obj = cont.owner
+
+      if all(sensor.positive for sensor in cont.sensors):
+          cont.activate("Motion")
+      else:
+          cont.deactivate("Motion")
+
 .. function:: getCurrentScene()
 
    Gets the current Scene.
@@ -170,13 +216,29 @@ General functions
 
    :rtype: list of string
 
-.. function:: loadGlobalDict()
+.. function:: loadGlobalDict([name[, extension]])
 
    Loads bge.logic.globalDict from a file.
 
-.. function:: saveGlobalDict()
+   :arg name: File name without extension, in the folder of the game (default: the game file name).
+   :type name: string
+   :arg extension: File extension without the dot (default: ``save``).
+   :type extension: string
 
-   Saves bge.logic.globalDict to a file.
+.. function:: saveGlobalDict([name[, extension]])
+
+   Saves bge.logic.globalDict to a file. The optional arguments are the ones of :func:`loadGlobalDict`.
+
+   .. code-block:: python
+
+      import bge
+
+      bge.logic.globalDict["level"] = 2
+      bge.logic.saveGlobalDict()      # <game file name>.save, next to the game
+
+      bge.logic.globalDict.clear()
+      bge.logic.loadGlobalDict()      # reads the same file back
+      print(bge.logic.globalDict["level"])  # 2
 
 .. function:: startGame(blend)
 
@@ -304,6 +366,21 @@ General functions
    :type to: string
    :arg message_from: The name of the object that the message is coming from (optional)
    :type message_from: string
+
+   The message is delivered to the sensors on the next logic frame.
+
+   .. code-block:: python
+
+      import bge
+
+      # Any object with a Message sensor whose subject is "damage" reacts.
+      bge.logic.sendMessage("damage", "25")
+
+      # In the receiver, on the controller linked to that sensor (named "Message"):
+      sensor = bge.logic.getCurrentController().sensors["Message"]
+      if sensor.positive:
+          for body in sensor.bodies:  # bodies are always strings
+              print(int(body))
 
 .. function:: setGravity(gravity)
 

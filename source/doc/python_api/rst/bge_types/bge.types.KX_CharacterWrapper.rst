@@ -59,9 +59,30 @@ base class --- :class:`EXP_PyObjectPlus`
 
       :type: Vector((x, y, z))
 
+      .. code-block:: python
+
+         import bge
+         from mathutils import Vector
+
+         obj = bge.logic.getCurrentController().owner  # physics type Character
+         character = bge.constraints.getCharacter(obj)
+         inputs = bge.logic.keyboard.inputs
+
+         # A distance per physics step, not per second. With 60 logic steps and 2 physics
+         # substeps (the new file default), 0.05 is 6 units/s.
+         # It keeps its value, so set it to zero to stop.
+         step = 0.05 if inputs[bge.events.WKEY].active else 0.0
+         character.walkDirection = obj.worldOrientation * Vector((0.0, step, 0.0))
+
    .. method:: jump()
 
       The character jumps based on it's jump speed.
+
+      .. code-block:: python
+
+         character = bge.constraints.getCharacter(obj)
+         if bge.logic.keyboard.inputs[bge.events.SPACEKEY].activated:
+             character.jump()  # does nothing once maxJumps is used up
       
    .. attribute:: jumpDirection
 

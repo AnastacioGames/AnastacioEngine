@@ -1066,6 +1066,13 @@ base class --- :class:`SCA_IObject`
 
       The actual removal of the object from the scene is delayed.
 
+      .. code-block:: python
+
+         # A collectible: count it and remove it.
+         if "Player" in obj.scene.objects and obj.getDistanceTo(obj.scene.objects["Player"]) < 1.0:
+             bge.logic.globalDict["coins"] = bge.logic.globalDict.get("coins", 0) + 1
+             obj.endObject()
+
    .. method:: shatter(origin=None, burst=None)
 
       Break this destructible object now, replacing it by the pieces of its Fragments group.
@@ -1179,6 +1186,11 @@ base class --- :class:`SCA_IObject`
          Default to False if not passed.
       :arg local: boolean
 
+      .. code-block:: python
+
+         # Move 0.1 units along the object's own Y axis (its front), once per call.
+         obj.applyMovement((0.0, 0.1, 0.0), True)
+
    .. method:: applyRotation(rotation[, local])
 
       Sets the game object's rotation.
@@ -1192,6 +1204,13 @@ base class --- :class:`SCA_IObject`
 
          Default to False if not passed.
       :arg local: boolean
+
+      .. code-block:: python
+
+         import math
+
+         # Turn 2 degrees around the object's Z axis, once per call. Angles are in radians.
+         obj.applyRotation((0.0, 0.0, math.radians(2.0)), True)
 
    .. method:: applyForce(force[, local])
 
@@ -1259,6 +1278,13 @@ base class --- :class:`SCA_IObject`
 
          Default to False if not passed.
       :type local: boolean
+
+      .. code-block:: python
+
+         # Dynamic or rigid body object: move forward at 5 units per second
+         # and keep the vertical velocity, so gravity still acts.
+         velocity = obj.getLinearVelocity(True)
+         obj.setLinearVelocity((0.0, 5.0, velocity.z), True)
 
    .. method:: getAngularVelocity([local])
 
@@ -1460,6 +1486,12 @@ base class --- :class:`SCA_IObject`
       :return: distance to another object or point.
       :rtype: float
 
+      .. code-block:: python
+
+         player = obj.scene.objects["Player"]
+         if obj.getDistanceTo(player) < 2.0:
+             print("close enough")
+
    .. method:: getWaterHeight(x, y)
 
       World height of this object's water surface at the world point (x, y), waves included. For floating
@@ -1483,6 +1515,16 @@ base class --- :class:`SCA_IObject`
       :return: (distance, globalVector(3), localVector(3))
       :rtype: 3-tuple (float, 3-tuple (x, y, z), 3-tuple (x, y, z))
 
+      .. code-block:: python
+
+         target = obj.scene.objects["Player"]
+         distance, direction, local_direction = obj.getVectTo(target)
+
+         if distance > 1.0:
+             obj.alignAxisToVect(direction, 1, 0.1)       # turn the Y axis towards the target
+             obj.alignAxisToVect((0.0, 0.0, 1.0), 2, 1.0)  # and stay upright
+             obj.applyMovement((0.0, 0.05, 0.0), True)
+
    .. method:: rayCastTo(other, dist=0, prop="")
 
       Look towards another point/object and find first object hit within dist that matches prop.
@@ -1499,6 +1541,13 @@ base class --- :class:`SCA_IObject`
       :type prop: string
       :return: the first object hit or None if no object or object does not match prop
       :rtype: :class:`KX_GameObject`
+
+      .. code-block:: python
+
+         # Line of sight: the first thing hit up to the player must be the player.
+         player = obj.scene.objects["Player"]
+         if obj.rayCastTo(player) == player:
+             print("I can see the player")
 
    .. method:: rayCast(objto, objfrom=None, dist=0, prop="", face=False, xray=False, poly=0, mask=0xFFFF)
 
@@ -1605,6 +1654,11 @@ base class --- :class:`SCA_IObject`
       :arg to: The name of the object to send the message to (optional)
       :type to: string
 
+      .. code-block:: python
+
+         # Only the object named "Door" receives it, through a Message sensor.
+         obj.sendMessage("open", "", "Door")
+
    .. method:: reinstancePhysicsMesh(gameObject, meshObject, dupli)
 
       Updates the physics system with the changed mesh.
@@ -1692,6 +1746,17 @@ base class --- :class:`SCA_IObject`
       :type speed: float
       :arg blend_mode: how to blend this layer with previous layers
       :type blend_mode: one of :ref:`these constants <gameobject-playaction-blend>`
+
+      .. code-block:: python
+
+         import bge
+
+         # Loop "Walk" (frames 1 to 24) while W is held. Calling it again every frame
+         # with the same settings does not restart the action.
+         if bge.logic.keyboard.inputs[bge.events.WKEY].active:
+             obj.playAction("Walk", 1, 24, play_mode=bge.logic.KX_ACTION_MODE_LOOP, blendin=4)
+         else:
+             obj.stopAction()
 
    .. method:: stopAction([layer])
 

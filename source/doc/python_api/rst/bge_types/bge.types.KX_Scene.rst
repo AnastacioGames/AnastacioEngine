@@ -295,6 +295,18 @@ base class --- :class:`EXP_PyObjectPlus`
       :return: The newly added object.
       :rtype: :class:`KX_GameObject`
 
+      .. code-block:: python
+
+         import bge
+
+         cont = bge.logic.getCurrentController()
+         scene = bge.logic.getCurrentScene()
+
+         # "Bullet" is an object in a hidden (inactive) layer. The copy appears at the
+         # position and orientation of the owner and is removed after 100 / 50 = 2 seconds.
+         bullet = scene.addObject("Bullet", cont.owner, 100)
+         bullet.setLinearVelocity((0.0, 20.0, 0.0), True)  # "Bullet" is a dynamic object
+
    .. method:: end()
 
       Removes the scene from the game.
