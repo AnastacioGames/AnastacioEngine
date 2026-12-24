@@ -1,5 +1,6 @@
 # Linux editor + player build in ubuntu:22.04 (the release toolchain, tools/linux/container-deps-22.04.sh)
-# and ctest. Catches code that only compiles on MSVC and breaks the Linux release.
+# and ctest, then the game/editor cases of tools/testes_engine. Catches code that only compiles on MSVC
+# and breaks the Linux release, and regressions the cases can see without a GPU.
 # The first run builds everything (slow); ccache keeps later runs short.
 name: Linux build
 
@@ -9,11 +10,14 @@ on:
     paths:
       - "source/**"
       - "tools/linux/**"
+      - "tools/testes_engine/**"
       - ".github/workflows/linux-build.yml"
   pull_request:
     paths:
       - "source/**"
       - "tools/linux/**"
+      - "tools/testes_engine/**"
+      - ".github/workflows/linux-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -57,13 +61,11 @@ jobs:
           key: ccache-linux-${{ github.sha }}
       - name: Install
         run: cmake --install build-linux-editor
-      # Só na execução manual: guarda o resultado da instalação para testar o runtime Linux com a branch
-      # (o pacote de release é montado a partir da tag, não da branch).
+      # Resultado da instalação para o job game-tests (na execução manual também serve para baixar e
+      # testar o runtime Linux da branch: o pacote de release é montado a partir da tag).
       - name: Pack install for testing
-        if: github.event_name == 'workflow_dispatch'
         run: tar -C build-linux-editor -cJf build-linux-editor-bin.tar.xz bin
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
         with:
           name: linux-build-bin
           path: build-linux-editor-bin.tar.xz
@@ -82,7 +84,6 @@ jobs:
   # Testes de jogo (tools/testes_engine) com o binario Linux recem-compilado.
   game-tests:
     needs: build
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     container: ubuntu:22.04
     timeout-minutes: 40
@@ -101,8 +102,20 @@ jobs:
           apt-get install -y xvfb python3 xz-utils libgl1-mesa-dri
       - name: Extrair
         run: tar -C pacote -xJf pacote/build-linux-editor-bin.tar.xz
-      - name: Teste do sensor Near
+      # Só os casos que passam sob Xvfb; as prévias do viewport e o que depende de GPU ficam de fora
+      # (rodar a lista inteira numa máquina com GPU: rodar.py sem argumento).
+      - name: Testes de jogo e editor
         env:
           ANASTACIO_EDITOR: ${{ github.workspace }}/pacote/bin/AnastacioEngine
           ANASTACIO_TELA_VIRTUAL: "1"
-        run: xvfb-run -a python3 tools/testes_engine/rodar.py jogo_sensor_near
+        run: xvfb-run -a python3 tools/testes_engine/rodar.py --lista tools/testes_engine/ci_linux.txt
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: game-tests-resultado
+          path: |
+            artifacts/testes/rodada.json
+            artifacts/testes/controle/**/*.png
+            artifacts/testes/controle/**/*.log
+          retention-days: 7
+          if-no-files-found: ignore
