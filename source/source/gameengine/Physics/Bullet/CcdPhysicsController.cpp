@@ -3132,9 +3132,10 @@ bool CcdPhysicsController::ReplacePhysicsShape(PHY_IPhysicsController *phyctrl)
 		return false;
 	}
 
-	// switch shape info
+	// switch shape info; AddRef first, the new one may be the current one
+	CcdShapeConstructionInfo *newShapeInfo = shapeInfo->AddRef();
 	m_shapeInfo->Release();
-	m_shapeInfo = shapeInfo->AddRef();
+	m_shapeInfo = newShapeInfo;
 
 	// recreate Bullet shape only for this physics controller
 	ReplaceControllerShape(nullptr);

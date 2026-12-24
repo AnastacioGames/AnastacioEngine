@@ -1193,7 +1193,9 @@ EXP_PYMETHODDEF_DOC(KX_BlenderMaterial, getTextureBindcode, "getTextureBindcode(
 		PyErr_SetString(PyExc_ValueError, "material.getTextureBindcode(texslot): KX_BlenderMaterial, expected an int.");
 		return nullptr;
 	}
-	Image *ima = GetTexture(texslot)->GetImage();
+	/* A negative slot arrives here as a huge unsigned value. */
+	RAS_Texture *texture = (texslot < RAS_Texture::MaxUnits) ? GetTexture(texslot) : nullptr;
+	Image *ima = texture ? texture->GetImage() : nullptr;
 	if (ima) {
 		unsigned int *bindcode = ima->bindcode;
 		return PyLong_FromLong(*bindcode);

@@ -26,6 +26,7 @@ editor_toolshelf_local
 editor_undo_nos_pintura
 editor_usar_ambiente_no_jogo
 jogo_animacao
+jogo_api_argumentos
 jogo_boundbox
 jogo_box_frustum
 jogo_ccd

@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 — Dois crashes da API Python com argumentos errados
+
+- `obj.replacePhysicsShape(obj)` (a própria forma) usava memória já liberada e abortava o jogo.
+- `material.getTextureBindcode()` com slot negativo, fora do intervalo ou vazio derrubava o jogo; agora `ValueError`.
+- Achados chamando cada método de lógica, cena, objeto, câmera, luz, malha e material com argumentos errados.
+  Teste: `jogo_api_argumentos` (no CI), Linux sob Xvfb. Sem teste no Windows.
+
 ## 2026-12-24 — Sem `numpy` o editor carrega inteiro e não cai
 
 - Faltando o `numpy` (Linux usa o Python do sistema), o `import aud` falhava, `bl_operators` e `bl_ui` não
