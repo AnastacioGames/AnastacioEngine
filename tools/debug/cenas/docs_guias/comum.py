@@ -2,7 +2,12 @@
 # Extrai os blocos ```python de um .md sem alterar o texto.
 import re
 
-DOCS_GUIAS = r"D:\AnastacioDocs\site\src\content\docs\guias"
+import os
+
+# Pasta dos guias: ANASTACIO_DOCS_GUIAS, ou o repositorio anastacio-docs ao lado deste.
+DOCS_GUIAS = os.environ.get("ANASTACIO_DOCS_GUIAS") or (
+    r"D:\AnastacioDocs\site\src\content\docs\guias" if os.name == "nt" else
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../anastacio-docs/site/src/content/docs/guias")))
 
 # Teclado falso: substitui Range.logic.keyboard no jogo para simular teclas.
 # Fica num texto para ser gravado como modulo ao lado da cena.
