@@ -65,9 +65,9 @@ string hip_device_arch(int device)
 	return arch.substr(0, arch.find(':'));
 }
 
-string hip_kernel_path(const string& arch)
+string hip_kernel_path(const string& arch, bool filter = false)
 {
-	return path_get(string_printf("lib/kernel_%s.hipfb", arch.c_str()));
+	return path_get(string_printf("lib/%s_%s.hipfb", filter ? "filter" : "kernel", arch.c_str()));
 }
 }
 
@@ -333,13 +333,13 @@ public:
 	string compile_kernel(const DeviceRequestedFeatures& /*requested_features*/,
 	                      bool filter=false, bool /*split*/=false)
 	{
-		if(filter)
-			return "";
 		const string arch = hip_device_arch(cuDevId);
-		const string fb = hip_kernel_path(arch);
+		const string fb = hip_kernel_path(arch, filter);
 		VLOG(1) << "Testing for pre-compiled HIP kernel " << fb << ".";
 		if(path_exists(fb))
 			return fb;
+		if(filter)
+			return "";  /* Optional: only reported if denoising is used. */
 		cuda_error_message(string_printf("HIP kernel for %s not found: %s", arch.c_str(), fb.c_str()));
 		return "";
 	}
@@ -351,7 +351,7 @@ public:
 		 * Currently re-loading kernel will invalidate memory pointers,
 		 * causing problems in cuCtxSynchronize.
 		 */
-		if(cuFilterModule && cuModule) {
+		if(cuModule) {
 			VLOG(1) << "Skipping kernel reload, not currently supported.";
 			return true;
 		}
@@ -385,7 +385,12 @@ public:
 			cuda_error_message(string_printf("Failed loading CUDA kernel %s.", cubin.c_str()));
 
 		filter_result = CUDA_SUCCESS;
-		cuFilterModule = cuModule;  /* no GPU denoising filter on HIP (use OIDN) */
+		const string filter_fb = compile_kernel(requested_features, true, false);
+		if(filter_fb != "" && path_read_text(filter_fb, cubin_data)) {
+			filter_result = cuModuleLoadData(&cuFilterModule, cubin_data.c_str());
+			if(cuda_error_(filter_result, "cuModuleLoad"))
+				cuda_error_message(string_printf("Failed loading HIP kernel %s.", filter_fb.c_str()));
+		}
 
 		/* Both modules are required; don't let a successful filter load hide a
 		 * failed render kernel load. */
@@ -1395,6 +1400,12 @@ public:
 
 	void denoise(RenderTile &rtile, DenoisingTask& denoising)
 	{
+		if(!cuFilterModule) {
+			cuda_error_message("Denoising on HIP needs the filter kernel (lib/filter_<gfx>.hipfb), "
+			                   "disable Denoising or render on the CPU");
+			return;
+		}
+
 		denoising.functions.construct_transform = function_bind(&HIPDevice::denoising_construct_transform, this, &denoising);
 		denoising.functions.accumulate = function_bind(&HIPDevice::denoising_accumulate, this, _1, _2, _3, _4, &denoising);
 		denoising.functions.solve = function_bind(&HIPDevice::denoising_solve, this, _1, &denoising);
@@ -1453,6 +1464,13 @@ public:
 		 * timeouts and display freezing. */
 		int min_blocks, num_threads_per_block;
 		cuda_assert(cuOccupancyMaxPotentialBlockSize(&min_blocks, &num_threads_per_block, cuPathTrace, NULL, 0, 0));
+		/* HIP suggests blocks above the launch bounds the kernel was compiled with. */
+		int max_threads_per_block = 0;
+		cuda_assert(cuFuncGetAttribute(&max_threads_per_block, CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK, cuPathTrace));
+		if(max_threads_per_block > 0 && num_threads_per_block > max_threads_per_block) {
+			min_blocks = divide_up(min_blocks * num_threads_per_block, max_threads_per_block);
+			num_threads_per_block = max_threads_per_block;
+		}
 		if(!info.display_device) {
 			min_blocks *= 8;
 		}

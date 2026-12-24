@@ -67,7 +67,7 @@ Essa comparação substitui o "ruído" das tabelas acima, que era um resíduo co
 ### Como ligar o HIP
 Fica desligado por padrão. Precisa do HIP SDK 7.2 para compilar e da `amdhip64_7.dll` para rodar (procurada no PATH e em `HIP_PATH\bin`).
 1. CMake com `WITH_CYCLES_DEVICE_HIP=ON` e `HIP_SDK_ROOT` apontando para o SDK.
-2. Compilar o kernel da placa com `tools/debug/hip/compilar_kernel_hip.ps1` e pôr o `.hipfb` em `2.79/scripts/addons/cycles/lib/`.
+2. Compilar o kernel da placa com `tools/debug/hip/compilar_kernel_hip.ps1` e pôr os dois `.hipfb` em `2.79/scripts/addons/cycles/lib/`.
 
 Sem a DLL ou sem o kernel da placa, o HIP não aparece na lista e o bake usa a CPU (testado).
 
@@ -76,5 +76,14 @@ Sem a DLL ou sem o kernel da placa, o HIP não aparece na lista e o bake usa a C
 filtros Closest/Linear/Cubic, extensões Repeat/Clip/Extend, projeção BOX, alfa e ambiente com imagem. Diferença máxima de 0,0034.
 Lightmap INDIRECT 1024 com quatro texturas 2048 (2 rodadas): CPU 29,9 s, HIP 19,0 s; a diferença entre os dois é a mesma que há entre dois bakes na CPU.
 
+### Render F12 em HIP (testado)
+`tools/debug/cenas/testar_render_gpu.py` compara CPU e GPU com a mesma semente em 15 casos: difuso, textura, metal, vidro, Principled, SSS,
+volume, transparência, emissão, cabelo, borrão de movimento, desfoque de lente, tiles de 64, Branched Path e denoise. O erro ficou em
+0,0000–0,0033, contra 0,006–0,063 de ruído entre dois renders de CPU com sementes diferentes.
+Render 1920x1080, 64 amostras (cena pequena): CPU 25,5 s (2 rodadas, tile 32), HIP 4,4 s (3 rodadas, tile 256).
+
+O teste achou duas falhas, corrigidas: o F12 não rodava (blocos de 512 num kernel compilado para 256) e o denoise derrubava o editor.
+O denoise do render usa um segundo arquivo, `filter_<gfx>.hipfb`; sem ele, o render com Denoising para com uma mensagem.
+
 ### Não testado
-Render F12 em HIP, outras placas AMD, Linux, e o ganho dos texels em CUDA (sem NVIDIA nesta máquina).
+Prévia "Rendered" da 3D View em HIP, outras placas AMD, Linux, e o ganho dos texels em CUDA (sem NVIDIA nesta máquina).
