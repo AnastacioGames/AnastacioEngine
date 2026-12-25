@@ -236,6 +236,18 @@ const struct EnumPropertyItem *ED_object_vgroup_selection_itemf_helper(
 void ED_object_check_force_modifiers(
         struct Main *bmain, struct Scene *scene, struct Object *object);
 
+/* object_bake_api.c: state of the last bake started as a job (OBJECT_OT_bake invoke) */
+typedef enum eObjectBakeStatus {
+	OBJECT_BAKE_NONE = 0,
+	OBJECT_BAKE_RUNNING = 1,
+	OBJECT_BAKE_FINISHED = 2,
+	OBJECT_BAKE_CANCELLED = 3,
+	OBJECT_BAKE_FAILED = 4,
+} eObjectBakeStatus;
+
+int ED_object_bake_job_status(void);
+float ED_object_bake_job_progress(struct wmWindowManager *wm);
+
 #ifdef __cplusplus
 }
 #endif

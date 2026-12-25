@@ -114,16 +114,37 @@ typedef struct BakeAPIRender {
 	Render *render;
 	float *progress;
 	short *do_update;
+	int object_index;  /* object being baked, for the progress of the whole job */
+	int object_total;
 
 	/* for redrawing */
 	ScrArea *sa;
 } BakeAPIRender;
+
+/* Last bake job. Written on the main thread only. */
+static struct {
+	void *owner;
+	int status;  /* eObjectBakeStatus */
+} bake_job_state = {NULL, OBJECT_BAKE_NONE};
+
+int ED_object_bake_job_status(void)
+{
+	return bake_job_state.status;
+}
+
+float ED_object_bake_job_progress(wmWindowManager *wm)
+{
+	return (bake_job_state.status == OBJECT_BAKE_RUNNING) ? WM_jobs_progress(wm, bake_job_state.owner) : 0.0f;
+}
 
 /* callbacks */
 
 static void bake_progress_update(void *bjv, float progress)
 {
 	BakeAPIRender *bj = bjv;
+
+	if (bj->object_total > 1)
+		progress = (bj->object_index + progress) / bj->object_total;
 
 	if (bj->progress && *bj->progress != progress) {
 		*bj->progress = progress;
@@ -1332,6 +1353,7 @@ static void bake_startjob(void *bkv, short *stop, short *do_update, float *progr
 		const bool is_clear = bkr->is_clear && BLI_listbase_is_single(&bkr->selected_objects);
 		const bool is_batch = bake_is_batch(
 		        bkr->main, &bkr->selected_objects, bkr->pass_type, bkr->normal_space);
+		bkr->object_total = BLI_listbase_count(&bkr->selected_objects);
 		for (link = bkr->selected_objects.first; link; link = link->next) {
 			Object *ob_iter = link->ptr.data;
 			bkr->result = bake(
@@ -1344,6 +1366,7 @@ static void bake_startjob(void *bkv, short *stop, short *do_update, float *progr
 
 			if (bkr->result == OPERATOR_CANCELLED)
 				break;
+			bkr->object_index++;
 		}
 		if (is_batch)
 			RE_bake_engine_batch_end(bkr->render);
@@ -1356,6 +1379,15 @@ static void bake_freejob(void *bkv)
 {
 	BakeAPIRender *bkr = (BakeAPIRender *)bkv;
 	RE_SetReports(bkr->render, NULL);
+	/* errors also set G.is_break, so look at them first */
+	if (BKE_reports_contain(bkr->reports, RPT_ERROR))
+		bake_job_state.status = OBJECT_BAKE_FAILED;
+	else if (bake_job_break(bkr))
+		bake_job_state.status = OBJECT_BAKE_CANCELLED;
+	else
+		bake_job_state.status = (bkr->result == OPERATOR_FINISHED) ? OBJECT_BAKE_FINISHED : OBJECT_BAKE_FAILED;
+	bake_job_state.owner = NULL;
+
 	if (bkr->result_out) {
 		*bkr->result_out = bake_job_break(bkr) ? OPERATOR_CANCELLED : bkr->result;
 	}
@@ -1494,6 +1526,8 @@ int ED_object_bake_job_start(bContext *C, wmOperator *op, int *result_out)
 
 	G.is_break = false;
 	G.is_rendering = true;
+	bake_job_state.owner = scene;
+	bake_job_state.status = OBJECT_BAKE_RUNNING;
 
 	WM_jobs_start(CTX_wm_manager(C), wm_job);
 

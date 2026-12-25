@@ -807,6 +807,10 @@ void ED_armature_ebone_to_mat4(struct EditBone *ebone, float mat[4][4]) RET_NONE
 #ifndef WITH_BLENDER /* duplicate: real impl now linked (ED_armature_ebone_from_mat4) */
 void ED_armature_ebone_from_mat4(EditBone *ebone, float mat[4][4]) RET_NONE
 #endif
+#ifndef WITH_BLENDER
+int ED_object_bake_job_status(void) RET_ZERO
+float ED_object_bake_job_progress(struct wmWindowManager *wm) RET_ZERO
+#endif
 #ifndef WITH_BLENDER /* duplicate: real impl now linked (ED_object_parent) */
 void ED_object_parent(struct Object *ob, struct Object *par, int type, const char *substr) RET_NONE
 #endif

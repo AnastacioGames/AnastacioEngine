@@ -141,6 +141,16 @@ O teste achou uma falha antiga: depois do Esc o bake passava por todos os objeto
 Agora ele para no objeto atual e não grava resultado cancelado. Na CPU, os 5 cancelamentos deixaram a imagem anterior intacta, e o bake
 completo feito em seguida saiu idêntico ao de referência.
 
-O botão de lightmap (`scene.ae_lightmap_bake`) roda sem job, com a janela parada, e não atende ao Esc durante o bake.
+### Botão "Bake Scene" em segundo plano
 
-Sem teste: cancelar em HIP e a pista inteira com a mudança.
+O botão (`scene.ae_lightmap_bake`, invoke) roda cada etapa do Cycles como job: a janela responde, há uma barra única no topo e o Esc cancela.
+Cancelar mantém o lightmap anterior e devolve os UVs `Lightmap` que combinam com ele. Scripts e `-b` (execute) continuam esperando o fim.
+O Python acompanha o job por `WindowManager.object_bake_status` e `object_bake_progress`.
+
+`tools/debug/cenas/testar_bake_botao.py`, 112 objetos, CPU, STATIC, INDIRECT e AO, com volume de luz nos dois primeiros: bake completo, Esc em cada
+etapa e fechar o editor no meio (STATIC e INDIRECT). Tudo OK; UVs, lâmpadas, materiais e ajustes voltaram ao que eram, e o editor respondeu em até
+0,5 s durante o cálculo da luz.
+
+Limites: o preparo dos UVs e o denoise ainda travam a janela; só a janela do botão bloqueia cliques durante o bake, uma segunda janela não.
+
+Sem teste: cancelar e usar o botão em HIP, e a pista inteira com a mudança.
