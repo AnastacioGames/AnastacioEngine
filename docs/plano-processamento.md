@@ -167,7 +167,19 @@ backend dos personagens atuais; vertex fetch remap. Motivos na seção 9 da
 
 | Etapa | Estado |
 |---|---|
-| 1. Animação e skinning | Aguardando autorização; variante com mais ossos/IK precisa de aprovação |
+| 1. Animação e skinning | Passos 1 a 3 medidos (2026-12-25, abaixo); protótipo e variante com mais ossos/IK aguardam aprovação |
 | 2. Web `-msimd128` | Aguardando etapa 1 ou autorização em paralelo (não depende dela) |
 | 3. Laços da física | Aguardando aprovação das cenas mista, substeps e veículos |
 | 4. meshoptimizer offline | Aguardando aprovação das malhas controladas e do download da biblioteca para uma ferramenta à parte; não abre o runtime |
+
+### Etapa 1: medição de 2026-12-25
+
+`anim_400c` no Linux, VM de 4 threads sem GPU (llvmpipe), build Release, `perf`. Os milissegundos não valem
+para uma máquina real e o render não conta; a repartição entre funções sim. Os trabalhos já correm nas 4 threads.
+
+- `Animations` 8,0 a 8,8 ms. Do tempo de CPU de `BL_Action::Update`: `RNA_path_resolve_property` ~54%,
+  escrita RNA ~24% (inclui `DAG_id_type_tag`, ~18%), `evaluate_fcurve` ~16%, `BKE_pose_where_is` ~8%.
+  A resolução RNA passa o limite de ~20% da tabela de decisões.
+- `Skinning` 13 a 15 ms: mistura de ossos ~41%, recálculo de normais ~33%, cópia para os vértices ~17%.
+- Com GPU Skinning (material e modo `RanGE GPU Skinning` da armature): `Skinning` 13,3 → 1,4 ms. Ligar só o
+  material não muda nada: a engine avisa no console.
