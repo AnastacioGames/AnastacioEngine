@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Runtime Web no CI
+
+- Job `web` em `linux-build.yml`: compila o runtime wasm32 e roda teclado, toque, filtros, física, áudio,
+  imagem e save num Chrome headless (`tools/web/ci-linux.sh`, também usável à mão).
+
 ## 2026-12-25 — Runtime Web de ponta a ponta no Linux
 
 - Build Web voltou a compilar (`BKE_material.h`, stubs `uiTemplateIconView` e `uiTemplateDragFile`).

@@ -342,7 +342,7 @@ e Python; validador, pré-voo e empacotamento prontos. Planos: [web-profile-vali
 Aberto:
 
 - **Pacote Linux com `web/`:** o runtime passa de ponta a ponta no Chrome headless; falta refazer o pacote
-  de release Linux com `web/` (o atual usa `SKIP_WEB=1`). O CI não compila o runtime Web.
+  de release Linux com `web/` (o atual usa `SKIP_WEB=1`).
 - **Pré-voo M1:** falta testar o ecrã de erros com um pacote Web real e no Windows.
 - **M4 (picos de frame no celular) adiado** em 2026-09-23: reabrir só se um jogo com filtros 2D medir mal.
 - **Reverb Area:** validar ouvindo no jogo real; no Web o EFX não existe no backend SDL (sem diferença audível,

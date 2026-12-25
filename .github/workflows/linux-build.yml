@@ -11,12 +11,16 @@ on:
       - "source/**"
       - "tools/linux/**"
       - "tools/testes_engine/**"
+      - "tools/web/**"
+      - "tools/create_web_*.py"
       - ".github/workflows/linux-build.yml"
   pull_request:
     paths:
       - "source/**"
       - "tools/linux/**"
       - "tools/testes_engine/**"
+      - "tools/web/**"
+      - "tools/create_web_*.py"
       - ".github/workflows/linux-build.yml"
   workflow_dispatch:
 
@@ -80,6 +84,21 @@ jobs:
       - name: ccache stats
         if: always()
         run: ccache -s
+      # Cenas do job web: só este job tem o editor. Os scripts gravam em build-web/bin.
+      - name: Cenas de teste Web
+        run: |
+          mkdir -p build-web/bin
+          for s in smoke capabilities audio render save; do
+            ALSOFT_DRIVERS=null build-linux-editor/bin/AnastacioEngine -b -noaudio --factory-startup \
+              --python tools/create_web_${s}_scene.py
+            test -f build-web/bin/web-$s.range
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-scenes
+          path: build-web/bin/*.range
+          retention-days: 7
+          if-no-files-found: error
 
   # Testes de jogo (tools/testes_engine) com o binario Linux recem-compilado.
   game-tests:
@@ -119,5 +138,60 @@ jobs:
             artifacts/testes/rodada.json
             artifacts/testes/controle/**/*.png
             artifacts/testes/controle/**/*.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Runtime Web (wasm32): compila e roda num Chrome headless. O wasm é 32 bits, então pega erros
+  # de tamanho/alinhamento que os jobs nativos não veem. Fora do container: usa o Chrome do runner.
+  web:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache-web
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-scenes
+          path: web-scenes
+      - name: Ferramentas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache
+      # emsdk (com as portas) e o Python wasm32 só mudam quando as versões do script mudam.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .web-ci/emsdk
+            .web-ci/python-wasm-web
+          key: web-toolchain-${{ hashFiles('tools/web/ci-linux.sh') }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache-web
+          key: ccache-web-${{ github.sha }}
+          restore-keys: ccache-web-
+      - name: Emscripten
+        run: bash tools/web/ci-linux.sh toolchain
+      - name: Python wasm32
+        run: bash tools/web/ci-linux.sh python
+      - name: Runtime Web
+        env:
+          CMAKE_EXTRA_ARGS: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: bash tools/web/ci-linux.sh runtime
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache-web
+          key: ccache-web-${{ github.sha }}
+      - name: Testes no Chrome
+        run: bash tools/web/ci-linux.sh test web-scenes
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-logs
+          path: .web-ci/logs
+          include-hidden-files: true
           retention-days: 7
           if-no-files-found: ignore
