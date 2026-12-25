@@ -7,8 +7,8 @@ Fonte: [notas da Range 1.67](https://rangeengine.org/news/2026_12/merry-christma
 | Prioridade | Item | Situação aqui | Esforço estimado |
 |---|---|---|---|
 | 1 | Sombra em Area Lamp | Não existe: `gpu_lamp_wants_shadow` só aceita Sun, Spot e Point | Médio a grande (shader, buffer de sombra, painel, Web) |
-| 2 | Textura 3D em filtro 2D (`setTexture3D`) | `KX_2DFilter` só tem `setTexture` 2D | Pequeno |
-| 3 | Consultas de estado dos filtros (`isSSREnabled` etc.) | Só há `fxaaEnabled`, `taaEnabled` e `grainEnabled` | Pequeno |
+| 2 | Textura 3D em filtro 2D (`setTexture3D`) | **Feito em 2026-12-25** | - |
+| 3 | Consultas de estado dos filtros (`isSSREnabled` etc.) | **Feito em 2026-12-25** | - |
 | 4 | Vignette com suavidade e formato | A vignette da cena tem só tamanho e raio | Pequeno; manter `size` para não quebrar projetos |
 
 ## Já temos equivalente

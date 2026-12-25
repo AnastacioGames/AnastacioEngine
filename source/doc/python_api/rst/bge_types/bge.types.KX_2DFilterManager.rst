@@ -182,6 +182,48 @@ base class --- :class:`EXP_PyObjectPlus`
       :arg attenuation: value
       :type attenuation: float
 
+   .. method:: isFXAAEnabled()
+
+      True when this built-in filter was built and is enabled.
+
+      :rtype: boolean
+
+   .. method:: isTAAEnabled()
+
+      True when this built-in filter was built and is enabled.
+
+      :rtype: boolean
+
+   .. method:: isBloomEnabled()
+
+      True when this built-in filter was built and is enabled.
+
+      :rtype: boolean
+
+   .. method:: isLightScatterEnabled()
+
+      True when this built-in filter was built and is enabled.
+
+      :rtype: boolean
+
+   .. method:: isSSREnabled()
+
+      True when this built-in filter was built and is enabled.
+
+      :rtype: boolean
+
+   .. method:: isSSAOEnabled()
+
+      True when this built-in filter was built and is enabled.
+
+      :rtype: boolean
+
+   .. method:: isColorGradingEnabled()
+
+      True when this built-in filter was built and is enabled.
+
+      :rtype: boolean
+
    .. attribute:: compositor
 
       The compositor filter pass, or None when there is none (read-only).

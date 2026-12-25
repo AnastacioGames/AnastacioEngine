@@ -78,6 +78,7 @@ public:
 
 	EXP_PYMETHOD_DOC(KX_2DFilter, setTexture);
 	EXP_PYMETHOD_DOC(KX_2DFilter, setCubeMap);
+	EXP_PYMETHOD_DOC(KX_2DFilter, setTexture3D);
 	EXP_PYMETHOD_DOC(KX_2DFilter, addOffScreen);
 	EXP_PYMETHOD_DOC_NOARGS(KX_2DFilter, removeOffScreen);
 	EXP_PYMETHOD_DOC(KX_2DFilter, recompile);

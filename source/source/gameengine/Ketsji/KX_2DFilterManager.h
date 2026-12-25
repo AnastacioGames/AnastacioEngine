@@ -140,6 +140,15 @@ public:
 	EXP_PYMETHOD_DOC(KX_2DFilterManager, changeLightScatterValues);
 	EXP_PYMETHOD_DOC(KX_2DFilterManager, changeSSRValues);
 	EXP_PYMETHOD_DOC(KX_2DFilterManager, changeSSAOValues);
+	EXP_PYMETHOD_DOC_NOARGS(KX_2DFilterManager, isFXAAEnabled);
+	EXP_PYMETHOD_DOC_NOARGS(KX_2DFilterManager, isTAAEnabled);
+	EXP_PYMETHOD_DOC_NOARGS(KX_2DFilterManager, isBloomEnabled);
+	EXP_PYMETHOD_DOC_NOARGS(KX_2DFilterManager, isLightScatterEnabled);
+	EXP_PYMETHOD_DOC_NOARGS(KX_2DFilterManager, isSSREnabled);
+	EXP_PYMETHOD_DOC_NOARGS(KX_2DFilterManager, isSSAOEnabled);
+	EXP_PYMETHOD_DOC_NOARGS(KX_2DFilterManager, isColorGradingEnabled);
+	/// True when the built-in pass was built and is enabled.
+	PyObject *IsPassEnabled(int passIndex);
     EXP_PYMETHOD_DOC(KX_2DFilterManager, changeSSGIValues);
     EXP_PYMETHOD_DOC(KX_2DFilterManager, changeGlobalIlluminationValues);
 	EXP_PYMETHOD_DOC(KX_2DFilterManager, changeGrainValues);

@@ -61,6 +61,11 @@ int RAS_Texture::GetCubeMapTextureType()
 	return GL_TEXTURE_CUBE_MAP;
 }
 
+int RAS_Texture::GetTexture3DType()
+{
+	return GL_TEXTURE_3D;
+}
+
 int RAS_Texture::GetTexture2DType()
 {
 	return GL_TEXTURE_2D;

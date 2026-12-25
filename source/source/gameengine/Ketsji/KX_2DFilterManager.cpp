@@ -1189,6 +1189,13 @@ PyMethodDef KX_2DFilterManager::Methods[] = {
 	EXP_PYMETHODTABLE(KX_2DFilterManager, changeSSAOValues),
     EXP_PYMETHODTABLE(KX_2DFilterManager, changeSSGIValues),
     EXP_PYMETHODTABLE(KX_2DFilterManager, changeGlobalIlluminationValues),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isFXAAEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isTAAEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isBloomEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isLightScatterEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isSSREnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isSSAOEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isColorGradingEnabled),
 	{nullptr, nullptr} //Sentinel
 };
 
@@ -1786,6 +1793,47 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSAOValues, "changeSSAOValues(enab
 	}
 
 	Py_RETURN_NONE;
+}
+
+PyObject *KX_2DFilterManager::IsPassEnabled(int passIndex)
+{
+	RAS_2DFilter *filter = GetFilterPass(passIndex, true);
+	return PyBool_FromLong(filter && filter->GetEnabled());
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isFXAAEnabled, "isFXAAEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_FXAA);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isTAAEnabled, "isTAAEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_TAA);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isBloomEnabled, "isBloomEnabled() -> bool")
+{
+	return IsPassEnabled(PASS_BLOOM_IMAGE);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isLightScatterEnabled, "isLightScatterEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_LIGHTSCATTER);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isSSREnabled, "isSSREnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_SSR);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isSSAOEnabled, "isSSAOEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_SSAO);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isColorGradingEnabled, "isColorGradingEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_TONEMAP);
 }
 
 #endif  // WITH_PYTHON

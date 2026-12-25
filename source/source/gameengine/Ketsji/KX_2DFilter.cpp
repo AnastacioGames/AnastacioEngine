@@ -329,6 +329,7 @@ PyTypeObject KX_2DFilter::Type = {
 PyMethodDef KX_2DFilter::Methods[] = {
 	EXP_PYMETHODTABLE(KX_2DFilter, setTexture),
 	EXP_PYMETHODTABLE(KX_2DFilter, setCubeMap),
+	EXP_PYMETHODTABLE(KX_2DFilter, setTexture3D),
 	EXP_PYMETHODTABLE_KEYWORDS(KX_2DFilter, addOffScreen),
 	EXP_PYMETHODTABLE_NOARGS(KX_2DFilter, removeOffScreen),
 	EXP_PYMETHODTABLE(KX_2DFilter, recompile),
@@ -550,6 +551,28 @@ EXP_PYMETHODDEF_DOC(KX_2DFilter, setCubeMap, "setCubeMap(index, bindCode, sample
 	}
 
 	m_textures[index] = {RAS_Texture::GetCubeMapTextureType(), bindCode};
+	Py_RETURN_NONE;
+}
+
+EXP_PYMETHODDEF_DOC(KX_2DFilter, setTexture3D, "setTexture3D(index, bindCode, samplerName)")
+{
+	int index = 0;
+	int bindCode = 0;
+	char *samplerName = nullptr;
+
+	if (!PyArg_ParseTuple(args, "ii|s:setTexture3D", &index, &bindCode, &samplerName)) {
+		return nullptr;
+	}
+
+	if (!CheckTexture(index, bindCode, "setTexture3D(index, bindCode, samplerName)")) {
+		return nullptr;
+	}
+
+	if (!SetTextureUniform(index, samplerName)) {
+		return nullptr;
+	}
+
+	m_textures[index] = {RAS_Texture::GetTexture3DType(), bindCode};
 	Py_RETURN_NONE;
 }
 

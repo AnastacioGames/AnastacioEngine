@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 - Filtro 2D: textura 3D e consultas de estado
+
+- `KX_2DFilter.setTexture3D(index, bindCode, samplerName="")` liga uma textura `GL_TEXTURE_3D` (criada com `bgl`) a um filtro.
+- `filterManager.isFXAAEnabled()`, `isTAAEnabled()`, `isBloomEnabled()`, `isLightScatterEnabled()`, `isSSREnabled()`, `isSSAOEnabled()` e `isColorGradingEnabled()`, com os nomes da Range 1.67.
+
 ## 2026-12-25 - Filtros em runtime e save de jogo `.rasec`
 
 - `changeSSRValues`, `changeSSAOValues` e `changeLightScatterValues` com argumentos omitidos gravavam valores não inicializados no filtro. Agora o que é omitido (ou -1) mantém o valor atual.
