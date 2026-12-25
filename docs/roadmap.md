@@ -7,6 +7,8 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 
 ## Sumário
 
+- [Investigação da exportação de vídeo e Film Grain](plano-exportacao-video-grain.md) — plano para revisão antes de implementar.
+
 - [Web: microtravadas 0.7.x](#web-microtravadas-07x)
 - [Grama e partículas Hair da Range 1.8](#grama-e-partículas-hair-da-range-18-compatibilidade-provisória)
 - [IA para criadores de jogos (MCP)](#ia-para-criadores-de-jogos-mcp)

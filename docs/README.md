@@ -21,6 +21,8 @@ Para quem abre o projeto pela primeira vez, ou numa máquina nova, nesta ordem:
 
 ## Estado atual
 
+- [Investigação da exportação de vídeo e Film Grain](plano-exportacao-video-grain.md): medições preliminares e plano para revisão conjunta.
+
 - [Estudo de modernização do processamento](estudo-modernizacao-processamento.md): referências de CPU,
   tarefas, física, animação, SIMD e cooking; candidatos pequenos e migrações a adiar.
 
