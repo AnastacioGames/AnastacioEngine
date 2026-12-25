@@ -184,7 +184,7 @@ static void uploadVideoLevel0(unsigned int *texture, short *size, unsigned int i
 	}
 }
 
-// load texture
+// load texture, from the bound pixel unpack buffer if texture is null
 void loadTexture(unsigned int texId, unsigned int *texture, short *size,
                  bool mipmap, unsigned int internalFormat)
 {
@@ -445,7 +445,9 @@ EXP_PYMETHODDEF_DOC(Texture, refresh, "Refresh texture from source")
 
 				// get texture
 				ImageBase *image = m_source->m_image;
-				unsigned int *texture = image->getImage(m_actTex, ts, m_mipmap);
+				// without non power of two textures the pixels are needed to scale them
+				unsigned int *texture = image->getImage(m_actTex, ts, m_mipmap,
+				                                        GLEW_VERSION_3_0 && GLEW_ARB_texture_non_power_of_two);
 				// skip upload if this exact image version is already in the texture
 				// (exported buffers may be written from python, always upload then)
 				const bool uploaded = (texture != nullptr && image == m_lastImage &&
@@ -475,7 +477,11 @@ EXP_PYMETHODDEF_DOC(Texture, refresh, "Refresh texture from source")
 						texture = m_scaledImBuf->rect;
 					}
 					// load texture for rendering
-					loadTexture(m_actTex, texture, size, m_mipmap, m_source->m_image->GetInternalFormat());
+					const bool gpuUpload = image->bindUpload();
+					loadTexture(m_actTex, gpuUpload ? nullptr : texture, size, m_mipmap, image->GetInternalFormat());
+					if (gpuUpload) {
+						image->unbindUpload();
+					}
 					m_lastImage = image;
 					m_lastVersion = image->getImageVersion();
 					m_lastTex = m_actTex;

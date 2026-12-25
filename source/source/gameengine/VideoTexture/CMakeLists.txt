@@ -77,6 +77,7 @@ set(SRC
 	Texture.cpp
 	DeckLink.cpp
 	VideoBase.cpp
+	VideoUploadBuffers.cpp
 	VideoFFmpeg.cpp
 	VideoDeckLink.cpp
 	blendVideoTex.cpp
@@ -97,6 +98,7 @@ set(SRC
 	Texture.h
 	DeckLink.h
 	VideoBase.h
+	VideoUploadBuffers.h
 	VideoFFmpeg.h
 	VideoDeckLink.h
 )

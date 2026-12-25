@@ -44,6 +44,7 @@
 #include "MEM_guardedalloc.h"
 #include "PIL_time.h"
 
+#include <algorithm>
 #include <string>
 
 #include "VideoFFmpeg.h"
@@ -108,6 +109,18 @@ static int64_t video_frame_ts(const AVFrame *frame, int64_t pktDts)
 	return (frame->pkt_dts != AV_NOPTS_VALUE) ? frame->pkt_dts : pktDts;
 }
 
+// frames shown before going back to the upload buffers after a script read the pixels
+static const int PIXELS_HOLD_FRAMES = 120;
+
+static void video_flip_rows(uint8_t *data, int width, int height)
+{
+	const size_t row = size_t(width) * 4;
+	for (int y = 0; y < height / 2; ++y) {
+		uint8_t *top = data + y * row;
+		std::swap_ranges(top, top + row, data + (height - 1 - y) * row);
+	}
+}
+
 // class RenderVideo
 
 // constructor
@@ -118,8 +131,9 @@ VideoFFmpeg::VideoFFmpeg(HRESULT *hRslt) :VideoBase(),
 	m_lastFrame(-1),  m_eof(false), m_externTime(false), m_curPosition(-1), m_startTime(0),
 	m_captWidth(0), m_captHeight(0), m_captRate(0.f), m_isImage(false),
 	m_isThreaded(false), m_isStreaming(false), m_stopThread(false), m_cacheStarted(false),
-	m_cacheLoop(0), m_playLoop(0)
+	m_cacheLoop(0), m_playLoop(0), m_uploadWanted(false), m_shownUpload(nullptr), m_pixelsHold(0)
 {
+	m_convertSize[0] = m_convertSize[1] = 0;
 	// set video format
 	m_format = RGB24;
 	// force flip because ffmpeg always return the image in the wrong orientation for texture
@@ -153,6 +167,8 @@ bool VideoFFmpeg::release()
 {
 	// release
 	stopCache();
+	m_shownUpload = nullptr;
+	m_upload.destroy();
 	ffmpeg_stream_context_close(&m_codecCtx);
 	if (m_formatCtx) {
 		avformat_close_input(&m_formatCtx);
@@ -194,6 +210,12 @@ AVFrame *VideoFFmpeg::allocFrameRGB()
 	if (!frame) {
 		return nullptr;
 	}
+	allocFrameBuffer(frame);
+	return frame;
+}
+
+void VideoFFmpeg::allocFrameBuffer(AVFrame *frame)
+{
 	if (m_format == RGBA32) {
 		avpicture_fill((AVPicture *)frame,
 		               (uint8_t *)MEM_callocN(avpicture_get_size(
@@ -210,7 +232,6 @@ AVFrame *VideoFFmpeg::allocFrameRGB()
 		                                      "ffmpeg rgb"),
 		               AV_PIX_FMT_RGB24, m_codecCtx->width, m_codecCtx->height);
 	}
-	return frame;
 }
 
 // set initial parameters
@@ -308,6 +329,8 @@ int VideoFFmpeg::openStream(const char *filename, FFMPEG_CONST AVInputFormat *in
 	m_codecCtx = codecCtx;
 	m_formatCtx = formatCtx;
 	m_videoStream = videoStream;
+	m_convertSize[0] = codecCtx->width;
+	m_convertSize[1] = codecCtx->height;
 	m_frame = av_frame_alloc();
 	m_frameDeinterlaced = av_frame_alloc();
 
@@ -448,13 +471,27 @@ void *VideoFFmpeg::cacheThread(void *data)
 			rangeEnded = true;
 			return false;
 		}
+		uint8_t *dst[4] = {nullptr, nullptr, nullptr, nullptr};
+		int dstStride[4] = {0, 0, 0, 0};
+		if (currentFrame->upload) {
+			// textures start at the bottom row: write from the last row up
+			dstStride[0] = -video->m_convertSize[0] * 4;
+			dst[0] = currentFrame->upload->map - ptrdiff_t(dstStride[0]) * (video->m_convertSize[1] - 1);
+		}
+		else {
+			if (currentFrame->frame->data[0] == nullptr) {
+				video->allocFrameBuffer(currentFrame->frame);
+			}
+			dst[0] = currentFrame->frame->data[0];
+			dstStride[0] = currentFrame->frame->linesize[0];
+		}
 		sws_scale(video->m_imgConvertCtx,
 		          input->data,
 		          input->linesize,
 		          0,
 		          video->m_codecCtx->height,
-		          currentFrame->frame->data,
-		          currentFrame->frame->linesize);
+		          dst,
+		          dstStride);
 		video->m_curPosition = pos;
 		currentFrame->framePosition = pos + video->m_cacheLoop * video->loopSpan();
 		pthread_mutex_lock(&video->m_cacheMutex);
@@ -506,11 +543,22 @@ void *VideoFFmpeg::cacheThread(void *data)
 			}
 		}
 		// frame cache is also used by main thread, lock
+		bool noUploadSlot = false;
 		if (currentFrame == nullptr) {
 			// no current frame being decoded, take free one
 			pthread_mutex_lock(&video->m_cacheMutex);
 			if ((currentFrame = (CacheFrame *)video->m_frameCacheFree.first) != nullptr) {
-				BLI_remlink(&video->m_frameCacheFree, currentFrame);
+				if (video->m_uploadWanted) {
+					currentFrame->upload = video->m_upload.acquire();
+					noUploadSlot = (currentFrame->upload == nullptr);
+				}
+				if (noUploadSlot) {
+					// all in use: same as a full cache, wait for the main thread
+					currentFrame = nullptr;
+				}
+				else {
+					BLI_remlink(&video->m_frameCacheFree, currentFrame);
+				}
 			}
 			pthread_mutex_unlock(&video->m_cacheMutex);
 		}
@@ -589,7 +637,7 @@ void *VideoFFmpeg::cacheThread(void *data)
 		// small sleep to avoid unnecessary looping, unless frames are still free to fill:
 		// sleeping after every frame capped decoding at 100 fps, no room to catch up
 		pthread_mutex_lock(&video->m_cacheMutex);
-		const bool cacheFull = (video->m_frameCacheFree.first == nullptr);
+		const bool cacheFull = noUploadSlot || (video->m_frameCacheFree.first == nullptr);
 		pthread_mutex_unlock(&video->m_cacheMutex);
 		if (currentFrame != nullptr || cacheFull || video->m_packetCacheBase.first == nullptr) {
 			PIL_sleep_ms(currentFrame != nullptr || cacheFull ? 10 : 1);
@@ -614,7 +662,8 @@ bool VideoFFmpeg::startCache()
 		for (int i = 0; i < CACHE_FRAME_SIZE; i++)
 		{
 			CacheFrame *frame = new CacheFrame();
-			frame->frame = allocFrameRGB();
+			// its buffer is allocated by the cache thread if needed
+			frame->frame = av_frame_alloc();
 			BLI_addtail(&m_frameCacheFree, frame);
 		}
 		for (int i = 0; i < CACHE_PACKET_SIZE; i++)
@@ -640,21 +689,28 @@ void VideoFFmpeg::stopCache()
 		m_cacheLoop = 0;
 		m_playLoop = 0;
 		// now delete the cache
+		auto freeFrame = [this](CacheFrame *frame) {
+			if (frame->upload) {
+				// never shown, so the GPU is not reading it
+				m_upload.recycle(frame->upload);
+			}
+			if (frame->frame->data[0]) {
+				MEM_freeN(frame->frame->data[0]);
+			}
+			av_free(frame->frame);
+			delete frame;
+		};
 		CacheFrame *frame;
 		CachePacket *packet;
 		while ((frame = (CacheFrame *)m_frameCacheBase.first) != nullptr)
 		{
 			BLI_remlink(&m_frameCacheBase, frame);
-			MEM_freeN(frame->frame->data[0]);
-			av_free(frame->frame);
-			delete frame;
+			freeFrame(frame);
 		}
 		while ((frame = (CacheFrame *)m_frameCacheFree.first) != nullptr)
 		{
 			BLI_remlink(&m_frameCacheFree, frame);
-			MEM_freeN(frame->frame->data[0]);
-			av_free(frame->frame);
-			delete frame;
+			freeFrame(frame);
 		}
 		while ((packet = (CachePacket *)m_packetCacheBase.first) != nullptr)
 		{
@@ -684,6 +740,69 @@ void VideoFFmpeg::releaseFrame(AVFrame *frame)
 	BLI_remlink(&m_frameCacheBase, cacheFrame);
 	BLI_addtail(&m_frameCacheFree, cacheFrame);
 	pthread_mutex_unlock(&m_cacheMutex);
+}
+
+void VideoFFmpeg::updateUploadWanted()
+{
+	const bool wanted = m_allowGpu && m_pixelsHold == 0 && m_isThreaded && !m_isImage && m_format == RGBA32 &&
+	                    // the frames are written flipped and are not processed anymore
+	                    m_flip && m_pyfilter == nullptr && m_exports == 0 &&
+	                    m_codecCtx->width == m_convertSize[0] && m_codecCtx->height == m_convertSize[1] &&
+	                    VideoUploadBuffers::supported() &&
+	                    m_upload.create(size_t(m_convertSize[0]) * m_convertSize[1] * 4);
+	m_uploadWanted = wanted;
+	if (m_allowGpu) {
+		m_upload.poll();
+	}
+}
+
+void VideoFFmpeg::retireShownUpload()
+{
+	if (m_shownUpload) {
+		m_upload.retire(m_shownUpload);
+		m_shownUpload = nullptr;
+	}
+}
+
+VideoUploadSlot *VideoFFmpeg::takeUpload(AVFrame *frame)
+{
+	if (frame == m_frameRGB) {
+		return nullptr;
+	}
+	// only the main thread uses the head of the queue
+	pthread_mutex_lock(&m_cacheMutex);
+	CacheFrame *cacheFrame = (CacheFrame *)m_frameCacheBase.first;
+	pthread_mutex_unlock(&m_cacheMutex);
+	assert(cacheFrame != nullptr && cacheFrame->frame == frame);
+	VideoUploadSlot *upload = cacheFrame->upload;
+	cacheFrame->upload = nullptr;
+	return upload;
+}
+
+bool VideoFFmpeg::bindUpload()
+{
+	if (!m_avail || !m_shownUpload) {
+		return false;
+	}
+	m_upload.bind(m_shownUpload);
+	return true;
+}
+
+void VideoFFmpeg::unbindUpload()
+{
+	m_upload.unbind(m_shownUpload);
+}
+
+void VideoFFmpeg::ensurePixels()
+{
+	// whoever reads the pixels likely does it for each frame, reading them back is slow
+	m_pixelsHold = PIXELS_HOLD_FRAMES;
+	m_uploadWanted = false;
+	if (m_avail && m_shownUpload) {
+		// without GL context (script thread) there is no image until the next frame
+		m_avail = m_upload.read(m_shownUpload, m_image);
+		retireShownUpload();
+	}
 }
 
 // open video file
@@ -928,6 +1047,7 @@ void VideoFFmpeg::seek(double seconds)
 			// a frame already shown would block process(): this one replaces it
 			m_avail = false;
 			process((BYTE *)(frame->data[0]));
+			retireShownUpload();
 			releaseFrame(frame);
 		}
 	}
@@ -960,6 +1080,7 @@ void VideoFFmpeg::setFrameRate(float rate)
 void VideoFFmpeg::calcImage(unsigned int texId, double ts, bool mipmap, unsigned int format)
 {
 	if (m_status == SourcePlaying) {
+		updateUploadWanted();
 		// get actual time
 		double startTime = PIL_check_seconds_timer();
 		double actTime;
@@ -1027,8 +1148,36 @@ void VideoFFmpeg::calcImage(unsigned int texId, double ts, bool mipmap, unsigned
 				m_lastFrame = actFrame;
 				// init image, if needed
 				init(short(m_codecCtx->width), short(m_codecCtx->height));
-				// process image
-				process((BYTE *)(frame->data[0]));
+				VideoUploadSlot *upload = takeUpload(frame);
+				if (m_pixelsHold > 0) {
+					--m_pixelsHold;
+				}
+				if (upload && m_uploadWanted) {
+					// the image is ready in the buffer, Texture uploads it from there
+					retireShownUpload();
+					m_shownUpload = upload;
+					m_avail = true;
+				}
+				else {
+					BYTE *data = (BYTE *)frame->data[0];
+					if (upload) {
+						// converted for the GPU before the pixels were requested
+						data = (BYTE *)m_frameRGB->data[0];
+						if (m_upload.read(upload, data)) {
+							video_flip_rows(data, m_convertSize[0], m_convertSize[1]);
+						}
+						else {
+							// no GL context (script thread): skip this frame
+							data = nullptr;
+						}
+						m_upload.recycle(upload);
+					}
+					// process image
+					if (data) {
+						process(data);
+					}
+					retireShownUpload();
+				}
 				// finished with the frame, release it so that cache can reuse it
 				releaseFrame(frame);
 				// in case it is an image, automatically stop reading it
@@ -1120,6 +1269,9 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 				return frame->frame;
 			}
 			// this frame is not useful, release it
+			if (VideoUploadSlot *upload = takeUpload(frame->frame)) {
+				m_upload.recycle(upload);
+			}
 			pthread_mutex_lock(&m_cacheMutex);
 			BLI_remlink(&m_frameCacheBase, frame);
 			BLI_addtail(&m_frameCacheFree, frame);

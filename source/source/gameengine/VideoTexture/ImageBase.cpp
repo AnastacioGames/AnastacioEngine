@@ -64,7 +64,7 @@ ExpDesc InvalidImageModeDesc(InvalidImageMode, "Invalid image mode, only RGBA an
 
 // constructor
 ImageBase::ImageBase(bool staticSrc) :m_image(nullptr), m_imgSize(0), m_internalFormat(GL_RGBA8),
-	m_avail(false), m_imageVersion(0), m_scale(false), m_scaleChange(false), m_flip(false),
+	m_avail(false), m_imageVersion(0), m_allowGpu(false), m_scale(false), m_scaleChange(false), m_flip(false),
 	m_zbuff(false),
 	m_depth(false),
 	m_staticSources(staticSrc), m_pyfilter(nullptr)
@@ -102,8 +102,9 @@ bool ImageBase::release(void)
 
 
 // get image
-unsigned int *ImageBase::getImage(unsigned int texId, double ts, bool mipmap)
+unsigned int *ImageBase::getImage(unsigned int texId, double ts, bool mipmap, bool allowGpu)
 {
+	m_allowGpu = allowGpu;
 	// if image is not available
 	if (!m_avail) {
 		// if there are any sources
@@ -119,6 +120,9 @@ unsigned int *ImageBase::getImage(unsigned int texId, double ts, bool mipmap)
 		// calculate new image
 		calcImage(texId, ts, mipmap, m_internalFormat);
 		++m_imageVersion;
+	}
+	if (!allowGpu) {
+		ensurePixels();
 	}
 	// if image is available, return it, otherwise nullptr
 	return m_avail ? m_image : nullptr;

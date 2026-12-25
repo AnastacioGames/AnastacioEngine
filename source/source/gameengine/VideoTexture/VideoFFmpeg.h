@@ -53,6 +53,7 @@ extern "C" {
 
 
 #include "VideoBase.h"
+#include "VideoUploadBuffers.h"
 
 #define CACHE_FRAME_SIZE	10
 #define CACHE_PACKET_SIZE	30
@@ -77,6 +78,8 @@ public:
 	virtual bool release (void);
 	/// overwrite base refresh to handle fixed image
 	virtual void refresh(void);
+	virtual bool bindUpload(void);
+	virtual void unbindUpload(void);
 	/// play video
 	virtual bool play (void);
 	/// pause video
@@ -160,6 +163,9 @@ protected:
 	/// image calculation
 	virtual void calcImage (unsigned int texId, double ts, bool mipmap, unsigned int format);
 
+	/// the pixels were requested by a script or another source
+	virtual void ensurePixels(void);
+
 	/// set actual position
 	void setPositions (void);
 
@@ -183,7 +189,10 @@ private:
 	typedef struct {
 		Link link;
 		long framePosition;
+		/// converted image, its buffer is allocated only if there is no upload slot
 		AVFrame *frame;
+		/// converted image, already flipped, in a buffer the GPU can read
+		VideoUploadSlot *upload;
 	} CacheFrame;
 	typedef struct {
 		Link link;
@@ -205,7 +214,25 @@ private:
 	ListBase m_packetCacheFree;	// list of packets that are unused
 	pthread_mutex_t m_cacheMutex;
 
+	/// frames converted by the cache thread straight into GPU buffers, when the only use of the
+	/// video is a texture
+	VideoUploadBuffers m_upload;
+	/// the cache thread must use m_upload for the next frames
+	std::atomic<bool> m_uploadWanted;
+	/// slot of the image shown, nullptr if the image is in m_image
+	VideoUploadSlot *m_shownUpload;
+	/// frames to show before trying the upload buffers again after the pixels were requested
+	int m_pixelsHold;
+	/// size of the converted frames
+	int m_convertSize[2];
+
+	void updateUploadWanted(void);
+	void retireShownUpload(void);
+	/// detach the upload slot of the frame returned by grabFrame()
+	VideoUploadSlot *takeUpload(AVFrame *frame);
+
 	AVFrame	*allocFrameRGB();
+	void allocFrameBuffer(AVFrame *frame);
 	static void *cacheThread(void *);
 };
 
