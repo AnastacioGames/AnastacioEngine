@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Ficheiros estragados: ligações, camadas em falta e opções da cena
+
+- Objetos ligados de outro ficheiro voltam a carregar (a verificação de data-blocks curtos saltava-os).
+- Malha sem camada de geometria fica vazia com aviso; cena sem opções de ferramentas recebe opções vazias.
+- Remover duas vezes um atalho (`KeyMapItem`) já não lê memória libertada.
+
 ## 2026-12-25 — Ficheiro estragado: mais validações
 
 - DNA com nomes que não são identificadores C é recusado.

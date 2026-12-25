@@ -267,7 +267,8 @@ static void rna_KeyMap_item_remove(wmKeyMap *km, ReportList *reports, PointerRNA
 	wmKeyMapItem *kmi = kmi_ptr->data;
 
 	if (WM_keymap_remove_item(km, kmi) == false) {
-		BKE_reportf(reports, RPT_ERROR, "KeyMapItem '%s' cannot be removed from '%s'", kmi->idname, km->idname);
+		/* The item may already be freed (removed twice): don't read it. */
+		BKE_reportf(reports, RPT_ERROR, "KeyMapItem cannot be removed from '%s'", km->idname);
 		return;
 	}
 

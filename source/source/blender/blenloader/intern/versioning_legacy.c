@@ -2869,9 +2869,10 @@ void blo_do_versions_pre250(FileData *fd, Library *lib, Main *bmain)
 	{
 		Scene *sce;
 		for (sce = bmain->scene.first; sce; sce = sce->id.next) {
-			if (sce->toolsettings->skgen_subdivisions[0] == sce->toolsettings->skgen_subdivisions[1] ||
-			    sce->toolsettings->skgen_subdivisions[0] == sce->toolsettings->skgen_subdivisions[2] ||
-			    sce->toolsettings->skgen_subdivisions[1] == sce->toolsettings->skgen_subdivisions[2])
+			if (sce->toolsettings &&
+			    (sce->toolsettings->skgen_subdivisions[0] == sce->toolsettings->skgen_subdivisions[1] ||
+			     sce->toolsettings->skgen_subdivisions[0] == sce->toolsettings->skgen_subdivisions[2] ||
+			     sce->toolsettings->skgen_subdivisions[1] == sce->toolsettings->skgen_subdivisions[2]))
 			{
 				sce->toolsettings->skgen_subdivisions[0] = SKGEN_SUB_CORRELATION;
 				sce->toolsettings->skgen_subdivisions[1] = SKGEN_SUB_LENGTH;

@@ -4940,7 +4940,8 @@ static void direct_link_grid_paint_mask(FileData *fd, int count, GridPaintMask *
 }
 
 /*this isn't really a public api function, so prototyped here*/
-static void direct_link_customdata(FileData *fd, CustomData *data, int count)
+/* Returns false when a damaged layer list had to be dropped. */
+static bool direct_link_customdata(FileData *fd, CustomData *data, int count)
 {
 	int i = 0;
 
@@ -4955,14 +4956,14 @@ static void direct_link_customdata(FileData *fd, CustomData *data, int count)
 		data->layers = NULL;
 		data->external = NULL;
 		CustomData_reset(data);
-		return;
+		return false;
 	}
 
 	/* annoying workaround for bug [#31079] loading legacy files with
 	 * no polygons _but_ have stale customdata */
 	if (UNLIKELY(count == 0 && data->layers == NULL && data->totlayer != 0)) {
 		CustomData_reset(data);
-		return;
+		return false;
 	}
 
 	data->external = newdataadr(fd, data->external);
@@ -4986,6 +4987,8 @@ static void direct_link_customdata(FileData *fd, CustomData *data, int count)
 	}
 
 	CustomData_update_typemap(data);
+
+	return true;
 }
 
 static bool mesh_array_fits(const void *array, int count, size_t elem_size)
@@ -4996,9 +4999,10 @@ static bool mesh_array_fits(const void *array, int count, size_t elem_size)
 /* A damaged file can leave counts and indices that don't match the arrays; everything after
  * loading (normals, the game converter, drawing) indexes them without checking. */
 /* Each layer's data must hold all elements, and the geometry layers must be the arrays checked below. */
-static bool mesh_layers_are_valid(const CustomData *data, int count, int type, const void *array)
+static bool mesh_layers_are_valid(const CustomData *data, int count, int type, const void *array, bool required)
 {
 	int i;
+	bool found = false;
 
 	for (i = 0; i < data->totlayer; i++) {
 		const CustomDataLayer *layer = &data->layers[i];
@@ -5006,25 +5010,30 @@ static bool mesh_layers_are_valid(const CustomData *data, int count, int type, c
 		if (layer->data && size > 0 && !mesh_array_fits(layer->data, count, size)) {
 			return false;
 		}
-		if (layer->type == type && count != 0 && layer->data != array) {
-			return false;
+		if (layer->type == type) {
+			if (count != 0 && layer->data != array) {
+				return false;
+			}
+			found = true;
 		}
 	}
-	return true;
+	return found || !required || count == 0;
 }
 
 static bool mesh_indices_are_valid(Mesh *mesh)
 {
 	int i, loopstart = 0;
+	/* Files with polygons always have the geometry layers. */
+	const bool polys = mesh->totpoly != 0;
 
 	if (!mesh_array_fits(mesh->mvert, mesh->totvert, sizeof(MVert)) ||
 	    !mesh_array_fits(mesh->medge, mesh->totedge, sizeof(MEdge)) ||
 	    !mesh_array_fits(mesh->mloop, mesh->totloop, sizeof(MLoop)) ||
 	    !mesh_array_fits(mesh->mpoly, mesh->totpoly, sizeof(MPoly)) ||
-	    !mesh_layers_are_valid(&mesh->vdata, mesh->totvert, CD_MVERT, mesh->mvert) ||
-	    !mesh_layers_are_valid(&mesh->edata, mesh->totedge, CD_MEDGE, mesh->medge) ||
-	    !mesh_layers_are_valid(&mesh->ldata, mesh->totloop, CD_MLOOP, mesh->mloop) ||
-	    !mesh_layers_are_valid(&mesh->pdata, mesh->totpoly, CD_MPOLY, mesh->mpoly))
+	    !mesh_layers_are_valid(&mesh->vdata, mesh->totvert, CD_MVERT, mesh->mvert, polys) ||
+	    !mesh_layers_are_valid(&mesh->edata, mesh->totedge, CD_MEDGE, mesh->medge, polys) ||
+	    !mesh_layers_are_valid(&mesh->ldata, mesh->totloop, CD_MLOOP, mesh->mloop, polys) ||
+	    !mesh_layers_are_valid(&mesh->pdata, mesh->totpoly, CD_MPOLY, mesh->mpoly, polys))
 	{
 		return false;
 	}
@@ -5078,17 +5087,17 @@ static void direct_link_mesh(FileData *fd, Mesh *mesh)
 	 * but for backwards compat in do_versions to work we do it here */
 	direct_link_dverts(fd, mesh->totvert, mesh->dvert);
 
-	direct_link_customdata(fd, &mesh->vdata, mesh->totvert);
-	direct_link_customdata(fd, &mesh->edata, mesh->totedge);
-	direct_link_customdata(fd, &mesh->fdata, mesh->totface);
-	direct_link_customdata(fd, &mesh->ldata, mesh->totloop);
-	direct_link_customdata(fd, &mesh->pdata, mesh->totpoly);
+	bool layers_ok = direct_link_customdata(fd, &mesh->vdata, mesh->totvert);
+	layers_ok &= direct_link_customdata(fd, &mesh->edata, mesh->totedge);
+	layers_ok &= direct_link_customdata(fd, &mesh->fdata, mesh->totface);
+	layers_ok &= direct_link_customdata(fd, &mesh->ldata, mesh->totloop);
+	layers_ok &= direct_link_customdata(fd, &mesh->pdata, mesh->totpoly);
 
 	mesh->bb = NULL;
 	mesh->edit_btmesh = NULL;
 
 	/* Files older than the loop/polygon format only have faces here (converted later). */
-	if (!mesh_indices_are_valid(mesh)) {
+	if (!layers_ok || !mesh_indices_are_valid(mesh)) {
 		printf("Error loading mesh '%s': damaged geometry, mesh left empty\n", mesh->id.name + 2);
 		mesh->totvert = mesh->totedge = mesh->totface = mesh->totloop = mesh->totpoly = mesh->totselect = 0;
 		/* The layers can't be trusted: forget them (leaked, only for damaged files). */
@@ -6646,6 +6655,11 @@ static void direct_link_scene(FileData *fd, Scene *sce)
 	sce->basact = newdataadr(fd, sce->basact);
 
 	sce->toolsettings = newdataadr(fd, sce->toolsettings);
+	/* Damaged file (very old files get their tool settings in do_versions). */
+	if (sce->toolsettings == NULL && fd->fileversion >= 250) {
+		printf("%s: missing tool settings, using empty ones\n", __func__);
+		sce->toolsettings = MEM_callocN(sizeof(ToolSettings), "Tool Settings Struct");
+	}
 	if (sce->toolsettings) {
 		direct_link_paint_helper(fd, (Paint **)&sce->toolsettings->sculpt);
 		direct_link_paint_helper(fd, (Paint **)&sce->toolsettings->vpaint);
@@ -8945,7 +8959,8 @@ static BHead *read_libblock(FileData *fd, Main *main, BHead *bhead, const int ta
 	if (id) {
 		const char *idname = NULL;
 		size_t size = sizeof(ID);
-		if (MEM_allocN_len(id) >= size && which_libbase(main, GS(id->name))) {
+		/* Linked data-blocks are only an ID placeholder in this file. */
+		if (bhead->code != ID_ID && MEM_allocN_len(id) >= size && which_libbase(main, GS(id->name))) {
 			size = BKE_libblock_get_alloc_info(GS(id->name), &idname);
 		}
 		if (MEM_allocN_len(id) < size) {
