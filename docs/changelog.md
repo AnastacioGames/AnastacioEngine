@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 - Vídeo 4K: decodificação pela placa de vídeo (D3D11VA, Windows)
+
+- `VideoFFmpeg` decodifica na placa vídeos H.264, HEVC e VP9 de 8 bits (4:2:0) acima de 1080p e até 4K30. O quadro volta à RAM (NV12), é separado em YUV420P e segue pela conversão e pelo PBO de sempre. Acima disso (4K60) continua na CPU: copiar e converter leva ~15 ms por quadro 4K. Há um teto somado para vários vídeos ao mesmo tempo.
+- Ao abrir, decodifica um quadro de teste; se a placa não aceitar, usa a CPU. Se falhar durante o jogo, troca para a CPU e continua do mesmo ponto. `ANASTACIO_VIDEO_HW=0` desliga.
+- Medido no jogo (RX 6800M, 60 FPS; % de um núcleo): H.264 4K30, 238-297% para 86-97%, RAM em uso de ~1.090 para 719 MB; HEVC 4K30, 255% para 95% (uma rodada). Abertura do vídeo igual (~0,5 s). Num teste fora da engine, a VRAM subiu ~250 MB.
+- Testado no runtime: imagem igual à da CPU em H.264 e HEVC (pausa, seek, replay, reinício da cena), loop, fim, fade e stop; falha da placa simulada na abertura e no meio do vídeo. Com outro jogo aberto, duas rodadas mostraram 230 e 234 quadros novos em vez de 240. Não testados: NVIDIA, Intel, iGPU, VP9 4K, vários vídeos 4K juntos e jogo dentro do editor.
+- Em aberto: seek em pausa no último quadro de um clipe HEVC de 6 s difere da referência, também no runtime anterior; causa não investigada.
+
 ## 2026-12-24 - Vídeo em tela cheia por PBO e busca em pausa corrigida
 
 - `bge.texture.Texture()` pode ser criada sem objeto: cria uma textura própria, lida por `bindId`. `anastacio_video.py` usa isso no filtro de tela cheia, e o quadro vai do cache à GPU por PBO, sem passar pelo Python. Sem `ARB_buffer_storage`, usa o envio antigo da `Texture`.

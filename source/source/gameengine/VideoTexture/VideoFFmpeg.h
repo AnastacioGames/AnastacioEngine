@@ -52,6 +52,14 @@ extern "C" {
 #endif
 
 
+// decode big videos on the GPU (D3D11VA), Windows only
+#if defined(_WIN32) && LIBAVCODEC_VERSION_MAJOR == 58 && !defined(FFMPEG_NO_STREAM_CODEC)
+#  define VIDEO_HWDECODE
+extern "C" {
+#include <libavutil/hwcontext.h>
+}
+#endif
+
 #include "VideoBase.h"
 #include "VideoUploadBuffers.h"
 
@@ -230,6 +238,34 @@ private:
 	void retireShownUpload(void);
 	/// detach the upload slot of the frame returned by grabFrame()
 	VideoUploadSlot *takeUpload(AVFrame *frame);
+
+	/// pixel format of the frames in m_frame; m_codecCtx->pix_fmt is a GPU surface with VIDEO_HWDECODE
+	AVPixelFormat m_pixFmt;
+	/// decode a packet into m_frame, always in main memory
+	int decodePacket(AVPacket *packet, int *frameFinished);
+	void closeCodec(void);
+#ifdef VIDEO_HWDECODE
+	/// GPU device, nullptr when the CPU decodes
+	AVBufferRef *m_hwDevice;
+	/// frame copied from the GPU (NV12) and the same frame in m_pixFmt
+	AVFrame *m_hwFrame;
+	AVFrame *m_hwPlanar;
+	struct SwsContext *m_hwPlanarCtx;
+	/// the GPU stopped decoding: the main thread goes on with the CPU
+	std::atomic<bool> m_hwLost;
+	int m_hwErrors;
+	/// pixels per second reserved from the decoder of the GPU
+	int64_t m_hwRate;
+
+	/// decoder context on the GPU if this file can use it, nullptr otherwise
+	AVCodecContext *openHardware(const char *filename, AVFormatContext *formatCtx, int videoStream, const AVCodec *codec);
+	bool downloadFrame(void);
+	void freeHardware(void);
+	void switchToSoftware(void);
+	bool hardwareLost(void) const { return m_hwLost; }
+#else
+	bool hardwareLost(void) const { return false; }
+#endif
 
 	AVFrame	*allocFrameRGB();
 	void allocFrameBuffer(AVFrame *frame);

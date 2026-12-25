@@ -45,6 +45,8 @@
 #include "PIL_time.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <limits>
 #include <string>
 
 #include "VideoFFmpeg.h"
@@ -57,7 +59,7 @@
 
 // Tell swscale the YUV matrix tagged in the stream (BT.709, BT.2020...) and its range, otherwise
 // it assumes BT.601 limited range and tagged HD or full range videos get wrong colours.
-static void video_set_colorspace(SwsContext *ctx, const AVCodecContext *codecCtx)
+static void video_set_colorspace(SwsContext *ctx, const AVCodecContext *codecCtx, AVPixelFormat pixFmt)
 {
 	if (ctx == nullptr) {
 		return;
@@ -77,9 +79,9 @@ static void video_set_colorspace(SwsContext *ctx, const AVCodecContext *codecCtx
 			break;
 	}
 	const bool fullRange = codecCtx->color_range == AVCOL_RANGE_JPEG ||
-	                       codecCtx->pix_fmt == AV_PIX_FMT_YUVJ420P ||
-	                       codecCtx->pix_fmt == AV_PIX_FMT_YUVJ422P ||
-	                       codecCtx->pix_fmt == AV_PIX_FMT_YUVJ444P;
+	                       pixFmt == AV_PIX_FMT_YUVJ420P ||
+	                       pixFmt == AV_PIX_FMT_YUVJ422P ||
+	                       pixFmt == AV_PIX_FMT_YUVJ444P;
 	int *invTable, *table, srcRange, dstRange, brightness, contrast, saturation;
 	if (sws_getColorspaceDetails(ctx, &invTable, &srcRange, &table, &dstRange,
 	                             &brightness, &contrast, &saturation) < 0)
@@ -134,6 +136,16 @@ VideoFFmpeg::VideoFFmpeg(HRESULT *hRslt) :VideoBase(),
 	m_cacheLoop(0), m_playLoop(0), m_uploadWanted(false), m_shownUpload(nullptr), m_pixelsHold(0)
 {
 	m_convertSize[0] = m_convertSize[1] = 0;
+	m_pixFmt = AV_PIX_FMT_NONE;
+#ifdef VIDEO_HWDECODE
+	m_hwDevice = nullptr;
+	m_hwFrame = nullptr;
+	m_hwPlanar = nullptr;
+	m_hwPlanarCtx = nullptr;
+	m_hwLost = false;
+	m_hwErrors = 0;
+	m_hwRate = 0;
+#endif
 	// set video format
 	m_format = RGB24;
 	// force flip because ffmpeg always return the image in the wrong orientation for texture
@@ -169,7 +181,7 @@ bool VideoFFmpeg::release()
 	stopCache();
 	m_shownUpload = nullptr;
 	m_upload.destroy();
-	ffmpeg_stream_context_close(&m_codecCtx);
+	closeCodec();
 	if (m_formatCtx) {
 		avformat_close_input(&m_formatCtx);
 		m_formatCtx = nullptr;
@@ -244,6 +256,218 @@ void VideoFFmpeg::initParams(short width, short height, float rate, bool image)
 }
 
 
+#ifdef VIDEO_HWDECODE
+// The CPU decodes smaller videos cheaply, and copying the frames back has a cost of its own.
+static const int64_t HW_MIN_PIXELS = 1920 * 1088 + 1;
+// Copying and converting takes ~15 ms per 4K frame on one thread, and the decoder of the GPU is
+// shared by all the videos: above these rates (pixels per second) the CPU keeps up better.
+static const int64_t HW_MAX_RATE = int64_t(3840) * 2160 * 31;
+static const int64_t HW_MAX_TOTAL_RATE = HW_MAX_RATE * 2;
+static std::atomic<int64_t> hwTotalRate(0);
+
+static AVPixelFormat video_hw_get_format(AVCodecContext *ctx, const AVPixelFormat *formats)
+{
+	for (const AVPixelFormat *format = formats; *format != AV_PIX_FMT_NONE; ++format) {
+		if (*format == AV_PIX_FMT_D3D11) {
+			return *format;
+		}
+	}
+	return avcodec_default_get_format(ctx, formats);
+}
+
+AVCodecContext *VideoFFmpeg::openHardware(const char *filename, AVFormatContext *formatCtx, int videoStream,
+                                          const AVCodec *codec)
+{
+	AVStream *stream = formatCtx->streams[videoStream];
+	const AVCodecParameters *par = stream->codecpar;
+	// ANASTACIO_VIDEO_HW=0 always decodes on the CPU, to compare or to work around a driver
+	const char *env = getenv("ANASTACIO_VIDEO_HW");
+	if ((env && env[0] == '0') || int64_t(par->width) * par->height < HW_MIN_PIXELS ||
+	    (par->format != AV_PIX_FMT_YUV420P && par->format != AV_PIX_FMT_YUVJ420P) ||
+	    !formatCtx->pb || !formatCtx->pb->seekable || strstr(filename, "://"))
+	{
+		return nullptr;
+	}
+	bool supported = false;
+	const AVCodecHWConfig *config;
+	for (int i = 0; !supported && (config = avcodec_get_hw_config(codec, i)) != nullptr; ++i) {
+		supported = config->device_type == AV_HWDEVICE_TYPE_D3D11VA &&
+		            (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX);
+	}
+	if (!supported) {
+		return nullptr;
+	}
+	double fps = av_q2d(stream->avg_frame_rate);
+	if (!(fps > 0.0)) {
+		fps = 60.0;
+	}
+	const int64_t rate = int64_t(double(par->width) * par->height * fps);
+	if (rate > HW_MAX_RATE) {
+		return nullptr;
+	}
+	m_hwRate = rate;
+	if (hwTotalRate.fetch_add(rate) + rate > HW_MAX_TOTAL_RATE) {
+		freeHardware();
+		return nullptr;
+	}
+
+	AVCodecContext *codecCtx = nullptr;
+	AVFormatContext *probe = nullptr;
+	bool works = false;
+	m_pixFmt = AVPixelFormat(par->format);
+	m_hwLost = false;
+	m_hwErrors = 0;
+	if (av_hwdevice_ctx_create(&m_hwDevice, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) >= 0 &&
+	    (codecCtx = avcodec_alloc_context3(codec)) != nullptr &&
+	    avcodec_parameters_to_context(codecCtx, par) >= 0)
+	{
+		codecCtx->pkt_timebase = stream->time_base;
+		codecCtx->workaround_bugs = 1;
+		codecCtx->thread_count = 1;
+		// the frames must own their surface to be copied
+		codecCtx->refcounted_frames = 1;
+		codecCtx->get_format = video_hw_get_format;
+		codecCtx->hw_device_ctx = av_buffer_ref(m_hwDevice);
+		// The driver only tells if it takes this video when it decodes it: try the first frame,
+		// from another handle of the file to leave the position of this one alone.
+		if (avcodec_open2(codecCtx, codec, nullptr) >= 0 &&
+		    avformat_open_input(&probe, filename, nullptr, nullptr) == 0)
+		{
+			AVCodecContext *savedCtx = m_codecCtx;
+			AVFrame *savedFrame = m_frame;
+			m_codecCtx = codecCtx;
+			m_frame = av_frame_alloc();
+			AVPacket packet;
+			for (int count = 0; m_frame && count < 200 && !works && !m_hwLost && av_read_frame(probe, &packet) >= 0; ++count) {
+				if (packet.stream_index == videoStream) {
+					int finished = 0;
+					decodePacket(&packet, &finished);
+					works = finished && !m_hwLost;
+				}
+				av_free_packet(&packet);
+			}
+			av_frame_free(&m_frame);
+			m_frame = savedFrame;
+			m_codecCtx = savedCtx;
+			avcodec_flush_buffers(codecCtx);
+		}
+	}
+	if (probe) {
+		avformat_close_input(&probe);
+	}
+	if (!works) {
+		avcodec_free_context(&codecCtx);
+		freeHardware();
+		return nullptr;
+	}
+	std::cout << "Video: decoding " << par->width << "x" << par->height << " on the GPU (D3D11VA)" << std::endl;
+	return codecCtx;
+}
+
+// Replace the GPU surface in m_frame by the same image in main memory, in the format the CPU decoder
+// gives, so the rest (deinterlace, colour conversion) is the same.
+bool VideoFFmpeg::downloadFrame()
+{
+	if (!m_hwFrame) {
+		m_hwFrame = av_frame_alloc();
+		m_hwPlanar = av_frame_alloc();
+	}
+	const int width = m_frame->width, height = m_frame->height;
+	if (!m_hwFrame || !m_hwPlanar || m_frame->crop_left || m_frame->crop_top ||
+	    width != m_codecCtx->width || height != m_codecCtx->height)
+	{
+		return false;
+	}
+	if (av_hwframe_transfer_data(m_hwFrame, m_frame, 0) < 0 || m_hwFrame->format != AV_PIX_FMT_NV12) {
+		return false;
+	}
+	if (m_hwPlanar->width != width || m_hwPlanar->height != height) {
+		av_frame_unref(m_hwPlanar);
+		m_hwPlanar->format = m_pixFmt;
+		m_hwPlanar->width = width;
+		m_hwPlanar->height = height;
+		if (av_frame_get_buffer(m_hwPlanar, 32) < 0) {
+			m_hwPlanar->width = 0;
+			return false;
+		}
+	}
+	// Only splits the chroma plane, the values are the same: swscale has no fast path from NV12 to
+	// RGBA with VIDEO_SWS_FLAGS (180 ms per 4K frame).
+	m_hwPlanarCtx = sws_getCachedContext(m_hwPlanarCtx, width, height, AV_PIX_FMT_NV12,
+	                                     width, height, AV_PIX_FMT_YUV420P, SWS_POINT, nullptr, nullptr, nullptr);
+	if (!m_hwPlanarCtx) {
+		return false;
+	}
+	sws_scale(m_hwPlanarCtx, m_hwFrame->data, m_hwFrame->linesize, 0, height, m_hwPlanar->data, m_hwPlanar->linesize);
+	av_frame_copy_props(m_hwPlanar, m_frame);
+	av_frame_unref(m_frame);
+	return av_frame_ref(m_frame, m_hwPlanar) >= 0;
+}
+
+void VideoFFmpeg::freeHardware()
+{
+	av_frame_free(&m_hwFrame);
+	av_frame_free(&m_hwPlanar);
+	sws_freeContext(m_hwPlanarCtx);
+	m_hwPlanarCtx = nullptr;
+	av_buffer_unref(&m_hwDevice);
+	hwTotalRate -= m_hwRate;
+	m_hwRate = 0;
+	m_hwLost = false;
+}
+
+// Main thread, when the GPU fails while playing (driver reset, unsupported change in the stream).
+void VideoFFmpeg::switchToSoftware()
+{
+	std::cout << "Video: the GPU stopped decoding, using the CPU" << std::endl;
+	stopCache();
+	closeCodec();
+	m_codecCtx = ffmpeg_stream_context_open(m_formatCtx->streams[m_videoStream], m_codec);
+	m_codecCtx->workaround_bugs = 1;
+	m_codecCtx->thread_count = 0;
+	m_codecCtx->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
+	if (avcodec_open2(m_codecCtx, m_codec, nullptr) < 0) {
+		m_status = SourceError;
+	}
+	// the new decoder has to start from a keyframe: makes grabFrame() seek
+	m_curPosition = std::numeric_limits<long>::max() - 1;
+	m_eof = false;
+}
+#endif  // VIDEO_HWDECODE
+
+int VideoFFmpeg::decodePacket(AVPacket *packet, int *frameFinished)
+{
+	const int result = avcodec_decode_video2(m_codecCtx, m_frame, frameFinished, packet);
+#ifdef VIDEO_HWDECODE
+	if (m_hwDevice) {
+		// a damaged packet also fails, a lost device fails always
+		m_hwErrors = (result < 0) ? m_hwErrors + 1 : 0;
+		if (m_hwErrors >= 5 ||
+		    (*frameFinished && (m_frame->format != AV_PIX_FMT_D3D11 || !downloadFrame())))
+		{
+			m_hwLost = true;
+			*frameFinished = 0;
+		}
+	}
+#endif
+	return result;
+}
+
+void VideoFFmpeg::closeCodec()
+{
+#ifdef VIDEO_HWDECODE
+	if (m_hwDevice) {
+		if (m_frame) {
+			av_frame_unref(m_frame);
+		}
+		avcodec_free_context(&m_codecCtx);
+		freeHardware();
+		return;
+	}
+#endif
+	ffmpeg_stream_context_close(&m_codecCtx);
+}
+
 int VideoFFmpeg::openStream(const char *filename, FFMPEG_CONST AVInputFormat *inputFormat, AVDictionary **formatParams)
 {
 	AVFormatContext *formatCtx = nullptr;
@@ -292,17 +516,30 @@ int VideoFFmpeg::openStream(const char *filename, FFMPEG_CONST AVInputFormat *in
 		avformat_close_input(&formatCtx);
 		return -1;
 	}
-	codecCtx->workaround_bugs = 1;
-	// decode on all cores (0 = auto); frames come out late, timestamps handle the order
-	// Only for video files: frame threading holds frames back, a single image would never come
-	// out and a camera would lag; those keep slice threading.
-	codecCtx->thread_count = 0;
-	codecCtx->thread_type = (m_isImage || inputFormat != nullptr) ? FF_THREAD_SLICE :
-	                        FF_THREAD_FRAME | FF_THREAD_SLICE;
-	if (avcodec_open2(codecCtx, codec, nullptr) < 0) {
-		ffmpeg_stream_context_close(&codecCtx);
-		avformat_close_input(&formatCtx);
-		return -1;
+	const AVPixelFormat pixFmt = codecCtx->pix_fmt;
+	bool opened = false;
+#ifdef VIDEO_HWDECODE
+	if (!m_isImage && inputFormat == nullptr) {
+		if (AVCodecContext *hwCtx = openHardware(filename, formatCtx, videoStream, codec)) {
+			codecCtx = hwCtx;
+			opened = true;
+		}
+	}
+#endif
+	m_pixFmt = pixFmt;
+	if (!opened) {
+		codecCtx->workaround_bugs = 1;
+		// decode on all cores (0 = auto); frames come out late, timestamps handle the order
+		// Only for video files: frame threading holds frames back, a single image would never come
+		// out and a camera would lag; those keep slice threading.
+		codecCtx->thread_count = 0;
+		codecCtx->thread_type = (m_isImage || inputFormat != nullptr) ? FF_THREAD_SLICE :
+		                        FF_THREAD_FRAME | FF_THREAD_SLICE;
+		if (avcodec_open2(codecCtx, codec, nullptr) < 0) {
+			ffmpeg_stream_context_close(&codecCtx);
+			avformat_close_input(&formatCtx);
+			return -1;
+		}
 	}
 
 #ifdef FFMPEG_OLD_FRAME_RATE
@@ -335,7 +572,7 @@ int VideoFFmpeg::openStream(const char *filename, FFMPEG_CONST AVInputFormat *in
 	m_frameDeinterlaced = av_frame_alloc();
 
 	if (!m_frame || !m_frameDeinterlaced) {
-		ffmpeg_stream_context_close(&m_codecCtx);
+		closeCodec();
 		avformat_close_input(&m_formatCtx);
 		m_formatCtx = nullptr;
 		av_free(m_frame);
@@ -348,23 +585,23 @@ int VideoFFmpeg::openStream(const char *filename, FFMPEG_CONST AVInputFormat *in
 	// allocate buffer if deinterlacing is required
 	avpicture_fill((AVPicture *)m_frameDeinterlaced,
 	               (uint8_t *)MEM_callocN(avpicture_get_size(
-											  m_codecCtx->pix_fmt,
+											  m_pixFmt,
 											  m_codecCtx->width, m_codecCtx->height),
 	                                      "ffmpeg deinterlace"),
-	               m_codecCtx->pix_fmt, m_codecCtx->width, m_codecCtx->height);
+	               m_pixFmt, m_codecCtx->width, m_codecCtx->height);
 
 	// check if the pixel format supports Alpha
-	if (m_codecCtx->pix_fmt == AV_PIX_FMT_RGB32 ||
-	    m_codecCtx->pix_fmt == AV_PIX_FMT_BGR32 ||
-	    m_codecCtx->pix_fmt == AV_PIX_FMT_RGB32_1 ||
-	    m_codecCtx->pix_fmt == AV_PIX_FMT_BGR32_1) {
+	if (m_pixFmt == AV_PIX_FMT_RGB32 ||
+	    m_pixFmt == AV_PIX_FMT_BGR32 ||
+	    m_pixFmt == AV_PIX_FMT_RGB32_1 ||
+	    m_pixFmt == AV_PIX_FMT_BGR32_1) {
 		// allocate buffer to store final decoded frame
 		m_format = RGBA32;
 		// allocate sws context
 		m_imgConvertCtx = sws_getContext(
 			m_codecCtx->width,
 			m_codecCtx->height,
-			m_codecCtx->pix_fmt,
+			m_pixFmt,
 			m_codecCtx->width,
 			m_codecCtx->height,
 			AV_PIX_FMT_RGBA,
@@ -379,18 +616,18 @@ int VideoFFmpeg::openStream(const char *filename, FFMPEG_CONST AVInputFormat *in
 		m_imgConvertCtx = sws_getContext(
 			m_codecCtx->width,
 			m_codecCtx->height,
-			m_codecCtx->pix_fmt,
+			m_pixFmt,
 			m_codecCtx->width,
 			m_codecCtx->height,
 			AV_PIX_FMT_RGBA,
 			VIDEO_SWS_FLAGS,
 			nullptr, nullptr, nullptr);
 	}
-	video_set_colorspace(m_imgConvertCtx, m_codecCtx);
+	video_set_colorspace(m_imgConvertCtx, m_codecCtx, m_pixFmt);
 	m_frameRGB = allocFrameRGB();
 
 	if (!m_imgConvertCtx || !m_frameRGB) {
-		ffmpeg_stream_context_close(&m_codecCtx);
+		closeCodec();
 		avformat_close_input(&m_formatCtx);
 		m_formatCtx = nullptr;
 		av_free(m_frame);
@@ -455,7 +692,7 @@ void *VideoFFmpeg::cacheThread(void *data)
 			if (avpicture_deinterlace(
 					(AVPicture *)video->m_frameDeinterlaced,
 					(const AVPicture *)video->m_frame,
-					video->m_codecCtx->pix_fmt,
+					video->m_pixFmt,
 					video->m_codecCtx->width,
 					video->m_codecCtx->height) >= 0) {
 				input = video->m_frameDeinterlaced;
@@ -503,6 +740,10 @@ void *VideoFFmpeg::cacheThread(void *data)
 
 	while (!video->m_stopThread)
 	{
+		if (video->hardwareLost()) {
+			// the main thread changes the decoder and starts the cache again
+			break;
+		}
 		// packet cache is used solely by this thread, no need to lock
 		// In case the stream/file contains other stream than the one we are looking for,
 		// allow a bit of cycling to get rid quickly of those frames
@@ -565,14 +806,13 @@ void *VideoFFmpeg::cacheThread(void *data)
 		if (currentFrame != nullptr) {
 			// this frame is out of free and busy queue, we can manipulate it without locking
 			frameFinished = 0;
-			while (!frameFinished && (cachePacket = (CachePacket *)video->m_packetCacheBase.first) != nullptr)
+			while (!frameFinished && !video->hardwareLost() &&
+			       (cachePacket = (CachePacket *)video->m_packetCacheBase.first) != nullptr)
 			{
 				BLI_remlink(&video->m_packetCacheBase, cachePacket);
 				// use m_frame because when caching, it is not used in main thread
 				// we can't use currentFrame directly because we need to convert to RGB first
-				avcodec_decode_video2(video->m_codecCtx,
-				                      video->m_frame, &frameFinished,
-				                      &cachePacket->packet);
+				video->decodePacket(&cachePacket->packet, &frameFinished);
 				if (frameFinished) {
 					if (deliverFrame(cachePacket->packet.dts)) {
 						currentFrame = nullptr;
@@ -585,6 +825,9 @@ void *VideoFFmpeg::cacheThread(void *data)
 				av_free_packet(&cachePacket->packet);
 				BLI_addtail(&video->m_packetCacheFree, cachePacket);
 			}
+			if (video->hardwareLost()) {
+				continue;
+			}
 			if (currentFrame && endOfFile && !drained && video->m_packetCacheBase.first == nullptr) {
 				// threaded decoders hold the last frames back: flush them out
 				AVPacket flush;
@@ -592,7 +835,7 @@ void *VideoFFmpeg::cacheThread(void *data)
 				flush.data = nullptr;
 				flush.size = 0;
 				frameFinished = 0;
-				avcodec_decode_video2(video->m_codecCtx, video->m_frame, &frameFinished, &flush);
+				video->decodePacket(&flush, &frameFinished);
 				if (frameFinished && deliverFrame(AV_NOPTS_VALUE)) {
 					currentFrame = nullptr;
 					continue;
@@ -1229,6 +1472,14 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 	CacheFrame *frame;
 	int64_t dts = 0;
 
+#ifdef VIDEO_HWDECODE
+	if (m_hwLost) {
+		switchToSoftware();
+		if (m_status == SourceError) {
+			return nullptr;
+		}
+	}
+#endif
 	if (m_cacheStarted) {
 		// cached frames of later loops are numbered after the earlier ones
 		const long cachePosition = position + m_playLoop * loopSpan();
@@ -1298,10 +1549,7 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 			while (av_read_frame(m_formatCtx, &packet) >= 0)
 			{
 				if (packet.stream_index == m_videoStream) {
-					avcodec_decode_video2(
-						m_codecCtx,
-						m_frame, &frameFinished,
-						&packet);
+					decodePacket(&packet, &frameFinished);
 					if (frameFinished) {
 						m_curPosition = (long)((video_frame_ts(m_frame, packet.dts) - startTs) * (m_baseFrameRate * timeBase) + 0.5);
 					}
@@ -1390,7 +1638,7 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 
 			/* If m_isImage, while the data is not read properly (png, tiffs, etc formats may need several pass), else don't need while loop*/
 			do {
-				avcodec_decode_video2(m_codecCtx, m_frame, &frameFinished, &packet);
+				decodePacket(&packet, &frameFinished);
 				counter++;
 			} while ((input->data[0] == 0 && input->data[1] == 0 && input->data[2] == 0 && input->data[3] == 0) && counter < 10 && m_isImage);
 
@@ -1417,7 +1665,7 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 					if (avpicture_deinterlace(
 							(AVPicture *)m_frameDeinterlaced,
 							(const AVPicture *)m_frame,
-							m_codecCtx->pix_fmt,
+							m_pixFmt,
 							m_codecCtx->width,
 							m_codecCtx->height) >= 0) {
 						input = m_frameDeinterlaced;
@@ -1442,6 +1690,12 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 			break;
 		}
 	}
+#ifdef VIDEO_HWDECODE
+	if (m_hwLost && !frameLoaded) {
+		// again with the CPU
+		return grabFrame(position);
+	}
+#endif
 	m_eof = m_isFile && !frameLoaded;
 	if (frameLoaded) {
 		m_curPosition = (long)((dts - startTs) * (m_baseFrameRate * timeBase) + 0.5);
