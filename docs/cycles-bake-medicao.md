@@ -103,4 +103,9 @@ em janela pequena com 4 amostras e em janela normal (1137x635) com 64 ou 16. Tod
 Tempo até a imagem parar, 64 amostras, uma medida cada: difuso 23,7 s na CPU e 3,8 s em HIP; textura 33,9 e 4,3;
 vidro 20,2 e 4,2; Principled 17,7 e 3,9; volume 23,4 e 3,9.
 
-Sem teste: cena grande de jogo e uso prolongado.
+Cena de jogo grande (`testar_previa_cena.py`, cópia de uma pista com 2.747 malhas e 2,58 milhões de triângulos, vista 1090x628):
+abrir a prévia, girar, mover objeto e religar 3 vezes, sem erro. Com as texturas convertidas para nós do Cycles e 32 amostras,
+9,4 a 10,6 s em HIP e 14,6 s na CPU, contando a montagem da cena; pico de 406 MB; RMSE CPU x HIP 0,0008.
+Materiais com nós do jogo não têm equivalente no Cycles: o terreno sai preto (ou branco na cópia convertida), em qualquer dispositivo.
+
+Sem teste: uso prolongado e cena que passe da memória da placa.
