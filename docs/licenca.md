@@ -15,4 +15,4 @@ Antes de publicar uma distribuição, escolha e declare de forma explícita a ve
 confira os avisos que precisam acompanhar o pacote. Este resumo não substitui os textos legais.
 
 O conversor de DDS usa [rgbcx](../source/extern/rgbcx/README.anastacio.md), sob a alternativa MIT.
-O aviso [rgbcx-license.txt](../source/release/text/rgbcx-license.txt) acompanha a instala??o e o export de runtime.
+O aviso [rgbcx-license.txt](../source/release/text/rgbcx-license.txt) acompanha a instalação e o export de runtime.

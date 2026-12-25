@@ -53,8 +53,8 @@ Para ver em player comum, converta uma cópia: `ffmpeg -i entrada.mp4 -c:v libx2
 ## Teste automático
 
 `tools/test_export_video.py` monta uma cena pequena (sem depender de projeto), exporta em 8 bits, 10 bits e
-10 bits com grão, e confere cada arquivo (existe, 30 quadros, `yuv420p` ou `yuv420p10le`, temporário apagado,
+8 e 10 bits com grão, e confere cada arquivo (existe, 30 quadros, `yuv420p` ou `yuv420p10le`, temporário apagado,
 cenas e sons do projeto intactos). Windows: `AnastacioEngine.exe -b -P tools/test_export_video.py`.
 Linux: `bash tools/test_export_video_linux.sh` (usa `ffprobe` se houver; sai com 1 se algo falhar).
-Status: passou no Windows (18 verificações). **Falta rodar no Linux**, para saber se o libx264 do FFmpeg do
+Status: passou no Windows (18 verificações, antes do caso de 8 bits com grão). **Falta rodar no Linux**, para saber se o libx264 do FFmpeg do
 build aceita 10 bits.

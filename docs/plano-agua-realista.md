@@ -120,11 +120,11 @@ AGE em segundo plano. Nenhum shader de água foi escrito nem rodado ainda.
 **Ainda por testar** (primeiras tarefas da fase 1): cor e profundidade no WebGL2 (fallback: cor funda
 opaca, sem refração), câmera ortográfica, split screen, MSAA e qual relógio `GPU_TIME` usa.
 
-**Estado em 2026-12-21:** fases 1 e 2 implementadas e rodando no Windows, sem commit, aguardando aceite
+**Estado em 2026-12-21:** fases 1 e 2 implementadas e rodando no Windows, no `main` (27135ce0, 2026-12-21), aguardando aceite
 visual. Falta delas: textura de normal opcional no primeiro slot, bounds de culling ampliados pela onda,
 Web/Android, GPU fraca, ortográfica, split screen, MSAA e conferir a viewport do editor.
 
-**Fase 3 (2026-12-21):** implementada e rodando no Windows, sem commit, aguardando aceite visual
+**Fase 3 (2026-12-21):** implementada e rodando no Windows, no `main` (27135ce0, 2026-12-21), aguardando aceite visual
 (`KX_WaterVolume.cpp`, `RAS_Underwater2DFilter.glsl`). Limites conhecidos:
 
 - o efeito vale para a tela inteira, pela câmera ativa: em split screen uma câmera tinge a outra;

@@ -29,7 +29,7 @@ Para quem abre o projeto pela primeira vez, ou numa máquina nova, nesta ordem:
 - [Análise do DirectX: clusters e PTLAS](analise-directx-clusters-ptlas.md): comparação dos exemplos
   públicos com o renderizador atual; candidatos de instancing parcial, queries sem espera e cache de comandos.
 
-- [Preparar texturas DDS](plano-texturas-dds.md): derivados BC1/BC3, sele??o no editor, cache e export desktop preservando originais.
+- [Preparar texturas DDS](plano-texturas-dds.md): derivados BC1/BC3, seleção no editor, cache e export desktop preservando originais.
 
 - [Ragdoll: análise e plano](ragdoll-modernization-plan.md): fonte do addon, auditoria dos scripts
   do RolimaRacer, prévia de colisores e núcleo comum para personagem livre ou vinculado a veículo.
@@ -83,6 +83,11 @@ Para quem abre o projeto pela primeira vez, ou numa máquina nova, nesta ordem:
 
 ### Frentes recentes
 
+- [Água](plano-agua-realista.md): material de água nativo, volume submerso, reflexo planar e flutuação.
+- Editor de vídeo: [plano em uso](sequencer-plano-clipchamp.md), [plano do Video Properties](sequencer-menu-video-plano.md)
+  e [exportação](exportacao-video.md) (8/10 bits, grão, progresso).
+- [Tutoriais](plano-tutoriais.md): o que existe e o que falta.
+- [UI Tree](ui-tree.md): menus e HUD 2D por nós.
 - [Atlas de materiais](material-atlas-plan.md): ferramenta nativa em C++ para materiais PBR opacos, limites, validação e pesquisa de referência.
 
 - [Multiplayer nativo](multiplayer-plan.md): plano da rede integrada à engine, com [protocolo](multiplayer-protocol.md)
