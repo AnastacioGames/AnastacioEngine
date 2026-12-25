@@ -64,8 +64,9 @@ def preparar(destino, nome, texturas):
             if o.type == 'LAMP' and o.data.type == 'SUN':
                 o.data.use_nodes = True
                 next(n for n in o.data.node_tree.nodes if n.bl_idname == "ShaderNodeEmission").inputs["Strength"].default_value = 3
-    bpy.ops.wm.save_as_mainfile(filepath=destino, copy=True, relative_remap=True)
-    print("COPIA", destino, os.path.getsize(destino) >> 20, "MB")
+    if destino:  # None: so em memoria (testar_bake_cena.py)
+        bpy.ops.wm.save_as_mainfile(filepath=destino, copy=True, relative_remap=True)
+        print("COPIA", destino, os.path.getsize(destino) >> 20, "MB")
 
 
 if bpy:

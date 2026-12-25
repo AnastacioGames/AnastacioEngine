@@ -109,3 +109,29 @@ abrir a prévia, girar, mover objeto e religar 3 vezes, sem erro. Com as textura
 Sem converter os materiais, o terreno saiu preto em HIP; deve ser por usar nós do jogo, que o Cycles não lê (não comparado com a CPU).
 
 Sem teste: uso prolongado e cena que passe da memória da placa.
+
+## Bake de vários objetos: cena montada uma vez (2026-12-24)
+
+O bake criava a sessão do Cycles, sincronizava a cena e montava o BVH de novo para cada objeto. Numa cena pesada isso era quase todo o tempo:
+2,8 a 4 s de preparo contra cerca de 0,03 s de cálculo de luz por objeto pequeno. Agora a sessão fica viva durante o lote
+(`RE_bake_engine` com `is_batch`, `RenderEngine.is_bake_batch`, `BlenderSession::bake_scene_ready`) e os objetos seguintes reaproveitam a cena.
+
+`tools/debug/cenas/testar_bake_lote.py`, cena gerada de 1,49 milhão de faces, atlas 512, 32 amostras, caixas pequenas, uma medida cada:
+
+| Objetos | Dispositivo | Um por vez (como era) | Em lote |
+|---|---|---|---|
+| 8 | CPU | 27,2 s | 3,6 s |
+| 8 | HIP (RX 6800M) | 23,3 s | 3,0 s |
+| 200 | CPU | não medido | 10,8 s |
+| 200 | HIP (RX 6800M) | não medido | 11,7 s |
+
+Com 8 objetos a imagem do lote é idêntica à de um por vez, texel a texel, na CPU e em HIP. Objetos que ocupam mais texels ganham menos,
+porque o cálculo da luz pesa mais.
+
+A cena continua sendo remontada a cada objeto quando assar um pode mudar o que o próximo vê: objeto oculto no render, shader que lê uma imagem
+que está sendo assada, normal map em espaço tangente e "Selected to Active".
+
+Medida anterior à mudança numa pista de jogo com 2.745 objetos (`testar_bake_cena.py`, operador de lightmap, atlas 1024, 32 amostras, denoise):
+2 e 8 objetos em 21,1 e 41,4 s na CPU, 19,3 e 40,6 s em HIP. Valores aproximados: a máquina podia estar em uso.
+
+Sem teste: cancelar o lote no meio, bake pela janela do editor e a pista inteira com a mudança.

@@ -633,6 +633,51 @@ static Mesh *bake_mesh_new_from_object(Main *bmain, Scene *scene, Object *ob)
 	return me;
 }
 
+/* The render engine can keep its scene (geometry, BVH, textures) between the objects of one bake,
+ * as long as baking one object does not change what the next one would see. */
+static bool bake_is_batch(
+        Main *bmain, ListBase *selected_objects, const eScenePassType pass_type, const int normal_space)
+{
+	CollectionPointerLink *link;
+	bool is_read = false;
+
+	if (BLI_listbase_is_empty(selected_objects) || BLI_listbase_is_single(selected_objects))
+		return false;
+
+	/* multires objects get other UVs while they are baked */
+	if (pass_type == SCE_PASS_NORMAL && normal_space == R_BAKE_SPACE_TANGENT)
+		return false;
+
+	BKE_main_id_tag_idcode(bmain, ID_IM, LIB_TAG_DOIT, false);
+
+	for (link = selected_objects->first; link; link = link->next) {
+		Object *ob = link->ptr.data;
+
+		/* hidden objects are only rendered while they are baked */
+		if (ob->restrictflag & OB_RESTRICT_RENDER)
+			return false;
+
+		for (int i = 0; i < ob->totcol; i++) {
+			Image *image;
+			ED_object_get_active_image(ob, i + 1, &image, NULL, NULL, NULL);
+			if (image)
+				image->id.tag |= LIB_TAG_DOIT;
+		}
+	}
+
+	/* a shader that reads a baked image sees the result of the previous objects */
+	FOREACH_NODETREE_BEGIN(bmain, ntree, id)
+	{
+		for (bNodeLink *nlink = ntree->links.first; nlink; nlink = nlink->next) {
+			ID *node_id = nlink->fromnode ? nlink->fromnode->id : NULL;
+			if (node_id && GS(node_id->name) == ID_IM && (node_id->tag & LIB_TAG_DOIT))
+				is_read = true;
+		}
+	} FOREACH_NODETREE_END;
+
+	return !is_read;
+}
+
 static int bake(
         Render *re, Main *bmain, Scene *scene, Object *ob_low, ListBase *selected_objects, ReportList *reports,
         const eScenePassType pass_type, const int pass_filter, const int margin,
@@ -640,7 +685,7 @@ static int bake(
         const bool is_automatic_name, const bool is_selected_to_active, const bool is_cage,
         const float cage_extrusion, const int normal_space, const eBakeNormalSwizzle normal_swizzle[],
         const char *custom_cage, const char *filepath, const int width, const int height,
-        const char *identifier, ScrArea *sa, const char *uv_layer)
+        const char *identifier, ScrArea *sa, const char *uv_layer, const bool is_batch)
 {
 	int op_result = OPERATOR_CANCELLED;
 	bool ok = false;
@@ -885,7 +930,7 @@ static int bake(
 		/* the baking itself */
 		for (i = 0; i < tot_highpoly; i++) {
 			ok = RE_bake_engine(re, highpoly[i].ob, i, pixel_array_high,
-			                    num_pixels, depth, pass_type, pass_filter, result);
+			                    num_pixels, depth, pass_type, pass_filter, false, result);
 			if (!ok) {
 				BKE_reportf(reports, RPT_ERROR, "Error baking from object \"%s\"", highpoly[i].ob->id.name + 2);
 				goto cage_cleanup;
@@ -911,7 +956,7 @@ cage_cleanup:
 		ob_low->restrictflag &= ~OB_RESTRICT_RENDER;
 
 		if (RE_bake_has_engine(re)) {
-			ok = RE_bake_engine(re, ob_low, 0, pixel_array_low, num_pixels, depth, pass_type, pass_filter, result);
+			ok = RE_bake_engine(re, ob_low, 0, pixel_array_low, num_pixels, depth, pass_type, pass_filter, is_batch, result);
 		}
 		else {
 			BKE_report(reports, RPT_ERROR, "Current render engine does not support baking");
@@ -1210,11 +1255,13 @@ static int bake_exec(bContext *C, wmOperator *op)
 		        bkr.is_clear, bkr.is_split_materials, bkr.is_automatic_name, true, bkr.is_cage,
 		        bkr.cage_extrusion, bkr.normal_space, bkr.normal_swizzle,
 		        bkr.custom_cage, bkr.filepath, bkr.width, bkr.height, bkr.identifier, bkr.sa,
-		        bkr.uv_layer);
+		        bkr.uv_layer, false);
 	}
 	else {
 		CollectionPointerLink *link;
 		const bool is_clear = bkr.is_clear && BLI_listbase_is_single(&bkr.selected_objects);
+		const bool is_batch = bake_is_batch(
+		        bkr.main, &bkr.selected_objects, bkr.pass_type, bkr.normal_space);
 		for (link = bkr.selected_objects.first; link; link = link->next) {
 			Object *ob_iter = link->ptr.data;
 			result = bake(
@@ -1223,8 +1270,10 @@ static int bake_exec(bContext *C, wmOperator *op)
 			        is_clear, bkr.is_split_materials, bkr.is_automatic_name, false, bkr.is_cage,
 			        bkr.cage_extrusion, bkr.normal_space, bkr.normal_swizzle,
 			        bkr.custom_cage, bkr.filepath, bkr.width, bkr.height, bkr.identifier, bkr.sa,
-			        bkr.uv_layer);
+			        bkr.uv_layer, is_batch);
 		}
+		if (is_batch)
+			RE_bake_engine_batch_end(re);
 	}
 
 	RE_SetReports(re, NULL);
@@ -1269,11 +1318,13 @@ static void bake_startjob(void *bkv, short *stop, short *do_update, float *progr
 		        bkr->is_clear, bkr->is_split_materials, bkr->is_automatic_name, true, bkr->is_cage,
 		        bkr->cage_extrusion, bkr->normal_space, bkr->normal_swizzle,
 		        bkr->custom_cage, bkr->filepath, bkr->width, bkr->height, bkr->identifier, bkr->sa,
-		        bkr->uv_layer);
+		        bkr->uv_layer, false);
 	}
 	else {
 		CollectionPointerLink *link;
 		const bool is_clear = bkr->is_clear && BLI_listbase_is_single(&bkr->selected_objects);
+		const bool is_batch = bake_is_batch(
+		        bkr->main, &bkr->selected_objects, bkr->pass_type, bkr->normal_space);
 		for (link = bkr->selected_objects.first; link; link = link->next) {
 			Object *ob_iter = link->ptr.data;
 			bkr->result = bake(
@@ -1282,11 +1333,13 @@ static void bake_startjob(void *bkv, short *stop, short *do_update, float *progr
 			        is_clear, bkr->is_split_materials, bkr->is_automatic_name, false, bkr->is_cage,
 			        bkr->cage_extrusion, bkr->normal_space, bkr->normal_swizzle,
 			        bkr->custom_cage, bkr->filepath, bkr->width, bkr->height, bkr->identifier, bkr->sa,
-			        bkr->uv_layer);
+			        bkr->uv_layer, is_batch);
 
 			if (bkr->result == OPERATOR_CANCELLED)
-				return;
+				break;
 		}
+		if (is_batch)
+			RE_bake_engine_batch_end(bkr->render);
 	}
 
 	RE_SetReports(bkr->render, NULL);
