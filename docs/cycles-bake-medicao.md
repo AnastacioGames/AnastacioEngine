@@ -157,6 +157,6 @@ Em HIP (RX 6800M, 2026-12-25), sem erro do driver: os 5 cancelamentos com 40 obj
 sem volume (bake completo, Esc nas duas etapas, fechar o editor no meio). O log confirma que os objetos foram calculados na placa. Nos Esc do
 botão a cena ainda estava sendo montada; o Esc no meio do lote foi coberto pelo teste de cancelar.
 
-O botão em HIP também passou em AO sem volume (113 objetos calculados, todos na placa) e em INDIRECT com volume de luz (114, todos na placa).
+O botão em HIP também passou em AO sem volume (113 objetos calculados, todos na placa) e, com volume de luz, em INDIRECT (114) e STATIC (340), todos na placa.
 
-Sem teste: o botão em HIP em STATIC com volume de luz, e a pista inteira com a mudança.
+Sem teste: a pista inteira com a mudança.
