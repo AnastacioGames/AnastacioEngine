@@ -1,7 +1,7 @@
 # Botao "Bake Scene" do lightmap no editor de verdade (janela invisivel): roda em segundo plano, mostra progresso,
 # cancela com Esc e devolve a cena (UVs, lampadas, materiais, ajustes) como estava.
 # Uso: python tools/debug/cenas/testar_bake_botao.py <pasta> <cpu|gpu> [modos] [volume 0|1]     modos: STATIC,INDIRECT,AO
-import os, subprocess, sys, time
+import os, re, subprocess, sys, time
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -102,7 +102,7 @@ def diferenca(a, b):
 
 
 try:
-    controle.abrir(str(out / 'lote.range'))
+    controle.abrir(str(out / 'lote.range'), args_extra=('--debug-cycles', '--verbose', '1'))
     ed = controle.Editor()
     log = max((out / 'controle').glob('editor_*.log'), key=lambda p: p.stat().st_mtime)
     py("st.use_gpu, st.resolution, st.use_denoise, st.use_volume, st.use_world = %r, '1024', True, %r, False\nst.volume_spacing = 8" % (gpu, volume))
@@ -143,6 +143,11 @@ try:
             py("st.samples = 16")
             d = diferenca(cheio, py("resultado = estado()"))
             dizer(not d, '%s: Esc em "%s", mudou: %s' % (modo, alvo, d or 'nada'))
+    # cada objeto calculado reserva bake_input no dispositivo; os cancelados ao montar a cena (calculo ~0 s) nao chegam la
+    texto = log.read_text(errors='replace')
+    placa = len(re.findall(r'device_(?:hip|cuda)\.cpp.*bake_input', texto))
+    calculados = sum(float(t) > 0.001 for t in re.findall(r'Bake \S.*: scene .*shading ([\d.e+-]+)s\.', texto))
+    dizer(calculados and (placa >= calculados if gpu else not placa), 'dispositivo: %d objetos calculados, %d na placa' % (calculados, placa))
     ruins = [l for l in log.read_text(errors='replace').splitlines() if 'Traceback' in l or 'EXCEPTION' in l or l.startswith('Error')]
     dizer(not ruins, 'log sem erros' if not ruins else 'log: %s' % ruins[:3])
     # fechar o editor no meio do bake

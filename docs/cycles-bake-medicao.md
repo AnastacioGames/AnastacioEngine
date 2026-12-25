@@ -153,4 +153,8 @@ etapa e fechar o editor no meio (STATIC e INDIRECT). Tudo OK; UVs, lâmpadas, ma
 
 Limites: o preparo dos UVs e o denoise ainda travam a janela; só a janela do botão bloqueia cliques durante o bake, uma segunda janela não.
 
-Sem teste: cancelar e usar o botão em HIP, e a pista inteira com a mudança.
+Em HIP (RX 6800M, 2026-12-25), sem erro do driver: os 5 cancelamentos com 40 objetos deram o mesmo resultado da CPU, e o botão passou em STATIC
+sem volume (bake completo, Esc nas duas etapas, fechar o editor no meio). O log confirma que os objetos foram calculados na placa. Nos Esc do
+botão a cena ainda estava sendo montada; o Esc no meio do lote foi coberto pelo teste de cancelar.
+
+Sem teste: o botão em HIP com INDIRECT, AO e volume de luz, e a pista inteira com a mudança.
