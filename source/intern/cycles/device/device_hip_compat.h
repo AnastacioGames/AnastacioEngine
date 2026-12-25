@@ -7,14 +7,6 @@
 
 #ifndef __HIP_PLATFORM_AMD__
 #  define __HIP_PLATFORM_AMD__
-typedef void *CUgraphicsResource;
-#define CU_GRAPHICS_MAP_RESOURCE_FLAGS_NONE 0
-/* No GL interop on HIP (the bake is background-only). */
-#define cuGraphicsGLRegisterBuffer(a, b, c) hipErrorNotSupported
-#define cuGraphicsMapResources(a, b, c) hipErrorNotSupported
-#define cuGraphicsResourceGetMappedPointer(a, b, c) hipErrorNotSupported
-#define cuGraphicsUnmapResources(a, b, c) hipErrorNotSupported
-#define cuGraphicsUnregisterResource(a) hipErrorNotSupported
 
 #endif
 #include <hip/hip_runtime_api.h>
@@ -41,7 +33,6 @@ typedef unsigned long long CUdeviceptr;
 #define cuDeviceGetName hipDeviceGetName
 #define cuDeviceGetAttribute hipDeviceGetAttribute
 #define cuCtxCreate hipCtxCreate
-#define cuGLCtxCreate hipCtxCreate
 #define cuCtxDestroy hipCtxDestroy
 #define cuCtxPushCurrent hipCtxPushCurrent
 #define cuCtxPopCurrent hipCtxPopCurrent
@@ -121,13 +112,5 @@ static inline hipError_t cuFuncGetAttribute(int *v, int attr, hipFunction_t f) {
 	return hipFuncGetAttribute(v, (hipFunction_attribute)attr, f);
 }
 
-typedef void *CUgraphicsResource;
-#define CU_GRAPHICS_MAP_RESOURCE_FLAGS_NONE 0
-/* No GL interop on HIP (the bake is background-only). */
-#define cuGraphicsGLRegisterBuffer(a, b, c) hipErrorNotSupported
-#define cuGraphicsMapResources(a, b, c) hipErrorNotSupported
-#define cuGraphicsResourceGetMappedPointer(a, b, c) hipErrorNotSupported
-#define cuGraphicsUnmapResources(a, b, c) hipErrorNotSupported
-#define cuGraphicsUnregisterResource(a) hipErrorNotSupported
 
 #endif

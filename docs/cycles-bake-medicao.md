@@ -87,3 +87,14 @@ O denoise do render usa um segundo arquivo, `filter_<gfx>.hipfb`; sem ele, o ren
 
 ### Não testado
 Prévia "Rendered" da 3D View em HIP, outras placas AMD, Linux, e o ganho dos texels em CUDA (sem NVIDIA nesta máquina).
+
+## Prévia Rendered da 3D View em HIP (2026-12-24)
+
+Na primeira versão, trocar a prévia da CPU para HIP travou o editor, e pouco depois o Windows caiu com tela azul no driver `amdkmdag`.
+Causa provável: sem ligação com o OpenGL, a memória da imagem não era alocada e o kernel escrevia num endereço nulo.
+Agora a imagem da prévia fica em memória comum da placa e é copiada para a tela, e `film_convert` recusa endereço nulo.
+
+Teste: `python tools/debug/cenas/testar_previa_gpu.py <pasta> difuso 4` (janela pequena, 4 amostras). Resultado: 2 execuções sem erro;
+na comparação com a CPU, 21 de 96600 pixels diferentes, no máximo 1 nível em 255.
+
+Falta rodar: os outros casos do script (vidro, volume, mover objeto, girar e redimensionar a vista) e a janela em tamanho normal.
