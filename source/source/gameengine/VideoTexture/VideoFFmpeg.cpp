@@ -1047,6 +1047,9 @@ void VideoFFmpeg::seek(double seconds)
 			// a frame already shown would block process(): this one replaces it
 			m_avail = false;
 			process((BYTE *)(frame->data[0]));
+			// refresh() does not count versions: without this Texture skips the upload when
+			// its last one was the image shown before the seek
+			++m_imageVersion;
 			retireShownUpload();
 			releaseFrame(frame);
 		}

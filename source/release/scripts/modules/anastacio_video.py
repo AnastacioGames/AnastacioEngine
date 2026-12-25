@@ -172,10 +172,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         self._video = None
         self._tex = None
         self._filter = None
-        self._gltex = None
         self._size = None
-        self._pixels = None
-        self._pixels_gl = None
         self._sound = None
         self._handle = None
         self._playing = False
@@ -213,9 +210,11 @@ class VideoPlayer(Range.types.KX_PythonComponent):
             self._video = texture.VideoFFmpeg(self.path)
             self._video.repeat = -1 if self.loop else 0
             self._video.framerate = self.speed
-            if not self.fullscreen:
+            if self.fullscreen:
+                self._tex = texture.Texture()  # no material: the filter reads it by bindId
+            else:
                 self._tex = texture.Texture(self.object, self._material_id(args.get("Material", "")))
-                self._tex.source = self._video
+            self._tex.source = self._video
             if args.get("Play Sound", True):
                 self._open_sound()
             # Decode the first frame now, while the scene loads, so play() does not hitch.
@@ -402,57 +401,21 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         if manager.getFilter(FULLSCREEN_PASS) is not None:
             manager.removeFilter(FULLSCREEN_PASS)
         self._filter = manager.addFilter(FULLSCREEN_PASS, logic.RAS_2DFILTER_CUSTOMFILTER, FULLSCREEN_SHADER)
-        if self._gltex is not None:
-            self._filter.setTexture(0, self._gltex, "video_tex")
+        self._filter.setTexture(0, self._tex.bindId, "video_tex")
         if self._size:
             self._filter.setUniform("video_aspect", self._size[0] / max(self._size[1], 1))
         self._filter.setUniform("video_fill", 1.0 if self.fill_screen else 0.0)
         self._filter.setUniform("video_alpha", 0.0)
 
     def _update_image(self):
-        if self._tex is not None:
-            self._tex.refresh(True)
+        if self._tex is None:  # start() failed
             return
-        # fullscreen: own GL texture, updated only when the video has a new frame
-        import bgl
-        if self._gltex is None:
-            self._create_texture()
-            return
-        try:
-            # decodes into our buffer: self._video.image would allocate a copy of the whole frame
-            self._video.refresh(self._pixels, "RGBA")
-        except TypeError:
-            return  # no new frame since the last call
-        bgl.glBindTexture(bgl.GL_TEXTURE_2D, self._gltex)
-        bgl.glTexSubImage2D(bgl.GL_TEXTURE_2D, 0, 0, 0, self._size[0], self._size[1],
-                            bgl.GL_RGBA, bgl.GL_UNSIGNED_BYTE, self._pixels_gl)
-        bgl.glBindTexture(bgl.GL_TEXTURE_2D, 0)
-
-    def _create_texture(self):
-        """First frame: the video size is only known once it is decoded."""
-        import bgl
-        image = self._video.image
-        self._video.refresh()
-        if image is None or not len(image):
-            return
-        self._size = tuple(self._video.size)
-        ids = bgl.Buffer(bgl.GL_INT, 1)
-        bgl.glGenTextures(1, ids)
-        self._gltex = ids[0]
-        bgl.glBindTexture(bgl.GL_TEXTURE_2D, self._gltex)
-        bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MIN_FILTER, bgl.GL_LINEAR)
-        bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MAG_FILTER, bgl.GL_LINEAR)
-        bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_WRAP_S, bgl.GL_CLAMP_TO_EDGE)
-        bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_WRAP_T, bgl.GL_CLAMP_TO_EDGE)
-        bgl.glTexImage2D(bgl.GL_TEXTURE_2D, 0, bgl.GL_RGBA8, self._size[0], self._size[1], 0,
-                         bgl.GL_RGBA, bgl.GL_UNSIGNED_BYTE, image)
-        bgl.glBindTexture(bgl.GL_TEXTURE_2D, 0)
-        # reused for every next frame; the bgl.Buffer is a view of the same memory (no copy)
-        self._pixels = bytearray(self._size[0] * self._size[1] * 4)
-        self._pixels_gl = bgl.Buffer(bgl.GL_BYTE, len(self._pixels), memoryview(self._pixels).cast("b"))
-        if self._filter is not None:
-            self._filter.setTexture(0, self._gltex, "video_tex")
-            self._filter.setUniform("video_aspect", self._size[0] / max(self._size[1], 1))
+        self._tex.refresh(True)
+        if self.fullscreen and self._size is None and self._video.size[0] > 0:
+            # the video size is only known once the first frame is decoded
+            self._size = tuple(self._video.size)
+            if self._filter is not None:
+                self._filter.setUniform("video_aspect", self._size[0] / max(self._size[1], 1))
 
     def _finish(self):
         self._playing = False
@@ -616,3 +579,7 @@ class VideoPlayer(Range.types.KX_PythonComponent):
                 self.object.scene.filterManager.removeFilter(FULLSCREEN_PASS)
             except Exception:
                 pass
+            try:
+                self._tex.close()
+            except (RuntimeError, SystemError):
+                pass  # already freed with the scene

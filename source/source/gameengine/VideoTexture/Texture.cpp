@@ -74,7 +74,8 @@ static std::vector<Texture *> textures;
 PyObject *Texture_close(Texture *self);
 
 Texture::Texture()
-	:m_actTex(0),
+	:m_useMatTexture(false),
+	m_actTex(0),
 	m_orgTex(0),
 	m_orgImg(0),
 	m_orgSaved(false),
@@ -84,7 +85,7 @@ Texture::Texture()
 	m_scene(nullptr),
 	m_mipmap(false),
 	m_scaledImBuf(nullptr),
-	m_lastClock(0.0),
+	m_lastClock(-1.0),
 	m_lastImage(nullptr),
 	m_lastVersion(0),
 	m_lastTex(0),
@@ -133,8 +134,19 @@ void Texture::FreeAllTextures(KX_Scene *scene)
 	}
 }
 
+/// Created without a game object: only used through bindId, there is nothing to replace or restore.
+static bool isStandalone(const Texture *texture)
+{
+	return texture->m_matTexture == nullptr && texture->m_imgTexture == nullptr;
+}
+
 void Texture::Close()
 {
+	if (isStandalone(this) && m_actTex != 0) {
+		glDeleteTextures(1, (GLuint *)&m_actTex);
+		m_actTex = 0;
+		m_lastImage = nullptr;
+	}
 	if (m_orgSaved) {
 		m_orgSaved = false;
 		// restore original texture code
@@ -323,10 +335,25 @@ static int Texture_init(PyObject *self, PyObject *args, PyObject *kwds)
 	static const char *kwlist[] = {"gameObj", "materialID", "textureID", "textureObj", nullptr};
 
 	// get parameters
-	if (!PyArg_ParseTupleAndKeywords(args, kwds, "O|hhO!",
+	if (!PyArg_ParseTupleAndKeywords(args, kwds, "|OhhO!",
 	                                 const_cast<char **>(kwlist), &obj, &matID, &texID, &Texture::Type,
 	                                 &texObj)) {
 		return -1;
+	}
+
+	// no object: a texture of its own, to use bindId in a 2D filter for example
+	if (obj == nullptr) {
+		if (texObj != nullptr) {
+			PyErr_SetString(PyExc_TypeError, "Texture(): textureObj needs a gameObj");
+			return -1;
+		}
+		tex->m_scene = KX_GetActiveScene();
+		glGenTextures(1, (GLuint *)&tex->m_actTex);
+		glBindTexture(GL_TEXTURE_2D, tex->m_actTex);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		glBindTexture(GL_TEXTURE_2D, 0);
+		return 0;
 	}
 
 	KX_GameObject *gameObj = nullptr;
@@ -418,9 +445,9 @@ EXP_PYMETHODDEF_DOC(Texture, refresh, "Refresh texture from source")
 		try
 		{
 			// if source is available
-			if (m_source != nullptr) {
+			if (m_source != nullptr && !(isStandalone(this) && m_actTex == 0)) {
 				// check texture code
-				if (!m_orgSaved) {
+				if (!m_orgSaved && !isStandalone(this)) {
 					m_orgSaved = true;
 					// save original image code
 					if (m_useMatTexture) {
@@ -504,7 +531,7 @@ PyObject *Texture::pyattr_get_bindId(EXP_PyObjectPlus *self_v, const EXP_PYATTRI
 	Texture *self = (Texture *)self_v;
 
 	unsigned int id = self->m_actTex;
-	return Py_BuildValue("h", id);
+	return Py_BuildValue("I", id);
 }
 
 // get mipmap value

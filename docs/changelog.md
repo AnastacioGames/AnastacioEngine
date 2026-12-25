@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 - Vídeo em tela cheia por PBO e busca em pausa corrigida
+
+- `bge.texture.Texture()` pode ser criada sem objeto: cria uma textura própria, lida por `bindId`. `anastacio_video.py` usa isso no filtro de tela cheia, e o quadro vai do cache à GPU por PBO, sem passar pelo Python. Sem `ARB_buffer_storage`, usa o envio antigo da `Texture`.
+- Correção: `VideoFFmpeg::seek` em pausa não contava uma nova versão da imagem, e o vídeo em material podia continuar mostrando o quadro anterior (falhava em 6 de 8 buscas; agora 8 de 8 corretas). A `Texture` também não ignora mais o primeiro `refresh` com o relógio em 0 (Autoplay desligado).
+- Medido no jogo (Windows, RX 6800M, 60 FPS; % de um núcleo), antes da correção do relógio em 0: 4K30, 12,8-13,9 para 0,04 ms por quadro novo e thread principal de 84% para 66-70%; 1080p30, 2,4 para 0,04 ms e 69% para 66%; 1080p60, 2,2-2,5 para 0,05-0,07 ms e 72% para 59-69%, com quadros repetidos em duas de quatro rodadas (460 e 475 de 480). RAM em 4K de 1.124 para 1.096 MB.
+- Testado no runtime: textura igual ao quadro decodificado em H.264 1080p e 4K e VP9 (pausa, seek, replay, reinício da cena). A falha isolada em 4K com três jogos em paralelo, registrada na entrada do vídeo em material, também ocorre no caminho antigo da tela cheia: é atraso por sobrecarga. Não testados: Linux, iGPU, jogo dentro do editor e build Web/Android.
+
 ## 2026-12-24 - Vídeo em material: envio à GPU por PBO mapeado
 
 - Quando só uma `Texture` usa o vídeo, a thread do cache converte o quadro, já invertido, direto em PBOs mapeados de forma persistente (`VideoUploadBuffers`), e `Texture::refresh` envia do PBO. São 12 buffers em RAM (`GL_CLIENT_STORAGE_BIT`), até 430 MB no total (cobre 4K); com 5, um engasgo de 300 ms congelava o 4K por ~0,2 s.

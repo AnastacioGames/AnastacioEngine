@@ -652,10 +652,8 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 
 ### Vídeo no jogo (opcional)
 
-Tela cheia sem cópia extra, FFmpeg 4.4.6 e vídeo em material por PBO já feitos (ver [changelog](changelog.md), 24/12/2026).
+Tela cheia sem cópia extra, FFmpeg 4.4.6 e envio por PBO (material e tela cheia) já feitos (ver [changelog](changelog.md), 24/12/2026).
 
-- **Tela cheia por PBO:** hoje o quadro ainda passa pelo Python (`anastacio_video.py`), com cerca de 2 a 3 ms por
-  quadro novo em 1080p na thread principal. Usar o mesmo envio direto do vídeo em material (`VideoUploadBuffers`).
 - **Decodificação pela placa de vídeo (D3D11VA, Windows):** pode aliviar a CPU que resta em 4K. Medir antes de
   implementar, incluindo o custo de levar o quadro até o OpenGL.
 - **Validar o PBO** em Linux, placa integrada, jogo dentro do editor e build Web/Android (estes dois usam o caminho antigo).
