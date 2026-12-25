@@ -569,6 +569,12 @@ bool RE_bake_engine(
 	return !bake_error;
 }
 
+/* The user cancelled: the result of the last RE_bake_engine is incomplete. */
+bool RE_bake_engine_test_break(Render *re)
+{
+	return re->test_break && re->test_break(re->tbh);
+}
+
 /* Free the engine kept alive by RE_bake_engine(is_batch = true). */
 void RE_bake_engine_batch_end(Render *re)
 {

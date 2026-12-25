@@ -6,6 +6,7 @@
 #     um       um bake por objeto, na mesma imagem: monta a cena de novo a cada um; e a referencia
 #     -oculto  sufixo (um-oculto, lote-oculto): um alvo escondido no render; o lote tem que cair no caminho antigo
 #     -le      sufixo: um material da cena le a imagem que esta sendo assada; idem
+#     salvar   nao assa: grava <pasta>/lote.range, com a imagem "alvo" pronta (usado por testar_bake_cancelar.py)
 import bpy, sys, os, time
 import numpy as np
 from bl_operators import anastacio_lightmap as lm
@@ -138,6 +139,14 @@ def assar(modo):
     return px
 
 
+if modos == ['salvar']:
+    img = bpy.data.images.new("alvo", ATLAS, ATLAS, alpha=True, float_buffer=True)
+    img.generated_color = (0, 0, 0, 0)
+    for x in nos:
+        x.image = img
+    lm.select_only(sc, alvos)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "lote.range"))
+    modos = []
 feito = {m: assar(m) for m in modos}
 for m in modos:
     ref = m.replace('lote', 'um')

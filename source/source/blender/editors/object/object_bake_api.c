@@ -964,6 +964,10 @@ cage_cleanup:
 		}
 	}
 
+	/* cancelled: keep what the images already had, instead of writing an incomplete result */
+	if (ok && RE_bake_engine_test_break(re))
+		goto cleanup;
+
 	/* normal space conversion
 	 * the normals are expected to be in world space, +X +Y +Z */
 	if (ok && pass_type == SCE_PASS_NORMAL) {
@@ -1271,6 +1275,9 @@ static int bake_exec(bContext *C, wmOperator *op)
 			        bkr.cage_extrusion, bkr.normal_space, bkr.normal_swizzle,
 			        bkr.custom_cage, bkr.filepath, bkr.width, bkr.height, bkr.identifier, bkr.sa,
 			        bkr.uv_layer, is_batch);
+
+			if (G.is_break)
+				break;
 		}
 		if (is_batch)
 			RE_bake_engine_batch_end(re);

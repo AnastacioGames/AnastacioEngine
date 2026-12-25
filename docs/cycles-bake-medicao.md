@@ -134,4 +134,13 @@ que está sendo assada, normal map em espaço tangente e "Selected to Active".
 Medida anterior à mudança numa pista de jogo com 2.745 objetos (`testar_bake_cena.py`, operador de lightmap, atlas 1024, 32 amostras, denoise):
 2 e 8 objetos em 21,1 e 41,4 s na CPU, 19,3 e 40,6 s em HIP. Valores aproximados: a máquina podia estar em uso.
 
-Sem teste: cancelar o lote no meio, bake pela janela do editor e a pista inteira com a mudança.
+### Cancelar com Esc
+
+`tools/debug/cenas/testar_bake_cancelar.py` cancela o bake no editor (janela invisível, Esc simulado) ao montar a cena, no começo, no meio e perto do fim.
+O teste achou uma falha antiga: depois do Esc o bake passava por todos os objetos restantes e gravava vazio por cima do que a imagem já tinha.
+Agora ele para no objeto atual e não grava resultado cancelado. Na CPU, os 5 cancelamentos deixaram a imagem anterior intacta, e o bake
+completo feito em seguida saiu idêntico ao de referência.
+
+O botão de lightmap (`scene.ae_lightmap_bake`) roda sem job, com a janela parada, e não atende ao Esc durante o bake.
+
+Sem teste: cancelar em HIP e a pista inteira com a mudança.
