@@ -88,9 +88,9 @@ casos = [
     ('volume', "bola.data.materials[0] = bpy.data.materials['vo']", ''),
     ('exposicao', 'sc.view_settings.exposure = 1', ''),
     ('transparente', 'sc.cycles.film_transparent = True', ''),
-    # mudancas com a previa ja rodando
+    # mudancas com a previa ja rodando (200 amostras a mais seguram o render ate a mudanca chegar)
     ('mover', '', 'bola.location = (-1, 0, 1.4)'),
-    ('trocar_material', '', "bola.data.materials[0] = bpy.data.materials['g']"),
+    ('trocar_material', '', "bola.data.materials[0] = bpy.data.materials['g']\nbola.data.update()\nbola.update_tag({'OBJECT', 'DATA'})"),
     ('girar_vista', '', "rv.view_perspective = 'PERSP'\nrv.view_rotation = (0.8, 0.5, 0.2, 0.3)\nrv.view_distance = 9"),
     ('redimensionar', '', "bpy.ops.screen.region_quadview({'window': bpy.context.window_manager.windows[0], 'screen': "
      "bpy.context.window_manager.windows[0].screen, 'area': area, 'region': [r for r in area.regions if r.type == 'WINDOW'][-1]})"),
@@ -106,9 +106,16 @@ v3d.viewport_shade = 'RENDERED'
 resultado = sc.cycles.device
 ''' % (gpu, seed, AMOSTRAS))
     if durante:
-        time.sleep(1.0)
+        parada = foto(nome)
+        for _ in range(3):  # interrompe e recomeca o render no meio
+            py("sc.cycles.preview_samples = %d\nbola.location.x += 0.3" % (AMOSTRAS + 200))
+            foto(nome)
+            time.sleep(0.1)
+        py("sc.cycles.preview_samples = %d\nbola.location = (0, 0, 1)" % AMOSTRAS)
         py(durante)
     im, dt = estavel(nome)
+    if durante and np.abs(im - parada).mean() < 0.002:
+        raise RuntimeError(nome + ': a mudanca nao apareceu na previa')
     if nome.startswith('redimensionar'):
         py(durante)  # volta a vista unica
     py("v3d.viewport_shade = 'SOLID'")

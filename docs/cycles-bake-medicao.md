@@ -86,7 +86,7 @@ O teste achou duas falhas, corrigidas: o F12 não rodava (blocos de 512 num kern
 O denoise do render usa um segundo arquivo, `filter_<gfx>.hipfb`; sem ele, o render com Denoising para com uma mensagem.
 
 ### Não testado
-Prévia "Rendered" da 3D View em HIP, outras placas AMD, Linux, e o ganho dos texels em CUDA (sem NVIDIA nesta máquina).
+Outras placas AMD, Linux, e o ganho dos texels em CUDA (sem NVIDIA nesta máquina).
 
 ## Prévia Rendered da 3D View em HIP (2026-12-24)
 
@@ -97,4 +97,10 @@ Agora a imagem da prévia fica em memória comum da placa e é copiada para a te
 Teste: `python tools/debug/cenas/testar_previa_gpu.py <pasta> difuso 4` (janela pequena, 4 amostras). Resultado: 2 execuções sem erro;
 na comparação com a CPU, 21 de 96600 pixels diferentes, no máximo 1 nível em 255.
 
-Falta rodar: os outros casos do script (vidro, volume, mover objeto, girar e redimensionar a vista) e a janela em tamanho normal.
+Depois rodaram os 11 casos (materiais, exposição, fundo transparente, mover objeto, trocar material, girar e redimensionar a vista),
+em janela pequena com 4 amostras e em janela normal (1137x635) com 64 ou 16. Todos OK, sem erro novo do driver.
+
+Tempo até a imagem parar, 64 amostras, uma medida cada: difuso 23,7 s na CPU e 3,8 s em HIP; textura 33,9 e 4,3;
+vidro 20,2 e 4,2; Principled 17,7 e 3,9; volume 23,4 e 3,9.
+
+Sem teste: cena grande de jogo e uso prolongado.
