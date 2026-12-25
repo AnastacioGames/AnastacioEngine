@@ -1224,7 +1224,9 @@ void uiLayoutBoxSetCustomColor(uiLayout *layout, const unsigned char col[3]) RET
 #ifndef WITH_BLENDER /* duplicate: real impl now linked (UI_icons_reload_internal) */
 void UI_icons_reload_internal(void) RET_NONE
 #endif
+#ifndef WITH_BLENDER /* real impl linked in editor builds */
 void uiTemplateDragFile(struct uiLayout *layout, const char *path, const char *text, int icon) RET_NONE
+#endif
 #ifndef WITH_BLENDER /* duplicate: real impl now linked (uiTemplateIconView) */
 void uiTemplateIconView(struct uiLayout *layout, struct PointerRNA *ptr, const char *propname, bool show_labels, float icon_scale, float image_aspect) RET_NONE
 #endif
