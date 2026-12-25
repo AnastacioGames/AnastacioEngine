@@ -650,6 +650,16 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
   dinâmica foi visto na tela em 2026-11-29; DetourCrowd fica para depois; segmentos de borda da Obstacle Simulation seguem
   os do build inicial.
 
+### Vídeo no jogo (opcional)
+
+Tela cheia sem cópia extra, FFmpeg 4.4.6 e vídeo em material por PBO já feitos (ver [changelog](changelog.md), 24/12/2026).
+
+- **Tela cheia por PBO:** hoje o quadro ainda passa pelo Python (`anastacio_video.py`), com cerca de 2 a 3 ms por
+  quadro novo em 1080p na thread principal. Usar o mesmo envio direto do vídeo em material (`VideoUploadBuffers`).
+- **Decodificação pela placa de vídeo (D3D11VA, Windows):** pode aliviar a CPU que resta em 4K. Medir antes de
+  implementar, incluindo o custo de levar o quadro até o OpenGL.
+- **Validar o PBO** em Linux, placa integrada, jogo dentro do editor e build Web/Android (estes dois usam o caminho antigo).
+
 ## Iluminação e gráficos
 
 - **Fog - Volumetric:** 10 itens em [plano-volumetric.md](plano-volumetric.md); itens 1-3 (vento/manhã, raios de
