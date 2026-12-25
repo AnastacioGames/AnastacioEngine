@@ -13,7 +13,8 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - `changeSSRValues`, `changeSSAOValues` e `changeLightScatterValues` com argumentos omitidos gravavam valores não inicializados no filtro. Agora o que é omitido (ou -1) mantém o valor atual.
 - Light scattering ligado por script numa cena que carregou sem o efeito não recebia a posição do sol (ficava fixa em 0,5 x 0).
 - `saveGlobalDict` num jogo `.rasec` gravava `jogo.rasec.save`; agora grava `jogo.save`, como no `.range`. O load ainda lê o nome antigo quando o novo não existe.
-- Os dois últimos itens foram comparados com as notas da Range 1.67 (que não tem código publicado). Não testado em execução.
+- Os dois últimos itens foram comparados com as notas da Range 1.67 (que não tem código publicado); ver [comparacao-range-167.md](comparacao-range-167.md).
+- Testado no runtime Linux (Mesa llvmpipe): sol do light scatter e argumentos omitidos do light scatter reproduzidos sem a correção e ausentes com ela; save e load `.rasec` conferidos. Em SSR e SSAO a falha não apareceu nas imagens; com a correção, a chamada parcial dá a mesma imagem da completa, dentro do ruído. Não testado: Windows, GPU real e Web.
 
 ## 2026-12-25 - Vídeo: busca em pausa no fim do arquivo
 
