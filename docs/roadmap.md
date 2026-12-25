@@ -656,7 +656,6 @@ Tela cheia sem cópia extra, FFmpeg 4.4.6, envio por PBO (material e tela cheia)
 
 - **Validar a decodificação pela placa (D3D11VA)** em NVIDIA, Intel, placa integrada, VP9 4K, vários vídeos 4K juntos e
   jogo dentro do editor.
-- **Seek em pausa no último quadro:** num clipe HEVC de 6 s a imagem difere da referência; investigar.
 - **Validar o PBO** em Linux, placa integrada, jogo dentro do editor e build Web/Android (estes dois usam o caminho antigo).
 
 ## Iluminação e gráficos

@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 - Vídeo: busca em pausa no fim do arquivo
+
+- `VideoFFmpeg.seek()` pausado no fim (ou além do último quadro, como em arquivo com áudio mais longo) mantinha a imagem
+  antiga: o quadro pedido não existe. Agora mostra o último quadro, e `time` informa o tempo dele. `play()` depois disso
+  continua recomeçando do início.
+- `seek(k / fps)` podia mostrar o quadro anterior por arredondamento (123 / 30 dava 122,99999): há tolerância de 0,001 quadro.
+- Testado com clipes de quadros numerados: H.264, HEVC, VP9, 29,97 FPS, 25 FPS sem B-frames, áudio de 6,5 e 40 s; HEVC e
+  H.264 em 4K pela placa e pela CPU. Não testado: Linux, Web e Android.
+- Em aberto: com a decodificação atrasada, `time` informa o quadro pedido, não o que está na tela (já era assim).
+
 ## 2026-12-24 - Vídeo 4K: decodificação pela placa de vídeo (D3D11VA, Windows)
 
 - `VideoFFmpeg` decodifica na placa vídeos H.264, HEVC e VP9 de 8 bits (4:2:0) acima de 1080p e até 4K30. O quadro volta à RAM (NV12), é separado em YUV420P e segue pela conversão e pelo PBO de sempre. Acima disso (4K60) continua na CPU: copiar e converter leva ~15 ms por quadro 4K. Há um teto somado para vários vídeos ao mesmo tempo.

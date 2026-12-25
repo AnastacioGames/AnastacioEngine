@@ -144,6 +144,9 @@ protected:
 	/// current file pointer position in file expressed in frame number
 	std::atomic<long> m_curPosition;
 
+	/// paused seek: past the last frame of the file, grabFrame() returns that last frame
+	bool m_lastIfPastEnd = false;
+
 	/// time of video play start
 	double m_startTime;
 

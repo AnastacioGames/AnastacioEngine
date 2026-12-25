@@ -1274,7 +1274,8 @@ void VideoFFmpeg::seek(double seconds)
 	stopCache();
 	m_eof = false;
 	// play() continues after m_lastFrame; the frame before the target makes the target show
-	m_lastFrame = long(seconds * m_baseFrameRate) - 1;
+	// the tolerance is for exact frame times: 123 / 30.0 * 30.0 is 122.99999
+	m_lastFrame = long(seconds * m_baseFrameRate + 1e-3) - 1;
 	m_startTime = PIL_check_seconds_timer() - seconds / m_frameRate;
 	// calcImage only decodes while playing: paused or stopped, decode the target now so the
 	// jump shows at once (no cache thread here, play() starts it from this frame)
@@ -1282,10 +1283,13 @@ void VideoFFmpeg::seek(double seconds)
 		const long target = m_lastFrame + 1;
 		const bool threaded = m_isThreaded;
 		m_isThreaded = false;
+		m_lastIfPastEnd = true;
 		AVFrame *frame = grabFrame(target);
+		m_lastIfPastEnd = false;
 		m_isThreaded = threaded;
 		if (frame != nullptr) {
-			m_lastFrame = target;
+			// at the end of the file it is the last frame, before the target
+			m_lastFrame = m_eof ? long(m_curPosition) : target;
 			init(short(m_codecCtx->width), short(m_codecCtx->height));
 			// a frame already shown would block process(): this one replaces it
 			m_avail = false;
@@ -1615,6 +1619,31 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 	// find the correct frame, in case of streaming and no cache, it means just
 	// return the next frame. This is not quite correct, may need more work
 	bool flushing = false;
+	const bool direct = (posFound == 1);
+	// last frame before the target, for m_lastIfPastEnd
+	AVFrame *previous = m_lastIfPastEnd ? av_frame_alloc() : nullptr;
+	int64_t previousTs = 0;
+	auto convertFrame = [this]() {
+		AVFrame *input = m_frame;
+		if (m_deinterlace) {
+			if (avpicture_deinterlace(
+					(AVPicture *)m_frameDeinterlaced,
+					(const AVPicture *)m_frame,
+					m_pixFmt,
+					m_codecCtx->width,
+					m_codecCtx->height) >= 0) {
+				input = m_frameDeinterlaced;
+			}
+		}
+		// convert to RGB24
+		sws_scale(m_imgConvertCtx,
+		          input->data,
+		          input->linesize,
+		          0,
+		          m_codecCtx->height,
+		          m_frameRGB->data,
+		          m_frameRGB->linesize);
+	};
 	while (true)
 	{
 		if (!flushing && av_read_frame(m_formatCtx, &packet) < 0) {
@@ -1648,6 +1677,12 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 				if (dts >= targetTs) {
 					posFound = 1;
 				}
+				else if (previous) {
+					av_frame_unref(previous);
+					if (av_frame_ref(previous, m_frame) >= 0) {
+						previousTs = dts;
+					}
+				}
 			}
 
 			if (frameFinished && posFound == 1) {
@@ -1661,24 +1696,7 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 					break;
 				}
 
-				if (m_deinterlace) {
-					if (avpicture_deinterlace(
-							(AVPicture *)m_frameDeinterlaced,
-							(const AVPicture *)m_frame,
-							m_pixFmt,
-							m_codecCtx->width,
-							m_codecCtx->height) >= 0) {
-						input = m_frameDeinterlaced;
-					}
-				}
-				// convert to RGB24
-				sws_scale(m_imgConvertCtx,
-				          input->data,
-				          input->linesize,
-				          0,
-				          m_codecCtx->height,
-				          m_frameRGB->data,
-				          m_frameRGB->linesize);
+				convertFrame();
 				av_free_packet(&packet);
 				frameLoaded = true;
 				break;
@@ -1692,11 +1710,32 @@ AVFrame *VideoFFmpeg::grabFrame(long position)
 	}
 #ifdef VIDEO_HWDECODE
 	if (m_hwLost && !frameLoaded) {
+		av_frame_free(&previous);
 		// again with the CPU
 		return grabFrame(position);
 	}
 #endif
 	m_eof = m_isFile && !frameLoaded;
+	if (previous) {
+		const bool usePrevious = m_eof && previous->data[0];
+		if (usePrevious) {
+			av_frame_unref(m_frame);
+			av_frame_move_ref(m_frame, previous);
+			convertFrame();
+			m_curPosition = (long)((previousTs - startTs) * (m_baseFrameRate * timeBase) + 0.5);
+		}
+		av_frame_free(&previous);
+		if (usePrevious) {
+			// m_eof stays set: play() starts over, as at the end of the video
+			return m_frameRGB;
+		}
+		if (m_eof && direct) {
+			// the file was already at its end, no frame was read: seek back to find the last one
+			m_curPosition = std::numeric_limits<long>::max() - 1;
+			m_eof = false;
+			return grabFrame(position);
+		}
+	}
 	if (frameLoaded) {
 		m_curPosition = (long)((dts - startTs) * (m_baseFrameRate * timeBase) + 0.5);
 		if (m_isThreaded) {
