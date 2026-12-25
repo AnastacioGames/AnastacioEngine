@@ -174,7 +174,8 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         self._filter = None
         self._gltex = None
         self._size = None
-        self._uploaded = None
+        self._pixels = None
+        self._pixels_gl = None
         self._sound = None
         self._handle = None
         self._playing = False
@@ -412,35 +413,46 @@ class VideoPlayer(Range.types.KX_PythonComponent):
         if self._tex is not None:
             self._tex.refresh(True)
             return
-        # fullscreen: own GL texture, filled from the video image (a bgl.Buffer) when the frame changes
+        # fullscreen: own GL texture, updated only when the video has a new frame
         import bgl
-        image = self._video.image
-        shown = self._video.time
-        self._video.refresh()
-        if image is None or not len(image) or shown == self._uploaded:
-            return
-        self._uploaded = shown
         if self._gltex is None:
-            self._size = tuple(self._video.size)
-            ids = bgl.Buffer(bgl.GL_INT, 1)
-            bgl.glGenTextures(1, ids)
-            self._gltex = ids[0]
-            bgl.glBindTexture(bgl.GL_TEXTURE_2D, self._gltex)
-            bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MIN_FILTER, bgl.GL_LINEAR)
-            bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MAG_FILTER, bgl.GL_LINEAR)
-            bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_WRAP_S, bgl.GL_CLAMP_TO_EDGE)
-            bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_WRAP_T, bgl.GL_CLAMP_TO_EDGE)
-            bgl.glTexImage2D(bgl.GL_TEXTURE_2D, 0, bgl.GL_RGBA8, self._size[0], self._size[1], 0,
-                             bgl.GL_RGBA, bgl.GL_UNSIGNED_BYTE, image)
-            bgl.glBindTexture(bgl.GL_TEXTURE_2D, 0)
-            if self._filter is not None:
-                self._filter.setTexture(0, self._gltex, "video_tex")
-                self._filter.setUniform("video_aspect", self._size[0] / max(self._size[1], 1))
+            self._create_texture()
             return
+        try:
+            # decodes into our buffer: self._video.image would allocate a copy of the whole frame
+            self._video.refresh(self._pixels, "RGBA")
+        except TypeError:
+            return  # no new frame since the last call
         bgl.glBindTexture(bgl.GL_TEXTURE_2D, self._gltex)
         bgl.glTexSubImage2D(bgl.GL_TEXTURE_2D, 0, 0, 0, self._size[0], self._size[1],
-                            bgl.GL_RGBA, bgl.GL_UNSIGNED_BYTE, image)
+                            bgl.GL_RGBA, bgl.GL_UNSIGNED_BYTE, self._pixels_gl)
         bgl.glBindTexture(bgl.GL_TEXTURE_2D, 0)
+
+    def _create_texture(self):
+        """First frame: the video size is only known once it is decoded."""
+        import bgl
+        image = self._video.image
+        self._video.refresh()
+        if image is None or not len(image):
+            return
+        self._size = tuple(self._video.size)
+        ids = bgl.Buffer(bgl.GL_INT, 1)
+        bgl.glGenTextures(1, ids)
+        self._gltex = ids[0]
+        bgl.glBindTexture(bgl.GL_TEXTURE_2D, self._gltex)
+        bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MIN_FILTER, bgl.GL_LINEAR)
+        bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MAG_FILTER, bgl.GL_LINEAR)
+        bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_WRAP_S, bgl.GL_CLAMP_TO_EDGE)
+        bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_WRAP_T, bgl.GL_CLAMP_TO_EDGE)
+        bgl.glTexImage2D(bgl.GL_TEXTURE_2D, 0, bgl.GL_RGBA8, self._size[0], self._size[1], 0,
+                         bgl.GL_RGBA, bgl.GL_UNSIGNED_BYTE, image)
+        bgl.glBindTexture(bgl.GL_TEXTURE_2D, 0)
+        # reused for every next frame; the bgl.Buffer is a view of the same memory (no copy)
+        self._pixels = bytearray(self._size[0] * self._size[1] * 4)
+        self._pixels_gl = bgl.Buffer(bgl.GL_BYTE, len(self._pixels), memoryview(self._pixels).cast("b"))
+        if self._filter is not None:
+            self._filter.setTexture(0, self._gltex, "video_tex")
+            self._filter.setUniform("video_aspect", self._size[0] / max(self._size[1], 1))
 
     def _finish(self):
         self._playing = False

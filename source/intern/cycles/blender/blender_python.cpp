@@ -918,14 +918,16 @@ static PyObject *enable_print_stats_func(PyObject * /*self*/, PyObject * /*args*
 static PyObject *get_device_types_func(PyObject * /*self*/, PyObject * /*args*/)
 {
 	vector<DeviceType> device_types = Device::available_types();
-	bool has_cuda = false, has_opencl = false;
+	bool has_cuda = false, has_opencl = false, has_hip = false;
 	foreach(DeviceType device_type, device_types) {
 		has_cuda   |= (device_type == DEVICE_CUDA);
 		has_opencl |= (device_type == DEVICE_OPENCL);
+		has_hip    |= (device_type == DEVICE_HIP);
 	}
-	PyObject *list = PyTuple_New(2);
+	PyObject *list = PyTuple_New(3);
 	PyTuple_SET_ITEM(list, 0, PyBool_FromLong(has_cuda));
 	PyTuple_SET_ITEM(list, 1, PyBool_FromLong(has_opencl));
+	PyTuple_SET_ITEM(list, 2, PyBool_FromLong(has_hip));
 	return list;
 }
 

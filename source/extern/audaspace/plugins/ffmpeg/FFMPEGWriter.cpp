@@ -83,6 +83,8 @@ void FFMPEGWriter::encode()
 	av_channel_layout_copy(&m_frame->ch_layout, &m_codecCtx->ch_layout);
 #else
 	m_frame->channel_layout = m_codecCtx->channel_layout;
+	// FFmpeg 4.4 refuses the frame when only the layout is set
+	m_frame->channels = m_codecCtx->channels;
 #endif
 
 	if(avcodec_fill_audio_frame(m_frame, m_specs.channels, m_codecCtx->sample_fmt, reinterpret_cast<data_t*>(data), m_input_buffer.getSize(), 0) < 0)

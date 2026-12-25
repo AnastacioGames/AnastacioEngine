@@ -38,6 +38,7 @@ bool Device::need_devices_update = true;
 thread_mutex Device::device_mutex;
 vector<DeviceInfo> Device::opencl_devices;
 vector<DeviceInfo> Device::cuda_devices;
+vector<DeviceInfo> Device::hip_devices;
 vector<DeviceInfo> Device::cpu_devices;
 vector<DeviceInfo> Device::network_devices;
 uint Device::devices_initialized_mask = 0;
@@ -229,6 +230,14 @@ Device *Device::create(DeviceInfo& info, Stats &stats, Profiler &profiler, bool 
 				device = NULL;
 			break;
 #endif
+#ifdef WITH_HIP
+		case DEVICE_HIP:
+			if(device_hip_init())
+				device = device_hip_create(info, stats, profiler, background);
+			else
+				device = NULL;
+			break;
+#endif
 #ifdef WITH_MULTI
 		case DEVICE_MULTI:
 			device = device_multi_create(info, stats, profiler, background);
@@ -260,6 +269,8 @@ DeviceType Device::type_from_string(const char *name)
 		return DEVICE_CPU;
 	else if(strcmp(name, "CUDA") == 0)
 		return DEVICE_CUDA;
+	else if(strcmp(name, "HIP") == 0)
+		return DEVICE_HIP;
 	else if(strcmp(name, "OPENCL") == 0)
 		return DEVICE_OPENCL;
 	else if(strcmp(name, "NETWORK") == 0)
@@ -276,6 +287,8 @@ string Device::string_from_type(DeviceType type)
 		return "CPU";
 	else if(type == DEVICE_CUDA)
 		return "CUDA";
+	else if(type == DEVICE_HIP)
+		return "HIP";
 	else if(type == DEVICE_OPENCL)
 		return "OPENCL";
 	else if(type == DEVICE_NETWORK)
@@ -292,6 +305,9 @@ vector<DeviceType> Device::available_types()
 	types.push_back(DEVICE_CPU);
 #ifdef WITH_CUDA
 	types.push_back(DEVICE_CUDA);
+#endif
+#ifdef WITH_HIP
+	types.push_back(DEVICE_HIP);
 #endif
 #ifdef WITH_OPENCL
 	types.push_back(DEVICE_OPENCL);
@@ -333,6 +349,20 @@ vector<DeviceInfo> Device::available_devices(uint mask)
 			devices_initialized_mask |= DEVICE_MASK_CUDA;
 		}
 		foreach(DeviceInfo& info, cuda_devices) {
+			devices.push_back(info);
+		}
+	}
+#endif
+
+#ifdef WITH_HIP
+	if(mask & DEVICE_MASK_HIP) {
+		if(!(devices_initialized_mask & DEVICE_MASK_HIP)) {
+			if(device_hip_init()) {
+				device_hip_info(hip_devices);
+			}
+			devices_initialized_mask |= DEVICE_MASK_HIP;
+		}
+		foreach(DeviceInfo& info, hip_devices) {
 			devices.push_back(info);
 		}
 	}
@@ -387,6 +417,15 @@ string Device::device_capabilities(uint mask)
 		if(device_cuda_init()) {
 			capabilities += "\nCUDA device capabilities:\n";
 			capabilities += device_cuda_capabilities();
+		}
+	}
+#endif
+
+#ifdef WITH_HIP
+	if(mask & DEVICE_MASK_HIP) {
+		if(device_hip_init()) {
+			capabilities += "\nHIP device capabilities:\n";
+			capabilities += device_hip_capabilities();
 		}
 	}
 #endif
@@ -462,6 +501,7 @@ void Device::free_memory()
 {
 	devices_initialized_mask = 0;
 	cuda_devices.free_memory();
+	hip_devices.free_memory();
 	opencl_devices.free_memory();
 	cpu_devices.free_memory();
 	network_devices.free_memory();

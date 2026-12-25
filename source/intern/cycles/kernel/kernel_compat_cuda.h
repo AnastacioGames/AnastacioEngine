@@ -35,7 +35,11 @@
 typedef unsigned int uint32_t;
 typedef unsigned long long uint64_t;
 typedef unsigned short half;
+#ifdef __HIPCC__
+typedef hipTextureObject_t CUtexObject;
+#else
 typedef unsigned long long CUtexObject;
+#endif
 
 #define FLT_MIN 1.175494350822287507969e-38f
 #define FLT_MAX 340282346638528859811704183484516925440.0f
@@ -43,7 +47,12 @@ typedef unsigned long long CUtexObject;
 __device__ half __float2half(const float f)
 {
        half val;
+#ifdef __HIPCC__
+       _Float16 h = (_Float16)f;
+       __builtin_memcpy(&val, &h, sizeof(val));
+#else
        asm("{  cvt.rn.f16.f32 %0, %1;}\n" : "=h"(val) : "f"(f));
+#endif
        return val;
 }
 

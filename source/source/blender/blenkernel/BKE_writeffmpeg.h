@@ -94,6 +94,8 @@ typedef bool (*BKE_ffmpeg_audio_read_fn)(void *data, float *dst, int samples, in
 void BKE_ffmpeg_context_audio_source_set(void *context_v, BKE_ffmpeg_audio_read_fn read, void *data);
 /* Writes the audio up to to_time seconds, padding with silence; before BKE_ffmpeg_end(). */
 void BKE_ffmpeg_audio_flush(void *context_v, double to_time);
+/* True when some audio packet could not be encoded or written: the file has missing sound. */
+bool BKE_ffmpeg_audio_failed(void *context_v);
 
 #ifdef __cplusplus
 }

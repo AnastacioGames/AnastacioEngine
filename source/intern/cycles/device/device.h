@@ -45,13 +45,15 @@ enum DeviceType {
 	DEVICE_OPENCL,
 	DEVICE_CUDA,
 	DEVICE_NETWORK,
-	DEVICE_MULTI
+	DEVICE_MULTI,
+	DEVICE_HIP
 };
 
 enum DeviceTypeMask {
 	DEVICE_MASK_CPU = (1 << DEVICE_CPU),
 	DEVICE_MASK_OPENCL = (1 << DEVICE_OPENCL),
 	DEVICE_MASK_CUDA = (1 << DEVICE_CUDA),
+	DEVICE_MASK_HIP = (1 << DEVICE_HIP),
 	DEVICE_MASK_NETWORK = (1 << DEVICE_NETWORK),
 	DEVICE_MASK_ALL = ~0
 };
@@ -398,6 +400,7 @@ private:
 	static bool need_types_update, need_devices_update;
 	static thread_mutex device_mutex;
 	static vector<DeviceInfo> cuda_devices;
+	static vector<DeviceInfo> hip_devices;
 	static vector<DeviceInfo> opencl_devices;
 	static vector<DeviceInfo> cpu_devices;
 	static vector<DeviceInfo> network_devices;

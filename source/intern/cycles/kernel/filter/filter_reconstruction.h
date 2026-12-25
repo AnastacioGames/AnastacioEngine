@@ -113,7 +113,7 @@ ccl_device_inline void kernel_filter_finalize(int x, int y,
 
 	ccl_global float *combined_buffer = buffer + (y*buffer_params.y + x + buffer_params.x)*buffer_params.z;
 	if(buffer_params.w >= 0) {
-		final_color *= sample;
+		final_color *= (float)sample;
 		if(buffer_params.w > 0) {
 			final_color.x += combined_buffer[buffer_params.w+0];
 			final_color.y += combined_buffer[buffer_params.w+1];

@@ -8,6 +8,25 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-24 - Vídeo em material: envio à GPU por PBO mapeado
+
+- Quando só uma `Texture` usa o vídeo, a thread do cache converte o quadro, já invertido, direto em PBOs mapeados de forma persistente (`VideoUploadBuffers`), e `Texture::refresh` envia do PBO. São 12 buffers em RAM (`GL_CLIENT_STORAGE_BIT`), até 430 MB no total (cobre 4K); com 5, um engasgo de 300 ms congelava o 4K por ~0,2 s.
+- Volta sozinho ao caminho antigo sem `ARB_buffer_storage` (Web e Android incluídos), com filtro, `flip` desligado, leitura de pixels por script, vídeo acima do limite ou sem contexto GL. A tela cheia continua pelo Python e não muda.
+- Medido no jogo (Windows, RX 6800M, 60 FPS; % de um núcleo): 4K30, 10,1 para 0,03 ms por quadro novo e thread principal de 83% para 63-66%; 1080p60, 1,6 para 0,04 ms e 75% para 64%; VP9 1080p30, CPU sem ganho mensurável. RAM em 4K de 1.068 para 1.094 MB, VRAM dedicada +65 MB.
+- Testado: textura igual byte a byte ao quadro decodificado em 5 formatos (pausa, seek, loop, fim, troca de fonte), leitura de pixels, filtro e duas texturas. Uma verificação em 4K falhou com três jogos em paralelo e não se repetiu com ele sozinho; causa não determinada. Não testados: Linux, iGPU, jogo dentro do editor e build Web/Android.
+
+## 2026-12-24 - Exportação: áudio compatível com FFmpeg 4.4 e aviso de falha
+
+- `writeffmpeg.c` e `FFMPEGWriter.cpp` (audaspace) preenchem `AVFrame.channels`. O FFmpeg 4.4 recusa o quadro só com `channel_layout`, e a exportação saía sem som e sem aviso. O 4.0.2 aceita os dois casos.
+- Falha ao codificar áudio agora vira erro no fim da exportação; na gravação de tela, vira aviso.
+- Windows: DLLs locais em `lib/win64_vc15/ffmpeg` (fora do git) trocadas de 4.0.2 sem SSE/SSSE3 por 4.4.6 com SIMD, mesmas versões de DLL; headers e `.lib` seguem 4.0.2. CPU do jogo com vídeo 4K30: 322% para 241% de um núcleo.
+- Testado com as duas versões: 18 combinações de vídeo e áudio e 7 codecs só de som. Gravação de tela do runtime gera vídeo e trilha AAC completos na 4.4.6 (cena de teste muda). Não testados: aviso de falha na tela, gravação com som audível e Linux.
+
+## 2026-12-24 - Video Player: tela cheia sem copiar o quadro
+
+- `anastacio_video.py` reaproveita um buffer (`video.refresh(buffer, "RGBA")` + `bgl.Buffer` sobre a mesma memória) em vez de ler `video.image`, que alocava uma cópia do quadro inteiro a cada quadro novo. Só o primeiro quadro usa `video.image` (o tamanho do vídeo só é conhecido depois dele).
+- Testado no runtime (Windows, H.264 e VP9 1080p30): textura na GPU igual ao quadro decodificado após pausa, seek pausado e replay; fim e loop corretos. Linux não testado.
+
 ## 2026-12-24 - Registros que faltavam (20 a 22/12)
 
 - Auto Bias do CSM: a Strength passa a ser o Bias x10 (o padrão 0,1 vale 1) e o bias ficou maior contra acne
