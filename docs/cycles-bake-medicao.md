@@ -65,7 +65,7 @@ O visual foi comparado em pontos fixos de cada face (`<rotulo>_faces.npy`), que 
 Essa comparação substitui o "ruído" das tabelas acima, que era um resíduo contra a mediana e só serve como indicação.
 
 ### Como ligar o HIP
-Fica desligado por padrão. Precisa do HIP SDK 7.2 para compilar e da `amdhip64_7.dll` para rodar (procurada no PATH e em `HIP_PATH\bin`).
+Fica desligado por padrão e fora da próxima release (decidido em 2026-12-25; travas em [releases.md](releases.md)). Precisa do HIP SDK 7.2 para compilar e da `amdhip64_7.dll` para rodar (procurada no PATH e em `HIP_PATH\bin`).
 1. CMake com `WITH_CYCLES_DEVICE_HIP=ON` e `HIP_SDK_ROOT` apontando para o SDK.
 2. Compilar o kernel da placa com `tools/debug/hip/compilar_kernel_hip.ps1` e pôr os dois `.hipfb` em `2.79/scripts/addons/cycles/lib/`.
 

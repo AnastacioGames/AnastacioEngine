@@ -10,6 +10,9 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
 - Linux: o OIDN não está no apt do container; o bake de lightmap usa box blur. Não é bug.
 - Testes que precisam de janela (`test_material_atlas_modal.py`, `test_material_atlas_integration.py -- --undo`)
   não rodaram no Linux da 0.5.3 (PC sem `xvfb-run`).
+- **HIP (bake em placa AMD) fica fora da próxima versão** (decidido em 2026-12-25): só foi testado numa RX 6800M. O `build/` local tem o HIP
+  ligado; antes de montar, rode `cmake -DWITH_CYCLES_DEVICE_HIP=OFF .` em `build/`. `pre_release.bat` e `stage_release_windows.py` param se ele
+  estiver no pacote. Depois da release, religue com `ON`.
 
 ## Dicas comuns de montagem
 
