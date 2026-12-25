@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Ficheiros estragados: materiais, textos e modo de pose
+
+- Lista de materiais mais curta do que o declarado é descartada com aviso.
+- Texto sem linhas ou sem cursor recebe valores vazios, para o script falhar com erro em vez de fechar o jogo.
+- Objeto em modo de pose sem pose já não derruba a conversão da cena.
+
 ## 2026-12-25 — Ficheiros estragados: ligações, camadas em falta e opções da cena
 
 - Objetos ligados de outro ficheiro voltam a carregar (a verificação de data-blocks curtos saltava-os).

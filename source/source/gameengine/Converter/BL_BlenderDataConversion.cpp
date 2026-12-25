@@ -2731,6 +2731,11 @@ static bPoseChannel *BL_GetActivePoseChannel(Object *ob)
 	bArmature *arm = (bArmature *)ob->data;
 	bPoseChannel *pchan;
 
+	/* Pose mode without a pose only happens with damaged files. */
+	if (ob->type != OB_ARMATURE || !ob->pose || !arm) {
+		return nullptr;
+	}
+
 	/* find active */
 	for (pchan = (bPoseChannel *)ob->pose->chanbase.first; pchan; pchan = pchan->next) {
 		if (pchan->bone && (pchan->bone == arm->act_bone) && (pchan->bone->layer & arm->layer)) {

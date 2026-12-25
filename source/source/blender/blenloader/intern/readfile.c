@@ -2235,6 +2235,17 @@ static void test_pointer_array(FileData *fd, void **mat)
 	}
 }
 
+/* Damaged file: the material array is missing or shorter than the material count. */
+static void test_material_array(FileData *fd, Material ***mat, short *totcol)
+{
+	test_pointer_array(fd, (void **)mat);
+	if (*totcol < 0 || (*totcol != 0 && (*mat == NULL || MEM_allocN_len(*mat) / sizeof(void *) < (size_t)*totcol))) {
+		printf("%s: damaged material list dropped\n", __func__);
+		*mat = NULL;
+		*totcol = 0;
+	}
+}
+
 /* ************ READ ID Properties *************** */
 
 static void IDP_DirectLinkProperty(IDProperty *prop, int switch_endian, FileData *fd);
@@ -3844,7 +3855,7 @@ static void direct_link_mball(FileData *fd, MetaBall *mb)
 	direct_link_animdata(fd, mb->adt);
 
 	mb->mat = newdataadr(fd, mb->mat);
-	test_pointer_array(fd, (void **)&mb->mat);
+	test_material_array(fd, &mb->mat, &mb->totcol);
 
 	link_list(fd, &(mb->elems));
 
@@ -4065,6 +4076,18 @@ static void direct_link_text(FileData *fd, Text *text)
 		}
 	}
 
+	/* Damaged file: scripts need at least one line and a cursor. */
+	if (BLI_listbase_is_empty(&text->lines)) {
+		TextLine *empty = MEM_callocN(sizeof(TextLine), "textline");
+		empty->line = MEM_callocN(1, "textline_string");
+		BLI_addtail(&text->lines, empty);
+		text->curl = text->sell = NULL;
+	}
+	if (text->curl == NULL || text->sell == NULL) {
+		text->curl = text->sell = text->lines.first;
+		text->curc = text->selc = 0;
+	}
+
 	text->flags = (text->flags) & ~TXT_ISEXT;
 
 	id_us_ensure_real(&text->id);
@@ -4193,7 +4216,7 @@ static void direct_link_curve(FileData *fd, Curve *cu)
 	CLAMP(cu->len_wchar, 0, INT_MAX - 4);
 
 	cu->mat = newdataadr(fd, cu->mat);
-	test_pointer_array(fd, (void **)&cu->mat);
+	test_material_array(fd, &cu->mat, &cu->totcol);
 	cu->str = newdataadr(fd, cu->str);
 	cu->strinfo = newdataadr(fd, cu->strinfo);
 	cu->tb = newdataadr(fd, cu->tb);
@@ -5063,7 +5086,7 @@ static bool mesh_indices_are_valid(Mesh *mesh)
 static void direct_link_mesh(FileData *fd, Mesh *mesh)
 {
 	mesh->mat = newdataadr(fd, mesh->mat);
-	test_pointer_array(fd, (void **)&mesh->mat);
+	test_material_array(fd, &mesh->mat, &mesh->totcol);
 
 	mesh->mvert = newdataadr(fd, mesh->mvert);
 	mesh->medge = newdataadr(fd, mesh->medge);
@@ -5992,8 +6015,14 @@ static void direct_link_object(FileData *fd, Object *ob)
 // >>> XXX deprecated - old animation system
 
 	ob->mat = newdataadr(fd, ob->mat);
-	test_pointer_array(fd, (void **)&ob->mat);
 	ob->matbits = newdataadr(fd, ob->matbits);
+	/* Object counts are int; anything out of range is damage (MAXMAT is 32767). */
+	short totcol = (ob->totcol < 0 || ob->totcol > SHRT_MAX) ? -1 : (short)ob->totcol;
+	if (totcol > 0 && (ob->matbits == NULL || MEM_allocN_len(ob->matbits) < (size_t)totcol)) {
+		totcol = -1; /* damaged: drop both lists */
+	}
+	test_material_array(fd, &ob->mat, &totcol);
+	ob->totcol = totcol;
 
 	/* do it here, below old data gets converted */
 	direct_link_modifiers(fd, &ob->modifiers);
