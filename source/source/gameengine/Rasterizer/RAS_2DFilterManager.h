@@ -80,8 +80,10 @@ public:
 		FILTERPASS_COMPOSITOR   = 25,
 		/* Temporal anti-aliasing (RAS_TAA2DFilter.glsl), right after Tonemap, before FXAA */
 		FILTERPASS_TAA          = 26,
+		/* Volumetric Lighting (Range 1.8 Fake Volumetric): glow of the Point/Spot/Sun lamps, in HDR before Tonemap */
+		FILTERPASS_VOLUMETRIC   = 27,
 		/* Camera inside a water volume (RAS_Underwater2DFilter.glsl), over the fog and before DOF */
-		FILTERPASS_UNDERWATER   = 27
+		FILTERPASS_UNDERWATER   = 28
 	};
 	/* Number of steps reserved for BuildInFilters, this means that any filters added later will be relocated to later steps.
 	 * It must be past the last reserved pass: with 17 the custom filter of index 0 landed on FILTERPASS_LENSFLARE. */

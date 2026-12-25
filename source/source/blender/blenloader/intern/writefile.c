@@ -2907,6 +2907,9 @@ static void write_scene(WriteData *wd, Scene *sce)
 	if (sce->scenefx_settings.scatter) {
 		writestruct(wd, DATA, GPULIGHTSCATTERSettings, 1, sce->scenefx_settings.scatter);
 	}
+	if (sce->scenefx_settings.volumetric) {
+		writestruct(wd, DATA, GPUVOLUMETRICSettings, 1, sce->scenefx_settings.volumetric);
+	}
 	if (sce->scenefx_settings.ssr) {
 		writestruct(wd, DATA, GPUSSRSettings, 1, sce->scenefx_settings.ssr);
 	}

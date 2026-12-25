@@ -877,6 +877,18 @@ typedef struct GPULIGHTSCATTERSettings {
   int stepmax;
 } GPULIGHTSCATTERSettings;
 
+/* Volumetric Lighting (Range 1.8): light glow of Point/Spot/Sun lamps, same layout as the Range file. */
+typedef struct GPUVOLUMETRICSettings {
+	short max_point;       /* Point lamps that glow (1..16) */
+	short max_spot;        /* Spot lamps that glow (1..8) */
+	short volumetric_steps; /* raymarch steps of the Spot cones and the Sun (1..256) */
+	char pad[2];
+	float point_intensity;
+	float spot_intensity;
+	float sun_intensity;   /* 0 turns the Sun glow off */
+	float sun_distance;    /* how far the Sun volume is integrated */
+} GPUVOLUMETRICSettings;
+
 /* properties for SSR effect */
 typedef struct GPUSSRSettings {
   int step_max; // samples
@@ -920,8 +932,9 @@ typedef struct SCENEFXSettings {
 	GPUSSRSettings *ssr;
 	GPUSSAOSettings *ssao;
 	GPUVIGNETTESettings *vignette; /* Range 1.8 files, always NULL after load */
+	GPUVOLUMETRICSettings *volumetric; /* Volumetric Lighting */
 
-	char scenefx_flag;  /* eSCENEFXFlags */
+	short scenefx_flag; /* eSCENEFXFlags; short since Range 1.8 keeps its Volumetric Lighting switch in bit 8 */
 	char expand_flag; /* use eSCENEFXFlags but it's for show_expanded FX in editor tab */
 	char editor_render_flag; /* use eSCENEFXFlags but for enable/disable viewport FX */
 
@@ -939,7 +952,9 @@ typedef struct SCENEFXSettings {
 	char taa_upscale;
 	/* SCENE_VIGNETTE_*: screen border Vignette, drawn in the camera lens pass. */
 	char vignette_flag;
-	char pad_taau[6];
+	/* SCENE_VOLUMETRIC_*: Volumetric Lighting (its use bit comes from Range's scenefx_flag bit 8). */
+	char volumetric_flag;
+	char pad_taau[4];
 
 	/* FXAA has no settings struct of its own, its values live here. */
 	float fxaa_edge_threshold;
@@ -959,6 +974,17 @@ typedef struct SCENEFXSettings {
 #define SCENE_VIGNETTE_EDITOR             (1 << 2)
 #define SCENE_VIGNETTE_SIZE               6.0f
 #define SCENE_VIGNETTE_RADIUS             0.2f
+
+/* SCENEFXSettings.volumetric_flag */
+#define SCENE_VOLUMETRIC_USE              (1 << 0)
+#define SCENE_VOLUMETRIC_EXPAND           (1 << 1)
+#define SCENE_VOLUMETRIC_EDITOR           (1 << 2)
+/* Measured against Range 1.8: strength of every lamp glow, and radius of the Point glow. In Range neither
+ * depends on the lamp's distance, attenuation or radius. */
+#define SCENE_VOLUMETRIC_STRENGTH         0.25f
+#define SCENE_VOLUMETRIC_POINT_RADIUS     5.0f
+/* Range 1.8 enables Volumetric Lighting with this bit of its scenefx_flag; moved to volumetric_flag on load. */
+#define SCENE_FX_RANGE_VOLUMETRIC         (1 << 8)
 
 /* FXAA defaults, the values the shaders used before they became settings. */
 #define SCENE_FX_FXAA_EDGE_THRESHOLD      0.125f

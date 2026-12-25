@@ -83,10 +83,12 @@ typedef enum GPUFXShaderEffect {
 	GPU_SHADER_FX_VFOG = 20,
 	/* Camera inside a water volume */
 	GPU_SHADER_FX_UNDERWATER = 21,
+	/* Volumetric Lighting: glow of the lamps */
+	GPU_SHADER_FX_VOLUMETRIC = 22,
 } GPUFXShaderEffect;
 
 /* keep in synch with enum above! */
-#define MAX_FX_SHADERS 22
+#define MAX_FX_SHADERS 23
 
 /* generate a new FX compositor */
 GPUFX *GPU_fx_compositor_create(void);

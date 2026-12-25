@@ -222,6 +222,20 @@ void BKE_scene_fx_validate(Scene *scene)
 		fx_scatter->stepsize = 0.15f;
 		fx_scatter->stepmax = 32;
 	}
+	if ((fx_settings.volumetric == NULL) &&
+	    (fx_settings.volumetric_flag & SCENE_VOLUMETRIC_USE))
+	{
+		/* Same defaults as Range 1.8. */
+		GPUVOLUMETRICSettings *fx_vol;
+		fx_vol = fx_settings.volumetric = MEM_callocN(sizeof(GPUVOLUMETRICSettings), __func__);
+		fx_vol->volumetric_steps = 16;
+		fx_vol->max_point = 8;
+		fx_vol->max_spot = 8;
+		fx_vol->point_intensity = 2.0f;
+		fx_vol->spot_intensity = 2.0f;
+		fx_vol->sun_intensity = 1.0f;
+		fx_vol->sun_distance = 100.0f;
+	}
 	if ((fx_settings.ssr == NULL) &&
 	    (fx_settings.scenefx_flag & SCENE_FX_FLAG_SSR))
 	{
@@ -647,6 +661,8 @@ void BKE_scene_copy_data(Main *bmain, Scene *sce_dst, const Scene *sce_src, cons
 		sce_dst->scenefx_settings.tonemap = MEM_dupallocN(sce_src->scenefx_settings.tonemap);
 	if (sce_src->scenefx_settings.scatter)
 		sce_dst->scenefx_settings.scatter = MEM_dupallocN(sce_src->scenefx_settings.scatter);
+	if (sce_src->scenefx_settings.volumetric)
+		sce_dst->scenefx_settings.volumetric = MEM_dupallocN(sce_src->scenefx_settings.volumetric);
 	if (sce_src->scenefx_settings.ssr)
 		sce_dst->scenefx_settings.ssr = MEM_dupallocN(sce_src->scenefx_settings.ssr);
 	if (sce_src->scenefx_settings.ssao)
@@ -872,6 +888,8 @@ void BKE_scene_free(Scene *sce)
 		MEM_freeN(sce->scenefx_settings.tonemap);
 	if (sce->scenefx_settings.scatter)
 		MEM_freeN(sce->scenefx_settings.scatter);
+	if (sce->scenefx_settings.volumetric)
+		MEM_freeN(sce->scenefx_settings.volumetric);
 	if (sce->scenefx_settings.ssr)
 		MEM_freeN(sce->scenefx_settings.ssr);
 	if (sce->scenefx_settings.ssao)
@@ -1144,6 +1162,7 @@ void BKE_scene_init(Scene *sce)
 	sce->scenefx_settings.vignette_flag = SCENE_VIGNETTE_EDITOR;
 	sce->scenefx_settings.vignette_size = SCENE_VIGNETTE_SIZE;
 	sce->scenefx_settings.vignette_radius = SCENE_VIGNETTE_RADIUS;
+	sce->scenefx_settings.volumetric_flag = SCENE_VOLUMETRIC_EDITOR;
 
 	/* game data */
 	sce->gm.aasamples = 2;

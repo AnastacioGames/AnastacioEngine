@@ -165,26 +165,27 @@ unsigned int RAS_2DFilterManager::RenderOrderKey(unsigned int passIndex)
 		case FILTERPASS_RAIN:         return 16;
 		case FILTERPASS_VFOG:         return 17;
 		case FILTERPASS_VFOG_IMAGE:   return 18;
-		/* Camera inside a water volume, over the fog. */
-		case FILTERPASS_UNDERWATER:   return 19;
+		/* The lamp glow goes over the fog (it is light, not something the fog hides). */
+		case FILTERPASS_VOLUMETRIC:   return 19;
+		case FILTERPASS_UNDERWATER:   return 20;
 		/* DOF reduction, then the last bloom slot holding the half resolution DOF gather
 		 * (KX_2DFilterManager), right before the DOF pass that blends it. */
-		case FILTERPASS_CAMERA_DOF_REDUCE: return 20;
-		case FILTERPASS_BLOOM + 7:    return 21;
-		case FILTERPASS_CAMERA_DOF:   return 22;
-		case FILTERPASS_TONEMAP:      return 23;
+		case FILTERPASS_CAMERA_DOF_REDUCE: return 21;
+		case FILTERPASS_BLOOM + 7:    return 22;
+		case FILTERPASS_CAMERA_DOF:   return 23;
+		case FILTERPASS_TONEMAP:      return 24;
 		/* TAA on the LDR image, before FXAA, lens flare, film grain and the custom filters
 		 * (none of them must be accumulated over frames). */
-		case FILTERPASS_TAA:          return 24;
-		case FILTERPASS_FXAA:         return 25;
-		case FILTERPASS_LENSFLARE:    return 26;
-		case FILTERPASS_CAMERA_LENS:  return 27;
+		case FILTERPASS_TAA:          return 25;
+		case FILTERPASS_FXAA:         return 26;
+		case FILTERPASS_LENSFLARE:    return 27;
+		case FILTERPASS_CAMERA_LENS:  return 28;
 		/* The compositor tree is the last step of the frame, after the custom filters too. */
 		case FILTERPASS_COMPOSITOR:   return UINT_MAX;
 		default:
 			if (passIndex >= FILTERPASS_COMPOSITOR_CACHE && passIndex < FILTERPASS_COMPOSITOR_CACHE + 64) {
 				return UINT_MAX - 64 + (passIndex - FILTERPASS_COMPOSITOR_CACHE);
-			} // 0..14 unchanged, custom filters (>= 28, key >= 29) after the lens pass
+			} // 0..14 unchanged, custom filters (>= 29, key >= 30) after the lens pass
 			return (passIndex < FILTERPASS_RAIN) ? passIndex : passIndex + 1;
 	}
 }

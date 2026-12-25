@@ -202,6 +202,21 @@ typedef struct BuildInFilters {
 	/// Colored Shadows targets of the same lamps (0 = none).
 	unsigned int vfog_shadow_color_tex[VFOG_SHADOWS];
 
+	/* Volumetric Lighting (Scene > Render > Post Processing, Range 1.8 Fake Volumetric), filled every frame by
+	 * KX_RenderPipeline: layout in RAS_VolumetricLighting2DFilter.glsl. Lamp data is in view space. */
+	bool useVolumetric;
+	enum { VOL_LIGHTS = 24, VOL_SPOT_SHADOWS = 8, VOL_MATS = 9 };
+	float vol_params[4];
+	float vol_pos[VOL_LIGHTS * 4];
+	float vol_dir[VOL_LIGHTS * 4];
+	float vol_col[VOL_LIGHTS * 4];
+	float vol_info[VOL_LIGHTS * 4];
+	float vol_cone[VOL_LIGHTS * 4];
+	float vol_sun[3 * 4];
+	float vol_mats[16 * VOL_MATS];
+	/// Shadow maps of the Spot lamps and, last, the Sun (0 = none).
+	unsigned int vol_shadow_tex[VOL_SPOT_SHADOWS + 1];
+
 	/* Underwater (GEMAT_UNDERWATER), filled by KX_UpdateWaterVolume: layout in RAS_Underwater2DFilter.glsl. */
 	float underwater_data[8 * 4];
 

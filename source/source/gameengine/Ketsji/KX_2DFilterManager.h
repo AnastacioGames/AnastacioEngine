@@ -76,6 +76,8 @@ public:
 	void EnsureRainFilters(BuildInFilters filters);
 	void EnsureCloudsFilters(BuildInFilters filters);
 	void EnsureVFogFilters(BuildInFilters filters);
+	/// Volumetric Lighting (Range 1.8 Fake Volumetric): glow of the lamps, one full resolution pass.
+	void EnsureVolumetricFilters(BuildInFilters filters);
 	void EnsureLensFlareFilters(BuildInFilters filters);
 	/// Compositing in the game: the scene compositor tree as one filter (FILTERPASS_COMPOSITOR).
 	void EnsureCompositorFilter(Scene *scene);

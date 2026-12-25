@@ -5959,6 +5959,51 @@ static void rna_def_scene_gpu_lightscatter_fx(BlenderRNA *brna)
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
 }
 
+static void rna_def_scene_gpu_volumetric_fx(BlenderRNA *brna)
+{
+	StructRNA *srna;
+	PropertyRNA *prop;
+
+	srna = RNA_def_struct(brna, "GPUVOLUMETRICSettings", NULL);
+	RNA_def_struct_ui_text(srna, "Volumetric Lighting", "Settings of the glow of the lamps");
+	RNA_def_struct_ui_icon(srna, ICON_RENDERLAYERS);
+
+	prop = RNA_def_property(srna, "volumetric_steps", PROP_INT, PROP_NONE);
+	RNA_def_property_ui_text(prop, "Volumetric Steps", "Samples along the light of each Spot and of the Sun: more is smoother and costs more GPU");
+	RNA_def_property_range(prop, 1, 256);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "max_point", PROP_INT, PROP_NONE);
+	RNA_def_property_ui_text(prop, "Max Point Lights", "How many Point lamps glow at once, the strongest at the camera first");
+	RNA_def_property_range(prop, 1, 16);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "point_intensity", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_ui_text(prop, "Point Light Intensity", "Strength of the glow around the Point lamps");
+	RNA_def_property_range(prop, 0.0f, 100.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "max_spot", PROP_INT, PROP_NONE);
+	RNA_def_property_ui_text(prop, "Max Spot Lights", "How many Spot lamps glow at once, the strongest at the camera first");
+	RNA_def_property_range(prop, 1, 8);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "spot_intensity", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_ui_text(prop, "Spot Light Intensity", "Strength of the light cone of the Spot lamps");
+	RNA_def_property_range(prop, 0.0f, 100.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "sun_intensity", PROP_FLOAT, PROP_NONE);
+	RNA_def_property_ui_text(prop, "Sun Intensity", "Scattering from the strongest visible Sun; zero disables it");
+	RNA_def_property_range(prop, 0.0f, 100.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "sun_distance", PROP_FLOAT, PROP_DISTANCE);
+	RNA_def_property_ui_text(prop, "Sun Distance", "Maximum distance integrated through the directional light volume");
+	RNA_def_property_range(prop, 0.1f, 10000.0f);
+	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+}
+
 static void rna_def_scene_gpu_ssr_fx(BlenderRNA *brna)
 {
 	StructRNA *srna;
@@ -6042,6 +6087,7 @@ static void rna_def_scene_shaders_fx(BlenderRNA *brna)
 	rna_def_scene_gpu_bloom_fx(brna);
 	rna_def_scene_gpu_tonemap_fx(brna);
 	rna_def_scene_gpu_lightscatter_fx(brna);
+	rna_def_scene_gpu_volumetric_fx(brna);
 	rna_def_scene_gpu_ssr_fx(brna);
 	rna_def_scene_gpu_ssao_fx(brna);
 
@@ -6118,6 +6164,30 @@ static void rna_def_scene_shaders_fx(BlenderRNA *brna)
 	RNA_def_property_enum_items(prop, custom_offscreen_lod_items);
 	RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
 	RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, NULL);
+
+	prop = RNA_def_property(srna, "volumetric", PROP_POINTER, PROP_NONE);
+	RNA_def_property_flag(prop, PROP_NEVER_NULL);
+	RNA_def_property_struct_type(prop, "GPUVOLUMETRICSettings");
+	RNA_def_property_ui_text(prop, "Volumetric settings", "Volumetric Lighting of the lamps");
+
+	static const struct {const char *name, *label; int bit;} volumetric_bools[] = {
+		{"use_volumetric", "Volumetric Lighting", SCENE_VOLUMETRIC_USE},
+		{"show_expanded_volumetric", "Expand Volumetric Lighting", SCENE_VOLUMETRIC_EXPAND},
+		{"render_editor_volumetric", "Volumetric Lighting in the 3D View", SCENE_VOLUMETRIC_EDITOR},
+	};
+	for (int i = 0; i < 3; i++) {
+		prop = RNA_def_property(srna, volumetric_bools[i].name, PROP_BOOLEAN, PROP_NONE);
+		RNA_def_property_boolean_sdna(prop, NULL, "volumetric_flag", volumetric_bools[i].bit);
+		RNA_def_property_ui_text(prop, volumetric_bools[i].label,
+		                         (i == 0) ? "Glow around the Point, Spot and Sun lamps, as if the air had dust" :
+		                         (i == 1) ? "Show the Volumetric Lighting settings" :
+		                                    "Preview Volumetric Lighting in the 3D View");
+		if (volumetric_bools[i].bit == SCENE_VOLUMETRIC_EXPAND) {
+			RNA_def_property_ui_icon(prop, ICON_RIGHTARROW, 1);
+		}
+		RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D,
+		                        (i == 0) ? "rna_SCENEFXSettings_fx_update" : NULL);
+	}
 
 	prop = RNA_def_property(srna, "ssr", PROP_POINTER, PROP_NONE);
 	RNA_def_property_flag(prop, PROP_NEVER_NULL);

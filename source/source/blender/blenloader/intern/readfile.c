@@ -3872,6 +3872,12 @@ static void direct_link_world(FileData *fd, World *wrld)
 {
 	int a;
 
+	/* Range 1.8 uses this bit of skytype for its sky clouds, not for the precomputed moon. Only its
+	 * files have "cloud_density" in the World struct. */
+	if (DNA_struct_elem_find(fd->filesdna, "World", "float", "cloud_density")) {
+		wrld->skytype &= ~WO_SKY_MOON_PRECOMPUTED;
+	}
+
 	wrld->adt = newdataadr(fd, wrld->adt);
 	direct_link_animdata(fd, wrld->adt);
 
@@ -6493,6 +6499,22 @@ static void direct_link_range_vignette(FileData *fd, SCENEFXSettings *fx)
 	}
 }
 
+/* Range 1.8 turns Volumetric Lighting on with bit 8 of its scenefx_flag (a short): move it to volumetric_flag. */
+static void direct_link_range_volumetric(FileData *fd, SCENEFXSettings *fx)
+{
+	fx->volumetric = newdataadr(fd, fx->volumetric);
+	if (fx->scenefx_flag & SCENE_FX_RANGE_VOLUMETRIC) {
+		fx->scenefx_flag &= ~SCENE_FX_RANGE_VOLUMETRIC;
+		fx->volumetric_flag |= SCENE_VOLUMETRIC_USE;
+	}
+	/* A file saved before the field existed has the default viewport switch off (the byte was padding). */
+	if (!DNA_struct_elem_find(fd->filesdna, "SCENEFXSettings", "char", "volumetric_flag") &&
+	    !DNA_struct_elem_find(fd->filesdna, "SCENEFXSettings", "GPUVOLUMETRICSettings", "*volumetric"))
+	{
+		fx->volumetric_flag |= SCENE_VOLUMETRIC_EDITOR;
+	}
+}
+
 static void direct_link_scene(FileData *fd, Scene *sce)
 {
 	Editing *ed;
@@ -6793,6 +6815,7 @@ static void direct_link_scene(FileData *fd, Scene *sce)
 		direct_link_range_color_grading(fd, &sce->scenefx_settings);
 	}
 	direct_link_range_vignette(fd, &sce->scenefx_settings);
+	direct_link_range_volumetric(fd, &sce->scenefx_settings);
 	if (sce->scenefx_settings.scatter)
 		sce->scenefx_settings.scatter = newdataadr(fd, sce->scenefx_settings.scatter);
 	if (sce->scenefx_settings.ssr)
@@ -9001,9 +9024,12 @@ static BHead *read_global(BlendFileData *bfd, FileData *fd, BHead *bhead)
 	 * above every minsubversion this fork uses (102 and up), so none of the fork's versioning ran
 	 * on those files and the fields it added stayed at zero. The fork started from 1.6 Rev 1:
 	 * read them as the final 1.6 (101), which only skips the versioning Range already had. */
-	if (bfd->main->rangeversionfile == 1 && bfd->main->rangesubversionfile == 6 &&
-	    bfd->main->rangeminsubversionfile >= 1000)
+	/* Same for Range 1.7 and 1.8, which would pass every MAIN_VERSION_RANGE_ATLEAST(1, 6, N). */
+	if (bfd->main->rangeversionfile == 1 &&
+	    (bfd->main->rangesubversionfile > 6 ||
+	     (bfd->main->rangesubversionfile == 6 && bfd->main->rangeminsubversionfile >= 1000)))
 	{
+		bfd->main->rangesubversionfile = 6;
 		bfd->main->rangeminsubversionfile = 101;
 	}
 	bfd->main->minversionfile = fg->minversion;

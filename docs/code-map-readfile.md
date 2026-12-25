@@ -3,7 +3,7 @@
 Índice de `readfile.c`: abertura do arquivo, remapeamento de ponteiros, `direct_link`, `lib_link`, `expand`,
 append/link e bibliotecas, com destaque para os dados da engine. Não descreve a escrita (`writefile.c`).
 
-**Linhas conferidas em 2026-12-14 (`HEAD` `d373d56e`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-25 (`HEAD` `18c31253`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números dos mapas listados em
 `CODE_MAPS` (em `tools/check_docs.py`).
 
@@ -31,7 +31,7 @@ rodam, assim como os de `DNA_struct_elem_find` se o campo faltar no DNA do arqui
 **Default sem versioning por versão.** Há sentinelas direto no `direct_link`: ver `direct_link_world`
 (escala/falloff zero significa arquivo anterior ao efeito) e `grade_version` em `direct_link_scene`.
 
-## `source/source/blender/blenloader/intern/readfile.c` (11.449 linhas)
+## `source/source/blender/blenloader/intern/readfile.c` (11.475 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -46,24 +46,24 @@ rodam, assim como os de `DNA_struct_elem_find` se o campo faltar no DNA do arqui
 | Nodes e constraints | `lib_link_ntree` 3023, `lib_verify_nodetree` 3109, `direct_link_nodetree` 3299, `lib_link_constraints` 3455, `direct_link_constraints` 3478 |
 | Armature, câmera, lâmpada, key | `direct_link_armature` 3632, `direct_link_camera` 3669, `direct_link_lamp` 3705, `direct_link_key` 3787 |
 | World (engine: clima, nuvens, névoa, `sound_modules`, propriedades) | `lib_link_world` 3844, **`direct_link_world`** 3871 |
-| Texto, imagem, curva | `direct_link_text` 4018, `direct_link_image` 4066, `direct_link_curve` 4164 |
-| Textura, material, partículas | `direct_link_texture` 4258, `lib_link_material` 4313, `direct_link_material` 4345, `direct_link_pointcache` 4408, `direct_link_particlesettings` 4568, `direct_link_particlesystems` 4654 |
-| Mesh e lattice | `lib_link_mesh` 4781, `direct_link_customdata` 4923, `direct_link_mesh` 4959, `direct_link_latt` 5077 |
-| Objeto: ligação (engine: sensores, controllers, atuadores, LOD, veículo, destruição, explosivo, raio, deform, eventos de animação, partículas GPU) | **`lib_link_object`** 5108 |
-| Objeto: dados (engine: `brick_groups`, game properties, bricks, componentes Python, `init_state`, curvas das partículas GPU) | `direct_link_pose` 5442, `direct_link_modifiers` 5485, **`direct_link_object`** 5815 |
-| Cena: ligação (engine: `world_sun`, cutscenes, motion takes) | `lib_link_scene` 6171 |
-| Cena: dados (engine: motion takes, cutscenes, SceneFX, `gm.attachments`) | `link_recurs_seq` 6375, **`direct_link_scene`** 6496 |
-| UI: window manager, screens, editores (inclui Logic Editor) | `direct_link_windowmanager` 6810, `lib_link_screen` 6961, `blo_lib_link_screen_restore` 7293, `direct_link_region` 7601, `direct_link_screen` 7696 |
-| Library, som, grupo | `direct_link_library` 7998, `fix_relpaths_library` 8070, `direct_link_sound` 8127, `lib_link_group` 8181 |
-| Movie clip, mask, line style | `direct_link_movieclip` 8247, `direct_link_mask` 8331, `direct_link_linestyle` 8658 |
-| Despacho de leitura de ID | `dataname` 8690, `read_data_into_oldnewmap` 8732, **`read_libblock`** 8759 (`switch` por tipo de ID) |
-| Global e versão (engine: carimbo Range) | **`read_global`** 8989, `link_global` 9044 |
-| Chamada do versioning | `do_versions_userdef` 9077, **`do_versions`** 9104, `do_versions_after_linking` 9137 (materiais TexFace e alpha "Darken" da engine) |
-| Fluxo principal | `lib_link_all` 9176, `read_userdef` 9229, **`blo_read_file_internal`** 9300 |
-| Busca de blocos | `find_bhead` 9485, `find_bhead_from_idname` 9544, `is_yet_read` 9553, `expand_doit_library` 9560 |
-| Expand: comuns | `expand_idprops` 9659, `expand_animdata` 9781, `expand_nodetree` 9866, `expand_material` 9922, `expand_world` 9984, `expand_mesh` 10040 |
-| Expand: objeto e cena | **`expand_object`** 10171, `expand_scene` 10367 |
-| Expand: despacho | `BLO_main_expander` 10548, `BLO_expand_main` 10560 |
-| Append/Link | `give_base_to_objects` 10687, `link_named_part` 10793, `BLO_library_link_named_part` 10934, `library_link_begin` 11006, `library_link_end` 11072, `BLO_library_link_end` 11159 |
-| Bibliotecas externas (engine: troca `.range` por `.rasec`) | **`read_libraries`** 11191 |
-| Runtime embutido no executável | `blo_read_blendafterruntime` 11429 |
+| Texto, imagem, curva | `direct_link_text` 4024, `direct_link_image` 4072, `direct_link_curve` 4170 |
+| Textura, material, partículas | `direct_link_texture` 4264, `lib_link_material` 4319, `direct_link_material` 4351, `direct_link_pointcache` 4414, `direct_link_particlesettings` 4574, `direct_link_particlesystems` 4660 |
+| Mesh e lattice | `lib_link_mesh` 4787, `direct_link_customdata` 4929, `direct_link_mesh` 4965, `direct_link_latt` 5083 |
+| Objeto: ligação (engine: sensores, controllers, atuadores, LOD, veículo, destruição, explosivo, raio, deform, eventos de animação, partículas GPU) | **`lib_link_object`** 5114 |
+| Objeto: dados (engine: `brick_groups`, game properties, bricks, componentes Python, `init_state`, curvas das partículas GPU) | `direct_link_pose` 5448, `direct_link_modifiers` 5491, **`direct_link_object`** 5821 |
+| Cena: ligação (engine: `world_sun`, cutscenes, motion takes) | `lib_link_scene` 6177 |
+| Cena: dados (engine: motion takes, cutscenes, SceneFX, `gm.attachments`) | `link_recurs_seq` 6381, **`direct_link_scene`** 6518 |
+| UI: window manager, screens, editores (inclui Logic Editor) | `direct_link_windowmanager` 6833, `lib_link_screen` 6984, `blo_lib_link_screen_restore` 7316, `direct_link_region` 7624, `direct_link_screen` 7719 |
+| Library, som, grupo | `direct_link_library` 8021, `fix_relpaths_library` 8093, `direct_link_sound` 8150, `lib_link_group` 8204 |
+| Movie clip, mask, line style | `direct_link_movieclip` 8270, `direct_link_mask` 8354, `direct_link_linestyle` 8681 |
+| Despacho de leitura de ID | `dataname` 8713, `read_data_into_oldnewmap` 8755, **`read_libblock`** 8782 (`switch` por tipo de ID) |
+| Global e versão (engine: carimbo Range) | **`read_global`** 9012, `link_global` 9070 |
+| Chamada do versioning | `do_versions_userdef` 9103, **`do_versions`** 9130, `do_versions_after_linking` 9163 (materiais TexFace e alpha "Darken" da engine) |
+| Fluxo principal | `lib_link_all` 9202, `read_userdef` 9255, **`blo_read_file_internal`** 9326 |
+| Busca de blocos | `find_bhead` 9511, `find_bhead_from_idname` 9570, `is_yet_read` 9579, `expand_doit_library` 9586 |
+| Expand: comuns | `expand_idprops` 9685, `expand_animdata` 9807, `expand_nodetree` 9892, `expand_material` 9948, `expand_world` 10010, `expand_mesh` 10066 |
+| Expand: objeto e cena | **`expand_object`** 10197, `expand_scene` 10393 |
+| Expand: despacho | `BLO_main_expander` 10574, `BLO_expand_main` 10586 |
+| Append/Link | `give_base_to_objects` 10713, `link_named_part` 10819, `BLO_library_link_named_part` 10960, `library_link_begin` 11032, `library_link_end` 11098, `BLO_library_link_end` 11185 |
+| Bibliotecas externas (engine: troca `.range` por `.rasec`) | **`read_libraries`** 11217 |
+| Runtime embutido no executável | `blo_read_blendafterruntime` 11455 |

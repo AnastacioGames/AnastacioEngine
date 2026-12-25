@@ -69,7 +69,9 @@ extern "C" {
 	extern char datatoc_RAS_Clouds2DFilter_glsl[];
 	extern char datatoc_RAS_VolumetricFog2DFilter_glsl[];
 	extern char datatoc_RAS_VolumetricFogImage2DFilter_glsl[];
+	extern char datatoc_RAS_VolumetricLighting2DFilter_glsl[];
 	extern char datatoc_gpu_shader_vfog_lib_glsl[];
+	extern char datatoc_gpu_shader_volumetric_light_lib_glsl[];
 	extern char datatoc_gpu_shader_camera_lens_lib_glsl[];
 	extern char datatoc_RAS_Temporal2DFilter_glsl[];
 	extern char datatoc_RAS_LensFlare2DFilter_glsl[];
@@ -146,6 +148,7 @@ KX_2DFilterManager::KX_2DFilterManager(RAS_ICanvas *canvas, BuildInFilters filte
 	EnsureRainFilters(filters);
 	EnsureCloudsFilters(filters);
 	EnsureVFogFilters(filters);
+	EnsureVolumetricFilters(filters);
 	EnsureLensFlareFilters(filters);
 }
 
@@ -710,6 +713,32 @@ void KX_2DFilterManager::EnsureCloudsFilters(BuildInFilters filters)
 	cloudsData.shaderText = datatoc_RAS_Clouds2DFilter_glsl;
 
 	AddFilter(cloudsData, true);
+}
+
+void KX_2DFilterManager::EnsureVolumetricFilters(BuildInFilters filters)
+{
+	if (!filters.useVolumetric) {
+		return;
+	}
+	if (GetFilterPass(FILTERPASS_VOLUMETRIC, true)) {
+		// Already built.
+		return;
+	}
+
+	RAS_2DFilterData volData;
+	volData.filterMode = FILTER_MODE::FILTER_CUSTOMFILTER;
+	volData.filterPassIndex = FILTERPASS_VOLUMETRIC;
+	volData.gameObject = nullptr;
+	volData.mipmap = false;
+	volData.propertyNames = {};
+	volData.buildInFilters = filters;
+	/* The glow is shared with the 3D View pass. */
+	volData.shaderText = std::string(datatoc_gpu_shader_volumetric_light_lib_glsl) + datatoc_RAS_VolumetricLighting2DFilter_glsl;
+	KX_2DFilter *vol = static_cast<KX_2DFilter *>(AddFilter(volData, true));
+	if (!vol->Ok()) {
+		vol->SetEnabled(false);
+		CM_Error("Volumetric Lighting disabled: shader creation failed");
+	}
 }
 
 void KX_2DFilterManager::EnsureVFogFilters(BuildInFilters filters)

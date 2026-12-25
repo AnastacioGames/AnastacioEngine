@@ -170,6 +170,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Testado no Windows em GPU AMD com `tools/debug/cenas/criar_cena_agua.py`. Web, Android, GPU fraca,
   câmera ortográfica, split screen e MSAA ainda não testados.
 
+## 2026-12-20 - Volumetric Lighting (Fake Volumetric da Range 1.8)
+
+Seção nova em Render > Post Processing: brilho de volume das lamps (halo analítico nos Point, cone raymarchado com shadow map nos Spot, raios do Sun), passe `FILTERPASS_VOLUMETRIC` (27) no jogo, antes do Tonemap. Valores padrão iguais aos da Range (16 passos, 8 Point, 8 Spot, 2.0/2.0/1.0, Sun a 100). O `.range` da Range abre com o efeito ligado: o bit 8 do `scenefx_flag` dela (agora `short`) vira `volumetric_flag`. Sem propriedade nova por lamp.
+
+- 2026-12-25: calibrado pela Range 1.8 de 20/12, na mesma cena: força 0,25 por lamp e raio fixo 5 no Point (na Range ele não depende de distance, atenuação nem energia).
+- 2026-12-25: aparece também na 3D View (perspectiva e ortográfica), com botão próprio de viewport. O GLSL do brilho é um só para jogo e editor: `gpu_shader_volumetric_light_lib.glsl`.
+- Arquivos da Range 1.7/1.8 passam a ser lidos como 1.6.101, e o bit de `skytype` que ela usa para nuvens não liga mais a lua pré-calculada.
+- Traduções pt/es/ru. Testes `jogo_volumetric_lighting` (brilho comparado com o medido na Range, tolerância 25%) e `editor_volumetric_lighting`. Web e Android não testados.
+
 ## 2026-12-21 - Agua: sol, cor, sombras, espuma de contato, flare e slots de textura
 
 - Superficie: reflexo do sol com lobo largo (trilha) e lobo fino (brilhos nas ondulacoes); agua funda mais escura; o corpo da agua escurece onde a luz esta bloqueada (sombras de objetos); espuma de contato em volta de objetos que atravessam a superficie (8 leituras de profundidade, so qualidade Media/Alta).

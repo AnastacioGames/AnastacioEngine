@@ -113,6 +113,8 @@ static const int kRainShelterUnit = 6;
 /// their Colored Shadows targets on 23-25.
 static const int kVFogShadowUnit = 20;
 static const int kVFogShadowColorUnit = 23;
+/// Texture units of the Volumetric Lighting shadow maps: 8 Spot slots, then the Sun.
+static const int kVolShadowUnit = 20;
 
 static std::string predefinedUniformsName[RAS_2DFilter::MAX_PREDEFINED_UNIFORM_TYPE] = {
 	"bgl_RenderedTexture", // RENDERED_TEXTURE_UNIFORM
@@ -212,6 +214,23 @@ static std::string predefinedUniformsName[RAS_2DFilter::MAX_PREDEFINED_UNIFORM_T
 	"ge_TAAVelocity", // GE_TAA_VELOCITY_UNIFORM
 	"ge_TAAUpscale", // GE_TAA_UPSCALE_UNIFORM
 
+	"vol_params", // GE_VOL_PARAMS_UNIFORM
+	"vol_pos[0]", // GE_VOL_POS_UNIFORM
+	"vol_dir[0]", // GE_VOL_DIR_UNIFORM
+	"vol_col[0]", // GE_VOL_COL_UNIFORM
+	"vol_info[0]", // GE_VOL_INFO_UNIFORM
+	"vol_cone[0]", // GE_VOL_CONE_UNIFORM
+	"vol_sun[0]", // GE_VOL_SUN_UNIFORM
+	"vol_mats[0]", // GE_VOL_MATS_UNIFORM
+	"vol_shadow0", // GE_VOL_SHADOW0_UNIFORM
+	"vol_shadow1", // GE_VOL_SHADOW1_UNIFORM
+	"vol_shadow2", // GE_VOL_SHADOW2_UNIFORM
+	"vol_shadow3", // GE_VOL_SHADOW3_UNIFORM
+	"vol_shadow4", // GE_VOL_SHADOW4_UNIFORM
+	"vol_shadow5", // GE_VOL_SHADOW5_UNIFORM
+	"vol_shadow6", // GE_VOL_SHADOW6_UNIFORM
+	"vol_shadow7", // GE_VOL_SHADOW7_UNIFORM
+	"vol_sunshadow", // GE_VOL_SUNSHADOW_UNIFORM
 	"water_data[0]" // GE_UNDERWATER_UNIFORM
 };
 
@@ -623,6 +642,15 @@ void RAS_2DFilter::BindTextures(RAS_OffScreen *depthofs, RAS_OffScreen *colorofs
 		}
 	}
 
+	if (m_predefinedUniforms[GE_VOL_PARAMS_UNIFORM] != -1) {
+		for (int i = 0; i <= BuildInFilters::VOL_SPOT_SHADOWS; ++i) {
+			if (m_buildInFilters.vol_shadow_tex[i]) {
+				glActiveTexture(GL_TEXTURE0 + kVolShadowUnit + i);
+				glBindTexture(GL_TEXTURE_2D, m_buildInFilters.vol_shadow_tex[i]);
+			}
+		}
+	}
+
 	// Bind custom textures.
 	for (const auto& pair : m_textures) {
 		glActiveTexture(GL_TEXTURE0 + pair.first);
@@ -694,6 +722,15 @@ void RAS_2DFilter::UnbindTextures(RAS_OffScreen *depthofs, RAS_OffScreen *coloro
 			}
 			if (m_buildInFilters.vfog_shadow_color_tex[i]) {
 				glActiveTexture(GL_TEXTURE0 + kVFogShadowColorUnit + i);
+				glBindTexture(GL_TEXTURE_2D, 0);
+			}
+		}
+	}
+
+	if (m_predefinedUniforms[GE_VOL_PARAMS_UNIFORM] != -1) {
+		for (int i = 0; i <= BuildInFilters::VOL_SPOT_SHADOWS; ++i) {
+			if (m_buildInFilters.vol_shadow_tex[i]) {
+				glActiveTexture(GL_TEXTURE0 + kVolShadowUnit + i);
 				glBindTexture(GL_TEXTURE_2D, 0);
 			}
 		}
@@ -850,6 +887,34 @@ void RAS_2DFilter::BindUniforms(RAS_Rasterizer *rasty, RAS_ICanvas *canvas, cons
 			if (m_predefinedUniforms[GE_VFOG_SHADOWCOLOR0_UNIFORM + i] != -1) {
 				SetUniform(m_predefinedUniforms[GE_VFOG_SHADOWCOLOR0_UNIFORM + i], kVFogShadowColorUnit + i);
 			}
+		}
+	}
+
+	if (m_predefinedUniforms[GE_VOL_PARAMS_UNIFORM] != -1) {
+		const BuildInFilters& b = m_buildInFilters;
+		SetUniformfv(m_predefinedUniforms[GE_VOL_PARAMS_UNIFORM], RAS_Uniform::UNI_FLOAT4, b.vol_params, sizeof(b.vol_params), 1);
+		struct { int uniform; const float *data; } arrays[] = {
+			{GE_VOL_POS_UNIFORM, b.vol_pos}, {GE_VOL_DIR_UNIFORM, b.vol_dir}, {GE_VOL_COL_UNIFORM, b.vol_col},
+			{GE_VOL_INFO_UNIFORM, b.vol_info}, {GE_VOL_CONE_UNIFORM, b.vol_cone},
+		};
+		for (const auto& a : arrays) {
+			if (m_predefinedUniforms[a.uniform] != -1) {
+				glUniform4fv(m_predefinedUniforms[a.uniform], BuildInFilters::VOL_LIGHTS, a.data);
+			}
+		}
+		if (m_predefinedUniforms[GE_VOL_SUN_UNIFORM] != -1) {
+			glUniform4fv(m_predefinedUniforms[GE_VOL_SUN_UNIFORM], 3, b.vol_sun);
+		}
+		if (m_predefinedUniforms[GE_VOL_MATS_UNIFORM] != -1) {
+			glUniformMatrix4fv(m_predefinedUniforms[GE_VOL_MATS_UNIFORM], BuildInFilters::VOL_MATS, GL_FALSE, b.vol_mats);
+		}
+		for (int i = 0; i < BuildInFilters::VOL_SPOT_SHADOWS; ++i) {
+			if (m_predefinedUniforms[GE_VOL_SHADOW0_UNIFORM + i] != -1) {
+				SetUniform(m_predefinedUniforms[GE_VOL_SHADOW0_UNIFORM + i], kVolShadowUnit + i);
+			}
+		}
+		if (m_predefinedUniforms[GE_VOL_SUNSHADOW_UNIFORM] != -1) {
+			SetUniform(m_predefinedUniforms[GE_VOL_SUNSHADOW_UNIFORM], kVolShadowUnit + BuildInFilters::VOL_SPOT_SHADOWS);
 		}
 	}
 
