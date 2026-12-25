@@ -4044,6 +4044,11 @@ static void direct_link_text(FileData *fd, Text *text)
 		ln->line = newdataadr(fd, ln->line);
 		ln->format = NULL;
 
+		/* Damaged file: the line's data block is missing. */
+		if (ln->line == NULL) {
+			ln->line = MEM_callocN(1, "textline_string");
+		}
+
 		if (ln->len != (int)strlen(ln->line)) {
 			printf("Error loading text, line lengths differ\n");
 			ln->len = strlen(ln->line);
@@ -4961,6 +4966,45 @@ static void direct_link_customdata(FileData *fd, CustomData *data, int count)
 	CustomData_update_typemap(data);
 }
 
+static bool mesh_array_fits(const void *array, int count, size_t elem_size)
+{
+	return count == 0 || (count > 0 && array != NULL && MEM_allocN_len(array) / elem_size >= (size_t)count);
+}
+
+/* A damaged file can leave counts and indices that don't match the arrays; everything after
+ * loading (normals, the game converter, drawing) indexes them without checking. */
+static bool mesh_indices_are_valid(Mesh *mesh)
+{
+	int i;
+
+	if (!mesh_array_fits(mesh->mvert, mesh->totvert, sizeof(MVert)) ||
+	    !mesh_array_fits(mesh->medge, mesh->totedge, sizeof(MEdge)) ||
+	    !mesh_array_fits(mesh->mloop, mesh->totloop, sizeof(MLoop)) ||
+	    !mesh_array_fits(mesh->mpoly, mesh->totpoly, sizeof(MPoly)))
+	{
+		return false;
+	}
+	for (i = 0; i < mesh->totedge; i++) {
+		if (mesh->medge[i].v1 >= (unsigned int)mesh->totvert || mesh->medge[i].v2 >= (unsigned int)mesh->totvert) {
+			return false;
+		}
+	}
+	for (i = 0; i < mesh->totloop; i++) {
+		if (mesh->mloop[i].v >= (unsigned int)mesh->totvert ||
+		    (mesh->totedge != 0 && mesh->mloop[i].e >= (unsigned int)mesh->totedge))
+		{
+			return false;
+		}
+	}
+	for (i = 0; i < mesh->totpoly; i++) {
+		const MPoly *mp = &mesh->mpoly[i];
+		if (mp->loopstart < 0 || mp->totloop < 3 || mp->totloop > mesh->totloop - mp->loopstart || mp->mat_nr < 0) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static void direct_link_mesh(FileData *fd, Mesh *mesh)
 {
 	mesh->mat = newdataadr(fd, mesh->mat);
@@ -4996,6 +5040,12 @@ static void direct_link_mesh(FileData *fd, Mesh *mesh)
 
 	mesh->bb = NULL;
 	mesh->edit_btmesh = NULL;
+
+	/* Files older than the loop/polygon format only have faces here (converted later). */
+	if (!mesh_indices_are_valid(mesh)) {
+		printf("Error loading mesh '%s': damaged geometry, mesh left empty\n", mesh->id.name + 2);
+		mesh->totvert = mesh->totedge = mesh->totface = mesh->totloop = mesh->totpoly = mesh->totselect = 0;
+	}
 
 	/* happens with old files */
 	if (mesh->mselect == NULL) {

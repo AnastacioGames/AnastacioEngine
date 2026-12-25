@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Ficheiro estragado: malha e texto inválidos já não derrubam o jogo
+
+- `readfile.c`: malha com contagens ou índices que não batem com os dados é esvaziada, com aviso.
+- Linha de texto cujo bloco se perdeu passa a linha vazia.
+- Build com AddressSanitizer: os três ficheiros que davam crash abrem; as 34 demos abrem sem aviso.
+
 ## 2026-12-25 — `.range` corrompido: erro em vez de crash na leitura do DNA
 
 - A tabela de estruturas do arquivo (SDNA) era lida sem limites: contagens, textos, índices e tamanhos agora
