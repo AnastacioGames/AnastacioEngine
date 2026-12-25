@@ -106,6 +106,6 @@ vidro 20,2 e 4,2; Principled 17,7 e 3,9; volume 23,4 e 3,9.
 Cena de jogo grande (`testar_previa_cena.py`, cópia de uma pista com 2.747 malhas e 2,58 milhões de triângulos, vista 1090x628):
 abrir a prévia, girar, mover objeto e religar 3 vezes, sem erro. Com as texturas convertidas para nós do Cycles e 32 amostras,
 9,4 a 10,6 s em HIP e 14,6 s na CPU, contando a montagem da cena; pico de 406 MB; RMSE CPU x HIP 0,0008.
-Materiais com nós do jogo não têm equivalente no Cycles: o terreno sai preto (ou branco na cópia convertida), em qualquer dispositivo.
+Sem converter os materiais, o terreno saiu preto em HIP; deve ser por usar nós do jogo, que o Cycles não lê (não comparado com a CPU).
 
 Sem teste: uso prolongado e cena que passe da memória da placa.
