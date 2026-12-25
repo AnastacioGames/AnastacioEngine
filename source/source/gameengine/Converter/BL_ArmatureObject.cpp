@@ -237,6 +237,8 @@ BL_ArmatureObject::BL_ArmatureObject(void *sgReplicationInfo,
 	:KX_GameObject(sgReplicationInfo, callbacks),
 	m_scene(scene),
 	m_lastframe(0.0),
+	m_poseCache{nullptr, nullptr},
+	m_cachedPose(nullptr),
 	m_drawDebug(false),
 	m_lastapplyframe(0.0),
 	m_cullSkipFrames(0),
@@ -264,6 +266,7 @@ BL_ArmatureObject::~BL_ArmatureObject()
 {
 	m_poseChannels->Release();
 	m_controlledConstraints->Release();
+	animsys_pose_cache_free(&m_poseCache);
 
 	if (m_objArma) {
 		FreeGameArmatureID((ID *)m_objArma->data);
@@ -409,6 +412,9 @@ void BL_ArmatureObject::ProcessReplica()
 	m_controlledConstraints = static_cast<EXP_ListValue<BL_ArmatureConstraint> *>(m_controlledConstraints->GetReplica());
 
 	m_objArma = CopyGameArmature(m_objArma);
+	// The bindings belong to the original: forget them without freeing.
+	BLI_listbase_clear(&m_poseCache);
+	m_cachedPose = nullptr;
 
 	LoadChannels();
 	// A new copy (addObject) has new child meshes, still culled until the first render.
@@ -552,7 +558,20 @@ void BL_ArmatureObject::SetPoseByAction(bAction *action, float localtime)
 	PointerRNA ptrrna;
 	RNA_id_pointer_create(&m_objArma->id, &ptrrna);
 
-	animsys_evaluate_action(&ptrrna, action, nullptr, localtime);
+	/* RANGE_ANIM_NOBIND=1 keeps the uncached path, to compare both. */
+	static const bool noCache = (getenv("RANGE_ANIM_NOBIND") != nullptr);
+	bPose *pose = m_objArma->pose;
+	if (noCache || !pose || (pose->flag & POSE_RECALC)) {
+		animsys_pose_cache_free(&m_poseCache);
+		animsys_evaluate_action(&ptrrna, action, nullptr, localtime);
+		return;
+	}
+	if (pose != m_cachedPose) {
+		animsys_pose_cache_free(&m_poseCache);
+		m_cachedPose = pose;
+	}
+
+	animsys_evaluate_action_pose_cached(&ptrrna, action, localtime, &m_poseCache);
 }
 
 void BL_ArmatureObject::BlendInPose(bPose *blend_pose, float weight, short mode)

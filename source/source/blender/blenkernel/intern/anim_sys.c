@@ -1855,6 +1855,99 @@ void animsys_evaluate_action(PointerRNA *ptr, bAction *act, AnimMapper *remap, f
 }
 
 /* ***************************************** */
+/* Cached pose bone bindings (game engine) */
+
+typedef struct AnimPoseBinding {
+	char *path;  /* copy of the curve path this entry was resolved from, NULL when not cached */
+	int array_index;
+	PathResolvedRNA rna;
+} AnimPoseBinding;
+
+typedef struct AnimPoseCache {
+	struct AnimPoseCache *next, *prev;
+	const bAction *act;
+	AnimPoseBinding *items;
+	int len;
+} AnimPoseCache;
+
+/* Actions remembered per object; more than this means they are being replaced all the time. */
+#define ANIM_POSE_CACHE_MAX 16
+
+void animsys_pose_cache_free(ListBase *cache)
+{
+	AnimPoseCache *entry;
+
+	while ((entry = BLI_pophead(cache))) {
+		int i;
+		for (i = 0; i < entry->len; i++) {
+			MEM_SAFE_FREE(entry->items[i].path);
+		}
+		MEM_SAFE_FREE(entry->items);
+		MEM_freeN(entry);
+	}
+}
+
+void animsys_evaluate_action_pose_cached(PointerRNA *ptr, bAction *act, float ctime, ListBase *cache)
+{
+	AnimPoseCache *entry;
+	FCurve *fcu;
+	int i = 0;
+
+	if (act == NULL) return;
+
+	action_idcode_patch_check(ptr->id.data, act);
+
+	for (entry = cache->first; entry; entry = entry->next) {
+		if (entry->act == act) {
+			break;
+		}
+	}
+	if (entry == NULL) {
+		if (BLI_listbase_count(cache) >= ANIM_POSE_CACHE_MAX) {
+			animsys_pose_cache_free(cache);
+		}
+		entry = MEM_callocN(sizeof(AnimPoseCache), "AnimPoseCache");
+		entry->act = act;
+		entry->len = BLI_listbase_count(&act->curves);
+		if (entry->len) {
+			entry->items = MEM_callocN(sizeof(AnimPoseBinding) * entry->len, "AnimPoseBinding");
+		}
+		BLI_addtail(cache, entry);
+	}
+
+	/* same curve checks as animsys_evaluate_fcurves() */
+	for (fcu = act->curves.first; fcu; fcu = fcu->next, i++) {
+		AnimPoseBinding *bind = (i < entry->len) ? &entry->items[i] : NULL;
+		PathResolvedRNA anim_rna;
+
+		if ((fcu->grp && (fcu->grp->flag & AGRP_MUTED)) || (fcu->flag & (FCURVE_MUTED | FCURVE_DISABLED))) {
+			continue;
+		}
+
+		/* The path is compared, not the curve pointer: a freed action's address can be reused. */
+		if (bind && bind->path && fcu->rna_path && bind->array_index == fcu->array_index &&
+		    STREQ(bind->path, fcu->rna_path))
+		{
+			anim_rna = bind->rna;
+		}
+		else {
+			if (!animsys_store_rna_setting(ptr, NULL, fcu->rna_path, fcu->array_index, &anim_rna)) {
+				continue;
+			}
+			/* Only built-in pose bone properties live as long as the pose itself. */
+			if (bind && anim_rna.ptr.type == &RNA_PoseBone && !RNA_property_is_idprop(anim_rna.prop)) {
+				MEM_SAFE_FREE(bind->path);
+				bind->path = BLI_strdup(fcu->rna_path);
+				bind->array_index = fcu->array_index;
+				bind->rna = anim_rna;
+			}
+		}
+
+		animsys_write_rna_setting(&anim_rna, calculate_fcurve(&anim_rna, fcu, ctime));
+	}
+}
+
+/* ***************************************** */
 /* NLA System - Evaluation */
 
 /* calculate influence of strip based for given frame based on blendin/out values */

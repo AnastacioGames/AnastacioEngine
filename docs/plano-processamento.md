@@ -167,7 +167,7 @@ backend dos personagens atuais; vertex fetch remap. Motivos na seção 9 da
 
 | Etapa | Estado |
 |---|---|
-| 1. Animação e skinning | Passos 1 a 3 medidos (2026-12-25, abaixo); protótipo e variante com mais ossos/IK aguardam aprovação |
+| 1. Animação e skinning | Medido e protótipo das curvas feito (2026-12-25, abaixo); falta conferir em jogo real; variante com mais ossos/IK aguarda aprovação |
 | 2. Web `-msimd128` | Aguardando etapa 1 ou autorização em paralelo (não depende dela) |
 | 3. Laços da física | Aguardando aprovação das cenas mista, substeps e veículos |
 | 4. meshoptimizer offline | Aguardando aprovação das malhas controladas e do download da biblioteca para uma ferramenta à parte; não abre o runtime |
@@ -183,3 +183,4 @@ para uma máquina real e o render não conta; a repartição entre funções sim
 - `Skinning` 13 a 15 ms: mistura de ossos ~41%, recálculo de normais ~33%, cópia para os vértices ~17%.
 - Com GPU Skinning (material e modo `RanGE GPU Skinning` da armature): `Skinning` 13,3 → 1,4 ms. Ligar só o
   material não muda nada: a engine avisa no console.
+- Protótipo (destino das curvas guardado por armature): `Animations` 8,4 → 4,9 ms, mesma pose.

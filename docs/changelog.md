@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Animação de armatures: destino das curvas guardado
+
+- Cada armature guarda o osso e a propriedade de cada curva em vez de resolver o caminho RNA todo frame
+  (`animsys_evaluate_action_pose_cached`). `RANGE_ANIM_NOBIND=1` volta ao caminho antigo para comparar.
+- `anim_400c` no Linux (VM sem GPU): `Animations` 8,4 → 4,9 ms (três pares alternados).
+- Mesma pose nos dois caminhos em cada avaliação (cena com mistura de camadas, troca de action, cópia e
+  curva desligada; e os 400 personagens); ASan sem erros. Não testado: jogo real, Windows e Web.
+
 ## 2026-12-25 — Runtime Web no CI
 
 - Job `web` em `linux-build.yml`: compila o runtime wasm32 e roda teclado, toque, filtros, física, áudio,
