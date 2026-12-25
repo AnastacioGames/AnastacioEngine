@@ -243,8 +243,6 @@ Ordem combinada:
    - `jogo_exportado`: precisa do pacote de release (Python incluído).
    - `jogo_transicao_cena`: falha em máquina carregada (amostra do crossfade); confirmar no CI.
 2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; o fuzz da API Python terminou.
-   Em ficheiros estragados ao acaso (ASan, 2026-12-25) restam casos raros: BVH de colisão inválido no `.cooked`,
-   reconstrução de struct no `dna_genfile.c`, e um crash e um bloqueio no `.range` por analisar.
 3. **Criadores:** falta testar à mão o ecrã de erros do pré-voo Web (pacote real,
    Windows) e os avisos novos do Scene Doctor no painel.
 4. **Plataformas:** export Linux verificado sob Xvfb; falta publicar o `Launcher` recompilado, validar em máquina

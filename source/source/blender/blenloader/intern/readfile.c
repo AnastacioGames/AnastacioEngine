@@ -2093,6 +2093,16 @@ static void *read_struct(FileData *fd, BHead *bh, const char *blockname)
 		return NULL;
 	}
 
+	/* Endian switch and reconstruction read 'nr' structs of the file's size: the block must hold them.
+	 * Struct 0 is raw data, copied by its length. */
+	if (bh->len && bh->SDNAnr) {
+		const short *sp = fd->filesdna->structs[bh->SDNAnr];
+		if (bh->nr < 0 || (int64_t)bh->nr * fd->filesdna->typelens[sp[0]] > (int64_t)bh->len) {
+			printf("%s: damaged block '%s' skipped (%d structs in %d bytes)\n", __func__, blockname, bh->nr, bh->len);
+			return NULL;
+		}
+	}
+
 	if (bh->len) {
 		/* switch is based on file dna */
 		if (bh->SDNAnr && (fd->flags & FD_FLAGS_SWITCH_ENDIAN))
@@ -4935,6 +4945,18 @@ static void direct_link_customdata(FileData *fd, CustomData *data, int count)
 	int i = 0;
 
 	data->layers = newdataadr(fd, data->layers);
+
+	/* Damaged file: the layer list is missing or shorter than the layer count. */
+	if (data->totlayer < 0 ||
+	    (data->layers && MEM_allocN_len(data->layers) / sizeof(CustomDataLayer) < (size_t)data->totlayer) ||
+	    (data->layers == NULL && data->totlayer != 0 && count != 0))
+	{
+		printf("%s: damaged layer list dropped\n", __func__);
+		data->layers = NULL;
+		data->external = NULL;
+		CustomData_reset(data);
+		return;
+	}
 
 	/* annoying workaround for bug [#31079] loading legacy files with
 	 * no polygons _but_ have stale customdata */

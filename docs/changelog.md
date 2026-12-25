@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Ficheiro estragado: restantes crashes
+
+- DNA: structs cujos campos não cabem no tamanho declarado são recusadas; blocos curtos demais são saltados.
+- Lista de camadas (`CustomData`) inválida é descartada.
+- BVH cozinhada passa a ter soma de verificação. **Muda o formato:** jogos já cozinhados refazem a BVH ao
+  carregar até serem cozinhados outra vez.
+- O "bloqueio" visto no teste não era defeito: o ficheiro estragado perdeu o script que fechava o jogo.
+
 ## 2026-12-25 — Ficheiro estragado: malha e texto inválidos já não derrubam o jogo
 
 - `readfile.c`: malha com contagens ou índices que não batem com os dados é esvaziada, com aviso.

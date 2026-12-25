@@ -137,6 +137,8 @@ struct CookedBvhHeader
 	int32_t numTris;
 	uint32_t version;
 	uint32_t size;
+	// Of the serialized bytes: Bullet follows the node indices without checking them.
+	uint64_t checksum[2];
 };
 
 /* serializeInPlace() stores the in-memory btOptimizedBvh, whose layout differs between compilers:
@@ -146,7 +148,7 @@ static const uint32_t cooked_bvh_compiler = 1;
 #else
 static const uint32_t cooked_bvh_compiler = 2;
 #endif
-static const uint32_t cooked_bvh_version = 2u | ((uint32_t)sizeof(btOptimizedBvh) << 8) | (cooked_bvh_compiler << 24);
+static const uint32_t cooked_bvh_version = 3u | ((uint32_t)sizeof(btOptimizedBvh) << 8) | (cooked_bvh_compiler << 24);
 
 uint64_t cooked_bvh_key(const SharedBvhKey& key)
 {
@@ -167,6 +169,12 @@ btOptimizedBvh *load_cooked_bvh(const SharedBvhKey& key)
 	{
 		return nullptr;
 	}
+	uint64_t checksum[2] = {14695981039346656037ULL, 0x2545F4914F6CDD1DULL};
+	shared_bvh_hash(checksum, data->data() + sizeof(head), head.size);
+	if (checksum[0] != head.checksum[0] || checksum[1] != head.checksum[1]) {
+		CM_Warning("[Cooked] damaged BVH ignored, built again");
+		return nullptr;
+	}
 	// The BVH lives at the start of its buffer: FreeBvh() releases both.
 	void *mem = btAlignedAlloc(head.size, 16);
 	memcpy(mem, data->data() + sizeof(head), head.size);
@@ -182,10 +190,13 @@ void save_cooked_bvh(const SharedBvhKey& key, const btOptimizedBvh *bvh)
 	if (!CcdCookedData::IsRecording()) {
 		return;
 	}
-	CookedBvhHeader head = {{key.hash[0], key.hash[1]}, key.numVerts, key.numTris, cooked_bvh_version, bvh->calculateSerializeBufferSize()};
+	CookedBvhHeader head = {{key.hash[0], key.hash[1]}, key.numVerts, key.numTris, cooked_bvh_version, bvh->calculateSerializeBufferSize(),
+	                        {14695981039346656037ULL, 0x2545F4914F6CDD1DULL}};
 	void *mem = btAlignedAlloc(head.size, 16);
 	if (bvh->serializeInPlace(mem, head.size, false)) {
 		std::vector<char> data(sizeof(head) + head.size);
+		memcpy(data.data(), &head, sizeof(head));
+		shared_bvh_hash(head.checksum, mem, head.size);
 		memcpy(data.data(), &head, sizeof(head));
 		memcpy(data.data() + sizeof(head), mem, head.size);
 		CcdCookedData::AddBvh(cooked_bvh_key(key), data);

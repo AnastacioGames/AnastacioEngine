@@ -571,6 +571,23 @@ static bool init_structDNA(
 		}
 	}
 
+	/* The fields of a struct must fit in its size, reconstruction reads them by their offsets. */
+	for (int nr = 0; nr < sdna->nr_structs; nr++) {
+		sp = sdna->structs[nr];
+		const int64_t size = sdna->typelens[sp[0]];
+		int64_t used = 0;
+		int members = sp[1];
+		for (sp += 2; members > 0; members--, sp += 2) {
+			const char *name = sdna->names[sp[1]];
+			const int64_t elem = (name[0] == '*' || name[0] == '(') ? sdna->pointerlen : sdna->typelens[sp[0]];
+			used += elem * DNA_elem_array_size(name);
+			if (used < 0 || used > size) {
+				*r_error_message = "STRC field sizes error in SDNA file";
+				return false;
+			}
+		}
+	}
+
 	return true;
 }
 
