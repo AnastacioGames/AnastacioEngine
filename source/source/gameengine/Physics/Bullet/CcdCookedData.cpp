@@ -264,6 +264,11 @@ static bool ReadRecords(FILE *file, bool user)
 	       fread(&count2, 4, 1, file) == 1)
 	{
 		if (kind == kindHull && !user) {
+			// A damaged count would ask for gigabytes and abort the game.
+			const int64_t offset = Tell64(file);
+			if (offset < 0 || offset + (int64_t)count2 * 3 * (int64_t)sizeof(btScalar) > fileSize) {
+				break;
+			}
 			std::vector<btScalar> points((size_t)count2 * 3);
 			if (fread(points.data(), sizeof(btScalar), points.size(), file) != points.size()) {
 				break;

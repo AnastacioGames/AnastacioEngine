@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — `.cooked` estragado derrubava o jogo
+
+- A contagem de pontos de um casco convexo não era conferida contra o tamanho do arquivo: um `.cooked`
+  corrompido pedia gigabytes e o jogo morria. Agora o resto do cache é ignorado.
+
 ## 2026-12-24 — Undo com contexto copiado usava a cena já liberada (AddressSanitizer)
 
 - `bpy.ops.ed.undo`/`redo` com override que traz `scene` (o usual `bpy.context.copy()`) passava a cena
