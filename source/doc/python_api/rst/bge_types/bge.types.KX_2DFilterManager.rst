@@ -111,7 +111,7 @@ base class --- :class:`EXP_PyObjectPlus`
 
    .. method:: changeLightScatterValues(enabled, step_max, step_size, threshold, intensity)
 
-      Changes the light scattering.
+      Changes the light scattering. Parameters left out, or passed as -1, keep their current value.
 
       :arg enabled: value
       :type enabled: boolean
@@ -126,7 +126,7 @@ base class --- :class:`EXP_PyObjectPlus`
 
    .. method:: changeSSRValues(enabled, step_max, bias, max_distance)
 
-      Changes the screen space reflections.
+      Changes the screen space reflections. Parameters left out, or passed as -1, keep their current value.
 
       :arg enabled: value
       :type enabled: boolean
@@ -169,7 +169,7 @@ base class --- :class:`EXP_PyObjectPlus`
 
    .. method:: changeSSAOValues(enabled, samples, strength, distance, attenuation)
 
-      Changes the screen space ambient occlusion.
+      Changes the screen space ambient occlusion. Parameters left out, or passed as -1, keep their current value.
 
       :arg enabled: value
       :type enabled: boolean

@@ -1575,8 +1575,8 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeBloomValues, "changeBloomValues(en
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightScatterValues(enabled, step_max, step_size, threshold, intensity)")
 {
 	int enabled;
-	float step_max = -1;
-	float step_size, threshold, intensity;
+	// -1 keeps the current value: each parameter is independent.
+	float step_max = -1, step_size = -1, threshold = -1, intensity = -1;
 
 	if (!PyArg_ParseTuple(args, "i|ffff:changeLightScatterValues", &enabled, &step_max, &step_size, &threshold, &intensity)) {
 		return nullptr;
@@ -1589,9 +1589,9 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightSc
 		defaultFilters.useLightScatter = true;
 		defaultFilters.scatter_lod = 4;
 		defaultFilters.scatter_step_max = (step_max == -1) ? 32 : (int)step_max;
-		defaultFilters.scatter_step_size = (step_max == -1) ? 0.15f : step_size;
-		defaultFilters.scatter_threshold = (step_max == -1) ? 0.75f : threshold;
-		defaultFilters.scatter_intensity = (step_max == -1) ? 0.2f : intensity;
+		defaultFilters.scatter_step_size = (step_size == -1) ? 0.15f : step_size;
+		defaultFilters.scatter_threshold = (threshold == -1) ? 0.75f : threshold;
+		defaultFilters.scatter_intensity = (intensity == -1) ? 0.2f : intensity;
 		EnsureLightScatterFilters(defaultFilters);
 		Scatter = GetFilterPass(FILTERPASS_LIGHTSCATTER, true);
 	}
@@ -1606,14 +1606,19 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightSc
 		Scatter_Image->SetEnabled(enabled);
 	}
 
-	if (step_max == -1)
-		Py_RETURN_NONE;
-
 	BuildInFilters *filterParams = Scatter->GetBuildInFilters();
-	filterParams->scatter_step_max = step_max;
-	filterParams->scatter_step_size = step_size;
-	filterParams->scatter_threshold = threshold;
-	filterParams->scatter_intensity = intensity;
+	if (step_max != -1) {
+		filterParams->scatter_step_max = step_max;
+	}
+	if (step_size != -1) {
+		filterParams->scatter_step_size = step_size;
+	}
+	if (threshold != -1) {
+		filterParams->scatter_threshold = threshold;
+	}
+	if (intensity != -1) {
+		filterParams->scatter_intensity = intensity;
+	}
 
 	Py_RETURN_NONE;
 }
@@ -1621,8 +1626,8 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightSc
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSRValues, "changeSSRValues(enabled, step_max, bias, max_distance)")
 {
 	int enabled;
-	float step_max = -1;
-	float bias, max_distance;
+	// -1 keeps the current value: each parameter is independent.
+	float step_max = -1, bias = -1, max_distance = -1;
 
 	if (!PyArg_ParseTuple(args, "i|fff:changeSSRValues", &enabled, &step_max, &bias, &max_distance)) {
 		return nullptr;
@@ -1635,8 +1640,8 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSRValues, "changeSSRValues(enable
 		defaultFilters.useSSR = true;
 		defaultFilters.ssr_lod = 2;
 		defaultFilters.ssr_step_max = (step_max == -1) ? 16 : (int)step_max;
-		defaultFilters.ssr_bias = (step_max == -1) ? 3.0f : bias;
-		defaultFilters.ssr_max_distance = (step_max == -1) ? 100.0f : max_distance;
+		defaultFilters.ssr_bias = (bias == -1) ? 3.0f : bias;
+		defaultFilters.ssr_max_distance = (max_distance == -1) ? 100.0f : max_distance;
 		EnsureSSRFilters(defaultFilters);
 		SSR = GetFilterPass(FILTERPASS_SSR, true);
 	}
@@ -1651,13 +1656,16 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSRValues, "changeSSRValues(enable
 		SSR_Blur->SetEnabled(enabled);
 	}
 
-	if (step_max == -1)
-		Py_RETURN_NONE;
-
 	BuildInFilters *filterParams = SSR->GetBuildInFilters();
-	filterParams->ssr_step_max = step_max;
-	filterParams->ssr_bias = bias;
-	filterParams->ssr_max_distance = max_distance;
+	if (step_max != -1) {
+		filterParams->ssr_step_max = step_max;
+	}
+	if (bias != -1) {
+		filterParams->ssr_bias = bias;
+	}
+	if (max_distance != -1) {
+		filterParams->ssr_max_distance = max_distance;
+	}
 
 	Py_RETURN_NONE;
 }
@@ -1732,8 +1740,8 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeGlobalIlluminationValues,
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSAOValues, "changeSSAOValues(enabled, samples, strength, distance, attenuation)")
 {
 	int enabled;
-	float samples = -1;
-	float strength, distance, attenuation;
+	// -1 keeps the current value: each parameter is independent.
+	float samples = -1, strength = -1, distance = -1, attenuation = -1;
 
 	if (!PyArg_ParseTuple(args, "i|ffff:changeSSAOValues", &enabled, &samples, &strength, &distance, &attenuation)) {
 		return nullptr;
@@ -1744,9 +1752,9 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSAOValues, "changeSSAOValues(enab
 	if (!SSAO) {
 		BuildInFilters defaultFilters = {};
 		defaultFilters.ssao_samples = (samples == -1) ? 16 : (int)samples;
-		defaultFilters.ssao_strength = (samples == -1) ? 4.0f : strength;
-		defaultFilters.ssao_distance = (samples == -1) ? 1.0f : distance;
-		defaultFilters.ssao_attenuation = (samples == -1) ? 1.0f : attenuation;
+		defaultFilters.ssao_strength = (strength == -1) ? 4.0f : strength;
+		defaultFilters.ssao_distance = (distance == -1) ? 1.0f : distance;
+		defaultFilters.ssao_attenuation = (attenuation == -1) ? 1.0f : attenuation;
 #ifdef __EMSCRIPTEN__
 		SSAO = EnsureSSAOFilter(defaultFilters);
 #else
@@ -1762,11 +1770,17 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSAOValues, "changeSSAOValues(enab
 			continue;
 		}
 		pass->SetEnabled(enabled);
+		BuildInFilters *filterParams = pass->GetBuildInFilters();
 		if (samples != -1) {
-			BuildInFilters *filterParams = pass->GetBuildInFilters();
 			filterParams->ssao_samples = samples;
+		}
+		if (strength != -1) {
 			filterParams->ssao_strength = strength;
+		}
+		if (distance != -1) {
 			filterParams->ssao_distance = distance;
+		}
+		if (attenuation != -1) {
 			filterParams->ssao_attenuation = attenuation;
 		}
 	}

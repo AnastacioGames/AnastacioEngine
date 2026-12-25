@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 - Filtros em runtime e save de jogo `.rasec`
+
+- `changeSSRValues`, `changeSSAOValues` e `changeLightScatterValues` com argumentos omitidos gravavam valores não inicializados no filtro. Agora o que é omitido (ou -1) mantém o valor atual.
+- Light scattering ligado por script numa cena que carregou sem o efeito não recebia a posição do sol (ficava fixa em 0,5 x 0).
+- `saveGlobalDict` num jogo `.rasec` gravava `jogo.rasec.save`; agora grava `jogo.save`, como no `.range`. O load ainda lê o nome antigo quando o novo não existe.
+- Os dois últimos itens foram comparados com as notas da Range 1.67 (que não tem código publicado). Não testado em execução.
+
 ## 2026-12-25 - Vídeo: busca em pausa no fim do arquivo
 
 - `VideoFFmpeg.seek()` pausado no fim (ou além do último quadro, como em arquivo com áudio mais longo) mantinha a imagem

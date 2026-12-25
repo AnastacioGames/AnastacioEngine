@@ -1347,8 +1347,11 @@ RAS_OffScreen *KX_RenderPipeline::PostRenderScene(KX_Scene *scene, RAS_OffScreen
 	}
 	RAS_2DFilter *flareFilter = filterManager ?filterManager->GetFilterPass(RAS_2DFilterManager::FILTERPASS_LENSFLARE, true) : nullptr;
 
+	/* The pass also exists when a script turned scatter on in a scene that loaded without it. */
+	RAS_2DFilter *scatterFilter = filterManager ? filterManager->GetFilterPass(RAS_2DFilterManager::FILTERPASS_LIGHTSCATTER, true) : nullptr;
+
 	float sunPos[2] = {0.5f, 0.0f};
-	if (scene->GetUseLightScatter() || flareFilter) {
+	if (scene->GetUseLightScatter() || scatterFilter || flareFilter) {
 		KX_LightObject *world_sun = scene->GetWorldSun();
 		KX_Camera *cam = scene->GetActiveCamera();
 		// No active camera (scene still loading or camera removed): skip the sun position.
