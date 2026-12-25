@@ -3,7 +3,7 @@
 Índice de `readfile.c`: abertura do arquivo, remapeamento de ponteiros, `direct_link`, `lib_link`, `expand`,
 append/link e bibliotecas, com destaque para os dados da engine. Não descreve a escrita (`writefile.c`).
 
-**Linhas conferidas em 2026-12-25 (`HEAD` `b0f3d8c5`).** Os números envelhecem a cada edição: confirme com
+**Linhas conferidas em 2026-12-25 (`HEAD` `f284dabc`).** Os números envelhecem a cada edição: confirme com
 `grep -n "nome" arquivo`. `python tools/check_docs.py --fix` corrige os números dos mapas listados em
 `CODE_MAPS` (em `tools/check_docs.py`).
 
@@ -31,7 +31,7 @@ rodam, assim como os de `DNA_struct_elem_find` se o campo faltar no DNA do arqui
 **Default sem versioning por versão.** Há sentinelas direto no `direct_link`: ver `direct_link_world`
 (escala/falloff zero significa arquivo anterior ao efeito) e `grade_version` em `direct_link_scene`.
 
-## `source/source/blender/blenloader/intern/readfile.c` (11.662 linhas)
+## `source/source/blender/blenloader/intern/readfile.c` (11.669 linhas)
 
 | Domínio | Funções (linha inicial) |
 |---|---|
@@ -56,14 +56,14 @@ rodam, assim como os de `DNA_struct_elem_find` se o campo faltar no DNA do arqui
 | UI: window manager, screens, editores (inclui Logic Editor) | `direct_link_windowmanager` 6996, `lib_link_screen` 7147, `blo_lib_link_screen_restore` 7479, `direct_link_region` 7787, `direct_link_screen` 7882 |
 | Library, som, grupo | `direct_link_library` 8184, `fix_relpaths_library` 8256, `direct_link_sound` 8313, `lib_link_group` 8367 |
 | Movie clip, mask, line style | `direct_link_movieclip` 8433, `direct_link_mask` 8517, `direct_link_linestyle` 8844 |
-| Despacho de leitura de ID | `dataname` 8876, `read_data_into_oldnewmap` 8918, **`read_libblock`** 8945 (`switch` por tipo de ID) |
-| Global e versão (engine: carimbo Range) | **`read_global`** 9190, `link_global` 9257 |
-| Chamada do versioning | `do_versions_userdef` 9290, **`do_versions`** 9317, `do_versions_after_linking` 9350 (materiais TexFace e alpha "Darken" da engine) |
-| Fluxo principal | `lib_link_all` 9389, `read_userdef` 9442, **`blo_read_file_internal`** 9513 |
-| Busca de blocos | `find_bhead` 9698, `find_bhead_from_idname` 9757, `is_yet_read` 9766, `expand_doit_library` 9773 |
-| Expand: comuns | `expand_idprops` 9872, `expand_animdata` 9994, `expand_nodetree` 10079, `expand_material` 10135, `expand_world` 10197, `expand_mesh` 10253 |
-| Expand: objeto e cena | **`expand_object`** 10384, `expand_scene` 10580 |
-| Expand: despacho | `BLO_main_expander` 10761, `BLO_expand_main` 10773 |
-| Append/Link | `give_base_to_objects` 10900, `link_named_part` 11006, `BLO_library_link_named_part` 11147, `library_link_begin` 11219, `library_link_end` 11285, `BLO_library_link_end` 11372 |
-| Bibliotecas externas (engine: troca `.range` por `.rasec`) | **`read_libraries`** 11404 |
-| Runtime embutido no executável | `blo_read_blendafterruntime` 11642 |
+| Despacho de leitura de ID | `dataname` 8876, `read_data_into_oldnewmap` 8918, **`read_libblock`** 8953 (`switch` por tipo de ID) |
+| Global e versão (engine: carimbo Range) | **`read_global`** 9197, `link_global` 9264 |
+| Chamada do versioning | `do_versions_userdef` 9297, **`do_versions`** 9324, `do_versions_after_linking` 9357 (materiais TexFace e alpha "Darken" da engine) |
+| Fluxo principal | `lib_link_all` 9396, `read_userdef` 9449, **`blo_read_file_internal`** 9520 |
+| Busca de blocos | `find_bhead` 9705, `find_bhead_from_idname` 9764, `is_yet_read` 9773, `expand_doit_library` 9780 |
+| Expand: comuns | `expand_idprops` 9879, `expand_animdata` 10001, `expand_nodetree` 10086, `expand_material` 10142, `expand_world` 10204, `expand_mesh` 10260 |
+| Expand: objeto e cena | **`expand_object`** 10391, `expand_scene` 10587 |
+| Expand: despacho | `BLO_main_expander` 10768, `BLO_expand_main` 10780 |
+| Append/Link | `give_base_to_objects` 10907, `link_named_part` 11013, `BLO_library_link_named_part` 11154, `library_link_begin` 11226, `library_link_end` 11292, `BLO_library_link_end` 11379 |
+| Bibliotecas externas (engine: troca `.range` por `.rasec`) | **`read_libraries`** 11411 |
+| Runtime embutido no executável | `blo_read_blendafterruntime` 11649 |

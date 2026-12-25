@@ -48,9 +48,13 @@ No Windows o preset `web-runtime` usa `PYTHON_ROOT_DIR=D:/python-wasm-web`, no m
 
 ## Estado do build Linux
 
-Configure, build e carga no Chrome headless passam (`tools/web/verify-package.cjs`: cena convertida,
-texturas e materiais sem `alignment fault`). Falta o teste ponta a ponta jogável/visual antes de
-refazer o pacote Linux com `web/` (ver roadmap).
+Build e teste ponta a ponta no Chrome headless passam (2026-12-25): `verify-package.cjs`,
+`verify-capabilities.cjs` (keys, touch, filters, sim, audio, render) e `verify-save.cjs`.
+
+Se a rede não alcançar `www.sqlite.org` (porta `sqlite3` do emsdk), gere `sqlite3.c` a partir da tag
+`version-3.39.0` do espelho oficial `github.com/sqlite/sqlite` e coloque-o em
+`<emscripten>/cache/ports/sqlite3/sqlite-amalgamation-3390000/`, com a URL original em
+`.emscripten_url` na pasta `sqlite3`.
 
 ## Referências
 

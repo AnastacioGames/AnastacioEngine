@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Runtime Web de ponta a ponta no Linux
+
+- Build Web voltou a compilar (`BKE_material.h`, stubs `uiTemplateIconView` e `uiTemplateDragFile`).
+- Corrigida regressão do mesmo dia, só em 32 bits (Web): a verificação de data-blocks curtos descartava
+  blocos válidos e o jogo caía com `memory access out of bounds`. Agora usa o tamanho do DNA.
+- Verificado no Chrome headless (SwiftShader): teclado, toque, filtros, física, objetos, troca de cenas,
+  áudio, imagem e `saveGlobalDict`. Não testado: GPU real, celular e gamepad.
+
 ## 2026-12-25 — Ficheiros estragados: materiais, textos e modo de pose
 
 - Lista de materiais mais curta do que o declarado é descartada com aviso.

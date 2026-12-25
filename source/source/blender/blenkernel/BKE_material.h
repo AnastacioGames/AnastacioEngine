@@ -28,6 +28,7 @@
 extern "C" {
 #endif
 
+struct GameSettings;
 struct ID;
 struct Main;
 struct Material;

@@ -8942,6 +8942,14 @@ static BHead *read_data_into_oldnewmap(FileData *fd, BHead *bhead, const char *a
 	return bhead;
 }
 
+/* Size of a struct in memory as DNA sees it: blocks are rebuilt with this length. On 32 bit targets
+ * the compiler's sizeof() can be larger because of trailing padding. */
+static size_t dna_struct_size(const FileData *fd, const char *name)
+{
+	const int nr = DNA_struct_find_nr(fd->memsdna, name);
+	return (nr < 0) ? 0 : (size_t)fd->memsdna->typelens[fd->memsdna->structs[nr][0]];
+}
+
 static BHead *read_libblock(FileData *fd, Main *main, BHead *bhead, const int tag, ID **r_id)
 {
 	/* this routine reads a libblock and its direct data. Use link functions to connect it all
@@ -9009,13 +9017,12 @@ static BHead *read_libblock(FileData *fd, Main *main, BHead *bhead, const int ta
 
 	/* Damaged file: the block must hold the whole data-block of its type. */
 	if (id) {
-		const char *idname = NULL;
-		size_t size = sizeof(ID);
+		const char *idname = "ID";
 		/* Linked data-blocks are only an ID placeholder in this file. */
-		if (bhead->code != ID_ID && MEM_allocN_len(id) >= size && which_libbase(main, GS(id->name))) {
-			size = BKE_libblock_get_alloc_info(GS(id->name), &idname);
+		if (bhead->code != ID_ID && MEM_allocN_len(id) >= dna_struct_size(fd, "ID") && which_libbase(main, GS(id->name))) {
+			BKE_libblock_get_alloc_info(GS(id->name), &idname);
 		}
-		if (MEM_allocN_len(id) < size) {
+		if (MEM_allocN_len(id) < dna_struct_size(fd, idname)) {
 			printf("%s: damaged data-block skipped\n", __func__);
 			MEM_freeN(id);
 			id = NULL;
@@ -9192,7 +9199,7 @@ static BHead *read_global(BlendFileData *bfd, FileData *fd, BHead *bhead)
 	FileGlobal *fg = read_struct(fd, bhead, "Global");
 
 	/* Damaged file: use an empty header instead of reading past the block. */
-	if (fg == NULL || MEM_allocN_len(fg) < sizeof(*fg)) {
+	if (fg == NULL || MEM_allocN_len(fg) < dna_struct_size(fd, "FileGlobal")) {
 		printf("%s: damaged file header ignored\n", __func__);
 		if (fg) {
 			MEM_freeN(fg);
