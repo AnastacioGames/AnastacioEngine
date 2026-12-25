@@ -8,6 +8,14 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — `.range` corrompido: erro em vez de crash na leitura do DNA
+
+- A tabela de estruturas do arquivo (SDNA) era lida sem limites: contagens, textos, índices e tamanhos agora
+  são conferidos, e o caminho de erro não libera memória não alocada. `read_struct` ignora bloco com
+  estrutura desconhecida.
+- Campanha de 394 arquivos cortados/corrompidos com AddressSanitizer: de 25 falhas para 3 (dados de malha e
+  blocos danificados). Arquivos cortados já davam erro. Os 34 `.range` de demos e tutoriais abrem.
+
 ## 2026-12-25 — `.cooked` estragado derrubava o jogo
 
 - A contagem de pontos de um casco convexo não era conferida contra o tamanho do arquivo: um `.cooked`

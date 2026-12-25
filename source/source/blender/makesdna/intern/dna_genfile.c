@@ -159,9 +159,16 @@ void DNA_sdna_free(SDNA *sdna)
 		MEM_freeN((void *)sdna->data);
 	}
 
-	MEM_freeN((void *)sdna->names);
-	MEM_freeN((void *)sdna->types);
-	MEM_freeN(sdna->structs);
+	/* a damaged block fails before all of them are allocated */
+	if (sdna->names) {
+		MEM_freeN((void *)sdna->names);
+	}
+	if (sdna->types) {
+		MEM_freeN((void *)sdna->types);
+	}
+	if (sdna->structs) {
+		MEM_freeN(sdna->structs);
+	}
 
 #ifdef WITH_DNA_GHASH
 	if (sdna->structs_map) {
@@ -303,8 +310,26 @@ BLI_INLINE const char *pad_up_4(const char *ptr)
 	return (const char *)((((uintptr_t)ptr) + 3) & ~3);
 }
 
+/* The four bytes of a section tag at p, inside the block. */
+static bool sdna_tag(const char *p, const char *end, const char *tag)
+{
+	return end - p >= 8 && memcmp(p, tag, 4) == 0;
+}
+
+/* Skips the string at *cp, false when it runs past the block. */
+static bool sdna_skip_string(const char **cp, const char *end)
+{
+	const char *nul = (*cp < end) ? memchr(*cp, '\0', end - *cp) : NULL;
+	if (nul == NULL) {
+		return false;
+	}
+	*cp = nul + 1;
+	return true;
+}
+
 /**
- * In sdna->data the data, now we convert that to something understandable
+ * In sdna->data the data, now we convert that to something understandable.
+ * The block comes from the file: every count, string and index is checked against its size.
  */
 static bool init_structDNA(
         SDNA *sdna, bool do_endian_swap,
@@ -317,6 +342,8 @@ static bool init_structDNA(
 	verg = (int *)str;
 	data = (int *)sdna->data;
 
+	const char *end = sdna->data + sdna->datalen;
+
 	/* clear pointers incase of error */
 	sdna->names = NULL;
 	sdna->types = NULL;
@@ -326,7 +353,7 @@ static bool init_structDNA(
 #endif
 
 	strcpy(str, "SDNA");
-	if (*data != *verg) {
+	if (sdna->datalen < 12 || *data != *verg) {
 		*r_error_message = "SDNA error in SDNA file";
 		return false;
 	}
@@ -336,8 +363,7 @@ static bool init_structDNA(
 		data++;
 
 		/* load names array */
-		strcpy(str, "NAME");
-		if (*data == *verg) {
+		if (sdna_tag((const char *)data, end, "NAME") && end - (const char *)data >= 12) {
 			data++;
 
 			sdna->nr_names = *data;
@@ -346,6 +372,10 @@ static bool init_structDNA(
 			}
 
 			data++;
+			if (sdna->nr_names <= 0 || sdna->nr_names > end - (const char *)data) {
+				*r_error_message = "NAME count error in SDNA file";
+				return false;
+			}
 			sdna->names = MEM_callocN(sizeof(void *) * sdna->nr_names, "sdnanames");
 		}
 		else {
@@ -367,16 +397,17 @@ static bool init_structDNA(
 				}
 			}
 
-			while (*cp) cp++;
-			cp++;
+			if (!sdna_skip_string(&cp, end) || sdna->names[nr][0] == '\0') {
+				*r_error_message = "NAME string error in SDNA file";
+				return false;
+			}
 		}
 
 		cp = pad_up_4(cp);
 
 		/* load type names array */
 		data = (int *)cp;
-		strcpy(str, "TYPE");
-		if (*data == *verg) {
+		if (sdna_tag((const char *)data, end, "TYPE") && end - (const char *)data >= 12) {
 			data++;
 
 			sdna->nr_types = *data;
@@ -385,6 +416,10 @@ static bool init_structDNA(
 			}
 
 			data++;
+			if (sdna->nr_types <= 0 || sdna->nr_types > end - (const char *)data) {
+				*r_error_message = "TYPE count error in SDNA file";
+				return false;
+			}
 			sdna->types = MEM_callocN(sizeof(void *) * sdna->nr_types, "sdnatypes");
 		}
 		else {
@@ -404,16 +439,19 @@ static bool init_structDNA(
 				if (strcmp("bScreen", cp) == 0) sdna->types[nr] = cp + 1;
 			}
 
-			while (*cp) cp++;
-			cp++;
+			if (!sdna_skip_string(&cp, end)) {
+				*r_error_message = "TYPE string error in SDNA file";
+				return false;
+			}
 		}
 
 		cp = pad_up_4(cp);
 
 		/* load typelen array */
 		data = (int *)cp;
-		strcpy(str, "TLEN");
-		if (*data == *verg) {
+		if (sdna_tag((const char *)data, end, "TLEN") &&
+		    sdna->nr_types <= (end - (const char *)(data + 1)) / (ptrdiff_t)sizeof(short))
+		{
 			data++;
 			sp = (short *)data;
 			sdna->typelens = sp;
@@ -432,8 +470,7 @@ static bool init_structDNA(
 
 		/* load struct array */
 		data = (int *)sp;
-		strcpy(str, "STRC");
-		if (*data == *verg) {
+		if (sdna_tag((const char *)data, end, "STRC") && end - (const char *)data >= 8) {
 			data++;
 
 			sdna->nr_structs = *data;
@@ -442,6 +479,10 @@ static bool init_structDNA(
 			}
 
 			data++;
+			if (sdna->nr_structs <= 0 || sdna->nr_structs > (end - (const char *)data) / 4) {
+				*r_error_message = "STRC count error in SDNA file";
+				return false;
+			}
 			sdna->structs = MEM_callocN(sizeof(void *) * sdna->nr_structs, "sdnastrcs");
 		}
 		else {
@@ -453,22 +494,33 @@ static bool init_structDNA(
 		for (int nr = 0; nr < sdna->nr_structs; nr++) {
 			sdna->structs[nr] = sp;
 
+			if ((const char *)(sp + 2) > end) {
+				*r_error_message = "STRC size error in SDNA file";
+				return false;
+			}
 			if (do_endian_swap) {
-				short a;
-
 				BLI_endian_switch_int16(&sp[0]);
 				BLI_endian_switch_int16(&sp[1]);
+			}
 
-				a = sp[1];
-				sp += 2;
-				while (a--) {
+			const short type = sp[0];
+			int members = sp[1];
+			sp += 2;
+			if (type < 0 || type >= sdna->nr_types || members < 0 ||
+			    members > (end - (const char *)sp) / 4)
+			{
+				*r_error_message = "STRC size error in SDNA file";
+				return false;
+			}
+			for (; members > 0; members--, sp += 2) {
+				if (do_endian_swap) {
 					BLI_endian_switch_int16(&sp[0]);
 					BLI_endian_switch_int16(&sp[1]);
-					sp += 2;
 				}
-			}
-			else {
-				sp += 2 * sp[1] + 2;
+				if (sp[0] < 0 || sp[0] >= sdna->nr_types || sp[1] < 0 || sp[1] >= sdna->nr_names) {
+					*r_error_message = "STRC member error in SDNA file";
+					return false;
+				}
 			}
 		}
 	}
@@ -478,7 +530,7 @@ static bool init_structDNA(
 		if (gravity_fix > -1) {
 			for (int nr = 0; nr < sdna->nr_structs; nr++) {
 				sp = sdna->structs[nr];
-				if (strcmp(sdna->types[sp[0]], "ClothSimSettings") == 0)
+				if (strcmp(sdna->types[sp[0]], "ClothSimSettings") == 0 && sp[1] >= 5)
 					sp[10] = SDNA_TYPE_VOID;
 			}
 		}

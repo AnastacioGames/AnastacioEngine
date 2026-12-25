@@ -2088,6 +2088,11 @@ static void *read_struct(FileData *fd, BHead *bh, const char *blockname)
 {
 	void *temp = NULL;
 
+	if (bh->len && (bh->SDNAnr < 0 || bh->SDNAnr >= fd->filesdna->nr_structs)) {
+		printf("%s: damaged block '%s' skipped (unknown struct %d)\n", __func__, blockname, bh->SDNAnr);
+		return NULL;
+	}
+
 	if (bh->len) {
 		/* switch is based on file dna */
 		if (bh->SDNAnr && (fd->flags & FD_FLAGS_SWITCH_ENDIAN))

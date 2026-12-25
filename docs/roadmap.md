@@ -243,6 +243,8 @@ Ordem combinada:
    - `jogo_exportado`: precisa do pacote de release (Python incluído).
    - `jogo_transicao_cena`: falha em máquina carregada (amostra do crossfade); confirmar no CI.
 2. **Mensagens de erro em vez de crash:** o caso do `numpy` está resolvido; o fuzz da API Python terminou.
+   Sobram, em `.range` corrompido (raro; cortado já dá erro): índices de malha inválidos
+   (`BL_ConvertDerivedMeshToArray`, normais) e bloco perdido que o conversor usa mesmo assim.
 3. **Criadores:** falta testar à mão o ecrã de erros do pré-voo Web (pacote real,
    Windows) e os avisos novos do Scene Doctor no painel.
 4. **Plataformas:** export Linux verificado sob Xvfb; falta publicar o `Launcher` recompilado, validar em máquina
