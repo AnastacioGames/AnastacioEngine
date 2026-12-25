@@ -1538,11 +1538,12 @@ static void draw_transp_point_shadow_volume(Lamp *la)
 	gluDeleteQuadric(qobj);
 }
 
-static void draw_transp_spot_shadow_volume(Lamp *la)
+/* Spot and Area: square pyramid along -Z, from the clip start to the clip end. */
+static void draw_transp_spot_shadow_volume(Lamp *la, const float half_angle)
 {
 	float box[8][3];
 
-	const float x = tanf(la->spotsize * 0.5f);
+	const float x = tanf(half_angle);
 	const float xtop = x * la->clipsta;
 	const float xbottom = x * la->clipend;
 
@@ -1593,9 +1594,11 @@ static void drawlamp(Main *bmain, Scene *scene, View3D *v3d, RegionView3D *rv3d,
 	        !(G.f & G_PICKSEL) &&
 	        ((la->type == LA_SUN) ||
 	        (la->type == LA_SPOT) ||
-	        (la->type == LA_LOCAL)) &&
-	        /* same test as lamp.use_shadow: only a Spot counts the legacy buffer bit */
+	        (la->type == LA_LOCAL) ||
+	        (la->type == LA_AREA)) &&
+	        /* same test as lamp.use_shadow: only a Spot counts the legacy buffer bit, Area has its own */
 	        ((la->type == LA_SPOT) ? ((la->mode & (LA_SHAD_BUF | LA_SHAD_RAY)) != 0) :
+	         (la->type == LA_AREA) ? ((la->mode & LA_AREA_SHADOW) != 0) :
 	                                 ((la->mode & LA_SHAD_RAY) != 0)) &&
 	        ((la->mode & LA_SHOW_SHADOW_BOX) ||
 	        /* Cascade+Debug alone (without Show Shadow Box) also shows the
@@ -1804,7 +1807,7 @@ static void drawlamp(Main *bmain, Scene *scene, View3D *v3d, RegionView3D *rv3d,
 
 #ifdef WITH_GAMEENGINE
 		if (drawshadowbox) {
-			draw_transp_spot_shadow_volume(la);
+			draw_transp_spot_shadow_volume(la, la->spotsize * 0.5f);
 		}
 #endif
 	}
@@ -1917,6 +1920,13 @@ static void drawlamp(Main *bmain, Scene *scene, View3D *v3d, RegionView3D *rv3d,
 		glVertex3f(0.0, 0.0, -circrad);
 		glVertex3f(0.0, 0.0, -la->dist);
 		glEnd();
+
+#ifdef WITH_GAMEENGINE
+		if (drawshadowbox) {
+			/* Same 70 degree half angle as gpu_lamp_calc_winmat(). */
+			draw_transp_spot_shadow_volume(la, DEG2RADF(70.0f));
+		}
+#endif
 	}
 
 	/* and back to viewspace */

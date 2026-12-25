@@ -14,6 +14,8 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Um mapa de sombra em perspectiva de 140 graus a partir do centro do emissor. Limitações: o que fica mais para o lado que isso não faz sombra, e a suavidade vem do filtro, não do tamanho da lâmpada.
 - Com o bias padrão da cena de teste (0,1) e filtro PCF aparece auto-sombra granulada; **Slope Bias** 1 resolve.
 - Testado no runtime Linux (Mesa llvmpipe): material comum com PCF e VSM, objeto escalado e Principled. Não testado: Windows, GPU real, Web, viewport do editor e painéis.
+- **Show Shadow Box** na Area Lamp aparecia no painel e não desenhava nada; agora mostra o volume de 140 graus na 3D View.
+- Testado depois no Windows, em GPU real: sombra em material comum e Principled, `is*Enabled`, `setTexture3D`, save `.rasec` e a caixa na 3D View (casos `jogo_area_sombra`, `jogo_filtros_estado`, `jogo_save_rasec` e `editor_area_caixa_sombra`). Falta Web.
 
 ## 2026-12-25 - Filtro 2D: textura 3D e consultas de estado
 
