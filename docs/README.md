@@ -21,6 +21,8 @@ Para quem abre o projeto pela primeira vez, ou numa máquina nova, nesta ordem:
 
 ## Estado atual
 
+- [Investigação da exportação de vídeo e Film Grain](plano-exportacao-video-grain.md): medições preliminares e plano para revisão conjunta.
+
 - [Estudo de modernização do processamento](estudo-modernizacao-processamento.md): referências de CPU,
   tarefas, física, animação, SIMD e cooking; candidatos pequenos e migrações a adiar.
 
@@ -127,6 +129,8 @@ Para quem abre o projeto pela primeira vez, ou numa máquina nova, nesta ordem:
 - [Distribuição 0.1](distribution-0.1.md): estrutura do pacote portátil.
 - [Associações de arquivos no Windows](windows-file-associations.md): registro e remoção de `.blend` e `.range`.
 - [Licença](licenca.md): resumo e localização do texto legal.
+
+- [Comparação com a Range 1.67](comparacao-range-167.md): o que vale implementar e o que já temos.
 
 ## Histórico
 

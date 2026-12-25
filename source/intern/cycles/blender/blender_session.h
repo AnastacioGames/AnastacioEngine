@@ -100,6 +100,7 @@ public:
 	Session *session;
 	Scene *scene;
 	BlenderSync *sync;
+	bool bake_scene_ready;  /* scene kept on the device for the next object of a bake batch */
 	double last_redraw_time;
 
 	BL::RenderEngine b_engine;

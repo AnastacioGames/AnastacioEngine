@@ -5859,6 +5859,12 @@ static void gpu_lamp_calc_winmat(GPULamp *lamp)
 		        -wsize * lamp->lampscale[1], wsize * lamp->lampscale[1],
 		        lamp->d, lamp->clipend);
 	}
+	else if (lamp->type == LA_AREA) {
+		/* One wide frustum from the emitter's center, along -Z: what lies further to the side than
+		 * the half angle gets no shadow. */
+		wsize = lamp->d * tanf(DEG2RADF(70.0f));
+		perspective_m4(lamp->winmat, -wsize, wsize, -wsize, wsize, lamp->d, lamp->clipend);
+	}
 }
 
 void GPU_lamp_update(GPULamp *lamp, int lay, int hide, float obmat[4][4])
@@ -6277,12 +6283,16 @@ static bool gpu_lamp_create_point_shadow_buffer(GPULamp *lamp)
 	return true;
 }
 
-/* Whether a Sun/Spot/Point gets a shadow buffer. Both the traditional and the Shading Nodes
+/* Whether a Sun/Spot/Point/Area gets a shadow buffer. Area only with its own opt-in bit. Both the traditional and the Shading Nodes
  * (PBR) path follow the game lamp panel's "Use Shadow" (lamp.use_shadow): LA_SHAD_BUF is the
  * legacy spot buffer bit, LA_SHAD_RAY is what that checkbox writes for every lamp type.
  */
 static bool gpu_lamp_wants_shadow(Scene *scene, Lamp *la)
 {
+	if (la->type == LA_AREA) {
+		return (la->mode & LA_AREA_SHADOW) != 0;
+	}
+
 	if (!ELEM(la->type, LA_SUN, LA_SPOT, LA_LOCAL)) {
 		return false;
 	}

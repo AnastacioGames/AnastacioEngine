@@ -140,7 +140,8 @@ enum_world_mis = (
 enum_device_type = (
     ('CPU', "CPU", "CPU", 0),
     ('CUDA', "CUDA", "CUDA", 1),
-    ('OPENCL', "OpenCL", "OpenCL", 2)
+    ('OPENCL', "OpenCL", "OpenCL", 2),
+    ('HIP', "HIP", "HIP", 3)
 )
 
 enum_texture_limit = (
@@ -1438,12 +1439,16 @@ class CyclesPreferences(bpy.types.AddonPreferences):
 
     def get_device_types(self, context):
         import _cycles
-        has_cuda, has_opencl = _cycles.get_device_types()
+        types = _cycles.get_device_types()
+        has_cuda, has_opencl = types[:2]
+        has_hip = len(types) > 2 and types[2]  # older binaries return two values
         list = [('NONE', "None", "Don't use compute device", 0)]
         if has_cuda:
             list.append(('CUDA', "CUDA", "Use CUDA for GPU acceleration", 1))
         if has_opencl:
             list.append(('OPENCL', "OpenCL", "Use OpenCL for GPU acceleration", 2))
+        if has_hip:
+            list.append(('HIP', "HIP", "Use HIP (AMD) for GPU acceleration", 3))
         return list
 
     compute_device_type: EnumProperty(
@@ -1462,7 +1467,7 @@ class CyclesPreferences(bpy.types.AddonPreferences):
 
     def update_device_entries(self, device_list):
         for device in device_list:
-            if not device[1] in {'CUDA', 'OPENCL', 'CPU'}:
+            if not device[1] in {'CUDA', 'OPENCL', 'HIP', 'CPU'}:
                 continue
             # Try to find existing Device entry
             entry = self.find_existing_device_entry(device)
@@ -1544,6 +1549,8 @@ class CyclesPreferences(bpy.types.AddonPreferences):
             self._draw_devices(row, 'CUDA', cuda_devices)
         elif self.compute_device_type == 'OPENCL':
             self._draw_devices(row, 'OPENCL', opencl_devices)
+        elif self.compute_device_type == 'HIP':
+            self._draw_devices(row, 'HIP', [d for d in self.devices if d.type in {'HIP', 'CPU'}])
 
     def draw(self, context):
         self.draw_impl(self.layout, context)

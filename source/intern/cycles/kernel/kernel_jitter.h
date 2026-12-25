@@ -178,7 +178,7 @@ ccl_device float cmj_sample_1D(int s, int N, int p)
 /* TODO(sergey): Do some extra tests and consider moving to util_math.h. */
 ccl_device_inline int cmj_isqrt(int value)
 {
-#if defined(__KERNEL_CUDA__)
+#if defined(__KERNEL_CUDA__) && !defined(__HIPCC__)
 	return float_to_int(__fsqrt_ru(value));
 #elif defined(__KERNEL_GPU__)
 	return float_to_int(sqrtf(value));

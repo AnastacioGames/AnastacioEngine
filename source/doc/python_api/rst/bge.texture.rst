@@ -1101,11 +1101,12 @@ Image classes
 Texture classes
 ***************
 
-.. class:: Texture(gameObj, materialID=0, textureID=0, textureObj=None)
+.. class:: Texture(gameObj=None, materialID=0, textureID=0, textureObj=None)
 
    Class that creates the ``Texture`` object that loads the dynamic texture on the GPU.
 
-   :arg gameObj: Game object to be created a video texture on.
+   :arg gameObj: Game object to be created a video texture on. Without it the texture belongs to no
+      material and is only used through :attr:`bindId`, in a 2D filter for example. (optional)
    :type gameObj: :class:`~bge.types.KX_GameObject`
    :arg materialID: Material ID default, 0 is the first material. (optional)
    :type materialID: int

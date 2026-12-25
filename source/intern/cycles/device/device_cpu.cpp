@@ -899,8 +899,31 @@ public:
 #ifdef WITH_OSL
 		OSLShader::thread_init(&kg, &kernel_globals, &osl_globals);
 #endif
+		/* Adaptive sampling for bakes (AE_BAKE_ADAPTIVE=<threshold>, 0/unset = off): a texel stops once the
+		 * standard error of its mean drops below threshold * (mean + 0.02), after a minimum of samples. */
+		float adaptive_threshold = 0.0f;
+		if(task.shader_eval_type != SHADER_EVAL_DISPLACE && task.shader_eval_type != SHADER_EVAL_BACKGROUND) {
+			const char *env = getenv("AE_BAKE_ADAPTIVE");
+			if(env) adaptive_threshold = (float)atof(env);
+		}
+		const int adaptive_min = min(16, task.num_samples);
+		const bool adaptive = adaptive_threshold > 0.0f && task.num_samples > adaptive_min;
+		vector<float> a_mean, a_m2;
+		vector<int> a_n;
+		if(adaptive) {
+			a_mean.assign(task.shader_w, 0.0f);
+			a_m2.assign(task.shader_w, 0.0f);
+			a_n.assign(task.shader_w, 0);
+		}
+		float4 *out_buf = (float4*)task.shader_output;
+		const float inv_fac = (float)task.num_samples;
+
 		for(int sample = 0; sample < task.num_samples; sample++) {
-			for(int x = task.shader_x; x < task.shader_x + task.shader_w; x++)
+			for(int x = task.shader_x; x < task.shader_x + task.shader_w; x++) {
+				const int k = x - task.shader_x;
+				if(adaptive && a_n[k] < 0)
+					continue;  /* converged */
+				float4 before = (adaptive && sample > 0)? out_buf[x]: make_float4(0.0f, 0.0f, 0.0f, 0.0f);
 				shader_kernel()(&kg,
 				                (uint4*)task.shader_input,
 				                (float4*)task.shader_output,
@@ -909,6 +932,23 @@ public:
 				                x,
 				                task.offset,
 				                sample);
+				if(adaptive) {
+					float4 after = out_buf[x];
+					float v = ((after.x - before.x) + (after.y - before.y) + (after.z - before.z)) * (inv_fac/3.0f);
+					int n = ++a_n[k];
+					float d = v - a_mean[k];
+					a_mean[k] += d/n;
+					a_m2[k] += d*(v - a_mean[k]);
+					if(n >= adaptive_min && n < task.num_samples) {
+						float stderr_ = sqrtf(a_m2[k]/(float)(n*(n - 1)));
+						if(stderr_ <= adaptive_threshold*(fabsf(a_mean[k]) + 0.02f)) {
+							/* rescale the partial sum to the full-sample normalisation */
+							out_buf[x] = out_buf[x] * (inv_fac/(float)n);
+							a_n[k] = -1;
+						}
+					}
+				}
+			}
 
 			if(task.get_cancel() || task_pool.canceled())
 				break;

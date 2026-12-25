@@ -53,6 +53,38 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - A contagem de pontos de um casco convexo não era conferida contra o tamanho do arquivo: um `.cooked`
   corrompido pedia gigabytes e o jogo morria. Agora o resto do cache é ignorado.
 
+## 2026-12-25 - Sombra em Area Lamp
+
+- Area Lamp passa a projetar sombra com **Use Shadow** ligado (desligado por padrão, inclusive em arquivos antigos: usa o bit próprio `LA_AREA_SHADOW`, não o `LA_SHAD_RAY`).
+- Um mapa de sombra em perspectiva de 140 graus a partir do centro do emissor. Limitações: o que fica mais para o lado que isso não faz sombra, e a suavidade vem do filtro, não do tamanho da lâmpada.
+- Com o bias padrão da cena de teste (0,1) e filtro PCF aparece auto-sombra granulada; **Slope Bias** 1 resolve.
+- Testado no runtime Linux (Mesa llvmpipe): material comum com PCF e VSM, objeto escalado e Principled. Não testado: Windows, GPU real, Web, viewport do editor e painéis.
+- **Show Shadow Box** na Area Lamp aparecia no painel e não desenhava nada; agora mostra o volume de 140 graus na 3D View.
+- Testado depois no Windows, em GPU real: sombra em material comum e Principled, `is*Enabled`, `setTexture3D`, save `.rasec` e a caixa na 3D View (casos `jogo_area_sombra`, `jogo_filtros_estado`, `jogo_save_rasec` e `editor_area_caixa_sombra`). Falta Web.
+
+## 2026-12-25 - Filtro 2D: textura 3D e consultas de estado
+
+- `KX_2DFilter.setTexture3D(index, bindCode, samplerName="")` liga uma textura `GL_TEXTURE_3D` (criada com `bgl`) a um filtro.
+- `filterManager.isFXAAEnabled()`, `isTAAEnabled()`, `isBloomEnabled()`, `isLightScatterEnabled()`, `isSSREnabled()`, `isSSAOEnabled()` e `isColorGradingEnabled()`, com os nomes da Range 1.67.
+
+## 2026-12-25 - Filtros em runtime e save de jogo `.rasec`
+
+- `changeSSRValues`, `changeSSAOValues` e `changeLightScatterValues` com argumentos omitidos gravavam valores não inicializados no filtro. Agora o que é omitido (ou -1) mantém o valor atual.
+- Light scattering ligado por script numa cena que carregou sem o efeito não recebia a posição do sol (ficava fixa em 0,5 x 0).
+- `saveGlobalDict` num jogo `.rasec` gravava `jogo.rasec.save`; agora grava `jogo.save`, como no `.range`. O load ainda lê o nome antigo quando o novo não existe.
+- Os dois últimos itens foram comparados com as notas da Range 1.67 (que não tem código publicado); ver [comparacao-range-167.md](comparacao-range-167.md).
+- Testado no runtime Linux (Mesa llvmpipe): sol do light scatter e argumentos omitidos do light scatter reproduzidos sem a correção e ausentes com ela; save e load `.rasec` conferidos. Em SSR e SSAO a falha não apareceu nas imagens; com a correção, a chamada parcial dá a mesma imagem da completa, dentro do ruído. Não testado: Windows, GPU real e Web.
+
+## 2026-12-25 - Vídeo: busca em pausa no fim do arquivo
+
+- `VideoFFmpeg.seek()` pausado no fim (ou além do último quadro, como em arquivo com áudio mais longo) mantinha a imagem
+  antiga: o quadro pedido não existe. Agora mostra o último quadro, e `time` informa o tempo dele. `play()` depois disso
+  continua recomeçando do início.
+- `seek(k / fps)` podia mostrar o quadro anterior por arredondamento (123 / 30 dava 122,99999): há tolerância de 0,001 quadro.
+- Testado com clipes de quadros numerados: H.264, HEVC, VP9, 29,97 FPS, 25 FPS sem B-frames, áudio de 6,5 e 40 s; HEVC e
+  H.264 em 4K pela placa e pela CPU. Não testado: Linux, Web e Android.
+- Em aberto: com a decodificação atrasada, `time` informa o quadro pedido, não o que está na tela (já era assim).
+
 ## 2026-12-24 — Undo com contexto copiado usava a cena já liberada (AddressSanitizer)
 
 - `bpy.ops.ed.undo`/`redo` com override que traz `scene` (o usual `bpy.context.copy()`) passava a cena
@@ -151,6 +183,40 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - Teste: Ubuntu 24.04, tela virtual, sem GPU: os 56 casos de então passaram duas vezes seguidas (o
   `editor_abrir_ctrl_sem_historico`, uma); os quatro ajustados passaram uma vez depois. Sem teste no Windows.
 
+## 2026-12-24 - Vídeo 4K: decodificação pela placa de vídeo (D3D11VA, Windows)
+
+- `VideoFFmpeg` decodifica na placa vídeos H.264, HEVC e VP9 de 8 bits (4:2:0) acima de 1080p e até 4K30. O quadro volta à RAM (NV12), é separado em YUV420P e segue pela conversão e pelo PBO de sempre. Acima disso (4K60) continua na CPU: copiar e converter leva ~15 ms por quadro 4K. Há um teto somado para vários vídeos ao mesmo tempo.
+- Ao abrir, decodifica um quadro de teste; se a placa não aceitar, usa a CPU. Se falhar durante o jogo, troca para a CPU e continua do mesmo ponto. `ANASTACIO_VIDEO_HW=0` desliga.
+- Medido no jogo (RX 6800M, 60 FPS; % de um núcleo): H.264 4K30, 238-297% para 86-97%, RAM em uso de ~1.090 para 719 MB; HEVC 4K30, 255% para 95% (uma rodada). Abertura do vídeo igual (~0,5 s). Num teste fora da engine, a VRAM subiu ~250 MB.
+- Testado no runtime: imagem igual à da CPU em H.264 e HEVC (pausa, seek, replay, reinício da cena), loop, fim, fade e stop; falha da placa simulada na abertura e no meio do vídeo. Com outro jogo aberto, duas rodadas mostraram 230 e 234 quadros novos em vez de 240. Não testados: NVIDIA, Intel, iGPU, VP9 4K, vários vídeos 4K juntos e jogo dentro do editor.
+- Em aberto: seek em pausa no último quadro de um clipe HEVC de 6 s difere da referência, também no runtime anterior; causa não investigada.
+
+## 2026-12-24 - Vídeo em tela cheia por PBO e busca em pausa corrigida
+
+- `bge.texture.Texture()` pode ser criada sem objeto: cria uma textura própria, lida por `bindId`. `anastacio_video.py` usa isso no filtro de tela cheia, e o quadro vai do cache à GPU por PBO, sem passar pelo Python. Sem `ARB_buffer_storage`, usa o envio antigo da `Texture`.
+- Correção: `VideoFFmpeg::seek` em pausa não contava uma nova versão da imagem, e o vídeo em material podia continuar mostrando o quadro anterior (falhava em 6 de 8 buscas; agora 8 de 8 corretas). A `Texture` também não ignora mais o primeiro `refresh` com o relógio em 0 (Autoplay desligado).
+- Medido no jogo (Windows, RX 6800M, 60 FPS; % de um núcleo), antes da correção do relógio em 0: 4K30, 12,8-13,9 para 0,04 ms por quadro novo e thread principal de 84% para 66-70%; 1080p30, 2,4 para 0,04 ms e 69% para 66%; 1080p60, 2,2-2,5 para 0,05-0,07 ms e 72% para 59-69%, com quadros repetidos em duas de quatro rodadas (460 e 475 de 480). RAM em 4K de 1.124 para 1.096 MB.
+- Testado no runtime: textura igual ao quadro decodificado em H.264 1080p e 4K e VP9 (pausa, seek, replay, reinício da cena). A falha isolada em 4K com três jogos em paralelo, registrada na entrada do vídeo em material, também ocorre no caminho antigo da tela cheia: é atraso por sobrecarga. Não testados: Linux, iGPU, jogo dentro do editor e build Web/Android.
+
+## 2026-12-24 - Vídeo em material: envio à GPU por PBO mapeado
+
+- Quando só uma `Texture` usa o vídeo, a thread do cache converte o quadro, já invertido, direto em PBOs mapeados de forma persistente (`VideoUploadBuffers`), e `Texture::refresh` envia do PBO. São 12 buffers em RAM (`GL_CLIENT_STORAGE_BIT`), até 430 MB no total (cobre 4K); com 5, um engasgo de 300 ms congelava o 4K por ~0,2 s.
+- Volta sozinho ao caminho antigo sem `ARB_buffer_storage` (Web e Android incluídos), com filtro, `flip` desligado, leitura de pixels por script, vídeo acima do limite ou sem contexto GL. A tela cheia continua pelo Python e não muda.
+- Medido no jogo (Windows, RX 6800M, 60 FPS; % de um núcleo): 4K30, 10,1 para 0,03 ms por quadro novo e thread principal de 83% para 63-66%; 1080p60, 1,6 para 0,04 ms e 75% para 64%; VP9 1080p30, CPU sem ganho mensurável. RAM em 4K de 1.068 para 1.094 MB, VRAM dedicada +65 MB.
+- Testado: textura igual byte a byte ao quadro decodificado em 5 formatos (pausa, seek, loop, fim, troca de fonte), leitura de pixels, filtro e duas texturas. Uma verificação em 4K falhou com três jogos em paralelo e não se repetiu com ele sozinho; causa não determinada. Não testados: Linux, iGPU, jogo dentro do editor e build Web/Android.
+
+## 2026-12-24 - Exportação: áudio compatível com FFmpeg 4.4 e aviso de falha
+
+- `writeffmpeg.c` e `FFMPEGWriter.cpp` (audaspace) preenchem `AVFrame.channels`. O FFmpeg 4.4 recusa o quadro só com `channel_layout`, e a exportação saía sem som e sem aviso. O 4.0.2 aceita os dois casos.
+- Falha ao codificar áudio agora vira erro no fim da exportação; na gravação de tela, vira aviso.
+- Windows: DLLs locais em `lib/win64_vc15/ffmpeg` (fora do git) trocadas de 4.0.2 sem SSE/SSSE3 por 4.4.6 com SIMD, mesmas versões de DLL; headers e `.lib` seguem 4.0.2. CPU do jogo com vídeo 4K30: 322% para 241% de um núcleo.
+- Testado com as duas versões: 18 combinações de vídeo e áudio e 7 codecs só de som. Gravação de tela do runtime gera vídeo e trilha AAC completos na 4.4.6 (cena de teste muda). Não testados: aviso de falha na tela, gravação com som audível e Linux.
+
+## 2026-12-24 - Video Player: tela cheia sem copiar o quadro
+
+- `anastacio_video.py` reaproveita um buffer (`video.refresh(buffer, "RGBA")` + `bgl.Buffer` sobre a mesma memória) em vez de ler `video.image`, que alocava uma cópia do quadro inteiro a cada quadro novo. Só o primeiro quadro usa `video.image` (o tamanho do vídeo só é conhecido depois dele).
+- Testado no runtime (Windows, H.264 e VP9 1080p30): textura na GPU igual ao quadro decodificado após pausa, seek pausado e replay; fim e loop corretos. Linux não testado.
+
 ## 2026-12-23 — Tutoriais de edição de vídeo (V1 e V2) e botão no Video Properties
 
 - Categoria **Video Editing** com "Começando um vídeo" (`video_comecar`) e "Cortar e juntar" (`video_cortar`),
@@ -246,6 +312,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 - A viewport só faz Backface Culling com a própria opção (antes, qualquer bit de `game.flag`).
 - Testado no Windows em GPU AMD com `tools/debug/cenas/criar_cena_agua.py`. Web, Android, GPU fraca,
   câmera ortográfica, split screen e MSAA ainda não testados.
+
+## 2026-12-20 - Volumetric Lighting (Fake Volumetric da Range 1.8)
+
+Seção nova em Render > Post Processing: brilho de volume das lamps (halo analítico nos Point, cone raymarchado com shadow map nos Spot, raios do Sun), passe `FILTERPASS_VOLUMETRIC` (27) no jogo, antes do Tonemap. Valores padrão iguais aos da Range (16 passos, 8 Point, 8 Spot, 2.0/2.0/1.0, Sun a 100). O `.range` da Range abre com o efeito ligado: o bit 8 do `scenefx_flag` dela (agora `short`) vira `volumetric_flag`. Sem propriedade nova por lamp.
+
+- 2026-12-25: calibrado pela Range 1.8 de 20/12, na mesma cena: força 0,25 por lamp e raio fixo 5 no Point (na Range ele não depende de distance, atenuação nem energia).
+- 2026-12-25: aparece também na 3D View (perspectiva e ortográfica), com botão próprio de viewport. O GLSL do brilho é um só para jogo e editor: `gpu_shader_volumetric_light_lib.glsl`.
+- Arquivos da Range 1.7/1.8 passam a ser lidos como 1.6.101, e o bit de `skytype` que ela usa para nuvens não liga mais a lua pré-calculada.
+- Traduções pt/es/ru. Testes `jogo_volumetric_lighting` (brilho comparado com o medido na Range, tolerância 25%) e `editor_volumetric_lighting`. Web e Android não testados.
 
 ## 2026-12-21 - Agua: sol, cor, sombras, espuma de contato, flare e slots de textura
 

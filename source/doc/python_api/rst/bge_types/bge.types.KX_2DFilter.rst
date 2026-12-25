@@ -64,6 +64,18 @@ base class --- :class:`BL_Shader`
       :arg samplerName: The shader sampler name set to :data:`index` if :data:`samplerName` is passed in the function. (optional)
       :type samplerName: string
 
+   .. method:: setTexture3D(index, bindCode, samplerName="")
+
+      Set a 3D texture (``GL_TEXTURE_3D``) bind code in the texture slot :data:`index`, to be sampled as ``sampler3D``.
+      The texture can be created with :mod:`bgl`.
+
+      :arg index: The texture slot.
+      :type index: integer
+      :arg bindCode: The 3D texture bind code/Id.
+      :type bindCode: integer
+      :arg samplerName: The shader sampler name. (optional)
+      :type samplerName: string
+
    .. method:: addOffScreen(slots, depth=False, width=-1, height=-1, hdr=bge.render.HDR_NONE, mipmap=False)
 
       Register a custom off screen to render the filter to.

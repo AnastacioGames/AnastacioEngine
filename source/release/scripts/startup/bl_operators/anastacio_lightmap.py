@@ -541,7 +541,8 @@ def configure_bake_device(scene, use_gpu):
     old = (prefs.compute_device_type, scene.cycles.device,
            {d.id: d.use for d in prefs.devices})
     if use_gpu:
-        for kind in ('CUDA', 'OPENCL'):
+        # OpenCL is not tried: on the RX 6800M it baked slower than the CPU (82.6 s x 54.7 s, docs/cycles-bake-medicao.md).
+        for kind in ('CUDA', 'HIP'):
             if not any(d[1] == kind for d in _cycles.available_devices(kind)):
                 continue
             prefs.compute_device_type = kind
@@ -643,6 +644,39 @@ def dilate(pixels, mask, size, passes, keep_empty=None):
     return out.reshape(-1, 4), valid.reshape(-1).astype(np.float32)
 
 
+def save_lightmap_uvs(objects):
+    """The "Lightmap" UVs and active layers, to undo make_lightmap_uvs when the bake is cancelled: the
+    previous lightmap image only matches the previous UVs."""
+    saved = []
+    for ob in objects:
+        layers = ob.data.uv_textures
+        render = next((uv.name for uv in layers if uv.active_render), None)
+        saved.append((ob, read_uvs(ob) if UV_NAME in layers else None,
+                      layers.active.name if layers.active else None, render))
+    return saved
+
+
+def restore_lightmap_uvs(saved):
+    for ob, uvs, active, render in saved:
+        me = ob.data
+        layer = me.uv_textures.get(UV_NAME)
+        if layer is None:
+            continue
+        if uvs is None:
+            me.uv_textures.remove(layer)
+        else:
+            me.uv_layers[UV_NAME].data.foreach_set("uv", uvs)
+        if active and active in me.uv_textures:
+            me.uv_textures.active = me.uv_textures[active]
+        if render and render in me.uv_textures:
+            me.uv_textures[render].active_render = True
+        me.update()
+
+
+class BakeCancelled(Exception):
+    pass
+
+
 def bake_progress(percent, status):
     """Bar in the Info header (drawn by INFO_HT_header). The bake blocks the UI, so the window is
     redrawn by hand at each step; status "" hides the bar."""
@@ -673,7 +707,8 @@ def encode_rgbm(pixels, alpha_mask):
 
 
 class SCENE_OT_lightmap_bake(Operator):
-    """Bake lighting for the static meshes into one automatic atlas used by Game PBR materials"""
+    """Bake lighting for the static meshes into one automatic atlas used by Game PBR materials. """ \
+        """Esc cancels and keeps the previous lightmap"""
     bl_idname = "scene.ae_lightmap_bake"
     bl_label = "Bake Scene"
     bl_options = {'REGISTER', 'UNDO'}
@@ -683,6 +718,96 @@ class SCENE_OT_lightmap_bake(Operator):
         return context.scene and context.mode == 'OBJECT'
 
     def execute(self, context):
+        """Scripts and background mode: blocks until the bake is done."""
+        steps = self.bake_steps(context)
+        result = None
+        try:
+            while True:
+                kwargs, percent, percent_end, status = steps.send(result)
+                bake_progress(percent, status)
+                try:
+                    result = bpy.ops.object.bake(**kwargs)
+                except RuntimeError as ex:
+                    steps.throw(ex)  # the scene is restored there
+        except StopIteration as end:
+            return end.value
+
+    def invoke(self, context, event):
+        """Button: each Cycles bake runs as a job, the window stays alive and Esc cancels."""
+        wm = context.window_manager
+        if bpy.app.background:
+            return self.execute(context)
+        if wm.object_bake_status == 'RUNNING' or wm.ae_bake_status:
+            self.report({'WARNING'}, "A bake is already running")
+            return {'CANCELLED'}
+        self.steps = self.bake_steps(context)
+        self.started = self.stop = False
+        # the work starts in the first timer event: object.bake must install its Esc handler after ours
+        self.timer = wm.event_timer_add(0.1, context.window)
+        wm.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def advance(self, context, result):
+        """Runs the main thread part up to the next Cycles bake and starts it. The operator result when done."""
+        try:
+            kwargs, self.percent, self.percent_end, self.status = self.steps.send(result)
+            bake_progress(self.percent, self.status + " (Esc: cancel)")
+            if bpy.ops.object.bake('INVOKE_DEFAULT', **kwargs) != {'RUNNING_MODAL'}:
+                self.steps.send({'CANCELLED'})  # raises the error of a failed bake
+        except StopIteration as end:
+            return self.finish(context, end.value)
+        except BakeCancelled:
+            self.report({'INFO'}, "Bake cancelled, the previous lightmap was kept")
+            return self.finish(context, {'CANCELLED'})
+        except Exception as ex:
+            import traceback
+            traceback.print_exc()
+            self.report({'ERROR'}, str(ex))
+            return self.finish(context, {'CANCELLED'})
+        return None
+
+    def finish(self, context, result):
+        if self.timer:
+            context.window_manager.event_timer_remove(self.timer)
+            self.timer = None
+        self.steps = None
+        return result
+
+    def modal(self, context, event):
+        # Every event stays here: the scene holds temporary lamps and nodes and a thread is reading it.
+        # Esc reaches object.bake first, which stops the job.
+        wm = context.window_manager
+        if event.type == 'ESC':
+            self.stop = True
+        if event.type != 'TIMER':
+            return {'RUNNING_MODAL'}
+        if not self.started:
+            self.started = True
+            return self.advance(context, None) or {'RUNNING_MODAL'}
+        state = wm.object_bake_status
+        if state == 'RUNNING':
+            percent = self.percent + (self.percent_end - self.percent) * wm.object_bake_progress
+            if abs(percent - wm.ae_bake_progress) >= 0.5:
+                wm.ae_bake_progress = percent
+                for area in context.screen.areas:
+                    if area.type == 'INFO':
+                        area.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if self.stop or state == 'CANCELLED':
+            result = None
+        else:
+            result = {'FINISHED'} if state == 'FINISHED' else {'CANCELLED'}
+        return self.advance(context, result or 'STOP') or {'RUNNING_MODAL'}
+
+    def cancel(self, context):
+        # window closed or file loaded: put the scene back, unless the bake thread is still using it
+        if self.steps and context.window_manager.object_bake_status != 'RUNNING':
+            self.steps.close()
+        self.finish(context, None)
+
+    def bake_steps(self, context):
+        """The whole bake as a generator. Yields (object.bake arguments, percent, end percent, status) and
+        receives the operator result, or 'STOP' to cancel."""
         import numpy as np
         scene = context.scene
         settings = scene.ae_lightmap_settings
@@ -698,7 +823,9 @@ class SCENE_OT_lightmap_bake(Operator):
         # objects created or moved by a script are only placed where Cycles sees them after an update
         scene.update()
         size = int(settings.resolution)
+        old_uvs = save_lightmap_uvs(objects)
         make_lightmap_uvs(scene, objects, size, max(2, settings.margin))
+        done = False
 
         materials = {slot.material for ob in objects for slot in ob.material_slots
                      if slot.material and slot.material.use_nodes}
@@ -748,8 +875,15 @@ class SCENE_OT_lightmap_bake(Operator):
                                 max(settings.samples * 32, 512))  # few texels: cheap
                 scene.update()
 
+            # where each pass ends in the progress bar: where the next one starts
+            if mode == MODE_AO:
+                marks = (8, 80)
+            elif mode == MODE_STATIC:
+                marks = (8, 20, 55, 80)
+            else:
+                marks = (8, 18, 45, 55, 80) if probe_target else (8, 45, 80)
+
             def bake_target(passes, target, percent, status, bake_type='DIFFUSE'):
-                bake_progress(percent, status)
                 targets, nodes, (width, height), margin, samples = target
                 select_only(scene, targets)
                 scene.cycles.samples = samples
@@ -763,7 +897,10 @@ class SCENE_OT_lightmap_bake(Operator):
                     kwargs = dict(type=bake_type, margin=margin, use_clear=False)
                     if passes is not None:
                         kwargs['pass_filter'] = passes
-                    result_status = bpy.ops.object.bake(**kwargs)  # the active UV layer is "Lightmap"
+                    # the active UV layer is "Lightmap"
+                    result_status = yield kwargs, percent, next(m for m in marks if m > percent), status
+                    if result_status == 'STOP':
+                        raise BakeCancelled()
                     if result_status != {'FINISHED'}:
                         raise RuntimeError("The Cycles bake failed; no lightmap was saved. "
                                            "If the GPU was enabled, disable it and bake on the CPU.")
@@ -779,12 +916,13 @@ class SCENE_OT_lightmap_bake(Operator):
             def bake(passes, percent, status):
                 # the light volume gets the same passes (same lamps), so moving objects match the lightmap
                 if probe_target:
-                    volume_passes.append(bake_target(passes, probe_target, percent, status + " (light volume)"))
+                    volume_passes.append((yield from bake_target(
+                        passes, probe_target, percent, status + " (light volume)")))
                     percent += 10
-                return bake_target(passes, lightmap_target, percent, status)
+                return (yield from bake_target(passes, lightmap_target, percent, status))
 
             if mode == MODE_AO:
-                total = bake_target(None, lightmap_target, 8, "Baking ambient occlusion", 'AO')
+                total = yield from bake_target(None, lightmap_target, 8, "Baking ambient occlusion", 'AO')
                 total = total.reshape(-1, 4).copy()
                 # Cycles' AO pass is a linear visibility factor. Keep it grayscale; Strength is an
                 # artistic blend from unoccluded (1) to the measured result.
@@ -800,9 +938,9 @@ class SCENE_OT_lightmap_bake(Operator):
                     # static geometry. The volume remains indirect-only because moving objects still
                     # receive direct lamps at runtime.
                     if probe_target:
-                        volume_passes.append(bake_target(
-                            {'INDIRECT'}, probe_target, 8, "Gerando luz indireta (volume de luz)"))
-                    total = bake_target(
+                        volume_passes.append((yield from bake_target(
+                            {'INDIRECT'}, probe_target, 8, "Gerando luz indireta (volume de luz)")))
+                    total = yield from bake_target(
                         {'DIRECT', 'INDIRECT'}, lightmap_target, 20, "Baking static lighting and shadows")
                     total = total.reshape(-1, 4).copy()
 
@@ -812,21 +950,21 @@ class SCENE_OT_lightmap_bake(Operator):
                         ob.hide_render = True
                     if settings.use_world:
                         if probe_target:
-                            volume_passes.append(bake_target(
-                                {'DIRECT'}, probe_target, 55, "Gerando luz do Mundo (volume de luz)"))
+                            volume_passes.append((yield from bake_target(
+                                {'DIRECT'}, probe_target, 55, "Gerando luz do Mundo (volume de luz)")))
                     else:
-                        world_direct = bake_target(
+                        world_direct = yield from bake_target(
                             {'DIRECT'}, lightmap_target, 55, "Removing World light from the static bake")
                         total[:, :3] = np.maximum(
                             0.0, total[:, :3] - world_direct.reshape(-1, 4)[:, :3])
                     for ob in lamps:
                         ob.hide_render = False
                 else:
-                    indirect = bake({'INDIRECT'}, 8, "Gerando rebotes das luzes")
+                    indirect = yield from bake({'INDIRECT'}, 8, "Gerando rebotes das luzes")
                     # 2. World and emissive meshes, direct (the game lamps stay live)
                     for ob in lamps:
                         ob.hide_render = True
-                    direct = (bake({'DIRECT'}, 45, "Gerando luz do Mundo") if settings.use_world
+                    direct = ((yield from bake({'DIRECT'}, 45, "Gerando luz do Mundo")) if settings.use_world
                               else np.zeros_like(indirect))
                     for ob in lamps:
                         ob.hide_render = False
@@ -868,6 +1006,7 @@ class SCENE_OT_lightmap_bake(Operator):
                     vol[:, :3] += extra.reshape(-1, 4)[:, :3]
                 fill_buried_probes(vol, grid[2])
                 volume_encoded = encode_rgbm(vol, np.ones(len(vol), dtype=np.float32))
+            done = True
         finally:
             bake_progress(0, "")
             for ob in hidden:
@@ -898,6 +1037,8 @@ class SCENE_OT_lightmap_bake(Operator):
             scene.cycles.samples = old[1] or scene.cycles.samples
             scene.cycles.max_bounces = old[2]
             scene.cycles.diffuse_bounces = old[3]
+            if not done:
+                restore_lightmap_uvs(old_uvs)
 
         image = bpy.data.images.get(scene.ae_lightmap) or bpy.data.images.get(IMAGE_NAME)
         if image and (image.size[0] != size or image.size[1] != size):
@@ -997,11 +1138,11 @@ class AnastacioLightmapSettings(bpy.types.PropertyGroup):
         name="Denoise", description="Smooths noise inside each island (allows fewer samples)",
         default=True)
     use_gpu: BoolProperty(
-        name="GPU", description="Bakes on the graphics card (CUDA/OpenCL) when Cycles finds one; "
+        name="GPU", description="Bakes on the graphics card when Cycles finds a supported one (CUDA, or HIP in builds with AMD support); "
         "usually faster than the CPU", default=True)
     samples: IntProperty(
-        name="Samples", description="Cycles samples per texel (more = less noise, slower bake)",
-        default=80, min=8, max=8192)
+        name="Samples", description="Cycles samples per texel (more = less noise, slower bake). The default of 32 is meant for Denoise on; raise it if you turn Denoise off",
+        default=32, min=8, max=8192)
     margin: IntProperty(
         name="Margin", description="Pixels that extend the baked islands (avoids dark seams)",
         default=4, min=0, max=32)

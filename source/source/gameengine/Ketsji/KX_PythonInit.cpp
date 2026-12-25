@@ -3957,6 +3957,15 @@ void loadGamePythonConfig(char *saveName, char *extName)
 	FILE *fp = fopen(marshal_path.c_str(), "rb");
 
 #ifndef __EMSCRIPTEN__
+	/* A .rasec game used to save as "game.rasec.save": keep reading it until the next save. */
+	if (!fp && !saveName && BLI_path_extension_check(KX_GetOrigPath().c_str(), ".rasec")) {
+		const std::string old_path = KX_GetOrigPath() + (extName ? std::string(extName).insert(0, ".") : std::string(".save"));
+		fp = fopen(old_path.c_str(), "rb");
+		if (fp) {
+			marshal_path = old_path;
+		}
+	}
+
 	/* No Range save yet: read the one a UPBGE/BGE build of the same game left,
 	 * "game.bgeconf" next to the .blend. The next save goes to the Range path. */
 	if (!fp && !saveName && !extName) {
@@ -4044,7 +4053,9 @@ std::string pathGamePythonConfig(char *saveName, char *extName)
 
 	/* Remove the extension. A legacy UPBGE game started from its .blend saves
 	 * next to it as "game.save" too, not "game.blend.save". */
-	if (BLI_path_extension_check(path.c_str(), ".range") || BLI_path_extension_check(path.c_str(), ".blend")) {
+	if (BLI_path_extension_check(path.c_str(), ".range") || BLI_path_extension_check(path.c_str(), ".rasec") ||
+	    BLI_path_extension_check(path.c_str(), ".blend"))
+	{
 		path = path.substr(0, path.size() - 6);
 	}
 

@@ -4468,6 +4468,7 @@ void ED_view3d_draw_offscreen(
 		GPUTONEMAPSettings *tonemap = NULL;
 		GPULIGHTSCATTERSettings *scatter = NULL;
 		GPUSSRSettings *ssr = NULL;
+		GPUVOLUMETRICSettings *volumetric = NULL;
 
 		if (v3d->drawtype < OB_SOLID) {
 			ssao = scene->scenefx_settings.ssao;
@@ -4484,6 +4485,9 @@ void ED_view3d_draw_offscreen(
 
 			ssr = scene->scenefx_settings.ssr;
 			scene->scenefx_settings.ssr = NULL;
+
+			volumetric = scene->scenefx_settings.volumetric;
+			scene->scenefx_settings.volumetric = NULL;
 		}
 
 		view3d_fx_camera_lens(fx, scene, ar, v3d, rv3d, fx_settings, true);
@@ -4499,6 +4503,8 @@ void ED_view3d_draw_offscreen(
 			scene->scenefx_settings.scatter = scatter;
 		if (ssr)
 			scene->scenefx_settings.ssr = ssr;
+		if (volumetric)
+			scene->scenefx_settings.volumetric = volumetric;
 	}
 
 	/* clear opengl buffers */
@@ -5242,6 +5248,8 @@ static void view3d_main_region_draw_objects(const bContext *C, Scene *scene, Vie
 	 * compositor path at all when one of them is the only effect turned on. */
 	const bool want_compositing =
 	        ((v3d->fx_settings.fx_flag || scene->scenefx_settings.scenefx_flag || underwater ||
+	          (scene->scenefx_settings.volumetric_flag & (SCENE_VOLUMETRIC_USE | SCENE_VOLUMETRIC_EDITOR)) ==
+	              (SCENE_VOLUMETRIC_USE | SCENE_VOLUMETRIC_EDITOR) ||
 	          (scene->world && (scene->world->weather_flag & ~scene->world->weather_editor_hide &
 	                             (WO_WEATHER_LENSFLARE | WO_WEATHER_RAIN | WO_WEATHER_CLOUDS))) ||
 	          (scene->world && (scene->world->sky_layer_flag & (WO_SKY_LAYERS_ENABLE | WO_SKY_LAYERS_EDITOR_HIDE)) ==

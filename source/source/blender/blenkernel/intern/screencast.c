@@ -642,9 +642,11 @@ void BKE_screencast_end(Screencast *sc, ReportList *reports)
 		screencast_frame_release(sc, sc->last_frame);
 		sc->last_frame = NULL;
 	}
+	bool audio_failed = false;
 #ifdef WITH_FFMPEG
 	if (sc->audio && !sc->encoder_failed) {
 		BKE_ffmpeg_audio_flush(sc->mh_context, duration);
+		audio_failed = BKE_ffmpeg_audio_failed(sc->mh_context);
 	}
 #endif
 	sc->mh.end_movie(sc->mh_context);
@@ -663,6 +665,9 @@ void BKE_screencast_end(Screencast *sc, ReportList *reports)
 		}
 		else {
 			BKE_reportf(reports, RPT_INFO, "Screen recording saved: %s (%s)", sc->filepath, time_str);
+			if (audio_failed) {
+				BKE_report(reports, RPT_WARNING, "Audio encoding failed: the recording has missing sound");
+			}
 		}
 		if (sc->frames_dropped) {
 			BKE_reportf(reports, RPT_WARNING, "Screen recording: %d frames dropped, the encoder couldn't keep up "

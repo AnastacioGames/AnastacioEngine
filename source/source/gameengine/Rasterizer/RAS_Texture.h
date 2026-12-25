@@ -62,6 +62,7 @@ public:
 
 	/// Return GL_TEXTURE_2D.
 	static int GetCubeMapTextureType();
+	static int GetTexture3DType();
 	/// Return GL_TEXTURE_CUBE_MAP.
 	static int GetTexture2DType();
 	/// Return all the OpenGL cube map face target, e.g GL_TEXTURE_CUBE_MAP_POSITIVE_Z_ARB.

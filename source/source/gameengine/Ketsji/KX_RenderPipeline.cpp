@@ -585,6 +585,143 @@ static void KX_FillVolumetricFog(BuildInFilters *params, KX_Scene *scene, const 
 	d[24] = (float)lampCount;
 }
 
+/* Volumetric Lighting (Range 1.8 Fake Volumetric): the glow of the strongest Point and Spot lamps and of the
+ * strongest Sun, in view space (the camera is the origin) like RAS_VolumetricLighting2DFilter.glsl expects. */
+static void KX_FillVolumetricLighting(BuildInFilters *params, KX_Scene *scene, const GPUVOLUMETRICSettings *vol,
+                                      const mt::mat4& view)
+{
+	std::fill(params->vol_pos, params->vol_pos + BuildInFilters::VOL_LIGHTS * 4, 0.0f);
+	std::fill(params->vol_dir, params->vol_dir + BuildInFilters::VOL_LIGHTS * 4, 0.0f);
+	std::fill(params->vol_col, params->vol_col + BuildInFilters::VOL_LIGHTS * 4, 0.0f);
+	std::fill(params->vol_info, params->vol_info + BuildInFilters::VOL_LIGHTS * 4, 0.0f);
+	std::fill(params->vol_cone, params->vol_cone + BuildInFilters::VOL_LIGHTS * 4, 0.0f);
+	std::fill(params->vol_sun, params->vol_sun + 12, 0.0f);
+	std::fill(params->vol_mats, params->vol_mats + 16 * BuildInFilters::VOL_MATS, 0.0f);
+	std::fill(params->vol_shadow_tex, params->vol_shadow_tex + BuildInFilters::VOL_SPOT_SHADOWS + 1, 0u);
+
+	const mt::mat4 viewInverse = view.Inverse();
+	const mt::vec3 camPos = viewInverse.TranslationVector3D();
+
+	struct Candidate {
+		KX_LightObject *light;
+		float score;
+	};
+	std::vector<Candidate> points, spots;
+	KX_LightObject *sun = nullptr;
+	for (KX_LightObject *light : *scene->GetLightList()) {
+		RAS_ILightObject *data = light->GetLightData();
+		if (!light->GetVisible() || data->m_energy <= 0.0f) {
+			continue;
+		}
+		if (data->m_type == RAS_ILightObject::LIGHT_SUN) {
+			if (!sun || data->m_energy > sun->GetLightData()->m_energy) {
+				sun = light;
+			}
+			continue;
+		}
+		if (data->m_type != RAS_ILightObject::LIGHT_NORMAL && data->m_type != RAS_ILightObject::LIGHT_SPOT) {
+			continue;
+		}
+		const float dist = (light->NodeGetWorldPosition() - camPos).Length();
+		const float r = std::max(data->m_distance, 0.01f);
+		const float score = data->m_energy * r * r / (r * r + dist * dist);
+		(data->m_type == RAS_ILightObject::LIGHT_SPOT ? spots : points).push_back({light, score});
+	}
+	const auto byScore = [](const Candidate& a, const Candidate& b) { return a.score > b.score; };
+	std::sort(points.begin(), points.end(), byScore);
+	std::sort(spots.begin(), spots.end(), byScore);
+	const int maxPoint = std::max(0, std::min<int>(vol->max_point, 16));
+	const int maxSpot = std::max(0, std::min<int>(vol->max_spot, BuildInFilters::VOL_SPOT_SHADOWS));
+	if ((int)points.size() > maxPoint) {
+		points.resize(maxPoint);
+	}
+	if ((int)spots.size() > maxSpot) {
+		spots.resize(maxSpot);
+	}
+
+	int count = 0;
+	int shadows = 0;
+	const auto addLight = [&](KX_LightObject *light, bool spot) {
+		RAS_ILightObject *data = light->GetLightData();
+		const mt::vec4 p = view * mt::vec4(light->NodeGetWorldPosition(), 1.0f);
+		float *pos = params->vol_pos + 4 * count;
+		float *dir = params->vol_dir + 4 * count;
+		float *col = params->vol_col + 4 * count;
+		float *info = params->vol_info + 4 * count;
+		float *cone = params->vol_cone + 4 * count;
+		pos[0] = p.x;
+		pos[1] = p.y;
+		pos[2] = p.z;
+		pos[3] = SCENE_VOLUMETRIC_POINT_RADIUS;
+		for (int i = 0; i < 3; ++i) {
+			col[i] = data->m_color[i];
+		}
+		col[3] = data->m_energy;
+		info[0] = spot ? 1.0f : 0.0f;
+		info[1] = SCENE_VOLUMETRIC_STRENGTH;
+		info[2] = -1.0f;
+		if (spot) {
+			/* Blender spots point down their -Z. */
+			const mt::vec3 worldDir = -light->NodeGetWorldOrientation().GetColumn(2).Normalized();
+			const mt::vec4 d = view * mt::vec4(worldDir, 0.0f);
+			dir[0] = d.x;
+			dir[1] = d.y;
+			dir[2] = d.z;
+			dir[3] = std::max(data->m_distance, 0.01f);
+			const float cosOuter = std::cos(data->m_spotsize * 0.5f);
+			cone[0] = cosOuter;
+			cone[1] = (1.0f - cosOuter) * data->m_spotblend;
+			if (shadows < BuildInFilters::VOL_SPOT_SHADOWS && data->HasShadowBuffer() &&
+			    data->m_shadowmaptype != LA_SHADMAP_VARIANCE)
+			{
+				const int code = data->GetShadowBindCode();
+				if (code > 0) {
+					params->vol_shadow_tex[shadows] = (unsigned int)code;
+					(data->GetShadowWorldMatrix() * viewInverse).Pack(params->vol_mats + 16 * shadows);
+					info[2] = (float)shadows;
+					info[3] = 0.0005f;
+					++shadows;
+				}
+			}
+		}
+		++count;
+	};
+	for (const Candidate& c : points) {
+		addLight(c.light, false);
+	}
+	for (const Candidate& c : spots) {
+		addLight(c.light, true);
+	}
+
+	params->vol_params[0] = (float)count;
+	params->vol_params[1] = (float)std::max<int>(1, std::min<int>(vol->volumetric_steps, 256));
+	params->vol_params[2] = vol->point_intensity;
+	params->vol_params[3] = vol->spot_intensity;
+
+	/* The strongest Sun: shafts through its farthest shadow map. */
+	if (sun && vol->sun_intensity > 0.0f) {
+		const RAS_ILightObject *data = sun->GetLightData();
+		const mt::vec3 toSun = sun->NodeGetWorldOrientation().GetColumn(2).Normalized();
+		const mt::vec4 d = view * mt::vec4(toSun, 0.0f);
+		params->vol_sun[0] = d.x;
+		params->vol_sun[1] = d.y;
+		params->vol_sun[2] = d.z;
+		params->vol_sun[3] = vol->sun_distance;
+		for (int i = 0; i < 3; ++i) {
+			params->vol_sun[4 + i] = data->m_color[i] * std::min(data->m_energy, 4.0f) * vol->sun_intensity * SCENE_VOLUMETRIC_STRENGTH;
+		}
+		params->vol_sun[7] = 1.0f;
+		int code = 0;
+		mt::mat4 mat;
+		if (sun->GetLightData()->GetFarShadow(code, mat) && code > 0) {
+			params->vol_shadow_tex[BuildInFilters::VOL_SPOT_SHADOWS] = (unsigned int)code;
+			(mat * viewInverse).Pack(params->vol_mats + 16 * (BuildInFilters::VOL_MATS - 1));
+			params->vol_sun[8] = 1.0f;
+			params->vol_sun[9] = 0.001f;
+		}
+	}
+}
+
 void KX_RenderPipeline::Render()
 {
 	if (m_engine->NeedsRender()) {
@@ -1347,8 +1484,11 @@ RAS_OffScreen *KX_RenderPipeline::PostRenderScene(KX_Scene *scene, RAS_OffScreen
 	}
 	RAS_2DFilter *flareFilter = filterManager ?filterManager->GetFilterPass(RAS_2DFilterManager::FILTERPASS_LENSFLARE, true) : nullptr;
 
+	/* The pass also exists when a script turned scatter on in a scene that loaded without it. */
+	RAS_2DFilter *scatterFilter = filterManager ? filterManager->GetFilterPass(RAS_2DFilterManager::FILTERPASS_LIGHTSCATTER, true) : nullptr;
+
 	float sunPos[2] = {0.5f, 0.0f};
-	if (scene->GetUseLightScatter() || flareFilter) {
+	if (scene->GetUseLightScatter() || scatterFilter || flareFilter) {
 		KX_LightObject *world_sun = scene->GetWorldSun();
 		KX_Camera *cam = scene->GetActiveCamera();
 		// No active camera (scene still loading or camera removed): skip the sun position.
@@ -1516,6 +1656,23 @@ RAS_OffScreen *KX_RenderPipeline::PostRenderScene(KX_Scene *scene, RAS_OffScreen
 			if (const World *world = scene->GetBlenderScene()->world) {
 				KX_FillVolumetricFog(vfog->GetBuildInFilters(), scene, world, time,
 				                     rasterizer->GetViewMatrix().Inverse().TranslationVector3D());
+			}
+		}
+		{
+			/* Volumetric Lighting: turned on at runtime (Live UI) in a scene that loaded without it builds the
+			 * pass now (one shader compile); the lamps are refreshed every frame. */
+			const SCENEFXSettings& fxs = scene->GetBlenderScene()->scenefx_settings;
+			const bool volOn = fxs.volumetric && (fxs.volumetric_flag & SCENE_VOLUMETRIC_USE);
+			if (volOn && !filterManager->GetFilterPass(RAS_2DFilterManager::FILTERPASS_VOLUMETRIC, true)) {
+				BuildInFilters f = {};
+				f.useVolumetric = true;
+				filterManager->EnsureVolumetricFilters(f);
+			}
+			if (RAS_2DFilter *vol = filterManager->GetFilterPass(RAS_2DFilterManager::FILTERPASS_VOLUMETRIC, true)) {
+				vol->SetEnabled(volOn);
+				if (volOn) {
+					KX_FillVolumetricLighting(vol->GetBuildInFilters(), scene, fxs.volumetric, rasterizer->GetViewMatrix());
+				}
 			}
 		}
 		KX_UpdateWaterVolume(scene, filterManager, rasterizer->GetViewMatrix(), (float)rasterizer->GetTime());

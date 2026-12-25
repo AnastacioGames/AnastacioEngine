@@ -574,6 +574,11 @@ KX_Scene::KX_Scene(SCA_IInputDevice *inputDevice,
 		filters.scatter_step_max = settings.scatter->stepmax;
 	}
 
+	/* Volumetric Lighting: the lamps are refreshed every frame (KX_RenderPipeline). */
+	if (settings.volumetric && (settings.volumetric_flag & SCENE_VOLUMETRIC_USE)) {
+		filters.useVolumetric = true;
+	}
+
 	if (settings.ssr) {
 		filters.useSSR = (scene->scenefx_settings.scenefx_flag & SCENE_FX_FLAG_SSR) ? true : false;
 		filters.ssr_lod = settings.ssr_lod;

@@ -7,6 +7,8 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 
 ## Sumário
 
+- [Investigação da exportação de vídeo e Film Grain](plano-exportacao-video-grain.md) — plano para revisão antes de implementar.
+
 - [Web: microtravadas 0.7.x](#web-microtravadas-07x)
 - [Grama e partículas Hair da Range 1.8](#grama-e-partículas-hair-da-range-18-compatibilidade-provisória)
 - [IA para criadores de jogos (MCP)](#ia-para-criadores-de-jogos-mcp)
@@ -670,6 +672,14 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 - **Navmesh dinâmica:** passos 1–7 feitos e aceitos em 2026-09-28. Restam: o aviso de Create Obstacle sem navmesh
   dinâmica foi visto na tela em 2026-11-29; DetourCrowd fica para depois; segmentos de borda da Obstacle Simulation seguem
   os do build inicial.
+
+### Vídeo no jogo (opcional)
+
+Tela cheia sem cópia extra, FFmpeg 4.4.6, envio por PBO (material e tela cheia) e decodificação pela placa até 4K30 já feitos (ver [changelog](changelog.md), 24/12/2026).
+
+- **Validar a decodificação pela placa (D3D11VA)** em NVIDIA, Intel, placa integrada, VP9 4K, vários vídeos 4K juntos e
+  jogo dentro do editor.
+- **Validar o PBO** em Linux, placa integrada, jogo dentro do editor e build Web/Android (estes dois usam o caminho antigo).
 
 ## Iluminação e gráficos
 

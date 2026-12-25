@@ -504,7 +504,7 @@ bool RE_bake_engine(
         const int object_id, const BakePixel pixel_array[],
         const size_t num_pixels, const int depth,
         const eScenePassType pass_type, const int pass_filter,
-        float result[])
+        const bool is_batch, float result[])
 {
 	RenderEngineType *type = RE_engines_find(re->r.engine);
 	RenderEngine *engine;
@@ -525,6 +525,10 @@ bool RE_bake_engine(
 	}
 
 	engine->flag |= RE_ENGINE_RENDERING;
+	if (is_batch)
+		engine->flag |= RE_ENGINE_BAKE_BATCH;
+	else
+		engine->flag &= ~RE_ENGINE_BAKE_BATCH;
 
 	/* TODO: actually link to a parent which shouldn't happen */
 	engine->re = re;
@@ -550,7 +554,7 @@ bool RE_bake_engine(
 	BLI_rw_mutex_lock(&re->partsmutex, THREAD_LOCK_WRITE);
 
 	/* re->engine becomes zero if user changed active render engine during render */
-	if (!persistent_data || !re->engine) {
+	if (!(persistent_data || is_batch) || !re->engine) {
 		RE_engine_free(engine);
 		re->engine = NULL;
 	}
@@ -563,6 +567,23 @@ bool RE_bake_engine(
 		G.is_break = true;
 
 	return !bake_error;
+}
+
+/* The user cancelled: the result of the last RE_bake_engine is incomplete. */
+bool RE_bake_engine_test_break(Render *re)
+{
+	return re->test_break && re->test_break(re->tbh);
+}
+
+/* Free the engine kept alive by RE_bake_engine(is_batch = true). */
+void RE_bake_engine_batch_end(Render *re)
+{
+	BLI_rw_mutex_lock(&re->partsmutex, THREAD_LOCK_WRITE);
+	if (re->engine && (re->engine->flag & RE_ENGINE_BAKE_BATCH)) {
+		RE_engine_free(re->engine);
+		re->engine = NULL;
+	}
+	BLI_rw_mutex_unlock(&re->partsmutex);
 }
 
 void RE_engine_frame_set(RenderEngine *engine, int frame, float subframe)

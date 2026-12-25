@@ -8,6 +8,9 @@ set ROOT=%~dp0..
 set VCVARS=C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat
 set VSLANG=1033
 
+rem O bake em HIP (AMD) e experimental e nao vai na release. Desligar: cmake -DWITH_CYCLES_DEVICE_HIP=OFF . em build\
+findstr /C:"WITH_CYCLES_DEVICE_HIP:BOOL=ON" "%ROOT%\build\CMakeCache.txt" >nul && (set "ETAPA=HIP ligado em build, desligue com cmake -DWITH_CYCLES_DEVICE_HIP=OFF ."& goto :falha)
+
 echo == 1/5 Compilando RangeEngine e RangeRuntime
 call "%VCVARS%" >nul || goto :falha_vcvars
 cd /d "%ROOT%\build" || goto :falha

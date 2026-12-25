@@ -462,6 +462,8 @@ const EnumPropertyItem rna_enum_wm_report_items[] = {
 
 #include "WM_api.h"
 
+#include "ED_object.h"
+
 #include "UI_interface.h"
 
 #include "BKE_idprop.h"
@@ -920,6 +922,16 @@ static bool rna_KeyMapItem_userdefined_get(PointerRNA *ptr)
 {
 	wmKeyMapItem *kmi = ptr->data;
 	return kmi->id < 0;
+}
+
+static int rna_wm_object_bake_status_get(PointerRNA *UNUSED(ptr))
+{
+	return ED_object_bake_job_status();
+}
+
+static float rna_wm_object_bake_progress_get(PointerRNA *ptr)
+{
+	return ED_object_bake_job_progress(ptr->id.data);
 }
 
 static bool rna_wm_is_screencast_running_get(PointerRNA *UNUSED(ptr))
@@ -2050,6 +2062,16 @@ static void rna_def_windowmanager(BlenderRNA *brna)
 	StructRNA *srna;
 	PropertyRNA *prop;
 
+	/* matches eObjectBakeStatus */
+	static const EnumPropertyItem object_bake_status_items[] = {
+		{0, "NONE", 0, "None", "No bake was started in this session"},
+		{1, "RUNNING", 0, "Running", ""},
+		{2, "FINISHED", 0, "Finished", ""},
+		{3, "CANCELLED", 0, "Cancelled", "Stopped by the user"},
+		{4, "FAILED", 0, "Failed", ""},
+		{0, NULL, 0, NULL, NULL}
+	};
+
 	srna = RNA_def_struct(brna, "WindowManager", "ID");
 	RNA_def_struct_ui_text(srna, "Window Manager",
 	                       "Window manager data-block defining open windows and other user interface data");
@@ -2077,6 +2099,18 @@ static void rna_def_windowmanager(BlenderRNA *brna)
 	prop = RNA_def_property(srna, "clipboard", PROP_STRING, PROP_NONE);
 	RNA_def_property_string_funcs(prop, "rna_wmClipboard_get", "rna_wmClipboard_length", "rna_wmClipboard_set");
 	RNA_def_property_ui_text(prop, "Text Clipboard", "");
+
+	prop = RNA_def_property(srna, "object_bake_status", PROP_ENUM, PROP_NONE);
+	RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+	RNA_def_property_enum_items(prop, object_bake_status_items);
+	RNA_def_property_enum_funcs(prop, "rna_wm_object_bake_status_get", NULL, NULL);
+	RNA_def_property_ui_text(prop, "Bake Status", "State of the last object.bake started in the background (invoke)");
+
+	prop = RNA_def_property(srna, "object_bake_progress", PROP_FLOAT, PROP_FACTOR);
+	RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+	RNA_def_property_float_funcs(prop, "rna_wm_object_bake_progress_get", NULL, NULL);
+	RNA_def_property_range(prop, 0.0f, 1.0f);
+	RNA_def_property_ui_text(prop, "Bake Progress", "Progress of the object.bake running in the background");
 
 	prop = RNA_def_property(srna, "is_screencast_running", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_clear_flag(prop, PROP_EDITABLE);

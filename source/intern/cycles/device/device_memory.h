@@ -218,6 +218,7 @@ public:
 
 protected:
 	friend class CUDADevice;
+	friend class HIPDevice;
 
 	/* Only create through subclasses. */
 	device_memory(Device *device, const char *name, MemoryType type);

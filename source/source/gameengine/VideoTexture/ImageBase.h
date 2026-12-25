@@ -64,7 +64,13 @@ public:
 	bool isImageAvailable(void)
 	{ return m_avail; }
 	/// get image
-	unsigned int *getImage(unsigned int texId, double timestamp, bool mipmap);
+	/// allowGpu: the caller can upload with bindUpload() and does not need the pixels, the
+	/// returned buffer is then only valid if bindUpload() returns false
+	unsigned int *getImage(unsigned int texId, double timestamp, bool mipmap, bool allowGpu = false);
+	/// bind the buffer holding the image on the GPU side for upload, false if there is none
+	virtual bool bindUpload(void) { return false; }
+	/// finish the upload started with bindUpload()
+	virtual void unbindUpload(void) {}
 	/// get image size
 	short * getSize(void) { return m_size; }
 
@@ -137,6 +143,9 @@ protected:
 	/// incremented whenever the image content may have changed (GL4: lets Texture skip re-upload)
 	unsigned int m_imageVersion;
 
+	/// the image requested may be left out of m_image, see getImage()
+	bool m_allowGpu;
+
 	/// scale image to power 2 sizes
 	bool m_scale;
 	/// scale was changed
@@ -170,6 +179,9 @@ protected:
 
 	/// calculate image from sources and set its availability
 	virtual void calcImage(unsigned int texId, double ts, bool mipmap, unsigned int format) {}
+
+	/// the pixels were requested: put them in m_image if the image is only on the GPU side
+	virtual void ensurePixels(void) {}
 
 	/// perform loop detection
 	bool loopDetect(ImageBase * img);

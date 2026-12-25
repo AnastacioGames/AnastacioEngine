@@ -63,6 +63,7 @@ BlenderSession::BlenderSession(BL::RenderEngine& b_engine,
   b_scene(b_scene),
   b_v3d(PointerRNA_NULL),
   b_rv3d(PointerRNA_NULL),
+  bake_scene_ready(false),
   python_thread_state(NULL)
 {
 	/* offline render */
@@ -92,6 +93,7 @@ BlenderSession::BlenderSession(BL::RenderEngine& b_engine,
   b_rv3d(b_rv3d),
   width(width),
   height(height),
+  bake_scene_ready(false),
   python_thread_state(NULL)
 {
 	/* 3d view render */
@@ -175,6 +177,17 @@ void BlenderSession::create_session()
 
 void BlenderSession::reset_session(BL::BlendData& b_data_, BL::Scene& b_scene_)
 {
+	if(bake_scene_ready) {
+		if(b_engine.is_bake_batch())
+			return;
+
+		/* left over from a batch */
+		bake_scene_ready = false;
+		session->device_free();
+		delete sync;
+		sync = NULL;
+	}
+
 	b_data = b_data_;
 	b_render = b_engine.render();
 	b_scene = b_scene_;
@@ -614,6 +627,8 @@ void BlenderSession::bake(BL::Object& b_object,
                           float result[])
 {
 	ShaderEvalType shader_type = get_shader_type(pass_type);
+	const bool reuse_scene = bake_scene_ready;
+	const double start_time = time_dt();
 
 	/* Set baking flag in advance, so kernel loading can check if we need
 	 * any baking capabilities.
@@ -637,10 +652,12 @@ void BlenderSession::bake(BL::Object& b_object,
 	}
 
 	/* create device and update scene */
-	scene->film->tag_update(scene);
-	scene->integrator->tag_update(scene);
+	if(!reuse_scene) {
+		scene->film->tag_update(scene);
+		scene->integrator->tag_update(scene);
+	}
 
-	if(!session->progress.get_cancel()) {
+	if(!reuse_scene && !session->progress.get_cancel()) {
 		/* update scene */
 		BL::Object b_camera_override(b_engine.camera_override());
 		sync->sync_camera(b_render, b_camera_override, width, height, "");
@@ -661,10 +678,12 @@ void BlenderSession::bake(BL::Object& b_object,
 
 		scene->bake_manager->set_shader_limit((size_t)b_engine.tile_x(), (size_t)b_engine.tile_y());
 
-		/* set number of samples */
-		session->tile_manager.set_samples(session_params.samples);
-		session->reset(buffer_params, session_params.samples);
-		session->update_scene();
+		if(!reuse_scene) {
+			/* set number of samples */
+			session->tile_manager.set_samples(session_params.samples);
+			session->reset(buffer_params, session_params.samples);
+			session->update_scene();
+		}
 
 		/* find object index. todo: is arbitrary - copied from mesh_displace.cpp */
 		size_t object_index = OBJECT_NONE;
@@ -683,18 +702,32 @@ void BlenderSession::bake(BL::Object& b_object,
 		bake_data = scene->bake_manager->init(object, tri_offset, num_pixels);
 		populate_bake_data(bake_data, object_id, pixel_array, num_pixels);
 
-		/* set number of samples */
-		session->tile_manager.set_samples(session_params.samples);
-		session->reset(buffer_params, session_params.samples);
-		session->update_scene();
+		if(!reuse_scene) {
+			/* set number of samples */
+			session->tile_manager.set_samples(session_params.samples);
+			session->reset(buffer_params, session_params.samples);
+			session->update_scene();
+		}
 
 		session->progress.set_update_callback(function_bind(&BlenderSession::update_bake_progress, this));
 	}
+
+	const double bake_time = time_dt();
 
 	/* Perform bake. Check cancel to avoid crash with incomplete scene data. */
 	if(!session->progress.get_cancel()) {
 		scene->bake_manager->bake(scene->device, &scene->dscene, scene, session->progress, shader_type, bake_pass_filter, bake_data, result);
 	}
+
+	VLOG(1) << "Bake " << b_object.name() << ": scene " << (reuse_scene ? "reused, " : "built, ")
+	        << bake_time - start_time << "s, shading " << time_dt() - bake_time << "s.";
+
+	/* the next object of the batch sees the same scene, so keep it on the device */
+	bake_scene_ready = b_engine.is_bake_batch() &&
+	                   !session->progress.get_cancel() &&
+	                   !session->device->have_error();
+	if(bake_scene_ready)
+		return;
 
 	/* free all memory used (host and device), so we wouldn't leave render
 	 * engine with extra memory allocated

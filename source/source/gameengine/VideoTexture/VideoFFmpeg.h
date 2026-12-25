@@ -52,7 +52,16 @@ extern "C" {
 #endif
 
 
+// decode big videos on the GPU (D3D11VA), Windows only
+#if defined(_WIN32) && LIBAVCODEC_VERSION_MAJOR == 58 && !defined(FFMPEG_NO_STREAM_CODEC)
+#  define VIDEO_HWDECODE
+extern "C" {
+#include <libavutil/hwcontext.h>
+}
+#endif
+
 #include "VideoBase.h"
+#include "VideoUploadBuffers.h"
 
 #define CACHE_FRAME_SIZE	10
 #define CACHE_PACKET_SIZE	30
@@ -77,6 +86,8 @@ public:
 	virtual bool release (void);
 	/// overwrite base refresh to handle fixed image
 	virtual void refresh(void);
+	virtual bool bindUpload(void);
+	virtual void unbindUpload(void);
 	/// play video
 	virtual bool play (void);
 	/// pause video
@@ -133,6 +144,9 @@ protected:
 	/// current file pointer position in file expressed in frame number
 	std::atomic<long> m_curPosition;
 
+	/// paused seek: past the last frame of the file, grabFrame() returns that last frame
+	bool m_lastIfPastEnd = false;
+
 	/// time of video play start
 	double m_startTime;
 
@@ -160,6 +174,9 @@ protected:
 	/// image calculation
 	virtual void calcImage (unsigned int texId, double ts, bool mipmap, unsigned int format);
 
+	/// the pixels were requested by a script or another source
+	virtual void ensurePixels(void);
+
 	/// set actual position
 	void setPositions (void);
 
@@ -183,7 +200,10 @@ private:
 	typedef struct {
 		Link link;
 		long framePosition;
+		/// converted image, its buffer is allocated only if there is no upload slot
 		AVFrame *frame;
+		/// converted image, already flipped, in a buffer the GPU can read
+		VideoUploadSlot *upload;
 	} CacheFrame;
 	typedef struct {
 		Link link;
@@ -205,7 +225,53 @@ private:
 	ListBase m_packetCacheFree;	// list of packets that are unused
 	pthread_mutex_t m_cacheMutex;
 
+	/// frames converted by the cache thread straight into GPU buffers, when the only use of the
+	/// video is a texture
+	VideoUploadBuffers m_upload;
+	/// the cache thread must use m_upload for the next frames
+	std::atomic<bool> m_uploadWanted;
+	/// slot of the image shown, nullptr if the image is in m_image
+	VideoUploadSlot *m_shownUpload;
+	/// frames to show before trying the upload buffers again after the pixels were requested
+	int m_pixelsHold;
+	/// size of the converted frames
+	int m_convertSize[2];
+
+	void updateUploadWanted(void);
+	void retireShownUpload(void);
+	/// detach the upload slot of the frame returned by grabFrame()
+	VideoUploadSlot *takeUpload(AVFrame *frame);
+
+	/// pixel format of the frames in m_frame; m_codecCtx->pix_fmt is a GPU surface with VIDEO_HWDECODE
+	AVPixelFormat m_pixFmt;
+	/// decode a packet into m_frame, always in main memory
+	int decodePacket(AVPacket *packet, int *frameFinished);
+	void closeCodec(void);
+#ifdef VIDEO_HWDECODE
+	/// GPU device, nullptr when the CPU decodes
+	AVBufferRef *m_hwDevice;
+	/// frame copied from the GPU (NV12) and the same frame in m_pixFmt
+	AVFrame *m_hwFrame;
+	AVFrame *m_hwPlanar;
+	struct SwsContext *m_hwPlanarCtx;
+	/// the GPU stopped decoding: the main thread goes on with the CPU
+	std::atomic<bool> m_hwLost;
+	int m_hwErrors;
+	/// pixels per second reserved from the decoder of the GPU
+	int64_t m_hwRate;
+
+	/// decoder context on the GPU if this file can use it, nullptr otherwise
+	AVCodecContext *openHardware(const char *filename, AVFormatContext *formatCtx, int videoStream, const AVCodec *codec);
+	bool downloadFrame(void);
+	void freeHardware(void);
+	void switchToSoftware(void);
+	bool hardwareLost(void) const { return m_hwLost; }
+#else
+	bool hardwareLost(void) const { return false; }
+#endif
+
 	AVFrame	*allocFrameRGB();
+	void allocFrameBuffer(AVFrame *frame);
 	static void *cacheThread(void *);
 };
 

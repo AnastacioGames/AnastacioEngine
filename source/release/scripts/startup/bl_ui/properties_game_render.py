@@ -694,6 +694,26 @@ class RENDER_PT_game_post_process_shaders(RenderButtonsPanel, Panel):
             subcol.prop(scatter_settings, "stepmax")
             
         row = layout.row(align=True)
+        row.prop(scenefx_settings, "show_expanded_volumetric", text="Volumetric Lighting", emboss=True)
+        row.prop(scenefx_settings, "render_editor_volumetric", text="", icon="RESTRICT_RENDER_OFF", emboss=True)
+        row.prop(scenefx_settings, "use_volumetric", text="")
+
+        if (scenefx_settings.show_expanded_volumetric and scenefx_settings.volumetric):
+            volumetric = scenefx_settings.volumetric
+            subcol = layout.column(align=True)
+            subcol.active = scenefx_settings.use_volumetric
+            subcol.prop(volumetric, "volumetric_steps")
+            subcol.label(text="Point Light:")
+            subcol.prop(volumetric, "max_point")
+            subcol.prop(volumetric, "point_intensity")
+            subcol.label(text="Spot Light:")
+            subcol.prop(volumetric, "max_spot")
+            subcol.prop(volumetric, "spot_intensity")
+            subcol.label(text="Sun Light:")
+            subcol.prop(volumetric, "sun_intensity")
+            subcol.prop(volumetric, "sun_distance")
+
+        row = layout.row(align=True)
         row.prop(scenefx_settings, "show_expanded_ssr", text="Screen Space Reflections", emboss=True)
         row.prop(scenefx_settings, "render_editor_ssr", text="", icon="RESTRICT_RENDER_OFF", emboss=True)
         row.prop(scenefx_settings, "use_ssr", text="")

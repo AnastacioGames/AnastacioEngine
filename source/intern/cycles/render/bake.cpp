@@ -126,6 +126,7 @@ void BakeManager::set_baking(const bool value)
 
 BakeData *BakeManager::init(const int object, const size_t tri_offset, const size_t num_pixels)
 {
+	delete m_bake_data;
 	m_bake_data = new BakeData(object, tri_offset, num_pixels);
 	return m_bake_data;
 }
@@ -138,7 +139,15 @@ void BakeManager::set_shader_limit(const size_t x, const size_t y)
 
 bool BakeManager::bake(Device *device, DeviceScene *dscene, Scene *scene, Progress& progress, ShaderEvalType shader_type, const int pass_filter, BakeData *bake_data, float result[])
 {
-	size_t num_pixels = bake_data->size();
+	/* Only send texels covered by this object: every object of a lightmap atlas is baked separately with the
+	 * whole atlas as input, so most of it is empty. */
+	vector<int> valid;
+	valid.reserve(bake_data->size());
+	for(size_t i = 0; i < bake_data->size(); i++) {
+		if(bake_data->is_valid(i))
+			valid.push_back(i);
+	}
+	size_t num_pixels = valid.size();
 
 	int num_samples = aa_samples(scene, bake_data, shader_type);
 
@@ -164,8 +173,8 @@ bool BakeManager::bake(Device *device, DeviceScene *dscene, Scene *scene, Progre
 		size_t d_input_size = 0;
 
 		for(size_t i = shader_offset; i < (shader_offset + shader_size); i++) {
-			d_input_data[d_input_size++] = bake_data->data(i);
-			d_input_data[d_input_size++] = bake_data->differentials(i);
+			d_input_data[d_input_size++] = bake_data->data(valid[i]);
+			d_input_data[d_input_size++] = bake_data->differentials(valid[i]);
 		}
 
 		if(d_input_size == 0) {
@@ -211,13 +220,11 @@ bool BakeManager::bake(Device *device, DeviceScene *dscene, Scene *scene, Progre
 
 		size_t depth = 4;
 		for(size_t i=shader_offset; i < (shader_offset + shader_size); i++) {
-			size_t index = i * depth;
+			size_t index = valid[i] * depth;
 			float4 out = offset[k++];
 
-			if(bake_data->is_valid(i)) {
-				for(size_t j=0; j < 4; j++) {
-					result[index + j] = out[j];
-				}
+			for(size_t j=0; j < 4; j++) {
+				result[index + j] = out[j];
 			}
 		}
 

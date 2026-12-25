@@ -86,7 +86,7 @@ CCL_NAMESPACE_BEGIN
 
 /* Scalar */
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(__HIPCC__)
 #  ifndef __KERNEL_OPENCL__
 ccl_device_inline float fmaxf(float a, float b)
 {
@@ -193,6 +193,7 @@ ccl_device_inline uint as_uint(float f)
 	return u.i;
 }
 
+#ifndef __HIPCC__  /* HIP ja traz estes */
 ccl_device_inline int __float_as_int(float f)
 {
 	union { int i; float f; } u;
@@ -220,6 +221,7 @@ ccl_device_inline float __uint_as_float(uint i)
 	u.i = i;
 	return u.f;
 }
+#endif
 
 ccl_device_inline int4 __float4_as_int4(float4 f)
 {
@@ -283,7 +285,7 @@ ccl_device_inline float mix(float a, float b, float t)
 #endif  /* __KERNEL_OPENCL__ */
 
 /* O CUDA ate 12.x traz saturate() pronto; o CUDA 13 removeu. */
-#if !defined(__KERNEL_CUDA__)
+#if !defined(__KERNEL_CUDA__) || defined(__HIPCC__)
 ccl_device_inline float saturate(float a)
 {
 	return clamp(a, 0.0f, 1.0f);

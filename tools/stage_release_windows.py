@@ -22,7 +22,7 @@ DIST_DIR = ROOT / "build" / "dist"
 
 EXCLUDE_DIR_NAMES = {"__pycache__", "rangearmor", "demos", "Release"}
 
-EXCLUDE_FILE_SUFFIXES = (".pdb", ".map", ".lib", ".exp", ".err", ".log")
+EXCLUDE_FILE_SUFFIXES = (".pdb", ".map", ".lib", ".exp", ".err", ".log", ".hipfb")
 
 EXCLUDE_FILE_NAMES = {
     "imgui.ini",
@@ -148,6 +148,17 @@ def validate_ragdoll_scripts(package_dir: Path) -> None:
         )
 
 
+def validate_sem_hip(package_dir: Path) -> None:
+    """O bake em HIP (AMD) e experimental e fica fora das releases (decisao de 2026-12-25)."""
+    com_hip = [exe.name for exe in sorted(package_dir.glob("Anastacio*.exe"))
+               if not should_skip(exe) and b"amdhip64" in exe.read_bytes()]
+    com_hip += [p.name for p in package_dir.rglob("*.hipfb") if package_dir != BIN_DIR]
+    if com_hip:
+        raise RuntimeError(
+            "HIP nao vai na release, mas esta em: " + ", ".join(com_hip)
+            + ". Rode 'cmake -DWITH_CYCLES_DEVICE_HIP=OFF .' em build/ e recompile editor e runtime.")
+
+
 def zip_dir(src: Path, zip_path: Path, arc_root: str) -> None:
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -194,6 +205,10 @@ def main() -> None:
     if not zip_only:
         if not BIN_DIR.exists():
             raise SystemExit(f"build/bin/ nao existe ({BIN_DIR}); compile RangeEngine primeiro.")
+        try:
+            validate_sem_hip(BIN_DIR)
+        except RuntimeError as ex:
+            raise SystemExit(f"ERRO: {ex}")
         if staging_dir.exists():
             shutil.rmtree(staging_dir)
         print(f"Copiando build/bin/ -> {staging_dir}")
@@ -212,6 +227,7 @@ def main() -> None:
         validate_export_desktop(staging_dir)
         validate_ragdoll_scripts(staging_dir)
         validate_controle_ia(staging_dir)
+        validate_sem_hip(staging_dir)
     except (OSError, SyntaxError, ValueError, RuntimeError) as ex:
         raise SystemExit(f"ERRO: {ex}")
     if zip_path.exists():

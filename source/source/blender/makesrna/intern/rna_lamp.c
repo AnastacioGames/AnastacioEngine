@@ -137,6 +137,9 @@ static bool rna_use_shadow_get(PointerRNA *ptr)
 	if (la->type == LA_SPOT) {
 		return (la->mode & (LA_SHAD_BUF | LA_SHAD_RAY)) != 0;
 	}
+	else if (la->type == LA_AREA) {
+		return (la->mode & LA_AREA_SHADOW) != 0;
+	}
 	else {
 		return (la->mode & LA_SHAD_RAY) != 0;
 	}
@@ -145,6 +148,13 @@ static bool rna_use_shadow_get(PointerRNA *ptr)
 static void rna_use_shadow_set(PointerRNA *ptr, bool value)
 {
 	Lamp *la = (Lamp *)ptr->data;
+
+	if (la->type == LA_AREA) {
+		/* Keeps LA_SHAD_RAY, which Blender Internal renders read. */
+		SET_FLAG_FROM_TEST(la->mode, value, LA_AREA_SHADOW);
+		return;
+	}
+
 	la->mode &= ~(LA_SHAD_BUF | LA_SHAD_RAY);
 	if (value) {
 		la->mode |= LA_SHAD_RAY;

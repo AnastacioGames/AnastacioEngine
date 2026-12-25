@@ -64,7 +64,10 @@ bool RE_bake_has_engine(struct Render *re);
 
 bool RE_bake_engine(
         struct Render *re, struct Object *object, const int object_id, const BakePixel pixel_array[],
-        const size_t num_pixels, const int depth, const eScenePassType pass_type, const int pass_filter, float result[]);
+        const size_t num_pixels, const int depth, const eScenePassType pass_type, const int pass_filter,
+        const bool is_batch, float result[]);
+void RE_bake_engine_batch_end(struct Render *re);
+bool RE_bake_engine_test_break(struct Render *re);
 
 /* bake.c */
 int RE_pass_depth(const eScenePassType pass_type);

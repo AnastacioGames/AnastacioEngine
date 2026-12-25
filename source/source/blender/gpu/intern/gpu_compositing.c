@@ -198,6 +198,8 @@ typedef struct {
 #define GPU_SCENEFX_SSGI (1 << 27)
 /* Runtime only: the view is inside a water volume (GPU_fx_compositor_set_underwater). */
 #define GPU_SCENEFX_UNDERWATER (1 << 26)
+/* Runtime only: Volumetric Lighting, kept in SCENEFXSettings.volumetric_flag. */
+#define GPU_SCENEFX_VOLUMETRIC (1 << 25)
 
 typedef struct {
 	int invrendertargetdim_uniform;
@@ -1172,6 +1174,12 @@ bool GPU_fx_compositor_initialize_passes(
 	if (fx->underwater) {
 		scenefx_flag |= GPU_SCENEFX_UNDERWATER;
 	}
+	if (scenefx_settings->volumetric &&
+	    (scenefx_settings->volumetric_flag & (SCENE_VOLUMETRIC_USE | SCENE_VOLUMETRIC_EDITOR)) ==
+	        (SCENE_VOLUMETRIC_USE | SCENE_VOLUMETRIC_EDITOR))
+	{
+		scenefx_flag |= GPU_SCENEFX_VOLUMETRIC;
+	}
 	if (gpu_fx_node_prepare(fx)) {
 		scenefx_flag |= GPU_SCENEFX_NODE_COMPOSITOR;
 	}
@@ -1249,6 +1257,9 @@ bool GPU_fx_compositor_initialize_passes(
 	if (scenefx_flag & SCENE_FX_FLAG_VFOG)
 		num_passes++;
 
+	if (scenefx_flag & GPU_SCENEFX_VOLUMETRIC)
+		num_passes++;
+
 	if (scenefx_flag & GPU_SCENEFX_UNDERWATER)
 		num_passes++;
 
@@ -1315,7 +1326,7 @@ bool GPU_fx_compositor_initialize_passes(
 	if (scenefx_flag & SCENE_FX_FLAG_FXAA || scenefx_flag & SCENE_FX_FLAG_LIGHTSCATTER ||
 	    scenefx_flag & SCENE_FX_FLAG_LENSFLARE || scenefx_flag & SCENE_FX_FLAG_RAIN ||
 	    scenefx_flag & SCENE_FX_FLAG_CLOUDS || scenefx_flag & SCENE_FX_FLAG_VFOG ||
-	    scenefx_flag & GPU_SCENEFX_UNDERWATER)
+	    scenefx_flag & GPU_SCENEFX_UNDERWATER || scenefx_flag & GPU_SCENEFX_VOLUMETRIC)
 	{
 		fx->viewsize_w = w;
 		fx->viewsize_h = h;
@@ -1947,6 +1958,139 @@ static void gpu_vfog_fill(Scene *scene, World *world, const float campos[3], flo
 	data[6][0] = (float)lamps;
 	data[6][1] = (float)volumes;
 	data[9][3] = (float)pushers;
+}
+
+/* Volumetric Lighting data for the 3D View, mirrors KX_FillVolumetricLighting (KX_RenderPipeline.cpp):
+ * layout in gpu_shader_volumetric_light_lib.glsl. */
+#define GPU_VOL_LIGHTS 24
+#define GPU_VOL_SPOT_SHADOWS 8
+
+typedef struct GPUVolumetricData {
+	float params[4];
+	float pos[GPU_VOL_LIGHTS][4], dir[GPU_VOL_LIGHTS][4], col[GPU_VOL_LIGHTS][4];
+	float info[GPU_VOL_LIGHTS][4], cone[GPU_VOL_LIGHTS][4];
+	float sun[3][4];
+	float mats[GPU_VOL_SPOT_SHADOWS + 1][4][4];
+	unsigned int shadow_tex[GPU_VOL_SPOT_SHADOWS + 1]; /* the Spots and, last, the Sun */
+} GPUVolumetricData;
+
+/* Keeps the max strongest lamps in cand, sorted. */
+static void gpu_volumetric_candidate(Object *ob, float s, Object **cand, float *score, int *num, const int max)
+{
+	int pos = min_ii(*num, max);
+	while (pos > 0 && score[pos - 1] < s) {
+		if (pos < max) {
+			cand[pos] = cand[pos - 1];
+			score[pos] = score[pos - 1];
+		}
+		pos--;
+	}
+	if (pos < max) {
+		cand[pos] = ob;
+		score[pos] = s;
+		*num = min_ii(*num + 1, max);
+	}
+}
+
+/* Shadow map of the lamp and its view space -> map matrix, false without one the shader can compare. */
+static bool gpu_volumetric_shadow(Scene *scene, Object *ob, float viewinv[4][4], float r_mat[4][4], unsigned int *r_tex)
+{
+	Lamp *la = ob->data;
+	if (la->shadowmap_type == LA_SHADMAP_VARIANCE) {
+		return false;
+	}
+	GPULamp *lamp = GPU_lamp_from_blender(scene, ob, NULL);
+	if (!lamp || !GPU_lamp_has_shadow_buffer(lamp)) {
+		return false;
+	}
+	if (GPU_lamp_has_cascaded_shadow(lamp)) {
+		lamp = GPU_lamp_get_cascade(lamp, (la->shadow_cascade_count == 2) ? 0 : 1);
+	}
+	const int code = GPU_lamp_shadow_bind_code(lamp);
+	if (code <= 0) {
+		return false;
+	}
+	*r_tex = (unsigned int)code;
+	mul_m4_m4m4(r_mat, (float (*)[4])GPU_lamp_get_persmat(lamp), viewinv);
+	return true;
+}
+
+static void gpu_volumetric_fill(Scene *scene, const GPUVOLUMETRICSettings *vol, float viewmat[4][4], GPUVolumetricData *d)
+{
+	const int max_point = max_ii(0, min_ii(vol->max_point, 16));
+	const int max_spot = max_ii(0, min_ii(vol->max_spot, GPU_VOL_SPOT_SHADOWS));
+	Object *points[16], *spots[GPU_VOL_SPOT_SHADOWS], *sun = NULL;
+	float point_score[16], spot_score[GPU_VOL_SPOT_SHADOWS], viewinv[4][4];
+	int num_point = 0, num_spot = 0, shadows = 0;
+
+	memset(d, 0, sizeof(*d));
+	invert_m4_m4(viewinv, viewmat);
+
+	for (Base *base = scene->base.first; base; base = base->next) {
+		Object *ob = base->object;
+		if (ob->type != OB_LAMP || !(base->lay & scene->lay) || (ob->restrictflag & OB_RESTRICT_VIEW)) {
+			continue;
+		}
+		Lamp *la = ob->data;
+		if (la->energy <= 0.0f) {
+			continue;
+		}
+		if (la->type == LA_SUN) {
+			if (!sun || la->energy > ((Lamp *)sun->data)->energy) {
+				sun = ob;
+			}
+			continue;
+		}
+		const float dist = len_v3v3(ob->obmat[3], viewinv[3]);
+		const float r = max_ff(la->dist, 0.01f);
+		const float s = la->energy * r * r / (r * r + dist * dist);
+		if (la->type == LA_LOCAL) {
+			gpu_volumetric_candidate(ob, s, points, point_score, &num_point, max_point);
+		}
+		else if (la->type == LA_SPOT) {
+			gpu_volumetric_candidate(ob, s, spots, spot_score, &num_spot, max_spot);
+		}
+	}
+
+	const int count = num_point + num_spot;
+	for (int i = 0; i < count; i++) {
+		const bool is_spot = i >= num_point;
+		Object *ob = is_spot ? spots[i - num_point] : points[i];
+		Lamp *la = ob->data;
+		mul_v3_m4v3(d->pos[i], viewmat, ob->obmat[3]);
+		d->pos[i][3] = SCENE_VOLUMETRIC_POINT_RADIUS;
+		copy_v4_fl4(d->col[i], la->r, la->g, la->b, la->energy);
+		copy_v4_fl4(d->info[i], is_spot ? 1.0f : 0.0f, SCENE_VOLUMETRIC_STRENGTH, -1.0f, 0.0f);
+		if (is_spot) {
+			const float cos_outer = cosf(la->spotsize * 0.5f);
+			normalize_v3_v3(d->dir[i], ob->obmat[2]);
+			negate_v3(d->dir[i]);
+			mul_mat3_m4_v3(viewmat, d->dir[i]);
+			d->dir[i][3] = max_ff(la->dist, 0.01f);
+			d->cone[i][0] = cos_outer;
+			d->cone[i][1] = (1.0f - cos_outer) * la->spotblend;
+			if (gpu_volumetric_shadow(scene, ob, viewinv, d->mats[shadows], &d->shadow_tex[shadows])) {
+				d->info[i][2] = (float)shadows++;
+				d->info[i][3] = 0.0005f;
+			}
+		}
+	}
+	copy_v4_fl4(d->params, (float)count, (float)max_ii(1, min_ii(vol->volumetric_steps, 256)),
+	            vol->point_intensity, vol->spot_intensity);
+
+	if (sun && vol->sun_intensity > 0.0f) {
+		const Lamp *la = sun->data;
+		normalize_v3_v3(d->sun[0], sun->obmat[2]);
+		mul_mat3_m4_v3(viewmat, d->sun[0]);
+		d->sun[0][3] = vol->sun_distance;
+		copy_v3_fl3(d->sun[1], la->r, la->g, la->b);
+		mul_v3_fl(d->sun[1], min_ff(la->energy, 4.0f) * vol->sun_intensity * SCENE_VOLUMETRIC_STRENGTH);
+		d->sun[1][3] = 1.0f;
+		if (gpu_volumetric_shadow(scene, sun, viewinv, d->mats[GPU_VOL_SPOT_SHADOWS], &d->shadow_tex[GPU_VOL_SPOT_SHADOWS])) {
+			d->sun[2][0] = 1.0f;
+			d->sun[2][1] = 0.001f;
+		}
+	}
 }
 
 /* Binds what both SSGI passes read (RAS_2DFilter::BindUniforms for these names) from unit *unit. */
@@ -2981,6 +3125,81 @@ bool GPU_fx_do_composite_pass(
 			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 			for (int i = 0; i < 3; i++) {
+				glActiveTexture(GL_TEXTURE6 + i);
+				glBindTexture(GL_TEXTURE_2D, 0);
+			}
+			glActiveTexture(GL_TEXTURE0);
+
+			/* disable bindings */
+			GPU_texture_unbind(src);
+			GPU_texture_filter_mode(fx->depth_buffer, true, false, false);
+			GPU_texture_unbind(fx->depth_buffer);
+
+			/* may not be attached, in that case this just returns */
+			if (target) {
+				GPU_framebuffer_texture_detach(target);
+				if (ofs) {
+					GPU_offscreen_bind(ofs, false);
+				}
+				else {
+					GPU_framebuffer_restore();
+				}
+			}
+
+			/* swap here, after src/target have been unbound */
+			SWAP(GPUTexture *, target, src);
+			numslots = 0;
+		}
+	}
+
+	/* Volumetric Lighting pass, mirrors the in-game filter (RAS_VolumetricLighting2DFilter.glsl) */
+	if (fx->sce_effects & GPU_SCENEFX_VOLUMETRIC) {
+		GPUShader *sh = GPU_shader_get_builtin_fx_shader(GPU_SHADER_FX_VOLUMETRIC, is_persp);
+		if (sh && scene->scenefx_settings.volumetric) {
+			GPUVolumetricData d;
+			float invproj[4][4];
+			char name[16];
+			gpu_volumetric_fill(scene, scene->scenefx_settings.volumetric, viewmat, &d);
+			invert_m4_m4(invproj, projmat);
+
+			GPU_shader_bind(sh);
+
+			GPU_texture_bind(src, numslots++);
+			GPU_shader_uniform_texture(sh, GPU_shader_get_uniform(sh, "colorbuffer"), src);
+
+			GPU_texture_bind(fx->depth_buffer, numslots++);
+			GPU_texture_filter_mode(fx->depth_buffer, false, false, false);
+			GPU_shader_uniform_texture(sh, GPU_shader_get_uniform(sh, "depthbuffer"), fx->depth_buffer);
+
+			glUniformMatrix4fv(GPU_shader_get_uniform(sh, "vol_invproj"), 1, GL_FALSE, (float *)invproj);
+			GPU_shader_uniform_vector(sh, GPU_shader_get_uniform(sh, "vol_params"), 4, 1, d.params);
+			GPU_shader_uniform_vector(sh, GPU_shader_get_uniform(sh, "vol_pos"), 4, GPU_VOL_LIGHTS, (float *)d.pos);
+			GPU_shader_uniform_vector(sh, GPU_shader_get_uniform(sh, "vol_dir"), 4, GPU_VOL_LIGHTS, (float *)d.dir);
+			GPU_shader_uniform_vector(sh, GPU_shader_get_uniform(sh, "vol_col"), 4, GPU_VOL_LIGHTS, (float *)d.col);
+			GPU_shader_uniform_vector(sh, GPU_shader_get_uniform(sh, "vol_info"), 4, GPU_VOL_LIGHTS, (float *)d.info);
+			GPU_shader_uniform_vector(sh, GPU_shader_get_uniform(sh, "vol_cone"), 4, GPU_VOL_LIGHTS, (float *)d.cone);
+			GPU_shader_uniform_vector(sh, GPU_shader_get_uniform(sh, "vol_sun"), 4, 3, (float *)d.sun);
+			glUniformMatrix4fv(GPU_shader_get_uniform(sh, "vol_mats"), GPU_VOL_SPOT_SHADOWS + 1, GL_FALSE, (float *)d.mats);
+			/* Shadow maps from unit 6 on, free here (the fog unbinds its own). */
+			for (int i = 0; i <= GPU_VOL_SPOT_SHADOWS; i++) {
+				if (i < GPU_VOL_SPOT_SHADOWS) {
+					BLI_snprintf(name, sizeof(name), "vol_shadow%d", i);
+				}
+				else {
+					BLI_strncpy(name, "vol_sunshadow", sizeof(name));
+				}
+				glActiveTexture(GL_TEXTURE6 + i);
+				glBindTexture(GL_TEXTURE_2D, d.shadow_tex[i]);
+				glUniform1i(GPU_shader_get_uniform(sh, name), 6 + i);
+			}
+			glActiveTexture(GL_TEXTURE0);
+
+			/* draw */
+			gpu_fx_bind_render_target(&passes_left, fx, ofs, target);
+
+			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+			for (int i = 0; i <= GPU_VOL_SPOT_SHADOWS; i++) {
 				glActiveTexture(GL_TEXTURE6 + i);
 				glBindTexture(GL_TEXTURE_2D, 0);
 			}

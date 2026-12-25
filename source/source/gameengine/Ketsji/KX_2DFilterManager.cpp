@@ -69,7 +69,9 @@ extern "C" {
 	extern char datatoc_RAS_Clouds2DFilter_glsl[];
 	extern char datatoc_RAS_VolumetricFog2DFilter_glsl[];
 	extern char datatoc_RAS_VolumetricFogImage2DFilter_glsl[];
+	extern char datatoc_RAS_VolumetricLighting2DFilter_glsl[];
 	extern char datatoc_gpu_shader_vfog_lib_glsl[];
+	extern char datatoc_gpu_shader_volumetric_light_lib_glsl[];
 	extern char datatoc_gpu_shader_camera_lens_lib_glsl[];
 	extern char datatoc_RAS_Temporal2DFilter_glsl[];
 	extern char datatoc_RAS_LensFlare2DFilter_glsl[];
@@ -146,6 +148,7 @@ KX_2DFilterManager::KX_2DFilterManager(RAS_ICanvas *canvas, BuildInFilters filte
 	EnsureRainFilters(filters);
 	EnsureCloudsFilters(filters);
 	EnsureVFogFilters(filters);
+	EnsureVolumetricFilters(filters);
 	EnsureLensFlareFilters(filters);
 }
 
@@ -712,6 +715,32 @@ void KX_2DFilterManager::EnsureCloudsFilters(BuildInFilters filters)
 	AddFilter(cloudsData, true);
 }
 
+void KX_2DFilterManager::EnsureVolumetricFilters(BuildInFilters filters)
+{
+	if (!filters.useVolumetric) {
+		return;
+	}
+	if (GetFilterPass(FILTERPASS_VOLUMETRIC, true)) {
+		// Already built.
+		return;
+	}
+
+	RAS_2DFilterData volData;
+	volData.filterMode = FILTER_MODE::FILTER_CUSTOMFILTER;
+	volData.filterPassIndex = FILTERPASS_VOLUMETRIC;
+	volData.gameObject = nullptr;
+	volData.mipmap = false;
+	volData.propertyNames = {};
+	volData.buildInFilters = filters;
+	/* The glow is shared with the 3D View pass. */
+	volData.shaderText = std::string(datatoc_gpu_shader_volumetric_light_lib_glsl) + datatoc_RAS_VolumetricLighting2DFilter_glsl;
+	KX_2DFilter *vol = static_cast<KX_2DFilter *>(AddFilter(volData, true));
+	if (!vol->Ok()) {
+		vol->SetEnabled(false);
+		CM_Error("Volumetric Lighting disabled: shader creation failed");
+	}
+}
+
 void KX_2DFilterManager::EnsureVFogFilters(BuildInFilters filters)
 {
 	if (!filters.useVFog) {
@@ -1189,6 +1218,13 @@ PyMethodDef KX_2DFilterManager::Methods[] = {
 	EXP_PYMETHODTABLE(KX_2DFilterManager, changeSSAOValues),
     EXP_PYMETHODTABLE(KX_2DFilterManager, changeSSGIValues),
     EXP_PYMETHODTABLE(KX_2DFilterManager, changeGlobalIlluminationValues),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isFXAAEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isTAAEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isBloomEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isLightScatterEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isSSREnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isSSAOEnabled),
+	EXP_PYMETHODTABLE_NOARGS(KX_2DFilterManager, isColorGradingEnabled),
 	{nullptr, nullptr} //Sentinel
 };
 
@@ -1586,8 +1622,8 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeBloomValues, "changeBloomValues(en
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightScatterValues(enabled, step_max, step_size, threshold, intensity)")
 {
 	int enabled;
-	float step_max = -1;
-	float step_size, threshold, intensity;
+	// -1 keeps the current value: each parameter is independent.
+	float step_max = -1, step_size = -1, threshold = -1, intensity = -1;
 
 	if (!PyArg_ParseTuple(args, "i|ffff:changeLightScatterValues", &enabled, &step_max, &step_size, &threshold, &intensity)) {
 		return nullptr;
@@ -1604,9 +1640,9 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightSc
 		defaultFilters.useLightScatter = true;
 		defaultFilters.scatter_lod = 4;
 		defaultFilters.scatter_step_max = (step_max == -1) ? 32 : (int)step_max;
-		defaultFilters.scatter_step_size = (step_max == -1) ? 0.15f : step_size;
-		defaultFilters.scatter_threshold = (step_max == -1) ? 0.75f : threshold;
-		defaultFilters.scatter_intensity = (step_max == -1) ? 0.2f : intensity;
+		defaultFilters.scatter_step_size = (step_size == -1) ? 0.15f : step_size;
+		defaultFilters.scatter_threshold = (threshold == -1) ? 0.75f : threshold;
+		defaultFilters.scatter_intensity = (intensity == -1) ? 0.2f : intensity;
 		EnsureLightScatterFilters(defaultFilters);
 		Scatter = GetFilterPass(FILTERPASS_LIGHTSCATTER, true);
 	}
@@ -1621,14 +1657,19 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightSc
 		Scatter_Image->SetEnabled(enabled);
 	}
 
-	if (step_max == -1)
-		Py_RETURN_NONE;
-
 	BuildInFilters *filterParams = Scatter->GetBuildInFilters();
-	filterParams->scatter_step_max = step_max;
-	filterParams->scatter_step_size = step_size;
-	filterParams->scatter_threshold = threshold;
-	filterParams->scatter_intensity = intensity;
+	if (step_max != -1) {
+		filterParams->scatter_step_max = step_max;
+	}
+	if (step_size != -1) {
+		filterParams->scatter_step_size = step_size;
+	}
+	if (threshold != -1) {
+		filterParams->scatter_threshold = threshold;
+	}
+	if (intensity != -1) {
+		filterParams->scatter_intensity = intensity;
+	}
 
 	Py_RETURN_NONE;
 }
@@ -1636,8 +1677,8 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeLightScatterValues, "changeLightSc
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSRValues, "changeSSRValues(enabled, step_max, bias, max_distance)")
 {
 	int enabled;
-	float step_max = -1;
-	float bias, max_distance;
+	// -1 keeps the current value: each parameter is independent.
+	float step_max = -1, bias = -1, max_distance = -1;
 
 	if (!PyArg_ParseTuple(args, "i|fff:changeSSRValues", &enabled, &step_max, &bias, &max_distance)) {
 		return nullptr;
@@ -1654,8 +1695,8 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSRValues, "changeSSRValues(enable
 		defaultFilters.useSSR = true;
 		defaultFilters.ssr_lod = 2;
 		defaultFilters.ssr_step_max = (step_max == -1) ? 16 : (int)step_max;
-		defaultFilters.ssr_bias = (step_max == -1) ? 3.0f : bias;
-		defaultFilters.ssr_max_distance = (step_max == -1) ? 100.0f : max_distance;
+		defaultFilters.ssr_bias = (bias == -1) ? 3.0f : bias;
+		defaultFilters.ssr_max_distance = (max_distance == -1) ? 100.0f : max_distance;
 		EnsureSSRFilters(defaultFilters);
 		SSR = GetFilterPass(FILTERPASS_SSR, true);
 	}
@@ -1670,13 +1711,16 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSRValues, "changeSSRValues(enable
 		SSR_Blur->SetEnabled(enabled);
 	}
 
-	if (step_max == -1)
-		Py_RETURN_NONE;
-
 	BuildInFilters *filterParams = SSR->GetBuildInFilters();
-	filterParams->ssr_step_max = step_max;
-	filterParams->ssr_bias = bias;
-	filterParams->ssr_max_distance = max_distance;
+	if (step_max != -1) {
+		filterParams->ssr_step_max = step_max;
+	}
+	if (bias != -1) {
+		filterParams->ssr_bias = bias;
+	}
+	if (max_distance != -1) {
+		filterParams->ssr_max_distance = max_distance;
+	}
 
 	Py_RETURN_NONE;
 }
@@ -1751,8 +1795,8 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeGlobalIlluminationValues,
 EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSAOValues, "changeSSAOValues(enabled, samples, strength, distance, attenuation)")
 {
 	int enabled;
-	float samples = -1;
-	float strength, distance, attenuation;
+	// -1 keeps the current value: each parameter is independent.
+	float samples = -1, strength = -1, distance = -1, attenuation = -1;
 
 	if (!PyArg_ParseTuple(args, "i|ffff:changeSSAOValues", &enabled, &samples, &strength, &distance, &attenuation)) {
 		return nullptr;
@@ -1767,9 +1811,9 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSAOValues, "changeSSAOValues(enab
 	if (!SSAO) {
 		BuildInFilters defaultFilters = {};
 		defaultFilters.ssao_samples = (samples == -1) ? 16 : (int)samples;
-		defaultFilters.ssao_strength = (samples == -1) ? 4.0f : strength;
-		defaultFilters.ssao_distance = (samples == -1) ? 1.0f : distance;
-		defaultFilters.ssao_attenuation = (samples == -1) ? 1.0f : attenuation;
+		defaultFilters.ssao_strength = (strength == -1) ? 4.0f : strength;
+		defaultFilters.ssao_distance = (distance == -1) ? 1.0f : distance;
+		defaultFilters.ssao_attenuation = (attenuation == -1) ? 1.0f : attenuation;
 #ifdef __EMSCRIPTEN__
 		SSAO = EnsureSSAOFilter(defaultFilters);
 #else
@@ -1785,16 +1829,63 @@ EXP_PYMETHODDEF_DOC(KX_2DFilterManager, changeSSAOValues, "changeSSAOValues(enab
 			continue;
 		}
 		pass->SetEnabled(enabled);
+		BuildInFilters *filterParams = pass->GetBuildInFilters();
 		if (samples != -1) {
-			BuildInFilters *filterParams = pass->GetBuildInFilters();
 			filterParams->ssao_samples = samples;
+		}
+		if (strength != -1) {
 			filterParams->ssao_strength = strength;
+		}
+		if (distance != -1) {
 			filterParams->ssao_distance = distance;
+		}
+		if (attenuation != -1) {
 			filterParams->ssao_attenuation = attenuation;
 		}
 	}
 
 	Py_RETURN_NONE;
+}
+
+PyObject *KX_2DFilterManager::IsPassEnabled(int passIndex)
+{
+	RAS_2DFilter *filter = GetFilterPass(passIndex, true);
+	return PyBool_FromLong(filter && filter->GetEnabled());
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isFXAAEnabled, "isFXAAEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_FXAA);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isTAAEnabled, "isTAAEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_TAA);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isBloomEnabled, "isBloomEnabled() -> bool")
+{
+	return IsPassEnabled(PASS_BLOOM_IMAGE);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isLightScatterEnabled, "isLightScatterEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_LIGHTSCATTER);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isSSREnabled, "isSSREnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_SSR);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isSSAOEnabled, "isSSAOEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_SSAO);
+}
+
+EXP_PYMETHODDEF_DOC_NOARGS(KX_2DFilterManager, isColorGradingEnabled, "isColorGradingEnabled() -> bool")
+{
+	return IsPassEnabled(FILTERPASS_TONEMAP);
 }
 
 #endif  // WITH_PYTHON
