@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Ficheiro estragado: mais validações
+
+- DNA com nomes que não são identificadores C é recusado.
+- Cabeçalho global ou data-block mais curto que o tipo é ignorado.
+- Malha: camadas curtas, camada a apontar para outro array ou polígonos fora de ordem esvaziam a malha.
+
 ## 2026-12-25 — Ficheiro estragado: restantes crashes
 
 - DNA: structs cujos campos não cabem no tamanho declarado são recusadas; blocos curtos demais são saltados.

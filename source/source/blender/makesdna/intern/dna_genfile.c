@@ -316,11 +316,13 @@ static bool sdna_tag(const char *p, const char *end, const char *tag)
 	return end - p >= 8 && memcmp(p, tag, 4) == 0;
 }
 
-/* Skips the string at *cp, false when it runs past the block. */
+/* Skips the string at *cp, false when it runs past the block or isn't a C name: a damaged
+ * name would make structs and fields silently disappear or change size. */
 static bool sdna_skip_string(const char **cp, const char *end)
 {
+	static const char chars[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_*()[]";
 	const char *nul = (*cp < end) ? memchr(*cp, '\0', end - *cp) : NULL;
-	if (nul == NULL) {
+	if (nul == NULL || strspn(*cp, chars) != (size_t)(nul - *cp)) {
 		return false;
 	}
 	*cp = nul + 1;
