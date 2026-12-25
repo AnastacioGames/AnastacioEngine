@@ -4026,7 +4026,7 @@ class VIEW3D_PT_light_hud_shadow(VIEW3D_PT_light_hud_base, Panel):
     @classmethod
     def poll(cls, context):
         ob = context.active_object
-        return ob is not None and ob.type == 'LAMP' and ob.data.type in {'POINT', 'SUN', 'SPOT'}
+        return ob is not None and ob.type == 'LAMP' and ob.data.type in {'POINT', 'SUN', 'SPOT', 'AREA'}
 
     def draw(self, context):
         layout = self.layout

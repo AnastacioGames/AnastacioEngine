@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 - Sombra em Area Lamp
+
+- Area Lamp passa a projetar sombra com **Use Shadow** ligado (desligado por padrão, inclusive em arquivos antigos: usa o bit próprio `LA_AREA_SHADOW`, não o `LA_SHAD_RAY`).
+- Um mapa de sombra em perspectiva de 140 graus a partir do centro do emissor. Limitações: o que fica mais para o lado que isso não faz sombra, e a suavidade vem do filtro, não do tamanho da lâmpada.
+- Com o bias padrão da cena de teste (0,1) e filtro PCF aparece auto-sombra granulada; **Slope Bias** 1 resolve.
+- Testado no runtime Linux (Mesa llvmpipe): material comum com PCF e VSM, objeto escalado e Principled. Não testado: Windows, GPU real, Web, viewport do editor e painéis.
+
 ## 2026-12-25 - Filtro 2D: textura 3D e consultas de estado
 
 - `KX_2DFilter.setTexture3D(index, bindCode, samplerName="")` liga uma textura `GL_TEXTURE_3D` (criada com `bgl`) a um filtro.

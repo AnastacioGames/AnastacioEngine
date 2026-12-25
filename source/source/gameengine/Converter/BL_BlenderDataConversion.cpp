@@ -2276,7 +2276,7 @@ static KX_LightObject *BL_GameLightFromBlenderLamp(Lamp *la, unsigned int layerf
 	KX_LightObject *gamelight = new KX_LightObject(kxscene, KX_Scene::m_callbacks, rasterizer, lightobj);
 
 	gamelight->SetShowShadowFrustum(
-	        (((la->mode & LA_SHOW_SHADOW_BOX) != 0) && ((la->mode & LA_SHAD_RAY) != 0)) ||
+	        (((la->mode & LA_SHOW_SHADOW_BOX) != 0) && ((la->mode & ((la->type == LA_AREA) ? LA_AREA_SHADOW : LA_SHAD_RAY)) != 0)) ||
 	        (la->shadow_cascade_count != 0 && (la->csm_flag & LA_CSM_DEBUG) != 0));
 
 	return gamelight;

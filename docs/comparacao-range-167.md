@@ -6,7 +6,7 @@ Fonte: [notas da Range 1.67](https://rangeengine.org/news/2026_12/merry-christma
 
 | Prioridade | Item | Situação aqui | Esforço estimado |
 |---|---|---|---|
-| 1 | Sombra em Area Lamp | Não existe: `gpu_lamp_wants_shadow` só aceita Sun, Spot e Point | Médio a grande (shader, buffer de sombra, painel, Web) |
+| 1 | Sombra em Area Lamp | **Feito em 2026-12-25**, opção desligada por padrão; falta testar em GPU real e na Web | - |
 | 2 | Textura 3D em filtro 2D (`setTexture3D`) | **Feito em 2026-12-25** | - |
 | 3 | Consultas de estado dos filtros (`isSSREnabled` etc.) | **Feito em 2026-12-25** | - |
 | 4 | Vignette com suavidade e formato | A vignette da cena tem só tamanho e raio | Pequeno; manter `size` para não quebrar projetos |
