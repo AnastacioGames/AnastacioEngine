@@ -33,6 +33,8 @@
 #define __BL_ARMATUREOBJECT_H__
 
 #include "KX_GameObject.h"
+
+#include "DNA_listBase.h"
 #include "BL_ArmatureConstraint.h"
 #include "BL_ArmatureChannel.h"
 
@@ -60,6 +62,10 @@ protected:
 	// Need for BKE_pose_where_is.
 	Scene *m_scene;
 	double m_lastframe;
+	/** Pose bone bindings of the actions already played, see animsys_evaluate_action_pose_cached(). */
+	ListBase m_poseCache;
+	/** Pose the bindings point into. */
+	const bPose *m_cachedPose;
 	size_t m_constraintNumber;
 	size_t m_channelNumber;
 	/// Store the original armature object matrix.

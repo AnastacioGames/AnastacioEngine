@@ -190,6 +190,12 @@ bool BKE_animsys_execute_fcurve(struct PointerRNA *ptr, struct AnimMapper *remap
 /* Evaluate Action (F-Curve Bag) */
 void animsys_evaluate_action(struct PointerRNA *ptr, struct bAction *act, struct AnimMapper *remap, float ctime);
 
+/* Same result as animsys_evaluate_action(), but remembers in `cache` the pose bone property each curve
+ * writes to, so the RNA path is only resolved once. One cache per object; free it when the object's pose
+ * is replaced or rebuilt. */
+void animsys_evaluate_action_pose_cached(struct PointerRNA *ptr, struct bAction *act, float ctime, struct ListBase *cache);
+void animsys_pose_cache_free(struct ListBase *cache);
+
 /* Evaluate Action Group */
 void animsys_evaluate_action_group(struct PointerRNA *ptr, struct bAction *act, struct bActionGroup *agrp, struct AnimMapper *remap, float ctime);
 
