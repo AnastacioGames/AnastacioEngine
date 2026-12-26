@@ -732,8 +732,8 @@ PyTypeObject BL_ArmatureObject::Type = {
 PyMethodDef BL_ArmatureObject::Methods[] = {
 	EXP_PYMETHODTABLE_NOARGS(BL_ArmatureObject, update),
 	EXP_PYMETHODTABLE_NOARGS(BL_ArmatureObject, draw),
-	EXP_PYMETHODTABLE(BL_ArmatureObject, setBoneRotationOffset),
-	EXP_PYMETHODTABLE(BL_ArmatureObject, clearBoneRotationOffset),
+	EXP_PYMETHODTABLE_VARARGS(BL_ArmatureObject, setBoneRotationOffset),
+	EXP_PYMETHODTABLE_VARARGS(BL_ArmatureObject, clearBoneRotationOffset),
 	{nullptr, nullptr} //Sentinel
 };
 

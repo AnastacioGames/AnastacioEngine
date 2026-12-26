@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Web/Android: "function signature mismatch" em métodos Python
+
+- `setBoneRotationOffset`, `clearBoneRotationOffset` e `KX_NavMeshObject.rebuild` estavam na tabela com uma
+  macro de assinatura diferente da declaração. No desktop passava; no WASM derrubava o jogo.
+- Novo `test_python_methods.py` compara a macro da tabela com a da declaração. Provado no celular: a corrida
+  do RolimaRacer, que caía na largada, agora larga.
+
 ## 2026-12-25 — APK Android: arquivos com ponto e pastas com "_" iam embora calados
 
 - O padrão do aapt descarta `.arquivo` e pastas `_nome` dos assets; o jogo abria com "HTTP 404". O modelo
