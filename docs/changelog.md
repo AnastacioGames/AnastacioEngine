@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — Web/Android: Alpha Clip recorta no shader; arquivos do jogo podem ser regravados
+
+- WebGL não tem alpha test: folhas em Alpha Clip gravavam profundidade na placa inteira e tampavam o que era
+  desenhado depois (árvores com quadrado preto). Agora o shader gerado descarta alfa <= 0,5, só em `__EMSCRIPTEN__`;
+  vale também para Alpha to Coverage e para o pré-passe de profundidade.
+- Conferido no Chrome (`criar_cena_arvore_cards.py`, antes e depois) e no celular, RolimaRacer, Pista_1.
+- `package-web.py` criava os arquivos do jogo como somente leitura ("Permission denied" ao gravar recordes). Agora
+  são graváveis; teste em `test_package_web.py`. Falta conferir a gravação no fim de uma corrida no celular.
+
 ## 2026-12-25 — Web/Android: "function signature mismatch" em métodos Python
 
 - `setBoneRotationOffset`, `clearBoneRotationOffset` e `KX_NavMeshObject.rebuild` estavam na tabela com uma

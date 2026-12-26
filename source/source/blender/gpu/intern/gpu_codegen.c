@@ -1016,7 +1016,7 @@ static void codegen_call_node(DynStr *ds, GPUNode *node, bool uv_override)
 	}
 }
 
-static void codegen_call_functions(DynStr *ds, ListBase *nodes, GPUNodeLink *finaloutputs[8], bool depth_only)
+static void codegen_call_functions(DynStr *ds, ListBase *nodes, GPUNodeLink *finaloutputs[8], bool depth_only, bool alpha_clip)
 {
 	GPUNode *node;
 	GPUOutput *output;
@@ -1035,6 +1035,10 @@ static void codegen_call_functions(DynStr *ds, ListBase *nodes, GPUNodeLink *fin
 		if (depth_only && STREQ(node->name, "depth_prepass_cutout")) {
 			/* Clip pre-pass: the alpha test of the pass cuts the leaf with this alpha, the lights
 			 * are skipped. No discard in the shader, so the color pass keeps the early depth test. */
+			if (alpha_clip) {
+				BLI_dynstr_appendf(ds, "\tif (unfdepthonly > 0.5 && !(tmp%d > 0.5)) discard;\n",
+				                   ((GPUOutput *)node->outputs.first)->id);
+			}
 			BLI_dynstr_appendf(ds, "\tif (unfdepthonly > 0.5) {\n\t\t%s = vec4(tmp%d);\n\t\treturn;\n\t}\n",
 			                   GPU_CODEGEN_USE_MODERN_QUALIFIERS ? "fragData0" : "gl_FragData[0]",
 			                   ((GPUOutput *)node->outputs.first)->id);
@@ -1516,7 +1520,7 @@ static bool codegen_depth_only_safe(ListBase *nodes, const char *usercode, ListB
 
 static char *code_generate_fragment(ListBase *nodes, const char *usercode, const GPUMatType type, GPUNodeLink *outputs[8],
                                     bool shell_varying, ListBase *scripts, int velocity_slot, bool velocity_varying,
-                                    bool variance_pass)
+                                    bool variance_pass, bool alpha_clip)
 {
 	DynStr *ds = BLI_dynstr_new();
 	char *code;
@@ -1641,7 +1645,13 @@ static char *code_generate_fragment(ListBase *nodes, const char *usercode, const
 #endif
 
 	codegen_declare_tmps(ds, nodes);
-	codegen_call_functions(ds, nodes, outputs, depth_only);
+	codegen_call_functions(ds, nodes, outputs, depth_only, alpha_clip);
+
+	if (alpha_clip && outputs[0]) {
+		/* The kept pixels are opaque: blended, their edges would show what was drawn before them. */
+		const char *color = GPU_CODEGEN_USE_MODERN_QUALIFIERS ? "fragData0" : "gl_FragData[0]";
+		BLI_dynstr_appendf(ds, "\tif (!(%s.a > 0.5)) discard;\n\t%s.a = 1.0;\n", color, color);
+	}
 
 	if (velocity_slot && !outputs[velocity_slot]) {
 		/* Alpha 1 marks a valid motion. Surfaces without one write zero: alpha blending keeps
@@ -4179,7 +4189,8 @@ GPUPass *GPU_generate_pass(
 
 	/* generate code and compile with opengl */
 	fragmentcode = code_generate_fragment(nodes, fragcode, type, outlinks, use_shells || use_strands, stages ? stages->scripts : NULL,
-	                                      velocity_slot, velocity_varying, tess_height != NULL);
+	                                      velocity_slot, velocity_varying, tess_height != NULL,
+	                                      stages && stages->alpha_clip);
 	vertexcode = code_generate_vertex(nodes, vertcode, type, use_instancing, vertex_prefix, vertex_offset,
 	                                  stages ? stages->scripts : NULL);
 	if (use_geometry) {
