@@ -204,7 +204,7 @@ A testar: ordem do Euler no jogo, Ctrl+Z após gravar, travada ao tocar take lon
 
 A Fase 7 trouxe o DNA do Take (`MotionTake`). O recurso fica marcado como Experimental.
 
-1. Botão, ícone, operador e flag. Instruções em [`HANDOFF-rec-play.md`](../HANDOFF-rec-play.md).
+1. Botão, ícone, operador e flag.
 2. Captura de transformação, relógio, parada segura e Action com undo. Teste: cubo
    e personagem físico. Bom ponto para a versão Experimental.
 2.5. Organização (decidido 2026-11-06): Take agrupa as Actions de uma gravação, lista no painel, Max

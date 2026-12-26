@@ -75,6 +75,11 @@ class PackageWebTests(unittest.TestCase):
         self.assertIn("background: #e8862a; color: #111", page)
         self.assertNotIn("splash", page)
 
+    def test_game_files_are_writable(self):
+        # Recordes e saves que vieram no pacote sao regravados pelo jogo (open(..., "w")).
+        self.assertEqual(self.run_packager().returncode, 0)
+        self.assertRegex(self.page(), r"FS_createDataFile\(.*, true, true\);")
+
     def test_light_color_uses_dark_text(self):
         self.assertEqual(self.run_packager("--accent", "#ffffff").returncode, 0)
         self.assertIn("background: #ffffff; color: #111", self.page())

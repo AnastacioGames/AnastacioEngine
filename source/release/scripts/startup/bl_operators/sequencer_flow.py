@@ -18,6 +18,7 @@
 
 import os
 import re
+import traceback
 
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
@@ -317,12 +318,23 @@ def _set_h264(render, high_quality):
     render.use_file_extension = False
 
 
-def _grain_scene(source, clip_path, out_path, percentage, amount):
+def _grain_scene(source, clip_path, out_path, percentage, amount, high_quality):
     """Cena temporaria que le o video ja montado e soma o grao no compositor.
 
     O compositor nao enxerga o resultado do Sequencer, por isso o grao e uma segunda passada sobre
     o arquivo da primeira. O som vem do proprio arquivo (tira de som), sem ferramenta externa."""
     scene = bpy.data.scenes.new("age_export_grain")
+    clip = None
+    try:
+        clip = bpy.data.movieclips.load(clip_path)
+        _setup_grain_scene(scene, source, clip, clip_path, out_path, percentage, amount, high_quality)
+    except Exception:
+        _ExportChain.cleanup(scene, clip, None)
+        raise
+    return scene, clip
+
+
+def _setup_grain_scene(scene, source, clip, clip_path, out_path, percentage, amount, high_quality):
     sr, r = source.render, scene.render
     r.fps, r.fps_base = sr.fps, sr.fps_base
     r.resolution_x, r.resolution_y = _even_size(sr, percentage)
@@ -336,9 +348,8 @@ def _grain_scene(source, clip_path, out_path, percentage, amount):
     scene.display_settings.display_device = source.display_settings.display_device
     r.use_sequencer = False
     r.filepath = out_path
-    _set_h264(r, True)
+    _set_h264(r, high_quality)
 
-    clip = bpy.data.movieclips.load(clip_path)
     clip.frame_start = source.frame_start  # o arquivo comeca no primeiro quadro do intervalo
     scene.use_nodes = True
     nodes, links = scene.node_tree.nodes, scene.node_tree.links
@@ -357,7 +368,6 @@ def _grain_scene(source, clip_path, out_path, percentage, amount):
 
     scene.sequence_editor_create()
     scene.sequence_editor.sequences.new_sound("age_audio", clip_path, 1, source.frame_start)
-    return scene, clip
 
 
 class SequencerExportVideo(Operator):
@@ -451,8 +461,10 @@ class SequencerExportVideo(Operator):
         finally:
             restore()
         if self.film_grain:
-            grain, clip = _grain_scene(scene, first, path, self.percentage, self.grain_amount)
+            grain = clip = None
             try:
+                grain, clip = _grain_scene(scene, first, path, self.percentage, self.grain_amount,
+                                           self.quality == 'HIGH')
                 bpy.ops.render.render(animation=True, scene=grain.name)
             finally:
                 _ExportChain.cleanup(grain, clip, first)
@@ -470,8 +482,10 @@ class _ExportChain:
     def cleanup(grain, clip, temp_path):
         try:
             if grain is not None:
-                sounds = [q.sound for q in grain.sequence_editor.sequences if q.type == 'SOUND']
-                for tex in [n.texture for n in grain.node_tree.nodes if n.type == 'TEXTURE']:
+                # a cena pode estar pela metade quando a montagem falha
+                editor, tree = grain.sequence_editor, grain.node_tree
+                sounds = [q.sound for q in editor.sequences if q.type == 'SOUND'] if editor else []
+                for tex in [n.texture for n in tree.nodes if n.type == 'TEXTURE' and n.texture] if tree else []:
                     bpy.data.textures.remove(tex)
                 bpy.data.scenes.remove(grain)
                 for sound in sounds:  # sem isto o projeto guardaria um som apontando para o arquivo temporario
@@ -490,7 +504,8 @@ class _ExportChain:
     def start(cls, op, context, scene, restore, first, final):
         cls.active = state = {"op": op, "scene": scene, "restore": restore, "first": first, "final": final,
                               "stage": "first", "done": False, "cancelled": False, "grain": None, "clip": None,
-                              "percentage": op.percentage, "amount": op.grain_amount, "film_grain": op.film_grain}
+                              "percentage": op.percentage, "amount": op.grain_amount, "film_grain": op.film_grain,
+                              "high_quality": op.quality == 'HIGH'}
 
         def on_complete(*_args):
             state["done"] = True
@@ -554,15 +569,20 @@ class SequencerExportVideoChain(Operator):
         state["restore"]()
         state["stage"], state["done"] = "grain", False
         scene = state["scene"]
-        state["grain"], state["clip"] = _grain_scene(scene, state["first"], state["final"],
-                                                    state["percentage"], state["amount"])
-        # o render da janela usa a cena ativa dela: troca para a cena do grao e volta no fim
-        state["screen"], state["screen_scene"] = context.screen, context.screen.scene
-        context.screen.scene = state["grain"]
-        if 'CANCELLED' in bpy.ops.render.render('INVOKE_DEFAULT', animation=True):
+        try:
+            state["grain"], state["clip"] = _grain_scene(scene, state["first"], state["final"],
+                                                        state["percentage"], state["amount"],
+                                                        state["high_quality"])
+            # o render da janela usa a cena ativa dela: troca para a cena do grao e volta no fim
+            state["screen"], state["screen_scene"] = context.screen, context.screen.scene
+            context.screen.scene = state["grain"]
+            if 'CANCELLED' not in bpy.ops.render.render('INVOKE_DEFAULT', animation=True):
+                return {'RUNNING_MODAL'}
             self.report({'ERROR'}, iface_("Could not start the film grain pass"))
-            return self._end(context)
-        return {'RUNNING_MODAL'}
+        except Exception as exc:  # sem isto os handlers e o arquivo temporario ficariam para tras
+            traceback.print_exc()
+            self.report({'ERROR'}, "%s: %s" % (iface_("Could not start the film grain pass"), exc))
+        return self._end(context)
 
 
 

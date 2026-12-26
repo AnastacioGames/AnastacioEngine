@@ -1063,7 +1063,7 @@ PyMethodDef KX_NavMeshObject::Methods[] = {
 	EXP_PYMETHODTABLE(KX_NavMeshObject, findPath),
 	EXP_PYMETHODTABLE(KX_NavMeshObject, raycast),
 	EXP_PYMETHODTABLE(KX_NavMeshObject, draw),
-	EXP_PYMETHODTABLE(KX_NavMeshObject, rebuild),
+	EXP_PYMETHODTABLE_NOARGS(KX_NavMeshObject, rebuild),
 	EXP_PYMETHODTABLE(KX_NavMeshObject, addObstacle),
 	EXP_PYMETHODTABLE_O(KX_NavMeshObject, removeObstacle),
 	{nullptr, nullptr} // Sentinel.

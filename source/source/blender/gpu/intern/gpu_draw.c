@@ -499,8 +499,8 @@ static void gpu_set_alpha_blend(GPUBlendMode alphablend)
 	}
 #else
 	/* GL_ALPHA_TEST/glAlphaFunc removed under core profile -- blend-mode-only fallback.
-	 * Alpha-clip cutout (GPU_BLEND_CLIP/GPU_BLEND_ALPHA_TO_COVERAGE) has no alpha-test
-	 * equivalent here; a real port would need a shader-side discard, out of scope. */
+	 * On the Web the material shader cuts GPU_BLEND_CLIP/GPU_BLEND_ALPHA_TO_COVERAGE itself
+	 * (GPUPassStages.alpha_clip) and writes alpha 1, so this blend changes nothing there. */
 	if (alphablend == GPU_BLEND_SOLID) {
 		glDisable(GL_BLEND);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

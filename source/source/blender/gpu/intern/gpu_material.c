@@ -536,6 +536,12 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 		stages.no_lamp_ies = stages.no_shadow_color && !any_ies;
 	}
 
+#ifdef __EMSCRIPTEN__
+	/* Same limit as the glAlphaFunc of gpu_set_alpha_blend, which WebGL does not have. */
+	stages.alpha_clip = material->ma && material->type == GPU_MATERIAL_TYPE_MESH &&
+	                    ELEM(material->ma->game.alpha_blend, GEMAT_CLIP, GEMAT_ALPHA_TO_COVERAGE);
+#endif
+
 	/* Waves need the object matrix: instanced and skinned variants shade as water but stay flat. */
 	stages.water = material->use_water && !material->use_instancing && !material->use_skinning;
 

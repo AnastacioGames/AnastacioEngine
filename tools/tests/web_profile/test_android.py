@@ -238,6 +238,8 @@ class ProjectTests(unittest.TestCase):
         self.assertIn('namespace = "%s"' % android.TEMPLATE_NAMESPACE, gradle)
         self.assertIn("versionCode = 7", gradle)
         self.assertIn('versionName = "2.1"', gradle)
+        # Sem isto o aapt tira do APK, calado, ".arquivo" e pastas "_nome".
+        self.assertIn('ignoreAssetsPattern = "!.git:!.svn"', gradle)
         strings = self.read("app", "src", "main", "res", "values", "strings.xml")
         self.assertIn(r"Rock\'n &lt;Roll&gt; &amp; \"Co\"", strings)
         manifest = self.read("app", "src", "main", "AndroidManifest.xml")

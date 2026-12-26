@@ -254,7 +254,7 @@ __PERF_SCRIPT__
         try { Module.FS_createPath(dir, parts[i], true, true); } catch (e) {}
         dir += parts[i] + "/";
       }
-      Module.FS_createDataFile(dir, parts[parts.length - 1], new Uint8Array(buf), true, false);
+      Module.FS_createDataFile(dir, parts[parts.length - 1], new Uint8Array(buf), true, true);
       log("[fs] /" + fsName + " (" + buf.byteLength + " bytes)");
     });
   }

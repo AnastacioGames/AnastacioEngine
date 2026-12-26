@@ -58,7 +58,7 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
   cena indicada porque as luzes dela definem o shader; arquivo com luz própria muda o shader dos outros).
 - **Performance:** Static Batch (empate com a ThunderPlayer), auditoria de trabalho repetido por frame (~100 itens),
   caches de luz/probe/camada, resolução dinâmica, Game Trace e Performance Report, Scene Doctor.
-- **Lógica:** Logic Bricks → Python completo (F1–F12), Logic Bricks 2.0, Highlight Active, Logic Tree (F1–F6),
+- **Lógica:** Logic Bricks → Python completo (F1–F12), Logic Bricks 2.0, Highlight Active, Logic Tree (F0–F7),
   Smart Components e Smart Wizard, Smart 2D Filter, UI Tree (menus 2D).
 - **Estabilidade de objetos:** autoatribuição segura de LOD, retomada da lógica ao desligar culling,
   proteção de escala singular e correções de referências/conversões nos bindings;
@@ -83,7 +83,7 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
   Export to Desktop.
 - **Releases** 0.7.0 a 0.7.2.
 
-### Dezembro 2026 (ainda sem versão publicada)
+### Dezembro 2026
 
 - **Performance:** Depth Pre-Pass opcional, menos CPU por objeto em cenas grandes, Draw Call Debugger, draw calls
   e tempo de GPU por passe, Auto Static Batch sem travar ao fechar a cena.
@@ -91,6 +91,18 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
   estática (`object.grass_build`), céu atmosférico nos objetos, DDS BC5U.
 - **Jogo e editor:** CCD por objeto na UI, tela "Please Wait" no início do jogo, troca do script de um Python
   Component, Ctrl ao abrir não grava nos recentes, pasta de configuração própria (Windows e Linux).
+- **Releases** 0.7.3 e 0.7.4 (a 0.7.4 trouxe também prévia de ambiente HDRI, vistas em camadas no Logic e UI Tree
+  e materiais prontos refeitos). Desde a 0.7.3 não há pacote RangeArmor separado.
+
+Depois da 0.7.4 (no `main`, sem versão publicada):
+
+- **Água nativa** (superfície, espuma, volume submerso, cáusticas, reflexo planar opcional, `getWaterHeight`),
+  com os nomes de campos da Range 1.8. Aguarda aceite; [plano](docs/plano-agua-realista.md).
+- **Editor de vídeo** (editor Video Properties, Sequencer simplificado, texto com efeitos, velocidade, efeitos de
+  áudio, controle por IA), exportação em 8/10 bits com grão e progresso ([guia](docs/exportacao-video.md)) e
+  tutoriais de edição. Aguarda aceite.
+- **Jogo:** Screen de menu bloqueia o clique no HUD da UI Tree; Video Player com fade out antes do `finished`;
+  rotação e força do HDRI do World por Python; instâncias com Alpha Blend ordenadas.
 
 ## Capacidades herdadas que não devem ser reimplementadas
 
@@ -147,7 +159,9 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
 - Tela de loading: LibLoad assíncrono com `status.progress` real e merge de ~8 ms por frame; pré-carregar com os
   objetos em camada inativa e instanciar com `addObject`.
 - Dados por objeto não devem ser guardados ingenuamente em malhas compartilhadas durante a conversão Blender → Ketsji.
-- Cache de shader em disco (`glProgramBinary`) testado e descartado: o cache do driver já é mais rápido.
+- Cache de shader em disco (`glProgramBinary`): descartado num primeiro teste (o cache do driver era mais rápido
+  naquele caso), voltou em 2026-10-07 junto do `.cooked` e está em uso (`.cooked`, cache do usuário do jogo
+  exportado e cache do editor; o do usuário apaga o que não é usado há 60 dias e se limita a 2 GB).
 
 ### Tempo e lógica
 
@@ -183,7 +197,7 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
 ### Build e pacotes
 
 - Mudança em DNA exige clean rebuild ([build-notes.md](docs/build-notes.md)).
-- Pacote Linux: FFmpeg ligado (2026-12-18; Video Player e export de vídeo; as `.so` vão em `lib/`); o `aud` lê áudio pela libsndfile 1.2.2 compilada no
+- Pacote Linux: FFmpeg ligado (2026-12-18; Video Player e export de vídeo; as `.so` vão em `lib/`; o release 0.7.4 é anterior e sai sem FFmpeg); o `aud` lê áudio pela libsndfile 1.2.2 compilada no
   container (a do apt não lê MP3). `WITH_OPENCOLORIO` ligado com a OCIO 1.1.1 do Ubuntu 22.04.
 - RangeArmor gera runtimes Windows/Linux x86_64 (`.zip`/`.tar.xz`), sem alvos 32-bit; campos 32-bit antigos só são lidos.
 - O complemento Steam é opcional e separado: a engine comum não depende de Steamworks, e o Web exclui o carregador.

@@ -217,6 +217,7 @@ typedef struct GPUPassStages {
 	float explode_factor;              /* Explode: triangles pushed apart along their normal, 0 disables */
 	ListBase *scripts;                 /* GPUScriptCode */
 	int sky_low;                       /* World Sky Quality: 1 = Low (SKY_LOW), 2 = Very Low (+ SKY_VERY_LOW) */
+	bool alpha_clip;                   /* Web: Clip / Alpha to Coverage cut in the shader (WebGL has no alpha test) */
 	bool water;                        /* Water material (USE_WATER) */
 	int star_quality;                  /* World Star Quality: 1 = Medium (STARS_MEDIUM), 2 = Low (STARS_LOW) */
 	bool shadow_pcss;                  /* Some lamp uses PCSS (SHADOW_PCSS) */
