@@ -14,7 +14,9 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   runtime. Fim do build: ~31 → ~21 s. `ninja RangeEngine` sozinho não atualiza mais o runtime.
 - Kernel split do Cycles na CPU (só depuração) fora por padrão: `WITH_CYCLES_CPU_SPLIT_KERNEL`. São 5 arquivos e
   ~1200 s de compilação somada a menos. Bake (Combined, AO) e F12 na CPU idênticos, pixel a pixel.
-- Build completo em 16 min (`-j14`). Não testado: opção ligada e bake em HIP.
+- Build completo em 16 min (`-j14`). Não testado: opção ligada.
+- Bake em HIP (RX 6800M) conferido com o executável novo: 15 casos de textura e ambiente e 24 objetos em lote iguais
+  à CPU (maior diferença média 0,0001); botão Bake Scene em Static e AO, com Esc. Indirect e volume não repetidos.
 
 ## 2026-12-26 — `ID user decrement error` ao fechar o jogo
 
