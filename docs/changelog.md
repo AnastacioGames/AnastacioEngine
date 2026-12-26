@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-25 — APK Android: arquivos com ponto e pastas com "_" iam embora calados
+
+- O padrão do aapt descarta `.arquivo` e pastas `_nome` dos assets; o jogo abria com "HTTP 404". O modelo
+  Gradle agora define `ignoreAssetsPattern` só para `.git` e `.svn`. Teste em `test_android.py`.
+
 ## 2026-12-25 — Runtime Web de ponta a ponta no Linux
 
 - Build Web voltou a compilar (`BKE_material.h`, stubs `uiTemplateIconView` e `uiTemplateDragFile`).

@@ -47,6 +47,8 @@ android {
     androidResources {
         // .wasm e .data ja sao binarios; manter sem compressao evita descompactar na carga.
         noCompress += listOf("wasm", "data")
+        // O padrao do aapt descarta sem aviso ".arquivo" e pastas "_nome"; o jogo pode usar os dois.
+        ignoreAssetsPattern = "!.git:!.svn"
     }
 }
 
