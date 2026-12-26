@@ -19,7 +19,9 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   (`animsys_evaluate_action_pose_cached`). `RANGE_ANIM_NOBIND=1` volta ao caminho antigo para comparar.
 - `anim_400c` no Linux (VM sem GPU): `Animations` 8,4 → 4,9 ms (três pares alternados).
 - Mesma pose nos dois caminhos em cada avaliação (cena com mistura de camadas, troca de action, cópia e
-  curva desligada; e os 400 personagens); ASan sem erros. Não testado: jogo real, Windows e Web.
+  curva desligada; e os 400 personagens); ASan sem erros. Não testado: jogo real.
+- Windows e Web (Chrome): mesma pose do caminho antigo; novo caso `jogo_animacao_cache_pose`. Ganho de tempo não
+  medido no Windows.
 
 ## 2026-12-25 — Runtime Web no CI
 
