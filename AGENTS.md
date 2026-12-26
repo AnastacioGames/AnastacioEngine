@@ -48,6 +48,13 @@ cmd /c 'set VSLANG=1033&& "C:\Program Files\Microsoft Visual Studio\18\Community
   use `ninja RangeEngine RangeRuntime`.
 - `WITH_CYCLES_CPU_SPLIT_KERNEL` (OFF por padrão) compila o kernel split da CPU, que só serve para depurar o Cycles.
   Os kernels split da GPU (CUDA/OpenCL/HIP) não dependem dela.
+- **sccache (ligado no `build/` deste PC desde 2026-12-26):** guarda o resultado de cada compilação e o reaproveita quando
+  o mesmo arquivo volta a ser compilado. O comando de build não muda. Fica tudo em `D:\sccache` (limite de 15 GB):
+  - Estatísticas: `D:\sccache\bin\sccache.exe --show-stats`. Ajuda em rebuild limpo e ao voltar a um código já compilado;
+    código novo compila no tempo normal.
+  - Exige `/Z7` em vez de `/Zi` em `CMAKE_C_FLAGS_RELEASE` e `CMAKE_CXX_FLAGS_RELEASE`. Não volte para `/Zi` com ele ligado.
+  - Ligar ou desligar: com o ambiente acima, `cmake -C D:/sccache/ativar.cmake .` ou `cmake -C D:/sccache/desativar.cmake .`
+    dentro de `build/`. A troca recompila tudo. É configuração local: outros PCs e o CI não usam.
 - Erros de sintaxe GLSL NÃO são pegos por este build em C++ (datatoc só embute o texto cru) — só aparecem em runtime via `glCompileShader`, logado como `CM_Error`/`CM_Warning` no stdout/console.
 
 ### Gotcha crítico: mudanças em headers podem exigir rebuild limpo
@@ -65,7 +72,8 @@ build incremental, não gaste tempo debugando como se fosse bug de código — v
 ```
 ninja -t clean
 ```
-seguido de rebuild completo do(s) alvo(s). Um clean rebuild completo de `RangeEngine`+`RangeRuntime` (~2900 passos) leva uns 45-50 minutos.
+seguido de rebuild completo do(s) alvo(s). Um clean rebuild completo de `RangeEngine`+`RangeRuntime` (~2900 passos) leva uns 16-18 minutos com `-j12`/`-j14`
+(medido em 2026-12-26), ou uns 2 minutos se tudo já estiver no cache do sccache.
 
 ### Local de instalação real
 
