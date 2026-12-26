@@ -44,6 +44,10 @@ cmd /c 'set VSLANG=1033&& "C:\Program Files\Microsoft Visual Studio\18\Community
   a partir do texto do shader).
 - Alvos completos: `RangeEngine` (editor) e `RangeRuntime` (player standalone, aceita um `.range` como primeiro argumento).
   Saída Windows em `build/bin/`: `AnastacioEngine.exe` e `AnastacioRuntime.exe`.
+  Desde 2026-12-26 os dois linkam em paralelo: `ninja RangeEngine` sozinho **não** atualiza o runtime. Para os dois,
+  use `ninja RangeEngine RangeRuntime`.
+- `WITH_CYCLES_CPU_SPLIT_KERNEL` (OFF por padrão) compila o kernel split da CPU, que só serve para depurar o Cycles.
+  Os kernels split da GPU (CUDA/OpenCL/HIP) não dependem dela.
 - Erros de sintaxe GLSL NÃO são pegos por este build em C++ (datatoc só embute o texto cru) — só aparecem em runtime via `glCompileShader`, logado como `CM_Error`/`CM_Warning` no stdout/console.
 
 ### Gotcha crítico: mudanças em headers podem exigir rebuild limpo

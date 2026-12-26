@@ -135,6 +135,7 @@ protected:
 	F kernel;
 };
 
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
 class CPUSplitKernel : public DeviceSplitKernel {
 	CPUDevice *device;
 public:
@@ -157,6 +158,7 @@ public:
 	virtual int2 split_kernel_global_size(device_memory& kg, device_memory& data, DeviceTask *task);
 	virtual uint64_t state_buffer_size(device_memory& kg, device_memory& data, size_t num_threads);
 };
+#endif
 
 class CPUDevice : public Device
 {
@@ -196,10 +198,12 @@ public:
 	KernelFunctions<void(*)(int, int, int, float*, float*, float*, int*, float*, float3*, int*, int*, int, int, int, int, bool)> filter_nlm_construct_gramian_kernel;
 	KernelFunctions<void(*)(int, int, int, float*, int*, float*, float3*, int*, int)>                                            filter_finalize_kernel;
 
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
 	KernelFunctions<void(*)(KernelGlobals *, ccl_constant KernelData*, ccl_global void*, int, ccl_global char*,
 	                       int, int, int, int, int, int, int, int, ccl_global int*, int,
 	                       ccl_global char*, ccl_global unsigned int*, unsigned int, ccl_global float*)>        data_init_kernel;
 	unordered_map<string, KernelFunctions<void(*)(KernelGlobals*, KernelData*)> > split_kernels;
+#endif
 
 #define KERNEL_FUNCTIONS(name) \
 	      KERNEL_NAME_EVAL(cpu, name), \
@@ -229,8 +233,10 @@ public:
 	  REGISTER_KERNEL(filter_nlm_normalize),
 	  REGISTER_KERNEL(filter_construct_transform),
 	  REGISTER_KERNEL(filter_nlm_construct_gramian),
-	  REGISTER_KERNEL(filter_finalize),
-	  REGISTER_KERNEL(data_init)
+	  REGISTER_KERNEL(filter_finalize)
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
+	  , REGISTER_KERNEL(data_init)
+#endif
 #undef REGISTER_KERNEL
 	{
 		if(info.cpu_threads == 0) {
@@ -240,12 +246,18 @@ public:
 #ifdef WITH_OSL
 		kernel_globals.osl = &osl_globals;
 #endif
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
 		use_split_kernel = DebugFlags().cpu.split_kernel;
+#else
+		/* Built without it: files that saved the debug option use the regular kernel. */
+		use_split_kernel = false;
+#endif
 		if(use_split_kernel) {
 			VLOG(1) << "Will be using split kernel.";
 		}
 		need_texture_info = false;
 
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
 #define REGISTER_SPLIT_KERNEL(name) split_kernels[#name] = KernelFunctions<void(*)(KernelGlobals*, KernelData*)>(KERNEL_FUNCTIONS(name))
 		REGISTER_SPLIT_KERNEL(path_init);
 		REGISTER_SPLIT_KERNEL(scene_intersect);
@@ -266,6 +278,7 @@ public:
 		REGISTER_SPLIT_KERNEL(indirect_subsurface);
 		REGISTER_SPLIT_KERNEL(buffer_update);
 #undef REGISTER_SPLIT_KERNEL
+#endif
 #undef KERNEL_FUNCTIONS
 	}
 
@@ -827,6 +840,7 @@ public:
 
 		profiler.add_state(&kg->profiler);
 
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
 		CPUSplitKernel *split_kernel = NULL;
 		if(use_split_kernel) {
 			split_kernel = new CPUSplitKernel(this);
@@ -837,6 +851,7 @@ public:
 				return;
 			}
 		}
+#endif
 
 		RenderTile tile;
 		DenoisingTask denoising(this, task);
@@ -844,11 +859,14 @@ public:
 
 		while(task.acquire_tile(this, tile)) {
 			if(tile.task == RenderTile::PATH_TRACE) {
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
 				if(use_split_kernel) {
 					device_only_memory<uchar> void_buffer(this, "void_buffer");
 					split_kernel->path_trace(&task, tile, kgbuffer, void_buffer);
 				}
-				else {
+				else
+#endif
+				{
 					path_trace(task, tile, kg);
 				}
 			}
@@ -870,7 +888,9 @@ public:
 		thread_kernel_globals_free((KernelGlobals*)kgbuffer.device_pointer);
 		kg->~KernelGlobals();
 		kgbuffer.free();
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
 		delete split_kernel;
+#endif
 	}
 
 	void thread_film_convert(DeviceTask& task)
@@ -1043,6 +1063,7 @@ protected:
 	}
 };
 
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
 /* split kernel */
 
 class CPUSplitKernelFunction : public SplitKernelFunction {
@@ -1149,6 +1170,7 @@ uint64_t CPUSplitKernel::state_buffer_size(device_memory& kernel_globals, device
 
 	return split_data_buffer_size(kg, num_threads);
 }
+#endif
 
 Device *device_cpu_create(DeviceInfo& info, Stats &stats, Profiler &profiler, bool background)
 {

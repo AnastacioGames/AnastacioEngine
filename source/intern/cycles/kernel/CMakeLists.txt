@@ -15,12 +15,6 @@ set(SRC_CPU_KERNELS
 	kernels/cpu/kernel_sse41.cpp
 	kernels/cpu/kernel_avx.cpp
 	kernels/cpu/kernel_avx2.cpp
-	kernels/cpu/kernel_split.cpp
-	kernels/cpu/kernel_split_sse2.cpp
-	kernels/cpu/kernel_split_sse3.cpp
-	kernels/cpu/kernel_split_sse41.cpp
-	kernels/cpu/kernel_split_avx.cpp
-	kernels/cpu/kernel_split_avx2.cpp
 	kernels/cpu/filter.cpp
 	kernels/cpu/filter_sse2.cpp
 	kernels/cpu/filter_sse3.cpp
@@ -28,6 +22,18 @@ set(SRC_CPU_KERNELS
 	kernels/cpu/filter_avx.cpp
 	kernels/cpu/filter_avx2.cpp
 )
+
+# Debugging only: the CPU renders and bakes with the regular kernels above.
+if(WITH_CYCLES_CPU_SPLIT_KERNEL)
+	list(APPEND SRC_CPU_KERNELS
+		kernels/cpu/kernel_split.cpp
+		kernels/cpu/kernel_split_sse2.cpp
+		kernels/cpu/kernel_split_sse3.cpp
+		kernels/cpu/kernel_split_sse41.cpp
+		kernels/cpu/kernel_split_avx.cpp
+		kernels/cpu/kernel_split_avx2.cpp
+	)
+endif()
 
 set(SRC_CUDA_KERNELS
 	kernels/cuda/kernel.cu

@@ -269,6 +269,10 @@ if(WITH_CYCLES_LOGGING)
 	)
 endif()
 
+if(WITH_CYCLES_CPU_SPLIT_KERNEL)
+	add_definitions(-DWITH_CYCLES_CPU_SPLIT_KERNEL)
+endif()
+
 # Debugging capabilities (debug passes etc).
 if(WITH_CYCLES_DEBUG)
 	add_definitions(-DWITH_CYCLES_DEBUG)

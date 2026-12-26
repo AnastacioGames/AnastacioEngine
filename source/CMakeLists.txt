@@ -451,6 +451,8 @@ option(WITH_CYCLES_LOGGING	"Build Cycles with logging support" ON)
 option(WITH_CYCLES_DEBUG	"Build Cycles with extra debug capabilities" OFF)
 option(WITH_CYCLES_NATIVE_ONLY	"Build Cycles with native kernel only (which fits current CPU, use for development only)" OFF)
 mark_as_advanced(WITH_CYCLES_CUBIN_COMPILER)
+option(WITH_CYCLES_CPU_SPLIT_KERNEL	"Build the CPU version of the Cycles split kernel (debugging only, slow to compile; GPU split kernels are not affected)" OFF)
+mark_as_advanced(WITH_CYCLES_CPU_SPLIT_KERNEL)
 mark_as_advanced(WITH_CYCLES_LOGGING)
 mark_as_advanced(WITH_CYCLES_DEBUG)
 mark_as_advanced(WITH_CYCLES_NATIVE_ONLY)
@@ -1794,9 +1796,10 @@ endif()
 # Blender Player
 if(WITH_PLAYER)
 	add_subdirectory(source/blenderplayer)
-	if(WIN32 AND TARGET RangeEngine AND NOT WITH_PYTHON_MODULE)
-		# The editor's POST_BUILD installs all targets, including the player.
-		# Finish the player link before that install reads its executable.
+	if(WIN32 AND CMAKE_CONFIGURATION_TYPES AND TARGET RangeEngine AND NOT WITH_PYTHON_MODULE)
+		# With multi-config generators the editor's POST_BUILD installs all targets,
+		# including the player: finish the player link before that install reads it.
+		# With Ninja it installs only the editor files, so both can link in parallel.
 		add_dependencies(RangeEngine RangeRuntime)
 	endif()
 endif()

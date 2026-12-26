@@ -334,10 +334,21 @@ endforeach()
 
 if(WIN32)
 	# keep build/bin runnable/debuggable without a full "cmake --install" each time
-	add_custom_command(TARGET RangeEngine POST_BUILD
-		COMMAND ${CMAKE_COMMAND} --install ${CMAKE_BINARY_DIR} --prefix ${CMAKE_BINARY_DIR}/bin
-		COMMENT "Copying runtime dependencies into bin/"
-	)
+	if(CMAKE_CONFIGURATION_TYPES)
+		add_custom_command(TARGET RangeEngine POST_BUILD
+			COMMAND ${CMAKE_COMMAND} --install ${CMAKE_BINARY_DIR} --prefix ${CMAKE_BINARY_DIR}/bin
+			COMMENT "Copying runtime dependencies into bin/"
+		)
+	else()
+		# The player and the ae_* helpers are already linked into bin/, so install only the
+		# top-level files (CRT) and the editor ones. Reading the player executable here would
+		# force its link to finish first.
+		add_custom_command(TARGET RangeEngine POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/bin -DCMAKE_INSTALL_LOCAL_ONLY=1 -P ${CMAKE_BINARY_DIR}/cmake_install.cmake
+			COMMAND ${CMAKE_COMMAND} --install ${CMAKE_CURRENT_BINARY_DIR} --prefix ${CMAKE_BINARY_DIR}/bin
+			COMMENT "Copying runtime dependencies into bin/"
+		)
+	endif()
 endif()
 
 

@@ -1018,6 +1018,14 @@ void *CCL_python_module_init()
 	Py_INCREF(Py_False);
 #endif
 
+#ifdef WITH_CYCLES_CPU_SPLIT_KERNEL
+	PyModule_AddObject(mod, "with_cpu_split_kernel", Py_True);
+	Py_INCREF(Py_True);
+#else
+	PyModule_AddObject(mod, "with_cpu_split_kernel", Py_False);
+	Py_INCREF(Py_False);
+#endif
+
 #ifdef WITH_NETWORK
 	PyModule_AddObject(mod, "with_network", Py_True);
 	Py_INCREF(Py_True);
