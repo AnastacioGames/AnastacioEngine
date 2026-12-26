@@ -40,6 +40,7 @@
 #include "BKE_global.h"
 #include "BKE_constraint.h"
 #include "DNA_armature_types.h"
+#include "DNA_actuator_types.h"
 #include "RNA_access.h"
 
 extern "C" {
@@ -219,6 +220,18 @@ static ID *CopyGameArmatureID(const ID *id)
  * release them with the AnimData, as the old free in G.main did, before freeing the copy. */
 static void FreeGameArmatureID(ID *id)
 {
+	/* The copied logic bricks took no user of their action or sound (NO_USER_REFCOUNT), but freeing
+	 * an actuator always releases one: forget the pointers so the source data keeps its users. */
+	if (GS(id->name) == ID_OB) {
+		for (bActuator *act = (bActuator *)((Object *)id)->actuators.first; act; act = act->next) {
+			if (act->data && act->type == ACT_ACTION) {
+				((bActionActuator *)act->data)->act = nullptr;
+			}
+			else if (act->data && act->type == ACT_SOUND) {
+				((bSoundActuator *)act->data)->sound = nullptr;
+			}
+		}
+	}
 	BKE_animdata_free(id, true);
 	BKE_id_free(nullptr, id);
 }

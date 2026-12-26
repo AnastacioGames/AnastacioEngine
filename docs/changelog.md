@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-26 — `ID user decrement error` ao fechar o jogo
+
+- Libertar a cópia de jogo de uma armature descontava um utilizador das actions e sons dos atuadores que a
+  cópia nunca tinha somado (400 erros na cena de 400 personagens; agora nenhum).
+
 ## 2026-12-25 — Animação de armatures: destino das curvas guardado
 
 - Cada armature guarda o osso e a propriedade de cada curva em vez de resolver o caminho RNA todo frame
