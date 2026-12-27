@@ -34,6 +34,10 @@
 extern "C" void emscripten_glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount);
 #  undef glDrawElementsInstancedARB
 #  define glDrawElementsInstancedARB emscripten_glDrawElementsInstanced
+
+/* WebGL2 has no buffer mapping (the GLEW pointer is null): the sorted indices are written here and sent in
+ * FlushIndexMap(). One for all the meshes: each one is mapped and flushed in the same call. */
+static std::vector<unsigned int> web_index_map;
 #endif
 
 RAS_StorageVbo::RAS_StorageVbo(RAS_DisplayArray *array)
@@ -141,14 +145,24 @@ void RAS_StorageVbo::UpdateSize()
 
 unsigned int *RAS_StorageVbo::GetIndexMap()
 {
+#ifdef __EMSCRIPTEN__
+	web_index_map.resize(m_indices);
+	return web_index_map.data();
+#else
 	void *buffer = glMapBufferRange(GL_ELEMENT_ARRAY_BUFFER, 0, m_indices * sizeof(GLuint), GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
 
 	return (unsigned int *)buffer;
+#endif
 }
 
 bool RAS_StorageVbo::FlushIndexMap()
 {
+#ifdef __EMSCRIPTEN__
+	glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, web_index_map.size() * sizeof(GLuint), web_index_map.data());
+	return true;
+#else
 	return glUnmapBuffer(GL_ELEMENT_ARRAY_BUFFER) == GL_TRUE;
+#endif
 }
 
 /* A tessellated material only accepts patches. */

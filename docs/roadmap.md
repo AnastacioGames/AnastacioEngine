@@ -118,7 +118,7 @@ luz do ambiente.
 
 ## Luz e bake depois da 0.7.4
 
-- **Volumetric Lighting:** no jogo e na 3D View (Windows). Falta conferir Web e Android.
+- **Volumetric Lighting:** no jogo e na 3D View (Windows) e na Web (Chrome). Falta conferir o Android.
 - **Sombra em Area Lamp:** testada no Windows e no Linux. Falta a Web.
 - **Bake em HIP (AMD):** experimental, fora da próxima versão ([releases](releases.md)). Falta testar em outras placas.
 
@@ -145,10 +145,10 @@ luz do ambiente.
 ## Água realista
 
 Água nativa ([plano](plano-agua-realista.md)): fases 1 a 5 e Planar Reflection no `main`, depois da 0.7.4
-(testadas no Windows; ver changelog de 2026-12-21).
+(testadas no Windows e, desde 2026-12-27, na Web pelo Chrome; ver changelog de 2026-12-21 e 2026-12-27).
 
 - Falta: aceite visual do usuário, custo de GPU (passe principal 2,76 ms a 1080p na demo), avisos em
-  `platform_limits.py` e testar Web/Android, GPU fraca, câmera ortográfica, split screen e MSAA.
+  `platform_limits.py` (na Web, os shaders levam ~24 s no Chrome com D3D11) e testar Android, GPU fraca, câmera ortográfica, split screen e MSAA.
 - Reimplementar, sem copiar código ou texturas da Range.
 
 ## TAA e upscaling

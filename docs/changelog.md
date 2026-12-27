@@ -8,6 +8,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-27 — Água e Volumetric Lighting na Web
+
+- **Queda corrigida:** material com Alpha Sort (a água sempre usa) derrubava o jogo na Web com "null function", porque
+  `glMapBufferRange` não existe no WebGL2. `RAS_StorageVbo` agora monta os índices na memória e envia com
+  `glBufferSubData` no build Web. O desktop não muda.
+- **Espera menor:** o shader da água consulta a sombra uma vez por lâmpada, e não em três laços. No Chrome (Direct3D 11,
+  RX 6800M), os shaders da cena de praia caíram de ~87 para ~24 s, com três cenas abertas ao mesmo tempo. Numa cena
+  parada com um Sun, a imagem na Web ficou idêntica, pixel a pixel. Vale também para o desktop.
+- **Conferido no Chrome (Windows):** superfície, mergulho, gotas na lente, reflexo planar; Volumetric Lighting com Point,
+  Spot e Sun; Geometry Instancing. Sem erros de shader.
+- Não testado: Android (sem aparelho conectado), Firefox, Safari, várias lâmpadas sobre a água.
+
 ## 2026-12-27 — Documentação, traduções e textos em dia
 
 - Traduções (pt, es, ru) de 129 textos: material de água, nuvens do céu atmosférico, estado do bake, codecs e texto do

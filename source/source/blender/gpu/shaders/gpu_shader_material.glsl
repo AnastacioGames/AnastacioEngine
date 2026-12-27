@@ -8611,29 +8611,10 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 			sky = game_view_untransform(textureLod(unfplanartex, ruv, 0.0).rgb, exposure, gamma, contrast);
 		}
 	}
-	/* Shadows of objects fall on the water too: dim the body where the lights are blocked. */
+	/* One loop, with a single shadow lookup per light, for the shade on the body, the glints and the light on the
+	 * foam: the Direct3D compiler behind WebGL inlines the lookup at each use, and three loops took over 40 s. */
 	float lit_w = 0.0, lit_v = 0.0;
-	for (int i = 0; i < NUM_LIGHTS; i++) {
-		vec3 l;
-		float atten;
-		if (!scene_light_dir(i, I, l, atten)) {
-			continue;
-		}
-		float nl = max(dot(N, l), 0.0);
-		if (nl <= 0.0) {
-			continue;
-		}
-		vec3 dc = SCENE_LIGHT(i).diffuse.rgb;
-		float w = dc.r + dc.g + dc.b;
-		lit_w += w;
-		lit_v += w * scene_light_visibility(i, I, N, nl, atten);
-	}
-	if (lit_w > 0.0) {
-		body *= mix(0.6, 1.0, lit_v / lit_w);
-	}
-	vec3 color = mix(body, sky, fresnel);
-
-	/* Sun and lamp glints. */
+	vec3 glints = vec3(0.0), lit = vec3(0.0);
 	float power = 180.0 / max(rough * rough, 0.0025);
 	for (int i = 0; i < NUM_LIGHTS; i++) {
 		vec3 l;
@@ -8641,17 +8622,33 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 		if (!scene_light_dir(i, I, l, atten)) {
 			continue;
 		}
-		float NdotH = max(dot(N, normalize(l + V)), 0.0);
+		float nl = max(dot(N, l), 0.0);
 		/* Main lobe, a wide soft glow that draws the sun trail, and a narrow lobe that sparkles on the fine ripples. */
+		float NdotH = max(dot(N, normalize(l + V)), 0.0);
 		float lobe = pow(NdotH, power) * min((power + 8.0) / 200.0, 4.0);
 		lobe += 0.12 * pow(NdotH, power * 0.06);
 		lobe += 0.6 * pow(NdotH, power * 6.0) * min((power * 6.0 + 8.0) / 200.0, 4.0);
 		vec3 glint = SCENE_LIGHT(i).specular.rgb * lobe;
-		/* The shadow lookup only where the highlight shows. */
-		if (max(glint.r, max(glint.g, glint.b)) > 0.002) {
-			color += glint * scene_light_visibility(i, I, N, max(dot(N, l), 0.0), atten);
+		if (max(glint.r, max(glint.g, glint.b)) <= 0.002) {
+			glint = vec3(0.0);
+			if (nl <= 0.0) {
+				continue;
+			}
 		}
+		float visibility = scene_light_visibility(i, I, N, nl, atten);
+		vec3 dc = SCENE_LIGHT(i).diffuse.rgb;
+		if (nl > 0.0) {
+			float w = dc.r + dc.g + dc.b;
+			lit_w += w;
+			lit_v += w * visibility;
+		}
+		lit += dc * nl * visibility;
+		glints += glint * visibility;
 	}
+	if (lit_w > 0.0) {
+		body *= mix(0.6, 1.0, lit_v / lit_w);
+	}
+	vec3 color = mix(body, sky, fresnel) + glints;
 
 	/* Foam. */
 	float foam = 0.0;
@@ -8670,18 +8667,8 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 			       clamp(foam_amount * 2.0, 0.0, 1.0);
 		}
 	}
-	/* Only foamy pixels pay the second light loop. */
 	if (foam > 0.0) {
-		vec3 foam_light = horizon * 0.5;
-		for (int i = 0; i < NUM_LIGHTS; i++) {
-			vec3 l;
-			float atten;
-			if (!scene_light_dir(i, I, l, atten)) {
-				continue;
-			}
-			foam_light += SCENE_LIGHT(i).diffuse.rgb * max(dot(N, l), 0.0) *
-			              scene_light_visibility(i, I, N, max(dot(N, l), 0.0), atten);
-		}
+		vec3 foam_light = horizon * 0.5 + lit;
 		/* White foam: the light only tints it a little, so a low sun or a blue sky does not turn it lavender. */
 		foam_light = mix(foam_light, vec3(dot(foam_light, vec3(0.3333))), 0.65) + 0.4;
 		color = mix(color, min(foam_light, vec3(1.0)) * 0.96, foam);
