@@ -5293,12 +5293,36 @@ uniform sampler2D unfshadowcolor[NUM_SHADOW_LIGHTS];
 uniform float unfshadowcolored[NUM_SHADOW_LIGHTS];
 #endif
 
-/* Point lamp shadow from a 3x2 atlas of cube faces (+X -X +Y; -Y +Z -Z), lightmat = view to light
- * space. Face axes match gpu_point_face_rot[] in gpu_material.c. */
-float shadow_point(vec3 rco, vec3 vn, sampler2DShadow shadowmap, mat4 lightmat, vec2 bias, vec4 point, float inp)
+/* Web and Android (GLSL ES), without cascades or PCSS: the shadow coordinates are worked out once for slot i and only
+ * the read picks the map. The desktop version below repeats the whole lookup for each slot, and a mobile GPU pays for
+ * that code even with one lamp (Adreno 660: the water surface went from ~9 to ~24 FPS). */
+#if defined(GL_ES) && !defined(SHADOW_CSM) && !defined(SHADOW_PCSS)
+#  define SCENE_SHADOW_SHARED
+/* One read of the shadow map of slot i. */
+float scene_shadow_tap(int i, vec4 co)
 {
+	if (i == 0) {
+		return shadow2DProj(unfshadowmap[0], co).x;
+	}
+	if (i == 1) {
+		return shadow2DProj(unfshadowmap[1], co).x;
+	}
+	if (i == 2) {
+		return shadow2DProj(unfshadowmap[2], co).x;
+	}
+	return shadow2DProj(unfshadowmap[3], co).x;
+}
+#endif
+
+/* Point lamp shadow from a 3x2 atlas of cube faces (+X -X +Y; -Y +Z -Z), lightmat = view to light
+ * space. Face axes match gpu_point_face_rot[] in gpu_material.c. False: nothing to read, lit. */
+bool shadow_point_coord(vec3 rco, vec3 vn, mat4 lightmat, vec2 bias, vec4 point, float inp,
+                        out vec2 base, out vec2 tile, out float depth)
+{
+	base = tile = vec2(0.0);
+	depth = 0.0;
 	if (inp <= 0.0) {
-		return 1.0;
+		return false;
 	}
 	vec3 p = (lightmat * vec4(rco, 1.0)).xyz;
 	vec3 n = mat3(lightmat) * vn;
@@ -5326,26 +5350,56 @@ float shadow_point(vec3 rco, vec3 vn, sampler2DShadow shadowmap, mat4 lightmat, 
 	float d = -c.z;
 	float n0 = point.x, f0 = point.y;
 	if (d <= n0 || d >= f0) {
-		return 1.0;
+		return false;
 	}
-	vec2 base = c.xy / d * 0.5 + 0.5;
-	vec2 tile = vec2(mod(face, 3.0), floor(face / 3.0));
+	base = c.xy / d * 0.5 + 0.5;
+	tile = vec2(mod(face, 3.0), floor(face / 3.0));
 
 	d -= bias.x;
-	float depth = 0.5 * ((f0 + n0) / (f0 - n0) - 2.0 * f0 * n0 / ((f0 - n0) * d)) + 0.5;
+	depth = 0.5 * ((f0 + n0) / (f0 - n0) - 2.0 * f0 * n0 / ((f0 - n0) * d)) + 0.5;
+	return true;
+}
 
-	/* Soft edge: 3x3 taps one texel apart, each a bilinear compare. Every tap stays inside the
-	 * tile so filtering never reads a neighbour face. */
-	float sum = 0.0;
+/* Soft edge: 3x3 taps one texel apart, each a bilinear compare. Every tap stays inside the
+ * tile so filtering never reads a neighbour face. */
+vec2 shadow_point_uv(vec2 base, vec2 tile, int x, int y, vec4 point)
+{
+	vec2 uv = clamp(base + vec2(float(x), float(y)) * point.z, vec2(point.z), vec2(1.0 - point.z));
+	return (uv + tile) / vec2(3.0, 2.0);
+}
+
+float shadow_point(vec3 rco, vec3 vn, sampler2DShadow shadowmap, mat4 lightmat, vec2 bias, vec4 point, float inp)
+{
+	vec2 base, tile;
+	float depth, sum = 0.0;
+	if (!shadow_point_coord(rco, vn, lightmat, bias, point, inp, base, tile, depth)) {
+		return 1.0;
+	}
 	for (int x = -1; x <= 1; x++) {
 		for (int y = -1; y <= 1; y++) {
-			vec2 uv = clamp(base + vec2(float(x), float(y)) * point.z, vec2(point.z), vec2(1.0 - point.z));
-			uv = (uv + tile) / vec2(3.0, 2.0);
-			sum += shadow2DProj(shadowmap, vec4(uv, depth, 1.0)).x;
+			sum += shadow2DProj(shadowmap, vec4(shadow_point_uv(base, tile, x, y, point), depth, 1.0)).x;
 		}
 	}
 	return sum / 9.0;
 }
+
+#ifdef SCENE_SHADOW_SHARED
+/* shadow_point() of the lamp in slot i. */
+float scene_shadow_point(vec3 rco, vec3 vn, int i, mat4 lightmat, vec2 bias, vec4 point, float inp)
+{
+	vec2 base, tile;
+	float depth, sum = 0.0;
+	if (!shadow_point_coord(rco, vn, lightmat, bias, point, inp, base, tile, depth)) {
+		return 1.0;
+	}
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			sum += scene_shadow_tap(i, vec4(shadow_point_uv(base, tile, x, y, point), depth, 1.0));
+		}
+	}
+	return sum / 9.0;
+}
+#endif
 
 /* shadow_point() for the BI material path (shade_one_light). */
 void shadow_point_bi(vec3 rco, vec3 vn, sampler2DShadow shadowmap, mat4 lightmat, float bias, float slopebias,
@@ -5401,6 +5455,25 @@ float scene_shadow_csm(vec3 rco, vec3 vn, sampler2DShadow shadowmap, mat4 persma
 
 /* Shadow factor of scene-light slot i. GLSL ES 3.00 only allows constant indices into sampler
  * arrays, so the loop index can't reach unfshadowmap[] directly. */
+#ifdef SCENE_SHADOW_SHARED
+float scene_light_shadow(int i, vec3 rco, vec3 vn, float inp)
+{
+	float enabled = unfshadowenabled[i];
+	if (inp <= 0.0 || enabled < 0.5) {
+		return 1.0;
+	}
+	if (enabled > 1.5) {
+		return scene_shadow_point(rco, vn, i, unfshadowpersmat[i], unfshadowbias[i], unfshadowpoint[i], inp);
+	}
+	vec4 co = shadow_proj_coord(rco, vn, unfshadowpersmat[i], unfshadowbias[i].x, unfshadowbias[i].y);
+	if (!shadow_visibility(co)) {
+		return 1.0;
+	}
+	float s = scene_shadow_tap(i, co);
+	float type = unfshadowfilter[i].x;
+	return (type == 1.0) ? step(0.6, s) : (type == 2.0) ? dither(s) : s;
+}
+#else
 float scene_light_shadow(int i, vec3 rco, vec3 vn, float inp)
 {
 	float shadowfac = 1.0;
@@ -5459,6 +5532,7 @@ float scene_light_shadow(int i, vec3 rco, vec3 vn, float inp)
 	}
 	return shadowfac;
 }
+#endif
 
 /* Colored shadows tint of scene-light slot i (white without Colored Shadows casters). */
 vec3 scene_light_shadow_tint(int i, vec3 rco, vec3 vn)

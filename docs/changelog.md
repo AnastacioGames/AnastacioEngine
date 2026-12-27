@@ -18,7 +18,18 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
   parada com um Sun, a imagem na Web ficou idêntica, pixel a pixel. Vale também para o desktop.
 - **Conferido no Chrome (Windows):** superfície, mergulho, gotas na lente, reflexo planar; Volumetric Lighting com Point,
   Spot e Sun; Geometry Instancing. Sem erros de shader.
-- Não testado: Android (sem aparelho conectado), Firefox, Safari, várias lâmpadas sobre a água.
+- Não testado: Firefox, Safari, várias lâmpadas sobre a água.
+
+## 2026-12-27 — Sombra mais barata no Android e na Web
+
+- Testados em APK no Find X3 Pro (Adreno 660, 1280x720): Volumetric Lighting com 4 lâmpadas a 59-60 FPS; água com
+  imagem correta, 60 FPS submersa e só ~9 FPS com a superfície na tela.
+- Causa: o shader repetia a consulta de sombra inteira para cada uma das 4 vagas de lâmpada, e a GPU do celular paga
+  por esse código mesmo com uma lâmpada só. Em GLSL ES (sem cascata nem PCSS) a conta é feita uma vez e só a leitura
+  escolhe o mapa. Superfície da água: ~24 FPS. Vale para todo material que usa o laço de luzes; só a água foi medida.
+- Cena com Sun, dois Spots, Point e material clássico: Web igual (0,0003% dos pixels mudam, no máximo 5/255) e shaders
+  em 3,9 s em vez de 11,1 s no Chrome; Windows idêntico pixel a pixel.
+- Ainda pesa no celular: a espuma. Com **Quality** em Low ou **Foam Amount** em 0, ~32 FPS.
 
 ## 2026-12-27 — Documentação, traduções e textos em dia
 
