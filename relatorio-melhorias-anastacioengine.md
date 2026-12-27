@@ -88,7 +88,7 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
 - **Performance:** Depth Pre-Pass opcional, menos CPU por objeto em cenas grandes, Draw Call Debugger, draw calls
   e tempo de GPU por passe, Auto Static Batch sem travar ao fechar a cena.
 - **Render:** painel Color Grading, Material Profile Simple, Texture Array e Interior Mapping no GLSL Script, grama
-  estática (`object.grass_build`), céu atmosférico nos objetos, DDS BC5U.
+  estática (`object.grass_build`), grama e Hair da Range 1.8 no jogo, céu atmosférico nos objetos, DDS BC5U.
 - **Jogo e editor:** CCD por objeto na UI, tela "Please Wait" no início do jogo, troca do script de um Python
   Component, Ctrl ao abrir não grava nos recentes, pasta de configuração própria (Windows e Linux).
 - **Releases** 0.7.3 e 0.7.4 (a 0.7.4 trouxe também prévia de ambiente HDRI, vistas em camadas no Logic e UI Tree
@@ -103,6 +103,16 @@ Depois da 0.7.4 (no `main`, sem versão publicada):
   tutoriais de edição. Aguarda aceite.
 - **Jogo:** Screen de menu bloqueia o clique no HUD da UI Tree; Video Player com fade out antes do `finished`;
   rotação e força do HDRI do World por Python; instâncias com Alpha Blend ordenadas.
+- **Luz e filtros:** Volumetric Lighting (brilho de volume das lâmpadas, no jogo e na 3D View), sombra opcional em Area
+  Lamp, `setTexture3D` e consultas `is*Enabled` dos filtros internos.
+- **Vídeo no jogo:** 4K decodificado pela placa no Windows (D3D11VA) e envio à GPU por PBO.
+- **Bake:** Bake Scene em segundo plano com progresso e Esc; vários objetos montam a cena uma vez só. O bake em HIP (AMD)
+  é experimental e fica fora da próxima versão.
+- **Animação:** cada armature guarda o destino das curvas em vez de resolver o caminho a cada frame.
+- **Estabilidade:** `.range` e `.cooked` estragados dão aviso em vez de derrubar o jogo; a BVH cozida ganhou soma de
+  verificação (jogos já cozidos refazem a BVH até novo Cook).
+- **Web e Android:** Alpha Clip recortado no shader, arquivos do jogo graváveis e APK sem perder `.nome` e `_nome`.
+- **Testes e build:** jogo, editor e runtime Web testados no CI do Linux; editor e runtime linkam em paralelo no Windows.
 
 ## Capacidades herdadas que não devem ser reimplementadas
 

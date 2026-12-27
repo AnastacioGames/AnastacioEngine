@@ -165,6 +165,10 @@ translations_dict = {
 # "Play" do jogo (barra da 3D View): contexto proprio, porque o "Play" do catalogo e o de animacao.
 for _lang, _play in (("pt_BR", "Jogar"), ("es", "Jugar"), ("ru_RU", "Играть")):
     translations_dict[_lang][("Game", "Play")] = _play
+# Modificadores novos do Sequencer: o C busca o nome no contexto "Sequence".
+for _lang, _table in (("pt_BR", _PT_BR), ("es", _ES), ("ru_RU", _RU)):
+    for _name in ("Green Screen", "Pixelate"):
+        translations_dict[_lang][("Sequence", _name)] = _table[_name]
 # pt_PT partilha o mesmo texto (o catálogo do Blender também oferece os dois).
 translations_dict["pt_PT"] = translations_dict["pt_BR"]
 

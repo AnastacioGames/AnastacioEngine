@@ -62,7 +62,7 @@ class FILEBROWSER_HT_header(Header):
 
         if _is_asset_browser(st):
             if video:
-                layout.operator("sequencer.media_filter", text="Mídia", icon='SEQUENCE').kind = 'ALL'
+                layout.operator("sequencer.media_filter", text="Media", icon='SEQUENCE').kind = 'ALL'
             self.draw_asset_browser(context)
             return
 

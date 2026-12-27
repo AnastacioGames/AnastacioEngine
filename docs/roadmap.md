@@ -16,6 +16,7 @@ Ao concluir um item, apague-o daqui e registre no changelog.
 - [Nodes GLSL por arquivo](#nodes-glsl-por-arquivo)
 - [Mind Map](#mind-map)
 - [Microfone](#microfone)
+- [Luz e bake depois da 0.7.4](#luz-e-bake-depois-da-074)
 - [Track Tool](#track-tool-pistas-e-vias)
 - [Probe Volume GI](#probe-volume-gi-luz-indireta-por-grade-de-sondas)
 - [Água realista](#água-realista)
@@ -71,27 +72,12 @@ Video Properties e Sequencer ([plano](sequencer-plano-clipchamp.md), [exportaç�
 
 ## Grama e partículas Hair da Range 1.8 (compatibilidade provisória)
 
-**Tentativa de compatibilidade**, válida até o código-fonte da Range 1.8 ser liberado. Foi levantada só pelo
-comportamento do programa e da demo (propriedades via Python e textos do executável, 2026-12-05); nomes, padrões e
-visual precisam ser conferidos com o fonte quando ele sair. Nada implementado ainda.
+Implementado de 2026-12-06 a 08 (ver changelog): campos com os nomes da Range, Hair com render Object no jogo, Grass
+Shader com LOD, flores, textura `IMAGE_ARRAY` e desenho em lote na 3D View. A demo da Range 1.8 roda a 60 FPS. Continua
+provisório: foi feito pelo comportamento do programa, sem o código-fonte da Range 1.8.
 
-A demo usa partículas **Hair** nativas no terreno, não o addon `Range_Particle_Emitter` (que a AGE já tem):
-duas com render Path + Grass Shader (textura do slot 0 da partícula, LOD 100–250) e duas com render Object
-(bambu e árvore, orientação X = -90°).
-
-Campos de `ParticleSettings` (DNA → Python): `grass_shader` → `use_grass_shader`; `grass_unlit` →
-`use_grass_lighting` (relação invertida presumida pelo nome, confirmar); `grass_lod_start`, `grass_lod_end` (0 = 100),
-`grass_preview_limit` (0 = todas) e `instance_orientation[3]`.
-
-Etapas:
-
-1. DNA/RNA com os mesmos nomes e painel no editor (rebuild completo).
-2. Hair com render Object no jogo, com instancing.
-3. Grass Shader próprio (não copiar o da Range), com LOD, iluminação opcional e vento do Foliage Shader.
-4. Preview na viewport com limite de instâncias.
-5. Alternativa para Web/Android e aviso em `platform_limits.py`.
-
-Até lá, não salvar por cima de arquivos da Range na AGE: campos desconhecidos tendem a se perder.
+- Falta: conferir Web e Android (sem aviso em `platform_limits.py`), "Object Color Channel" por camada do `IMAGE_ARRAY` e
+  rever nomes e padrões quando o código da Range 1.8 sair.
 
 ## IA para criadores de jogos (MCP)
 
@@ -129,6 +115,12 @@ aprovados no Find X3 Pro em 2026-11-12 (permissão, gravar, tocar, efeitos).
 
 `Material.retroreflection` testada no Windows (changelog de 2026-12-10). Falta conferir Web e Android. Sem fazer:
 luz do ambiente.
+
+## Luz e bake depois da 0.7.4
+
+- **Volumetric Lighting:** no jogo e na 3D View (Windows). Falta conferir Web e Android.
+- **Sombra em Area Lamp:** testada no Windows e no Linux. Falta a Web.
+- **Bake em HIP (AMD):** experimental, fora da próxima versão ([releases](releases.md)). Falta testar em outras placas.
 
 ## Track Tool (pistas e vias)
 

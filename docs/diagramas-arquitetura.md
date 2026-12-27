@@ -1,7 +1,7 @@
 # Diagramas da arquitetura
 
 Visão desenhada da AnastacioEngine, para quem chega ao projeto. O texto completo está em
-[architecture.md](architecture.md); este arquivo só desenha. Conferido com o código em 2026-10-23.
+[architecture.md](architecture.md); este arquivo só desenha. Conferido com o código em 2026-12-27.
 
 Os diagramas usam Mermaid e aparecem desenhados no GitHub. Caminhos de código são relativos a
 `source/source/gameengine/`, salvo indicação.
@@ -144,7 +144,7 @@ flowchart LR
         R2["Sombras (KX_ShadowRenderer)"]
         R3["Render-to-texture"]
         R4["Cada câmera: culling, LOD/HLOD,<br/>desenho e céu depois dos sólidos (Static Batch)"]
-        R5["Filtros 2D da cena"]
+        R5["Filtros 2D da cena<br/>(Volumetric Lighting, água submersa...)"]
         R6["Frame X-ray, ImGui, debug, troca de buffers"]
         R1 --> R2 --> R3 --> R4 --> R5 --> R6
     end

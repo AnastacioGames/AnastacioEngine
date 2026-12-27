@@ -122,6 +122,11 @@ entrada converte a cena inicial e segue o jogo, sem reiniciar (o reinício fica 
 Com **Automatic Occluders**, a cada 30 quadros a câmera ativa roda o outro modo só para contar os objetos visíveis e
 decidir se a oclusão fica ligada; em campo aberto ela não gasta CPU (`KX_Scene.cpp`).
 
+Uma cena com `visible = False` sai do render, mas com `shadowWarmup = True` ainda desenha os mapas de sombra (uso: tela de
+loading por cima). A cada quadro, o render também atualiza as lâmpadas do **Volumetric Lighting**
+(`KX_FillVolumetricLighting`, em `KX_RenderPipeline.cpp`) e o efeito submerso da água (`KX_WaterVolume.cpp`), que são
+filtros 2D da cena.
+
 O profiling de cada trecho usa `KX_TimeCategoryLogger` (`m_logger.StartLog(tc_XXX)`), com
 categorias no enum `KX_TimeCategory` (`KX_KetsjiEngine.h`) rotuladas em paralelo por
 `m_profileLabels[]` (`KX_KetsjiEngine.cpp`), que é o que `GetPyProfileDict()` expõe a Python. A categoria
@@ -212,7 +217,8 @@ Android, gera APK/AAB. Os painéis ficam em `bl_ui/properties_web.py` e `propert
 Render offline do editor (F12, viewport em Rendered e bake), em `source/intern/cycles/`, com o add-on Python em
 `intern/cycles/blender/addon/` (instalado como `scripts/addons/cycles`). Não faz parte do runtime do jogo. Dispositivos: CPU (com Embree),
 CUDA (NVIDIA, cubins pré-compilados sm_75/86/89/120 no pacote Windows) e OpenCL (só GPUs AMD, kernel
-compilado na primeira vez). Estado e pendências: [relatorio-varredura-cycles.md](relatorio-varredura-cycles.md).
+compilado na primeira vez). HIP (AMD) existe como opção experimental de build (`WITH_CYCLES_DEVICE_HIP`, desligada
+por padrão). Estado e pendências: [relatorio-varredura-cycles.md](relatorio-varredura-cycles.md).
 
 ## Pontos de integração Python / ImGui
 

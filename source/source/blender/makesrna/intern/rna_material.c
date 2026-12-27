@@ -1101,7 +1101,7 @@ static void rna_def_material_gamesettings(BlenderRNA *brna)
 
 	prop = RNA_def_property(srna, "use_underwater", PROP_BOOLEAN, PROP_NONE);
 	RNA_def_property_boolean_sdna(prop, NULL, "flag", GEMAT_UNDERWATER);
-	RNA_def_property_ui_text(prop, "Enable Underwater", "Underwater effect inside the water volume (not drawn yet)");
+	RNA_def_property_ui_text(prop, "Enable Underwater", "Underwater effect while the camera is inside the water volume");
 	RNA_def_property_update(prop, 0, "rna_Material_update");
 
 	prop = RNA_def_property(srna, "use_water_custom_fog", PROP_BOOLEAN, PROP_NONE);
