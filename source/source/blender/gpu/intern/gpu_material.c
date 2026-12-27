@@ -114,6 +114,33 @@ static bool gpu_pcss_allowed(const Scene *scene)
 	return q != SCENE_FX_QUALITY_LOW && q != SCENE_FX_QUALITY_VERY_LOW;
 }
 
+#ifdef __EMSCRIPTEN__
+#  include <emscripten.h>
+
+/* The same Web build runs on a computer and on a phone, in the browser or inside the Android app. An iPad says it
+ * is a Mac, but with a touch screen. */
+EM_JS(int, gpu_web_is_mobile, (void), {
+	if (typeof navigator === 'undefined') return 0;
+	const ua = navigator.userAgent || "";
+	return (/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 1 : 0;
+});
+#endif
+
+/* Material water_quality: the lighter surface, chosen or by Auto on a phone. */
+static bool gpu_water_simple(const Material *ma)
+{
+	if (ma->game.water_quality == GEMAT_WATER_QUALITY_AUTO) {
+#if defined(__EMSCRIPTEN__)
+		return gpu_web_is_mobile() != 0;
+#elif defined(__ANDROID__)
+		return true;
+#else
+		return false;
+#endif
+	}
+	return ma->game.water_quality == GEMAT_WATER_QUALITY_SIMPLE;
+}
+
 /* True when this lamp is drawn with PCSS (filter 4 in the shaders). */
 static bool gpu_lamp_pcss(const Scene *scene, const Lamp *la)
 {
@@ -544,6 +571,7 @@ static int gpu_material_construct_end(GPUMaterial *material, const char *passnam
 
 	/* Waves need the object matrix: instanced and skinned variants shade as water but stay flat. */
 	stages.water = material->use_water && !material->use_instancing && !material->use_skinning;
+	stages.water_simple = material->use_water && material->ma && gpu_water_simple(material->ma);
 
 	if (used) {
 		gpu_material_tessellation(material, &stages);

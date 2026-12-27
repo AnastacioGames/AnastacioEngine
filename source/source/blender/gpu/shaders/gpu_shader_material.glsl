@@ -8375,13 +8375,23 @@ void node_planar_reflection(float enable, float resolution, float clipend, mat4 
 	outcol = vec4(game_view_untransform(texture(unfplanartex, uv).rgb, unfplanarview.x, unfplanarview.y, unfplanarview.z), 1.0);
 }
 
-/* ---- Water surface (GEMAT_WATER) ---- */
+/* ---- Water surface (GEMAT_WATER) ----
+ * WATER_SIMPLE (Material "Quality" Simple, or Auto on a phone): the lighter surface. It drops the foam ring around
+ * objects and the detailed foam patterns, takes one step to find the rest point, one color lookup for the refraction,
+ * two highlight lobes and, in GLSL ES, one read of each shadow map. The code is left out, not skipped: a mobile GPU pays for code
+ * that never runs. */
 
 /* Same four waves as water_offset() in gpu_shader_vertex.glsl, at the undisplaced point p:
  * xy = slope, z = height in -1..1, w = how much the crest is squeezed; drift = horizontal offset. */
 vec4 water_wave(vec2 p, vec4 waves, vec2 dir, float time, out vec2 drift)
 {
+#ifdef WATER_SIMPLE
+	/* cos and sin of the angles below: a mobile compiler works them out for every pixel. */
+	const vec4 acos4 = vec4(1.0, 0.8253356, 0.6216100, -0.1288445);
+	const vec4 asin4 = vec4(0.0, 0.5646425, -0.7833269, 0.9916648);
+#else
 	const vec4 angle = vec4(0.0, 0.6, -0.9, 1.7);
+#endif
 	const vec4 kmul = vec4(1.0, 1.7, 2.9, 4.3);
 	const vec4 amul = vec4(0.5, 0.27, 0.15, 0.08);
 	vec2 base = dot(dir, dir) > 1e-6 ? normalize(dir) : vec2(1.0, 0.0);
@@ -8389,7 +8399,11 @@ vec4 water_wave(vec2 p, vec4 waves, vec2 dir, float time, out vec2 drift)
 	vec4 r = vec4(0.0);
 	drift = vec2(0.0);
 	for (int i = 0; i < 4; i++) {
+#ifdef WATER_SIMPLE
+		float c = acos4[i], s = asin4[i];
+#else
 		float c = cos(angle[i]), s = sin(angle[i]);
+#endif
 		vec2 d = vec2(c * base.x - s * base.y, s * base.x + c * base.y);
 		float k = 0.7854 * waves.y * kmul[i];
 		float ph = k * dot(d, p) - sqrt(9.8 * k) * waves.x * time;
@@ -8405,7 +8419,12 @@ vec4 water_wave(vec2 p, vec4 waves, vec2 dir, float time, out vec2 drift)
 vec2 water_rest_point(vec2 xy, vec4 waves, vec2 dir, float time)
 {
 	vec2 p = xy, drift;
-	for (int i = 0; i < 3; i++) {
+#ifdef WATER_SIMPLE
+	const int steps = 1;
+#else
+	const int steps = 3;
+#endif
+	for (int i = 0; i < steps; i++) {
 		water_wave(p, waves, dir, time, drift);
 		p = xy - drift;
 	}
@@ -8514,6 +8533,38 @@ vec3 water_scene_pos(vec3 I, float viewz, mat4 viewinv)
 	return (viewinv * vec4(p, 1.0)).xyz;
 }
 
+#ifdef WATER_SIMPLE
+/* scene_light_visibility() with one read of the shadow map, also for a Point lamp (nine reads there). */
+float water_light_visibility(int i, vec3 I, vec3 N, float nl, float atten)
+{
+#  ifdef SCENE_SHADOW_SHARED
+	if (i >= NUM_SHADOW_LIGHTS || nl <= 0.0 || unfshadowenabled[i] < 0.5) {
+		return atten;
+	}
+	vec4 co;
+	float type = 0.0;
+	if (unfshadowenabled[i] > 1.5) {
+		vec2 base, tile;
+		float depth;
+		if (!shadow_point_coord(I, N, unfshadowpersmat[i], unfshadowbias[i], unfshadowpoint[i], nl, base, tile, depth)) {
+			return atten;
+		}
+		co = vec4(shadow_point_uv(base, tile, 0, 0, unfshadowpoint[i]), depth, 1.0);
+	}
+	else {
+		co = shadow_proj_coord(I, N, unfshadowpersmat[i], unfshadowbias[i].x, unfshadowbias[i].y);
+		if (!shadow_visibility(co)) {
+			return atten;
+		}
+		type = unfshadowfilter[i].x;
+	}
+	float s = scene_shadow_tap(i, co);
+	return atten * ((type == 1.0) ? step(0.6, s) : (type == 2.0) ? dither(s) : s);
+#  else
+	return scene_light_visibility(i, I, N, nl, atten);
+#  endif
+}
+#else
 /* Cells of small bubbles: distance to the nearest feature point, one per cell. */
 float water_bubbles(vec2 p)
 {
@@ -8528,6 +8579,7 @@ float water_bubbles(vec2 p)
 	}
 	return d;
 }
+#endif
 
 /* Foam density 0..1. edge / crest: where the foam may be (0..1). quality: 0 Low (two noise lookups),
  * 1 Medium (warped three octave noise), 2 High (adds bubbles and a ragged shore line). Octaves finer than
@@ -8535,11 +8587,15 @@ float water_bubbles(vec2 p)
 float water_foam_density(vec2 P, float scale, float time, float edge, float crest, float quality)
 {
 	vec2 q = P * 3.0 * scale;
-	if (quality < 0.5) {
+#ifndef WATER_SIMPLE
+	if (quality < 0.5)
+#endif
+	{
 		float n = water_noise(q + time * 0.35) * 0.6 + water_noise(q * 2.7 - time * 0.55) * 0.4;
 		float foam = smoothstep(0.75 - 0.6 * edge, 0.95 - 0.5 * edge, n + 0.35 * edge) * edge;
 		return max(foam, smoothstep(0.45, 0.8, n) * crest);
 	}
+#ifndef WATER_SIMPLE
 	float fw = length(fwidth(q));
 	/* The pattern is bent by a slow noise: no straight grid lines in the foam. */
 	q += (vec2(water_noise(q * 0.45 + time * 0.12), water_noise(q * 0.45 + 7.3 - time * 0.1)) - 0.5) * 1.3;
@@ -8560,6 +8616,7 @@ float water_foam_density(vec2 P, float scale, float time, float edge, float cres
 		foam = clamp(foam * (0.78 + 0.22 * smoothstep(0.35, 0.7, n * 1.4)) + 0.45 * bubble * fringe, 0.0, 1.0);
 	}
 	return foam;
+#endif
 }
 
 void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow, vec3 deep, float depth_height, float rough,
@@ -8617,6 +8674,7 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 		if (depth < 1.0) {
 			column = max(P.z - water_scene_pos(I, water_view_z(depth), viewinv).z, 0.0);
 		}
+#ifndef WATER_SIMPLE
 		/* Contact foam: objects that pierce the surface (pillars, rocks) get a ring of foam around them.
 		 * Eight depth taps on a world radius find the nearest part of the scene at or above the water level. */
 		if (foam_amount > 0.0 && foam_types.x > 0.0 && foam_types.z > 0.5) {
@@ -8646,6 +8704,7 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 				}
 			}
 		}
+#endif
 		/* Bend the lookup by the ripples, less in shallow water; never pick something in front. */
 		vec3 flat_up = vec3(0.0, 0.0, 1.0) * mat3(viewinv);
 		vec2 bend = (N.xy - normalize(flat_up).xy * sign(dot(flat_up, V))) * 0.06 * clamp(column, 0.0, 1.0);
@@ -8655,9 +8714,13 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 			ruv = uv;
 			rdepth = depth;
 		}
+#ifdef WATER_SIMPLE
+		vec3 behind = textureLod(scol, ruv, 0.0).rgb;
+#else
 		vec2 split = (length(bend) > 1e-5 ? normalize(bend) : vec2(1.0, 0.0)) * chroma * clamp(column, 0.0, 1.0) / vec2(size);
 		vec3 behind = vec3(textureLod(scol, ruv + split, 0.0).r, textureLod(scol, ruv, 0.0).g,
 		                   textureLod(scol, ruv - split, 0.0).b);
+#endif
 		behind = game_view_untransform(behind, exposure, gamma, contrast);
 		float rcolumn = 1e5;
 		if (rdepth < 1.0) {
@@ -8699,9 +8762,15 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 		float nl = max(dot(N, l), 0.0);
 		/* Main lobe, a wide soft glow that draws the sun trail, and a narrow lobe that sparkles on the fine ripples. */
 		float NdotH = max(dot(N, normalize(l + V)), 0.0);
+#ifdef WATER_SIMPLE
+		/* The main lobe and the sun trail, from one logarithm. */
+		float logh = log2(max(NdotH, 1e-4)) * power;
+		float lobe = exp2(logh) * min((power + 8.0) / 200.0, 4.0) + 0.12 * exp2(logh * 0.06);
+#else
 		float lobe = pow(NdotH, power) * min((power + 8.0) / 200.0, 4.0);
 		lobe += 0.12 * pow(NdotH, power * 0.06);
 		lobe += 0.6 * pow(NdotH, power * 6.0) * min((power * 6.0 + 8.0) / 200.0, 4.0);
+#endif
 		vec3 glint = SCENE_LIGHT(i).specular.rgb * lobe;
 		if (max(glint.r, max(glint.g, glint.b)) <= 0.002) {
 			glint = vec3(0.0);
@@ -8709,7 +8778,11 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 				continue;
 			}
 		}
+#ifdef WATER_SIMPLE
+		float visibility = water_light_visibility(i, I, N, nl, atten);
+#else
 		float visibility = scene_light_visibility(i, I, N, nl, atten);
+#endif
 		vec3 dc = SCENE_LIGHT(i).diffuse.rgb;
 		if (nl > 0.0) {
 			float w = dc.r + dc.g + dc.b;
@@ -8729,9 +8802,11 @@ void water_surface(vec3 I, vec3 N, float wave_height, mat4 viewinv, vec3 shallow
 	if (foam_amount > 0.0) {
 		/* High quality: the shore line is ragged instead of following the depth buffer exactly. */
 		float shore = column;
+#ifndef WATER_SIMPLE
 		if (foam_types.z > 1.5 && foam_types.x > 0.0 && column < 0.5) {
 			shore += (water_noise(P.xy * 2.0 * foam_scale + time * 0.2) - 0.5) * 0.14;
 		}
+#endif
 		float edge = foam_types.x * max(1.0 - smoothstep(0.0, 0.3, shore), smoothstep(0.0, 0.6, contact));
 		/* The wave is the sum of four sines (-1..1): its tops rarely pass 0.7, so the foam starts early on them. */
 		float crest = foam_types.y * smoothstep(0.42, 0.8, wave_height) * min(waves.z * 8.0, 1.0);

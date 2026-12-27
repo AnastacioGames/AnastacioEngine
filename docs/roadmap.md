@@ -148,8 +148,8 @@ luz do ambiente.
 (testadas no Windows e, desde 2026-12-27, na Web pelo Chrome e no Android; ver changelog de 2026-12-21 e 2026-12-27).
 
 - Falta: aceite visual do usuário, custo de GPU (passe principal 2,76 ms a 1080p na demo), avisos em
-  `platform_limits.py` (na Web, os shaders levam ~17-24 s no Chrome com D3D11), otimizar no Android (~24 FPS
-  com a superfície na tela no Adreno 660, ~32 com a espuma em Low) e testar GPU fraca, câmera ortográfica,
+  `platform_limits.py` (na Web, os shaders levam ~17-24 s no Chrome com D3D11), medir no PC o ganho da
+  Quality Simple (no Android, Adreno 660: ~24 → ~41 FPS), conferir o Auto em iPhone/iPad e testar GPU fraca, câmera ortográfica,
   split screen e MSAA.
 - Reimplementar, sem copiar código ou texturas da Range.
 

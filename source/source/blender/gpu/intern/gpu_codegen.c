@@ -4234,6 +4234,9 @@ GPUPass *GPU_generate_pass(
 	if (stages && stages->water) {
 		flags |= GPU_SHADER_FLAGS_WATER;
 	}
+	if (stages && stages->water_simple) {
+		flags |= GPU_SHADER_FLAGS_WATER_SIMPLE;
+	}
 	if (vertcode) {
 		flags |= GPU_SHADER_FLAGS_USER_CODE;
 	}

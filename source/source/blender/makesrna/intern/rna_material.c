@@ -1169,6 +1169,20 @@ static void rna_def_material_gamesettings(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Foam Amount", "Opacity and coverage of the foam");
 	RNA_def_property_update(prop, 0, "rna_Material_update");
 
+	static const EnumPropertyItem water_quality_items[] = {
+		{GEMAT_WATER_QUALITY_AUTO, "AUTO", 0, "Auto", "Simple on phones and tablets, Full on a computer"},
+		{GEMAT_WATER_QUALITY_FULL, "FULL", 0, "Full", "Every detail, on any device"},
+		{GEMAT_WATER_QUALITY_SIMPLE, "SIMPLE", 0, "Simple",
+		 "Lighter on the GPU: simple foam, no foam ring around objects, no chromatic aberration"},
+		{0, NULL, 0, NULL, NULL}
+	};
+
+	prop = RNA_def_property(srna, "water_quality", PROP_ENUM, PROP_NONE);
+	RNA_def_property_enum_sdna(prop, NULL, "water_quality");
+	RNA_def_property_enum_items(prop, water_quality_items);
+	RNA_def_property_ui_text(prop, "Water Quality", "Detail of the water surface against its cost on the GPU");
+	RNA_def_property_update(prop, 0, "rna_Material_update");
+
 	static const EnumPropertyItem water_foam_quality_items[] = {
 		{0, "MEDIUM", 0, "Medium", "Warped three octave pattern"},
 		{1, "LOW", 0, "Low", "Two noise lookups: the cheapest, softer foam"},

@@ -219,6 +219,7 @@ typedef struct GPUPassStages {
 	int sky_low;                       /* World Sky Quality: 1 = Low (SKY_LOW), 2 = Very Low (+ SKY_VERY_LOW) */
 	bool alpha_clip;                   /* Web: Clip / Alpha to Coverage cut in the shader (WebGL has no alpha test) */
 	bool water;                        /* Water material (USE_WATER) */
+	bool water_simple;                 /* Water material with the lighter surface (WATER_SIMPLE) */
 	int star_quality;                  /* World Star Quality: 1 = Medium (STARS_MEDIUM), 2 = Low (STARS_LOW) */
 	bool shadow_pcss;                  /* Some lamp uses PCSS (SHADOW_PCSS) */
 	bool shadow_csm;                   /* Some sun uses cascades (SHADOW_CSM) */

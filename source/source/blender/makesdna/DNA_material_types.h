@@ -94,7 +94,8 @@ typedef struct GameSettings {
 	int water_planar_size;
 	/* Drops on the lens after the camera leaves the water, 0 = off. */
 	float water_lens_drops;
-	short water_foam_quality, _pad_water;
+	short water_foam_quality;
+	short water_quality; /* GEMAT_WATER_QUALITY_* */
 } GameSettings;
 
 typedef struct TexPaintSlot {
@@ -258,6 +259,11 @@ typedef struct Material {
 #define GEMAT_WATER			0x1000
 #define GEMAT_UNDERWATER	0x2000
 #define GEMAT_WATER_FOG		0x4000
+
+// water_quality
+#define GEMAT_WATER_QUALITY_AUTO	0 /* Simple on a phone, Full elsewhere */
+#define GEMAT_WATER_QUALITY_FULL	1
+#define GEMAT_WATER_QUALITY_SIMPLE	2
 
 // water_foam_flags
 #define GEMAT_FOAM_EDGES	1

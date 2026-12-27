@@ -60,6 +60,8 @@ enum {
 	GPU_SHADER_FLAGS_STARS_LOW			= (1 << 13),
 	/* Water material: Gerstner waves in the vertex shader (#define USE_WATER). */
 	GPU_SHADER_FLAGS_WATER				= (1 << 20),
+	/* Water material with the lighter surface (#define WATER_SIMPLE). */
+	GPU_SHADER_FLAGS_WATER_SIMPLE		= (1 << 21),
 	/* Some Empty has a probe_volume: env_probe_mirror reads the grid atlas per pixel (#define PROBE_VOLUME_GRID). */
 	GPU_SHADER_FLAGS_PROBE_VOLUME		= (1 << 14),
 	/* Fewer samplers where only 16 texture units exist (Web): no material casts colored shadows / no lamp

@@ -1045,6 +1045,9 @@ class MATERIAL_PT_game_water(MaterialButtonsPanel, Panel):
         mat = context.material
         game = mat.game_settings
         layout.active = game.use_water
+        simple = game.water_quality == 'SIMPLE'
+
+        layout.prop(game, "water_quality", text="Quality")
 
         box = layout.box()
         box.label(text="Surface")
@@ -1053,7 +1056,9 @@ class MATERIAL_PT_game_water(MaterialButtonsPanel, Panel):
         col = box.column(align=True)
         col.prop(game, "water_depth_height")
         col.prop(game, "water_light_roughness")
-        col.prop(game, "water_chromatic_aberration")
+        sub = col.row(align=True)
+        sub.active = not simple
+        sub.prop(game, "water_chromatic_aberration")
         box.prop(game, "water_reflection")
 
         box = layout.box()
@@ -1077,7 +1082,9 @@ class MATERIAL_PT_game_water(MaterialButtonsPanel, Panel):
         col = box.column(align=True)
         col.prop(game, "water_foam_amount", slider=True)
         col.prop(game, "water_foam_noise_scale")
-        col.prop(game, "water_foam_quality", text="Quality")
+        sub = col.row(align=True)
+        sub.active = not simple
+        sub.prop(game, "water_foam_quality", text="Quality")
 
         box = layout.box()
         box.label("Caustics:")

@@ -8,6 +8,19 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-27 — Água simples para celular
+
+- Nova opção **Quality** no painel Water Shader (`water_quality`): **Auto** (padrão: Simple em celular e tablet, Full no
+  computador), **Full** e **Simple**, que também pode ser usada no PC. Usa o padding antigo de `GameSettings`; arquivos
+  antigos abrem em Auto. A Web é a mesma no PC e no Android: o aparelho é reconhecido pelo `userAgent`.
+- A Simple compila com `WATER_SIMPLE`, sem o código retirado: espuma Low, sem anel de espuma em volta dos objetos, sem
+  aberração cromática, sem o brilho mais fino do sol, uma iteração na posição da onda e, na Web/Android, uma leitura por
+  mapa de sombra (Point fica com borda dura).
+- Find X3 Pro (Adreno 660, 1280x720), superfície na tela: ~24 → ~41 FPS, com o aparelho a 44-48 °C. O céu refletido não
+  pesa; o resto do custo está no laço de luzes e na leitura do fundo.
+- Conferido: Full e Auto no PC idênticos entre si (Windows e Chrome), e no Chrome idênticos à versão anterior; troca ao
+  vivo na 3D View. Não medido: ganho no PC. Não testado: iPhone e iPad.
+
 ## 2026-12-27 — Água e Volumetric Lighting na Web
 
 - **Queda corrigida:** material com Alpha Sort (a água sempre usa) derrubava o jogo na Web com "null function", porque
