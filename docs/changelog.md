@@ -8,6 +8,20 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-31 — Validação local no Linux
+
+- Checkout Linux atualizado de `70d4f197` para `1e4836f2` via fast-forward. A lista do CI contém
+  84 casos de editor e jogo, todos com script presente e sintaxe Python válida.
+- Verificações estáticas de documentação e ícones e o autoteste do detector de trabalho repetido passaram.
+- Editor e player compilados e instalados em `build-linux-editor/bin/` com Podman e Ubuntu 22.04.
+  Os 11 testes registrados no `ctest` passaram, assim como `aud_pitch_tests`. Os testes Python que
+  exigem os dados externos do Blender ficaram fora do `ctest`.
+- Os 84 casos de editor e jogo da lista do CI passaram com Xvfb e OpenAL no dispositivo nulo.
+  A lista não inclui `jogo_exportado`. A checagem de microfone registrou ausência de dispositivo físico.
+  O Podman usou `--init` para
+  o `xvfb-run` receber o sinal de prontidão. Logs locais em `artifacts/linux-build-validacao.log`
+  e `artifacts/linux-suite-validacao.log`.
+
 ## 2026-12-27 — Água simples para celular
 
 - Nova opção **Quality** no painel Water Shader (`water_quality`): **Auto** (padrão: Simple em celular e tablet, Full no
