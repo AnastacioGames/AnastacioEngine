@@ -8,6 +8,19 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-31 — Windows Release, RTX 5060 Laptop, driver 616.64
+
+- Vídeos sintéticos de 5 s em loop, 3840×2160 a 30 fps, 8 bits 4:2:0. O player registrou
+  D3D11VA para H.264, HEVC e VP9. O contador VideoDecode do processo e o decodificador
+  NVIDIA ficaram ativos. Com dois e três planos H.264, foram duas aberturas D3D11VA em
+  cada cena, conforme o teto. Sem medição dos quadros apresentados pelo terceiro plano.
+  VP9 também abriu por D3D11VA no jogo dentro do editor. Sem inspeção visual.
+- Bake STATIC de 12 objetos, 512×512, 16 amostras sem denoise, três rodadas por dispositivo.
+  Medianas CPU/CUDA de 2,29/2,01 s e ruído de 0,0808/0,0814 pelo comparar_bake_cycles.py.
+- CYC-009 passou em teste isolado do método extraído de device_cuda.cpp com contexto CUDA
+  real. Conferência integral de 2176 MiB e nova leitura de 64 MiB no deslocamento de 2112 MiB.
+  Evidências locais em `artifacts/rtx/`.
+
 ## 2026-12-31 — Validação local no Linux
 
 - Checkout Linux atualizado de `70d4f197` para `1e4836f2` via fast-forward. A lista do CI contém

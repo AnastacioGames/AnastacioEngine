@@ -605,7 +605,7 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 - **Auditoria de `source/blender`** ([relatório](relatorio-varredura-bugs-silenciosos.md)): os 26 itens têm
   correção ou descarte.
 - **Auditoria do Cycles** ([relatório](relatorio-varredura-cycles.md)): CYC-001 a CYC-012 corrigidos; faltam as
-  validações funcionais listadas no relatório (I/O injetado, corpus IES, cópias acima de 2 GiB em CUDA/OpenCL).
+  validações funcionais listadas no relatório (I/O injetado, corpus IES, cópias acima de 2 GiB em OpenCL).
 - **Release**: antes da próxima distribuição, declarar se o fork sai como GPLv2-or-later ou GPLv3 e incluir o
   arquivo de licença correspondente na raiz/pacote.
 - **Metaball no jogo (futuro, sem pressa)**: hoje o conversor (`BL_BlenderDataConversion.cpp`) ignora
@@ -677,8 +677,8 @@ existem no `_prepareData` mas não são usados e a pasta `Track/` está vazia.
 
 Tela cheia sem cópia extra, FFmpeg 4.4.6, envio por PBO (material e tela cheia) e decodificação pela placa até 4K30 já feitos (ver [changelog](changelog.md), 24/12/2026).
 
-- **Validar a decodificação pela placa (D3D11VA)** em NVIDIA, Intel, placa integrada, VP9 4K, vários vídeos 4K juntos e
-  jogo dentro do editor.
+- **Validar a decodificação pela placa (D3D11VA)** em Intel e outras integradas. Na NVIDIA,
+  conferir visualmente a fluidez e a reprodução do terceiro vídeo 4K após o limite de duas sessões.
 - **Validar o PBO** em Linux, placa integrada, jogo dentro do editor e build Web/Android (estes dois usam o caminho antigo).
 
 ## Iluminação e gráficos

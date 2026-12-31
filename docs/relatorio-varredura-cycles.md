@@ -20,6 +20,7 @@ cobrem CYC-001 a CYC-005 e CYC-011.
 - CYC-007 — `mem_copy_from()` OpenCL multiplicava em `int`: corrigido em 2026-09-25.
 - CYC-008 — CUDA aceitava carga com só o cubin de filtro: corrigido em 2026-09-25.
 - CYC-009 — `mem_copy_from()` CUDA multiplicava em `int`: corrigido em 2026-09-25.
+  Teste isolado aprovado em 2026-12-31 na RTX 5060 Laptop com cópia de 2176 MiB e deslocamento de 2112 MiB.
 - CYC-010 — escape errado no comando Python de compilação OpenCL: corrigido em 2026-09-25.
 - CYC-011 — parser IES sem terminador `\0`: corrigido, `cycles_util_ies_test` 13/13.
 - CYC-012 — upscale de `util_image_resize_pixels()` deixava a saída vazia: corrigido em 2026-09-25.
@@ -35,7 +36,6 @@ Fora do alcance em CPU/memória comum ou sem infraestrutura de teste:
 - CYC-006: ampliar para cinco, sete argumentos e índice negativo, quando houver suíte do binding.
 - CYC-007: cópia OpenCL acima de 2 GiB; offset/tamanho corretos ou falha limpa.
 - CYC-008: com CUDA, remover só o cubin de render; esperar falha com mensagem, sem lançar kernel.
-- CYC-009: com CUDA, cópia de buffer acima de 2 GiB.
 - CYC-010: compilação OpenCL separada com caminho/nome contendo barra, apóstrofo e quebra de linha.
 - OpenCL no Linux: sem máquina Linux com GPU AMD (o WSL não serve). Já está no roadmap (Linux x86_64).
 - Corpus automatizado de IES e corridas de I/O, se a infraestrutura de testes de Cycles for ativada.
