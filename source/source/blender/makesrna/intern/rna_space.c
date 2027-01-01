@@ -101,6 +101,18 @@ const EnumPropertyItem rna_enum_space_type_items[] = {
 #define V3D_S3D_CAMERA_VIEWS       {STEREO_MONO_ID, "MONO", ICON_RESTRICT_RENDER_OFF, "Views", ""},
 #endif
 
+/* Logic Editor: the Modern style also turns on the other brick look options (they can be changed after). */
+static void rna_SpaceLogic_use_modern_style_set(PointerRNA *ptr, int value)
+{
+	SpaceLogic *slogic = (SpaceLogic *)ptr->data;
+	const short look = SLOGIC_MODERN_STYLE | SLOGIC_BRICK_MENU | SLOGIC_COLORED_LINKS;
+
+	if (value)
+		slogic->flag |= look;
+	else
+		slogic->flag &= ~look;
+}
+
 static const EnumPropertyItem stereo3d_camera_items[] = {
 	V3D_S3D_CAMERA_LEFT
 	V3D_S3D_CAMERA_RIGHT
@@ -5192,14 +5204,21 @@ static void rna_def_space_logic(BlenderRNA *brna)
 	RNA_def_property_ui_text(prop, "Menu Icons", "Show icons in the Add Sensor, Controller and Actuator menus");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 
+	prop = RNA_def_property(srna, "use_modern_style", PROP_BOOLEAN, PROP_NONE);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", SLOGIC_MODERN_STYLE);
+	RNA_def_property_boolean_funcs(prop, NULL, "rna_SpaceLogic_use_modern_style_set");
+	RNA_def_property_ui_text(prop, "Modern Style",
+	                         "Draw the bricks as rounded cards (also turns on Brick Menu and Round Ports)");
+	RNA_def_property_update(prop, NC_LOGIC, NULL);
+
 	prop = RNA_def_property(srna, "use_brick_menu", PROP_BOOLEAN, PROP_NONE);
-	RNA_def_property_boolean_negative_sdna(prop, NULL, "flag", SLOGIC_OLD_BUTTONS);
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", SLOGIC_BRICK_MENU);
 	RNA_def_property_ui_text(prop, "Brick Menu", "Group move, pin, color and remove in a menu on the brick header");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 
 	prop = RNA_def_property(srna, "use_colored_links", PROP_BOOLEAN, PROP_NONE);
-	RNA_def_property_boolean_negative_sdna(prop, NULL, "flag", SLOGIC_OLD_LINKS);
-	RNA_def_property_ui_text(prop, "Round Ports and Colored Wires", "Draw round link ports and wires with the color of the bricks");
+	RNA_def_property_boolean_sdna(prop, NULL, "flag", SLOGIC_COLORED_LINKS);
+	RNA_def_property_ui_text(prop, "Round Ports", "Draw round link ports and wires that blend the colors of the bricks");
 	RNA_def_property_update(prop, NC_LOGIC, NULL);
 }
 

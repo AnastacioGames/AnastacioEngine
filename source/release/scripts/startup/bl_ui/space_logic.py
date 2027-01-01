@@ -301,6 +301,7 @@ class LOGIC_MT_view(Menu):
         layout.separator()
 
         layout.prop(context.space_data, "show_menu_icons")
+        layout.prop(context.space_data, "use_modern_style")
         layout.prop(context.space_data, "use_brick_menu")
         layout.prop(context.space_data, "use_colored_links")
 

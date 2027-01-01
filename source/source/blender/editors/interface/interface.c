@@ -876,6 +876,11 @@ static int ui_but_calc_float_precision(uiBut *but, double value)
 
 /* link line drawing is not part of buttons or theme.. so we stick with it here */
 
+static bool is_zero_v3_uchar(const unsigned char v[3])
+{
+	return !(v[0] || v[1] || v[2]);
+}
+
 static void ui_draw_linkline(uiLinkLine *line, int highlightActiveLines, int dashInactiveLines)
 {
 	rcti rect;
@@ -915,6 +920,20 @@ static void ui_draw_linkline(uiLinkLine *line, int highlightActiveLines, int das
 			copy_v3_v3(col_to, col_from);
 			col_from[3] = col_to[3] = 1.0f;
 		}
+		ui_draw_link_bezier_gradient(&rect, col_from, col_to);
+		return;
+	}
+
+	/* Classic Logic Editor: both ends have a brick color, the wire fades from one to the other */
+	if (!dashInactiveLines && !(line->flag & UI_SELECT) &&
+	    !(highlightActiveLines && ((line->from->flag & UI_ACTIVE) || (line->to->flag & UI_ACTIVE))) &&
+	    !is_zero_v3_uchar(line->from->logic_accent) && !is_zero_v3_uchar(line->to->logic_accent))
+	{
+		float col_from[4], col_to[4];
+
+		rgb_uchar_to_float(col_from, line->from->logic_accent);
+		rgb_uchar_to_float(col_to, line->to->logic_accent);
+		col_from[3] = col_to[3] = 1.0f;
 		ui_draw_link_bezier_gradient(&rect, col_from, col_to);
 		return;
 	}
@@ -4582,6 +4601,12 @@ uiBut *uiDefIconTextButO(uiBlock *block, int type, const char *opname, int opcon
 }
 
 /* END Button containing both string label and icon */
+
+/* Color of the brick a link button belongs to, without turning it into a round port. */
+void UI_but_logic_accent_set(uiBut *but, const unsigned char accent[3])
+{
+	copy_v3_v3_uchar(but->logic_accent, accent);
+}
 
 void UI_but_logic_port_set(uiBut *but, const unsigned char accent[3])
 {

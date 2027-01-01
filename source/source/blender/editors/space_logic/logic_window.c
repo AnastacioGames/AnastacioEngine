@@ -876,12 +876,12 @@ static bool is_sensor_linked(uiBlock *block, bSensor *sens)
 	return 0;
 }
 
-/* ****************** Modern style ****************** */
+/* ****************** Brick style ****************** */
 
-/* View menu: the old header buttons instead of the "..." menu, and the old link icons and wires
- * instead of round ports and colored wires. Set by logic_buttons. */
-static bool logic_old_buttons = false;
-static bool logic_old_links = false;
+/* View menu options, all off by default (the classic look). Set by logic_buttons. */
+static bool logic_modern = false;        /* bricks drawn as rounded cards */
+static bool logic_brick_menu = false;    /* "..." menu instead of the small header buttons */
+static bool logic_colored_links = false; /* round ports and colored wires */
 
 /* Color of a brick: the theme color of its kind (TH_LOGIC_SENSOR...), or the
  * brick's own color when the user picked one (the default is the gray 43 of a new sensor or the box
@@ -918,18 +918,41 @@ static void logic_card_box(uiLayout *box, int role, int colorid, const char col[
 {
 	unsigned char accent[3];
 
+	if (!logic_modern) {
+		/* classic: only the header takes the color of the brick, the rest is a plain theme box.
+		 * A brick without a color of its own gets the theme color of its kind, muted: the classic
+		 * box is filled entirely with it. */
+		if (role == UI_LOGIC_ROLE_HEADER) {
+			if (!logic_brick_accent(colorid, col, active, accent)) {
+				int i;
+				for (i = 0; i < 3; i++)
+					accent[i] = (unsigned char)(accent[i] + (60 - accent[i]) * 0.55f);
+			}
+			uiLayoutBoxSetCustomColor(box, accent);
+		}
+		return;
+	}
 	logic_brick_accent(colorid, col, active, accent);
 	uiLayoutBoxSetLogicCard(box, role, accent);
+}
+
+/* Color of the wire that starts at a brick (used when the round ports are off). */
+static void logic_wire_color(int colorid, const char col[3], bool active, char r_color[3])
+{
+	logic_brick_accent(colorid, col, active, (unsigned char *)r_color);
 }
 
 static void logic_port(uiBut *but, int colorid, const char col[3], bool active)
 {
 	unsigned char accent[3];
 
-	if (logic_old_links || but == NULL)
+	if (but == NULL)
 		return;
 	logic_brick_accent(colorid, col, active, accent);
-	UI_but_logic_port_set(but, accent);
+	if (logic_colored_links)
+		UI_but_logic_port_set(but, accent);
+	else
+		UI_but_logic_accent_set(but, accent);
 }
 
 /* Modern warning below a property field whose property does not exist in the object, with a button
@@ -1157,7 +1180,7 @@ static void draw_sensor_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *lo
 		logic_brick_summary_label(sub, 0, sens->type, sens->data);
 	}
 
-	if (!logic_old_buttons) {
+	if (logic_brick_menu) {
 		sub = uiLayoutRow(row, false);
 		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
 		logic_brick_more_button(sub, ptr, 0);
@@ -1777,7 +1800,7 @@ static void draw_controller_header(uiLayout *layout, PointerRNA *ptr, int xco, i
 		logic_brick_summary_label(sub, 1, cont->type, cont->data);
 	}
 
-	if (!logic_old_buttons) {
+	if (logic_brick_menu) {
 		sub = uiLayoutRow(row, false);
 		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
 		logic_brick_more_button(sub, ptr, 1);
@@ -1889,7 +1912,7 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 		logic_brick_summary_label(sub, 2, act->type, act->data);
 	}
 
-	if (logic_old_buttons) {
+	if (!logic_brick_menu) {
 	sub = uiLayoutRow(row, false);
 	uiLayoutSetActive(sub, (((RNA_boolean_get(logic_ptr, "show_actuators_active_states") &&
 	                          RNA_boolean_get(ptr, "show_expanded")) || RNA_boolean_get(ptr, "pin")) &&
@@ -1904,7 +1927,7 @@ static void draw_actuator_header(uiLayout *layout, PointerRNA *ptr, PointerRNA *
 		uiItemO(sub, IFACE_("Then"), ICON_FORWARD, "LOGIC_OT_actuator_then");
 	}
 
-	if (!logic_old_buttons) {
+	if (logic_brick_menu) {
 		sub = uiLayoutRow(row, false);
 		uiItemR(sub, ptr, "active", 0, "", ICON_NONE);
 		logic_brick_more_button(sub, ptr, 2);
@@ -3305,20 +3328,9 @@ static void draw_controller_brick(uiBlock *block, uiLayout *layout, Object *ob, 
 		UI_but_flag_enable(but, UI_BUT_SCA_LINK_GREY);
 	}
 
-	// Line color, check if line color is equal to wcol_box.inner, if true, use black line color.
-	char line_color[3] = {cont->color[0], cont->color[1], cont->color[2]};
-	if (U.themes.first) {
-		bTheme *btheme = U.themes.first;
-
-		if (line_color[0] == btheme->tui.wcol_box.inner[0] &&
-			line_color[1] == btheme->tui.wcol_box.inner[1] &&
-			line_color[2] == btheme->tui.wcol_box.inner[2]) {
-
-			line_color[0] = 0;
-			line_color[1] = 0;
-			line_color[2] = 0;
-		}
-	}
+	/* the wire takes the color of the brick it comes from */
+	char line_color[3];
+	logic_wire_color(TH_LOGIC_CONTROLLER, cont->color, RNA_boolean_get(&ptr, "active"), line_color);
 
 	UI_but_link_set(but, NULL, (void ***)&(cont->links), &cont->totlinks, LINK_CONTROLLER, LINK_ACTUATOR, line_color);
 
@@ -3368,20 +3380,9 @@ static void draw_sensor_brick(bContext *C, uiBlock *block, uiLayout *layout, Obj
 		UI_but_flag_enable(but, UI_BUT_SCA_LINK_GREY);
 	}
 
-	// Line color, check if line color is equal to wcol_box.inner, if true, use black line color.
-	char line_color[3] = {sens->color[0], sens->color[1], sens->color[2]};
-	if (U.themes.first) {
-		bTheme *btheme = U.themes.first;
-
-		if (line_color[0] == btheme->tui.wcol_box.inner[0] &&
-			line_color[1] == btheme->tui.wcol_box.inner[1] &&
-			line_color[2] == btheme->tui.wcol_box.inner[2]) {
-
-			line_color[0] = 0;
-			line_color[1] = 0;
-			line_color[2] = 0;
-		}
-	}
+	/* the wire takes the color of the brick it comes from */
+	char line_color[3];
+	logic_wire_color(TH_LOGIC_SENSOR, sens->color, RNA_boolean_get(&ptr, "active"), line_color);
 
 	/* use old-school uiButtons for links for now */
 	UI_but_link_set(but, NULL, (void ***)&sens->links, &sens->totlinks, LINK_SENSOR, LINK_CONTROLLER, line_color);
@@ -3664,7 +3665,7 @@ static void draw_group_header_button(uiBlock *block, char *group, bool hidden, i
 
 static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, uiLayout *layout, Object *ob, PointerRNA *logic_ptr)
 {
-	static char no_color[3] = {0, 0, 0};
+	char wire_color[3];
 	bSensor *sens, *other;
 	bool seen;
 
@@ -3703,7 +3704,8 @@ static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, 
 				if (!STREQ(other->group, sens->group) || !sensor_is_shown(slogic, block, ob, other)) continue;
 				but = uiDefIconBut(block, UI_BTYPE_LINK, 0, ICON_LINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, NULL, 0, 0, 0, 0, "");
 				logic_port(but, TH_LOGIC_SENSOR, NULL, true);
-				UI_but_link_set(but, NULL, (void ***)&other->links, &other->totlinks, LINK_SENSOR, LINK_CONTROLLER, no_color);
+				logic_wire_color(TH_LOGIC_SENSOR, other->color, true, wire_color);
+				UI_but_link_set(but, NULL, (void ***)&other->links, &other->totlinks, LINK_SENSOR, LINK_CONTROLLER, wire_color);
 			}
 		}
 		else {
@@ -3722,7 +3724,7 @@ static void draw_sensor_column(bContext *C, SpaceLogic *slogic, uiBlock *block, 
 
 static void draw_controller_column(SpaceLogic *slogic, uiBlock *block, uiLayout *layout, Object *ob, int xco, int width, int yco)
 {
-	static char no_color[3] = {0, 0, 0};
+	char wire_color[3];
 	bController *cont, *other;
 	bool seen;
 
@@ -3776,7 +3778,8 @@ static void draw_controller_column(SpaceLogic *slogic, uiBlock *block, uiLayout 
 				if (!STREQ(other->group, cont->group) || !controller_is_shown(slogic, ob, other)) continue;
 				but = uiDefIconBut(block, UI_BTYPE_LINK, 0, ICON_LINK, 0, 0, UI_UNIT_X, UI_UNIT_Y, NULL, 0, 0, 0, 0, "");
 				logic_port(but, TH_LOGIC_CONTROLLER, NULL, true);
-				UI_but_link_set(but, NULL, (void ***)&other->links, &other->totlinks, LINK_CONTROLLER, LINK_ACTUATOR, no_color);
+				logic_wire_color(TH_LOGIC_CONTROLLER, other->color, true, wire_color);
+				UI_but_link_set(but, NULL, (void ***)&other->links, &other->totlinks, LINK_CONTROLLER, LINK_ACTUATOR, wire_color);
 			}
 		}
 		else {
@@ -4048,9 +4051,12 @@ void logic_buttons(bContext *C, ARegion *ar)
 	BLI_snprintf(uiblockstr, sizeof(uiblockstr), "buttonswin %p", (void *)ar);
 	block= UI_block_begin(C, ar, uiblockstr, UI_EMBOSS);
 	UI_block_func_handle_set(block, do_logic_buts, NULL);
-	logic_old_buttons = (slogic->flag & SLOGIC_OLD_BUTTONS) != 0;
-	logic_old_links = (slogic->flag & SLOGIC_OLD_LINKS) != 0;
-	UI_block_flag_enable(block, UI_BLOCK_LOGIC_MODERN);
+	logic_modern = (slogic->flag & SLOGIC_MODERN_STYLE) != 0;
+	logic_brick_menu = (slogic->flag & SLOGIC_BRICK_MENU) != 0;
+	logic_colored_links = (slogic->flag & SLOGIC_COLORED_LINKS) != 0;
+	/* the block flag only affects cards, round ports and warning colors */
+	if (logic_modern || logic_colored_links)
+		UI_block_flag_enable(block, UI_BLOCK_LOGIC_MODERN);
 	UI_block_bounds_set_normal(block, U.widget_unit/2);
 	if (slogic->brick_search[0])
 		logic_search_controllers = BLI_gset_ptr_new(__func__);

@@ -1345,10 +1345,11 @@ enum {
 	SLOGIC_HIGHLIGHT_ACTIVE_OFF = (1 << 0),
 	/* Icons in the Add Sensor/Controller/Actuator menus hidden (negated bit: shown by default). */
 	SLOGIC_MENU_ICONS_OFF = (1 << 1),
-	/* Bricks drawn in the old (Classic) style; without it they are drawn as Modern cards. */
-	/* (1 << 2) was the Classic brick style, retired */
-	SLOGIC_OLD_BUTTONS = (1 << 3),
-	SLOGIC_OLD_LINKS = (1 << 4),
+	/* (1 << 2), (1 << 3) and (1 << 4) were earlier brick style bits, retired (do not reuse) */
+	/* Brick look options, all off by default (classic look). */
+	SLOGIC_MODERN_STYLE = (1 << 5),
+	SLOGIC_BRICK_MENU = (1 << 6),
+	SLOGIC_COLORED_LINKS = (1 << 7),
 };
 
 /** \} */

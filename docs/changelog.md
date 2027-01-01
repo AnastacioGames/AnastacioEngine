@@ -8,6 +8,15 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-01 — Logic Bricks: visual clássico volta a ser o padrão
+
+- O Logic Editor abre no visual antigo (caixas do tema, botões no cabeçalho do brick e ícones de ligação), com as
+  cores do novo: cabeçalhos pela cor do tipo no tema (suavizada; a cor salva no brick prevalece) e fios coloridos. O visual de cartões é a opção View › **Modern Style**, desligada por padrão; ligá-la também liga
+  Brick Menu e Round Ports, que continuam disponíveis em separado nos dois visuais.
+- Bits novos em `SpaceLogic.flag` (`SLOGIC_MODERN_STYLE`, `SLOGIC_BRICK_MENU`, `SLOGIC_COLORED_LINKS`); sem campo
+  de DNA novo. Arquivos salvos antes abrem no visual clássico.
+- Cada fio faz degradê da cor do brick de origem até a do destino. Aceito pelo usuário.
+
 ## 2027-01-01 — Preparação da 0.8.0
 
 Número da versão, About e [notas do release](release-notes-0.8.0.md). Pacote Windows montado com build limpo

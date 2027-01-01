@@ -1056,6 +1056,7 @@ enum {
 };
 void uiLayoutBoxSetLogicCard(uiLayout *layout, int role, const unsigned char accent[3]);
 /* Modern Logic Editor: link button drawn as a round port of color 'accent', without icon. */
+void UI_but_logic_accent_set(struct uiBut *but, const unsigned char accent[3]);
 void UI_but_logic_port_set(struct uiBut *but, const unsigned char accent[3]);
 
 int uiLayoutGetOperatorContext(uiLayout *layout);
