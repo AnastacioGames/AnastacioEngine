@@ -34,8 +34,8 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
 
 Estado: **preparada em 2027-01-01, não publicada** (sem tag). Notas: [release-notes-0.8.0.md](release-notes-0.8.0.md).
 
-- Windows: `AnastacioEngine-0.8.0-windows-x64.zip` (261,2 MiB) sha256 `bbfc4a27b553a12777126589851032c763e1ca3b02bffc761efa83f05a9bddfa`.
-  Build limpo com `pre_release.bat` OK (ctest 16/16, HIP desligado), runtime Web recompilado, zip extraído: editor `-b`
+- Windows: `AnastacioEngine-0.8.0-windows-x64.zip` (261,2 MiB) sha256 `bc346a56bb1b6fc6a699da49b928c683c7dd1be10e6690cfcdf9b848296f508a`.
+  Refeito após `470e409fa`: `pre_release.bat` OK (ctest 16/16, HIP desligado), runtime Web recompilado, zip extraído: editor `-b`
   abre e `AnastacioRuntime --server` roda 10 s.
 - Falta: pacote Linux (CI), tag, `gh release create`, links do README e religar o HIP no `build/`.
 

@@ -33,6 +33,9 @@ no Linux e muita correção de estabilidade.
 - Editor de nós mais limpo; botões de temas e presets corrigidos.
 - Recorte opcional das áreas transparentes de cards de folhagem (**Trim Alpha Cards**) e impostores de LOD com
   contorno justo.
+- **Logic Bricks:** visual clássico como padrão, agora com bricks coloridos por tipo e fios em degradê; o estilo
+  moderno continua em View > Modern Style.
+- Botão de câmera para ver a prévia de Depth of Field, Speed Blur, Directional Blur e Cat Eye Lens na 3D View.
 
 ### Linux, Web e Android
 
@@ -50,6 +53,8 @@ no Linux e muita correção de estabilidade.
 - Crashes: undo com contexto copiado, vértice usado após `mesh.destruct()`, `actuator.navmesh = None`, argumentos
   errados na API Python e jogo congelado sem placa de vídeo.
 - Editor carrega mesmo sem `numpy`.
+- O foco do desfoque volta a acompanhar a câmera com a cena suspensa (`suspend()`, usado em modo foto).
+- O menu de shading da 3D View cabe na tela: duas colunas, abrindo para cima na barra flutuante.
 
 ## Downloads
 
@@ -57,3 +62,5 @@ no Linux e muita correção de estabilidade.
 - Linux: `AnastacioEngine-0.8.0-linux-x86_64.tar.xz` (Ubuntu 22.04 ou mais novo; inclui o runtime Web)
 
 Confira os arquivos com `SHA256SUMS.txt`.
+
+Linux: se o editor não abrir, instale o `libopengl0` (`sudo apt install libopengl0`).
