@@ -175,7 +175,7 @@ fi
 # libva, libvdpau e libOpenCL vao junto (sao carregadores genericos; o driver fica no sistema): faltavam em Ubuntu 22.04/26.04,
 # Debian 12 e Fedora limpos. libgbm fica: e do Mesa e todo desktop com video tem.
 # A glibc nao pode ir junto: o pacote continua exigindo a glibc da maquina de build (ver docs/linux-build.md).
-system_libs='^(ld-linux.*|lib(c|m|dl|pthread|rt|resolv|util|anl|nsl|mvec)|libstdc\+\+|libgcc_s|libGL|libGLX.*|libGLdispatch|libEGL|libOpenGL|libglapi|libgbm|libdrm.*|libX11|libX11-xcb|libxcb.*|libxshmfence|libwayland-.*|libxkbcommon.*|libcuda|libnvidia.*|libasound|libjack|libpulse.*|libfontconfig|libexpat|libdbus-1|libsystemd|libudev|libcom_err|libgpg-error)\.so'
+system_libs='^(ld-linux.*|lib(c|m|dl|pthread|rt|resolv|util|anl|nsl|mvec)|libstdc\+\+|libgcc_s|libGL|libGLX.*|libGLdispatch|libEGL|libOpenGL|libglapi|libgbm|libdrm.*|libX11|libX11-xcb|libxcb.*|libxshmfence|libwayland-.*|libxkbcommon.*|libcuda|libnvidia.*|libasound|libpulse.*|libfontconfig|libexpat|libdbus-1|libsystemd|libudev|libcom_err|libgpg-error)\.so'
 ldd_targets=()
 while IFS= read -r -d '' f; do
   head -c4 "$f" | grep -q 'ELF' && ldd_targets+=("$f")
