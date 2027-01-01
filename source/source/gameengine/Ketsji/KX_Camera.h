@@ -114,6 +114,7 @@ protected:
 	float m_focusDistance = 10.0f;
 	mt::vec2 m_focusScreen = mt::vec2(0.5f, 0.5f);
 	double m_fxLastTime = -1.0;
+	double m_suspendedFocusTime = -1.0;
 
 	/// Tracking offset over the base (object) orientation, local yaw/pitch/roll.
 	float m_trackYaw = 0.0f;
@@ -199,6 +200,7 @@ protected:
 
 	KX_GameObject *FindPropertyFocus(bool rescan, double curtime);
 	void UpdateFocus(float dt, double curtime);
+	void UpdateFocusDistance(float dt);
 	void UpdateTracking(float dt);
 	void UpdateShake(float dt);
 	void UpdateMotion(float dt);
@@ -254,6 +256,8 @@ public:
 	void UnlinkObject(KX_GameObject *object);
 	/// Focus sensor, tracking and shake, once per frame for the active camera.
 	void UpdateGameFX(double curtime);
+	/// Only the focus distance, for a camera moved while its scene is suspended (photo mode).
+	void UpdateSuspendedFocus(double curtime);
 	void UpdateHeadTracking(float dt);
 	void UpdateVRComfort(float dt);
 	float GetVRVignette() const { return m_vrVignette; }

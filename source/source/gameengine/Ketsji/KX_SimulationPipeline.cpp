@@ -216,6 +216,10 @@ void KX_SimulationPipeline::Update(bool deformAnimations)
 				light->UpdateFlicker(m_engine->GetFrameTime());
 			}
 		}
+		else if (KX_Camera *activeCamera = scene->GetActiveCamera()) {
+			// Python can still move the camera of a suspended scene: keep its depth of field in focus.
+			activeCamera->UpdateSuspendedFocus(m_engine->GetFrameTime());
+		}
 	}
 
 	// Once per step, so every actor of every scene shares one clock.

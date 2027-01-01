@@ -631,7 +631,30 @@ void KX_Camera::UpdateGameFX(double curtime)
 
 	UpdateFocus(dt, curtime);
 	UpdateTracking(dt);
+	UpdateFocusDistance(dt);
 
+	UpdateShake(dt);
+	UpdateMotion(dt);
+}
+
+void KX_Camera::UpdateSuspendedFocus(double curtime)
+{
+	if (!(m_gameFX.flag & CAM_GFX_DOF)) {
+		return;
+	}
+
+	// Own clock: m_fxLastTime must keep matching the last active pose used by UpdateMotion.
+	const double lastTime = std::max(m_fxLastTime, m_suspendedFocusTime);
+	float dt = (lastTime < 0.0) ? 0.0f : (float)(curtime - lastTime);
+	m_suspendedFocusTime = curtime;
+	dt = std::max(0.0f, std::min(dt, 0.25f));
+
+	UpdateFocus(dt, curtime);
+	UpdateFocusDistance(dt);
+}
+
+void KX_Camera::UpdateFocusDistance(float dt)
+{
 	// Distance along the rendered view axis (what the DOF compares against linear depth).
 	const mt::mat3 ori = GetRenderOrientation();
 	const mt::vec3 pos = GetRenderPosition();
@@ -671,9 +694,6 @@ void KX_Camera::UpdateGameFX(double curtime)
 	else {
 		m_focusScreen = mt::vec2(0.5f, 0.5f);
 	}
-
-	UpdateShake(dt);
-	UpdateMotion(dt);
 }
 
 void KX_Camera::UpdateView(RAS_Rasterizer* rasty, KX_Scene* scene, RAS_Rasterizer::StereoMode stereoMode,

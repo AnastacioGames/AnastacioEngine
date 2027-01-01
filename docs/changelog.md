@@ -8,6 +8,13 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-01 — Câmera: foco do desfoque acompanha com a cena suspensa
+
+- Com a cena em `suspend()`, a distância do foco da câmera ativa ficava congelada, mesmo que o Python movesse a
+  câmera ou mudasse `focusManualDistance`. Agora `KX_Camera::UpdateSuspendedFocus` atualiza só o foco, e só com o
+  Depth of Field ligado. Rastreio, tremor e demais efeitos continuam parados na pausa.
+- Feito para o modo foto do RolimaRacer.
+
 ## 2027-01-01 — Logic Bricks: visual clássico volta a ser o padrão
 
 - O Logic Editor abre no visual antigo (caixas do tema, botões no cabeçalho do brick e ícones de ligação), com as
