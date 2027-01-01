@@ -8,6 +8,25 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2026-12-31 — Guia multiplayer no Linux (issue #7)
+
+- Ubuntu 22.04 com Xvfb, build incremental de editor e player. A correção `16434829` passou no
+  registro de componente com `network`, `audio`, `texture` e `from Range.network import steam`.
+  Dois registros consecutivos passaram com limpeza dos módulos temporários.
+- O controlador do teste agora espera `Partida.start()` antes de acessar `jogadores`. O script confere
+  a saída dos dois processos, conexão, início e fim da partida e procura exceções também no stdout.
+- Guia de `anastacio-docs` em `5f7fba2a`, host e cliente em 127.0.0.1, saída 0. Movimento do cliente
+  replicado. O exemplo cria apenas o boneco do cliente, pois o host local não dispara `on_player_join`.
+  Em cópia do guia com criação explícita do host, ambas as instâncias registraram os dois movimentos.
+- Passaram os 121 testes do núcleo de rede, 102 do menu e duas partidas com retorno ao lobby e reentrada.
+  Dos dez cenários de `run_net_test.sh`, oito passaram de primeira com cópias dos backups `.blend1`.
+  Faltavam as cenas originais. A cópia de predição precisou de `Rig` com replicação e propriedade inteira
+  `ammo` replicada. Com llvmpipe, faltaram amostras nos tempos padrão. Com `NET_SECONDS=17` em
+  `relevance` e `24` em `predict`, ambos passaram (73 quadros com entrada e 36/36 disparos compensados).
+  Sem renderização, ambos passaram nos tempos padrão. O editor avisou que faltava `cycles` ao usar os
+  scripts da árvore de fontes. Os três geradores passaram sem esse erro com os scripts instalados.
+  Evidências locais em `artifacts/issue7/`.
+
 ## 2026-12-31 — Windows Release, RTX 5060 Laptop, driver 616.64
 
 - Vídeos sintéticos de 5 s em loop, 3840×2160 a 30 fps, 8 bits 4:2:0. O player registrou

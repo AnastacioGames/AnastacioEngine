@@ -497,6 +497,32 @@ script confere no fim. Num host 24.04+ (so OCIO 2.x) configure com `-DWITH_OPENC
 e Fedora limpos); `libgbm`, ALSA/Pulse e Wayland ficam no sistema, como em qualquer desktop. O pacote tambem traz `range-engine.png`, `RangeEngine.desktop` e `install-desktop.sh` (icone no menu e na
 dock; a janela X11 ja define o icone sozinha via `_NET_WM_ICON`).
 
+## Guia multiplayer no Linux
+
+O [teste do guia](../tools/debug/cenas/docs_guias/rodar_guia_multiplayer.sh) verifica o registro de
+componentes no editor e executa host e cliente em 127.0.0.1. Use o editor e o player instalados em
+`build-linux-editor/bin`, com Xvfb e `xauth`. O gerador lê os exemplos de `multiplayer.md` do
+repositório `anastacio-docs` ao lado da engine. Para outra localização, defina
+`ANASTACIO_DOCS_GUIAS` com o caminho absoluto da pasta que contém esse arquivo.
+
+Na raiz da engine, execute em uma pasta de saída nova para separar os logs de cada rodada.
+
+```bash
+mkdir -p artifacts
+saida=$(mktemp -d "$PWD/artifacts/guia-multiplayer.XXXXXX")
+ALSOFT_DRIVERS=null xvfb-run -a bash tools/debug/cenas/docs_guias/rodar_guia_multiplayer.sh "$saida"
+```
+
+Confira `gen.log` para a geração da cena e `host/guia_multiplayer_host.txt` e
+`client/guia_multiplayer_client.txt` para as posições. O script exige conexão, início da partida e
+fim dos dois processos sem traceback. Confira o movimento nos dois logs após a tecla D simulada.
+No guia em `5f7fba2a`, só o cliente recebe um personagem. Para jogar também como host, o exemplo
+precisa criar o personagem de ID 0 após abrir a sala. O evento `on_player_join` só anuncia quem entra.
+
+A validação da [issue #7](https://github.com/AnastacioGames/AnastacioEngine/issues/7) cobre as
+importações durante o registro de componentes. A importação de `steam` nessa etapa não exercita o
+serviço Steam.
+
 ## Testes do Cycles (GTest) no Linux
 
 Validado em 2026-09-26 (Ubuntu, OpenEXR 3.1): 10 binarios, 177/177 testes passando. Use um diretorio proprio

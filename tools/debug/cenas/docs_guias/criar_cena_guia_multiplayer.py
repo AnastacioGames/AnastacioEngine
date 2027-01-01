@@ -113,6 +113,9 @@ def tick(cont):
         log("papel=%s porta=%d teclado falso=%s" % (ROLE, PORT, teclado_falso.instalar()))
     t = time.time() - F["t0"]
     partida = scene.objects["Partida"].components[0]
+    # O controlador pode rodar antes de Partida.start() registrar on_player_join.
+    if not hasattr(partida, "jogadores"):
+        return
     if ROLE == "host":
         if uma_vez("host"):
             log("host() -> %r" % network.host(PORT, max_players=4, room_name="guia", websocket_port=0))

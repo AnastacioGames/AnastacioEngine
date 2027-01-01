@@ -326,6 +326,9 @@ validados no Linux e no Windows. Plano em [`multiplayer-plan.md`](multiplayer-pl
 
 Aberto:
 
+- Guia multiplayer do site — incluir a criação do personagem do host local. O exemplo usa apenas
+  `on_player_join`, disparado para os clientes que entram. [Teste no Linux](linux-build.md#guia-multiplayer-no-linux).
+
 - **Complemento Steam** (Windows implementado, SDK 1.55, `Range.network.steam`;
   [guia](steam-complement-development.md),
   [plano](steam-multiplayer-plan.md)). Pendentes: dois jogadores em redes distintas com relay confirmado,
