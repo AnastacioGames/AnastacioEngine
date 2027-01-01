@@ -204,6 +204,18 @@ def register():
         set=properties_game_render._taa_preview_set,
     )
 
+    from .properties_data_camera import camera_preview_property
+    for prop, option, name, description in (
+            ("ae_dof_viewport", "use_camera_dof", "Render Depth of Field",
+             "Render Depth of Field in Viewport (camera view)"),
+            ("ae_speed_blur_viewport", "use_camera_motion_blur", "Render Speed Blur",
+             "Render Speed Blur and Directional Blur in Viewport (camera view)"),
+            ("ae_directional_blur_viewport", "use_camera_motion_blur", "Render Directional Blur",
+             "Render Directional Blur and Speed Blur in Viewport (camera view)"),
+            ("ae_lens_viewport", "use_camera_lens", "Render Lens",
+             "Render Aberration, Vignette and Fisheye in Viewport (camera view)")):
+        setattr(WindowManager, prop, camera_preview_property(option, name, description))
+
     ########### Range Input System ###########
     blender_to_ge_conversion_table = {
         "NOKEY": "0",

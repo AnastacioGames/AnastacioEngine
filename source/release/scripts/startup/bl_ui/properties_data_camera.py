@@ -23,6 +23,39 @@ from rna_prop_ui import PropertyPanel
 from range_web import platform_limits
 
 
+def _screen_view3ds():
+    screen = bpy.context.screen
+    return [area.spaces.active for area in screen.areas if area.type == 'VIEW_3D'] if screen else []
+
+
+def camera_preview_property(option, name, description):
+    """Camera icon of a camera effect: same option as the 3D View's Game Preview, in every 3D View."""
+    def get(self):
+        views = _screen_view3ds()
+        return bool(views) and all(getattr(view.fx_settings, option) for view in views)
+
+    def set(self, value):
+        views = _screen_view3ds()
+        for view in views:
+            setattr(view.fx_settings, option, value)
+        # These effects are only drawn in camera view: make one 3D View look through the camera.
+        if value and views and bpy.context.scene.camera:
+            if not any(view.region_3d.view_perspective == 'CAMERA' for view in views):
+                views[0].region_3d.view_perspective = 'CAMERA'
+            for view in views:
+                if view.viewport_shade in {'BOUNDBOX', 'WIREFRAME'}:
+                    view.viewport_shade = 'MATERIAL'
+
+    return bpy.props.BoolProperty(name=name, description=description, get=get, set=set)
+
+
+def _draw_effect_toggle(row, context, prop):
+    sub = row.row(align=True)
+    sub.alignment = 'RIGHT'
+    sub.enabled = bool(_screen_view3ds())
+    sub.prop(context.window_manager, prop, text="", icon="RESTRICT_RENDER_OFF")
+
+
 class CameraButtonsPanel:
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
@@ -364,7 +397,9 @@ class DATA_PT_camera_game_effects(CameraButtonsPanel, Panel):
         fx = cam.game_fx
 
         box = layout.box()
-        box.prop(fx, "use_dof")
+        row = box.row()
+        row.prop(fx, "use_dof")
+        _draw_effect_toggle(row, context, "ae_dof_viewport")
         if fx.use_dof:
             platform_limits.draw_note(box, "dof")
             row = box.row()
@@ -374,14 +409,18 @@ class DATA_PT_camera_game_effects(CameraButtonsPanel, Panel):
             col.prop(cam.gpu_dof, "blades")
 
         box = layout.box()
-        box.prop(fx, "use_speed_blur")
+        row = box.row()
+        row.prop(fx, "use_speed_blur")
+        _draw_effect_toggle(row, context, "ae_speed_blur_viewport")
         if fx.use_speed_blur:
             col = box.column(align=True)
             col.prop(fx, "speed_blur_strength")
             col.prop(fx, "speed_blur_max_speed")
 
         box = layout.box()
-        box.prop(fx, "use_directional_blur")
+        row = box.row()
+        row.prop(fx, "use_directional_blur")
+        _draw_effect_toggle(row, context, "ae_directional_blur_viewport")
         if fx.use_directional_blur:
             col = box.column(align=True)
             col.prop(fx, "directional_blur_strength")
@@ -391,7 +430,9 @@ class DATA_PT_camera_game_effects(CameraButtonsPanel, Panel):
             layout.prop(fx, "use_blur_protect")
 
         box = layout.box()
-        box.label(text="Cat Eye Lens:", icon="RESTRICT_VIEW_OFF")
+        row = box.row()
+        row.label(text="Cat Eye Lens:", icon="RESTRICT_VIEW_OFF")
+        _draw_effect_toggle(row, context, "ae_lens_viewport")
         row = box.row()
         row.prop(fx, "use_cat_eye", text="Bokeh", toggle=True)
         row.prop(fx, "use_chromatic", text="Aberration", toggle=True)
