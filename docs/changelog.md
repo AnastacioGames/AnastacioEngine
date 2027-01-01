@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-01 — Linux 0.8.0 — filtro subaquático no Mesa
+
+- O Mesa da Intel rejeitou a variável GLSL `packed` na cena de água. O filtro agora usa
+  `packedDroplets`. A mesma correção entra no pacote Linux sobre a tag original, conforme
+  [roteiro da release](release-0.8.0-linux.md).
+
 ## 2027-01-01 — Cenas linkadas: ajustes perdidos e abertura lenta
 
 - A versão Range/UPBGE do arquivo não era lida nas bibliotecas (ficava 0). Toda cena linkada, anexada ou carregada por LibLoad passava

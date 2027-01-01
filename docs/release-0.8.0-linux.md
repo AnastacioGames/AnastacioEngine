@@ -17,6 +17,11 @@ O primeiro build do CI (run 53202231061) falhou nos testes: o editor não abria 
 Corrigido no empacotador (`libjack` e `libxcb-shape` passam a ir em `lib/`); o workflow usa o
 `package-runtime.sh` do `main` sobre o código da tag. Use o run mais recente.
 
+O run 53211800353 passou no CI, mas no Intel RPL-P (Mesa 25.2.8) o efeito subaquático foi desativado
+com `unexpected PACKED_TOK`. Em 2027-01-01 o usuário autorizou publicar o Linux com uma única correção
+sobre a tag. O workflow troca a variável GLSL `packed` por `packedDroplets` no filtro subaquático e
+confere o SHA-256 do shader corrigido. Não usar o pacote do run 53211800353.
+
 ## Passos
 
 1. `git pull` no `main`.

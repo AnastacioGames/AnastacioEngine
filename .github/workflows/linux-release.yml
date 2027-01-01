@@ -41,8 +41,13 @@ jobs:
           ref: ${{ github.sha }}
           path: ci
       - name: Empacotador do main
-        # So o script de empacotar vem do main; o codigo compilado e o da tag.
         run: cp ci/tools/linux/package-runtime.sh tools/linux/package-runtime.sh
+      - name: Corrigir palavra reservada do GLSL na 0.8.0 (Mesa)
+        if: env.VERSION == '0.8.0'
+        run: |
+          shader=source/source/gameengine/Rasterizer/RAS_OpenGLFilters/RAS_Underwater2DFilter.glsl
+          sed -i 's/\bpacked\b/packedDroplets/g' "$shader"
+          echo "babe0798210c532e9d739f92d72bb7ab687c2775cdd1d8f23e176d9024773e9e  $shader" | sha256sum -c -
       - name: Runtime Web e launchers das releases publicadas
         env:
           GH_TOKEN: ${{ github.token }}

@@ -180,10 +180,10 @@ void main()
 	float surface = water_data[4].z + dot(water_data[4].xy, front.xy - water_data[6].zw);
 	if (front.z > surface) {
 		/* [7].w packs the lens state: whole centiseconds since coming out * 128 + the strength in hundredths. */
-		float packed = water_data[7].w;
-		if (packed > 0.0) {
-			float strength = mod(packed, 128.0) / 100.0;
-			float elapsed = floor(packed / 128.0) / 100.0;
+		float packedDroplets = water_data[7].w;
+		if (packedDroplets > 0.0) {
+			float strength = mod(packedDroplets, 128.0) / 100.0;
+			float elapsed = floor(packedDroplets / 128.0) / 100.0;
 			float start = water_data[6].y - elapsed;
 			/* Round drops running down on top of the film, drying out over the first 8 seconds. */
 			float aspect = abs(dFdy(uv.y) / max(abs(dFdx(uv.x)), 1e-6));
