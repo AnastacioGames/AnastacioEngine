@@ -1,5 +1,7 @@
 # AnastacioEngine 0.8.0
 
+![AnastacioEngine 0.8.0](https://raw.githubusercontent.com/AnastacioGames/AnastacioEngine/main/release-images/v0.8.0/capa.png)
+
 Versão grande: editor de vídeo dentro da engine, água nativa, luz volumétrica, vídeo 4K no jogo, o Video Player
 no Linux e muita correção de estabilidade.
 
