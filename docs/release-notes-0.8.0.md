@@ -36,6 +36,8 @@ no Linux e muita correção de estabilidade.
 - **Logic Bricks:** visual clássico como padrão, agora com bricks coloridos por tipo e fios em degradê; o estilo
   moderno continua em View > Modern Style.
 - Botão de câmera para ver a prévia de Depth of Field, Speed Blur, Directional Blur e Cat Eye Lens na 3D View.
+- **Aviso de arquivo pesado** (300 MB ou 10.000 objetos): sugere desligar o Undo global e o Auto Save, que voltam
+  ao abrir outro arquivo.
 
 ### Linux, Web e Android
 
