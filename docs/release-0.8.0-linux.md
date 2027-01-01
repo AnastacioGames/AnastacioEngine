@@ -22,6 +22,23 @@ com `unexpected PACKED_TOK`. Em 2027-01-01 o usuário autorizou publicar o Linux
 sobre a tag. O workflow troca a variável GLSL `packed` por `packedDroplets` no filtro subaquático e
 confere o SHA-256 do shader corrigido. Não usar o pacote do run 53211800353.
 
+## Atualização no PC Windows
+
+1. Na raiz do repositório, confira `git status`. Com a árvore limpa, rode `git switch main` e
+   `git pull --ff-only origin main`. O commit `ae31c2de` corrige o filtro e `ec18b631` atualiza o mapa
+   de leitura dos arquivos. O ZIP Windows da 0.8.0 continua sendo o original.
+2. No ambiente MSVC de [AGENTS.md](../AGENTS.md), com `VSLANG=1033`, rode
+   `ninja ge_rasterizer_shaders RangeEngine RangeRuntime` em `build`. Isso incorpora o GLSL nos dois
+   executáveis. O Ninja apenas embute o texto. A compilação do shader acontece na GPU ao executar a cena.
+3. Na raiz, gere uma cena com
+   `build\bin\AnastacioEngine.exe -b --factory-startup -P tools\debug\cenas\criar_cena_agua.py -- "%CD%\artifacts\agua080.range"`
+   em cmd, criando a pasta `artifacts` se necessário. Rode com P no editor e com
+   `build\bin\AnastacioRuntime.exe artifacts\agua080.range`. Teste também a câmera dentro e fora da água.
+   Verifique o efeito submerso e as gotas na lente. Procure no console por `GPUShader: compile error`,
+   `PACKED_TOK` ou `Underwater effect disabled`.
+4. O problema foi observado no Intel com Mesa. Ainda falta validar no driver do PC Windows.
+   Não mover a tag nem substituir o ZIP publicado ao atualizar os binários locais.
+
 ## Passos
 
 1. `git pull` no `main`.

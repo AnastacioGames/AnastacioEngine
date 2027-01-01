@@ -21,6 +21,8 @@ Para quem abre o projeto pela primeira vez, ou numa máquina nova, nesta ordem:
 
 ## Estado atual
 
+- [0.8.0 — atualização no PC Windows e validação do shader da água](release-0.8.0-linux.md#atualização-no-pc-windows)
+
 - [Investigação da exportação de vídeo e Film Grain](plano-exportacao-video-grain.md): medições preliminares e plano para revisão conjunta.
 
 - [Estudo de modernização do processamento](estudo-modernizacao-processamento.md): referências de CPU,
