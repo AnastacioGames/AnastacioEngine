@@ -63,8 +63,8 @@ no Linux e muita correção de estabilidade.
 ## Downloads
 
 - Windows: `AnastacioEngine-0.8.0-windows-x64.zip`
-- Linux: em preparação; o pacote entra nesta página depois. Até lá, use a
-  [0.7.4](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.4).
+- Linux: `AnastacioEngine-0.8.0-linux-x86_64.tar.xz` (Ubuntu 22.04 ou mais novo, inclui o runtime Web).
+  Inclui a correção do efeito subaquático para drivers Mesa.
 
 Confira os arquivos com `SHA256SUMS.txt`.
 

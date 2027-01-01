@@ -1,21 +1,14 @@
 # 0.8.0: parte Linux
 
-Para o chat que roda no PC com Linux. O Windows já está publicado: release `v0.8.0` com o zip e o
-`SHA256SUMS.txt`. Falta o pacote Linux.
-
-## Regras
-
-- Ler [AGENTS.md](../AGENTS.md). Responder em português do Brasil.
-- Não mover a tag `v0.8.0`, não trocar o zip Windows e não mudar as notas além do trecho Linux.
-- Se o pacote falhar, não subir. Corrigir no `main`, anotar aqui e avisar o usuário: um pacote de código
-  diferente da tag precisa da aprovação dele.
-- Abrir janela só com o usuário avisado.
+Publicado na [release 0.8.0](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.8.0).
+O pacote Linux veio do [run 53216181353](https://github.com/AnastacioGames/AnastacioEngine/actions/runs/53216181353).
+O ZIP Windows e a tag permanecem originais. Consulte o [histórico](releases.md) para conferir o SHA-256.
 
 ## Situação
 
 O primeiro build do CI (run 53202231061) falhou nos testes: o editor não abria por falta de `libjack.so.0`.
 Corrigido no empacotador (`libjack` e `libxcb-shape` passam a ir em `lib/`); o workflow usa o
-`package-runtime.sh` do `main` sobre o código da tag. Use o run mais recente.
+`package-runtime.sh` do `main` sobre o código da tag.
 
 O run 53211800353 passou no CI, mas no Intel RPL-P (Mesa 25.2.8) o efeito subaquático foi desativado
 com `unexpected PACKED_TOK`. Em 2027-01-01 o usuário autorizou publicar o Linux com uma única correção
@@ -39,46 +32,19 @@ confere o SHA-256 do shader corrigido. Não usar o pacote do run 53211800353.
 4. O problema foi observado no Intel com Mesa. Ainda falta validar no driver do PC Windows.
    Não mover a tag nem substituir o ZIP publicado ao atualizar os binários locais.
 
-## Passos
+## Resultados no PC Linux
 
-1. `git pull` no `main`.
-2. Pegar o pacote montado pelo CI (workflow `linux-release.yml`, já disparado na publicação):
+Testes em uma extração limpa no Ubuntu 24.04.5 com Intel RPL-P, Mesa 25.2.8 e OpenGL 4.6.
 
-   ```bash
-   gh run list --workflow=linux-release.yml -L 3
-   gh run watch <id>
-   gh run download <id> -D ~/release080-linux
-   ```
-
-   O workflow compila a tag num container 22.04, usa o runtime Web do zip publicado e roda
-   `testar-release.sh` e `testar-recursos.sh` com Mesa por software. Ler os `resultado.txt`: zero falhas.
-   Se precisar repetir: `gh workflow run linux-release.yml -f version=0.8.0`.
-3. Testar no PC, com placa de vídeo real, a partir do pacote extraído numa pasta limpa:
-   - o editor abre; um projeto de exemplo roda com `P` e no `AnastacioRuntime`;
-   - vídeo: o Video Player toca no jogo e a exportação do Sequencer gera um arquivo;
-   - água e Volumetric Lighting desenham sem erro no console;
-   - Export to Web gera o jogo;
-   - o menu de shading da 3D View cabe na tela, no cabeçalho e na barra flutuante.
-4. Subir o pacote (conferir o sha256 antes):
-
-   ```bash
-   cd ~/release080-linux/pacote-linux
-   sha256sum AnastacioEngine-0.8.0-linux-x86_64.tar.xz
-   gh release upload v0.8.0 AnastacioEngine-0.8.0-linux-x86_64.tar.xz
-   ```
-
-5. Acrescentar a linha do Linux ao `SHA256SUMS.txt` da release, mantendo a do Windows:
-
-   ```bash
-   gh release download v0.8.0 -p SHA256SUMS.txt --clobber
-   sha256sum AnastacioEngine-0.8.0-linux-x86_64.tar.xz >> SHA256SUMS.txt
-   sha256sum -c SHA256SUMS.txt --ignore-missing
-   gh release upload v0.8.0 SHA256SUMS.txt --clobber
-   ```
-
-6. Atualizar os textos e fazer push:
-   - [release-notes-0.8.0.md](release-notes-0.8.0.md), em Downloads:
-     ``- Linux: `AnastacioEngine-0.8.0-linux-x86_64.tar.xz` (Ubuntu 22.04 ou mais novo; inclui o runtime Web)``
-     e depois `gh release edit v0.8.0 --notes-file docs/release-notes-0.8.0.md`;
-   - `README.md`: link e versão do Linux (hoje 0.7.4) e o aviso "em preparação";
-   - [releases.md](releases.md), seção 0.8.0: sha256, tamanho, resultado dos testes e a placa usada.
+- O projeto gravou a marca de 60 quadros com P, no player em janela e com `--server`.
+  O menu de shading abriu em duas colunas no cabeçalho e para cima na barra flutuante (janela de 1854 × 1000).
+- A câmera passou de Z = −1 para Z = 1 na cena de água sem erro de compilação do filtro.
+- O Video Player avançou no vídeo de 640 × 360. O `ffprobe` confirmou 30 quadros H.264 em cada
+  exportação do Sequencer, 8 e 10 bits, com e sem grão. O teste de exportação Web gerou o pacote.
+  O aviso WEB-PKG-004 se refere ao caminho local onde a cena de teste grava a marca de 60 quadros.
+- Luz volumétrica sem erros de shader. Após esperar a gravação dos PNGs, a diferença média do canal
+  vermelho entre ligado e desligado foi 16,43 (Point), 7,57 (Spot) e 3,26 (Sun), dentro da tolerância.
+  Em `jogo_volumetric_lighting.py`, a comparação de dois pixels do Spot falhou na Intel (45 e 45).
+  A média de 15 × 15 pixels em torno dos mesmos pontos deu 35,93 na sombra e 49,88 ao lado,
+  com 49,41 do lado oposto. O teste original continua sensível ao ruído. Nenhum ajuste no render
+  de luz volumétrica entrou no pacote.

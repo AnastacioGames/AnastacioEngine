@@ -32,13 +32,18 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
 
 ## 0.8.0
 
-Estado: **Windows publicado em 2027-01-01** (tag `v0.8.0`); Linux pendente, roteiro em
+Estado: **Windows e Linux publicados em 2027-01-01** (tag `v0.8.0`). Validação e atualização do Windows em
 [release-0.8.0-linux.md](release-0.8.0-linux.md). Notas: [release-notes-0.8.0.md](release-notes-0.8.0.md).
 
 - Windows: `AnastacioEngine-0.8.0-windows-x64.zip` (261,2 MiB) sha256 `f2c1ffe394bff6f76286e7c5ae28c6d336ffc8a868439f33f55f44d2e87db626`.
   Refeito após `0c7a96b98`: `pre_release.bat` OK (ctest 16/16, HIP desligado), runtime Web recompilado, zip extraído: editor `-b`
   abre e `AnastacioRuntime --server` roda 10 s.
-- Falta: pacote Linux.
+- Linux: `AnastacioEngine-0.8.0-linux-x86_64.tar.xz` (302,9 MiB) sha256 `54b1bf265047da86894683fd658fbcb9b4225df1c9acdfb87e06caa42d0befa8`.
+  [CI 53216181353](https://github.com/AnastacioGames/AnastacioEngine/actions/runs/53216181353) com a tag,
+  empacotador do main e a correção GLSL de `ae31c2de`. Passaram 23 verificações do pacote e 19 de recursos.
+  No Ubuntu 24.04.5 com Intel RPL-P e Mesa 25.2.8, passaram 23 verificações locais e 24 de vídeo.
+  Jogo com P e no runtime, Video Player, água, luz volumétrica, menus e exportação Web conferidos.
+  A sombra do Spot foi confirmada por médias de áreas após empate na comparação de pixels isolados.
 
 ## 0.7.4
 

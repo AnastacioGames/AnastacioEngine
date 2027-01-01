@@ -14,18 +14,18 @@ compatíveis: o formato `.range` e os módulos `Range` e `bge` permanecem os mes
 
 ## Download
 
-Versão atual: **[AnastacioEngine 0.8.0](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.8.0)** (Windows; o pacote Linux está em preparação)
+Versão atual: **[AnastacioEngine 0.8.0](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.8.0)** (Windows e Linux)
 
 | Pacote | Conteúdo |
 |---|---|
 | [Windows x64 (0.8.0)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.8.0/AnastacioEngine-0.8.0-windows-x64.zip) | Editor e runtime, portátil (extraia e rode). |
 | [SHA-256 dos pacotes 0.8.0](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.8.0/SHA256SUMS.txt) | Hash para conferir o download. |
-| [Linux x86_64 (0.7.4)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.4/AnastacioEngine-0.7.4-linux-x86_64.tar.xz) | Editor e runtime, portátil (extraia e rode), com as bibliotecas incluídas. |
+| [Linux x86_64 (0.8.0)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.8.0/AnastacioEngine-0.8.0-linux-x86_64.tar.xz) | Editor e runtime, portátil (extraia e rode), com bibliotecas e runtime Web (Ubuntu 22.04 ou mais novo). |
 
 **Como usar:** extraia o pacote numa pasta própria e abra `AnastacioEngine.exe` (Windows) ou `AnastacioEngine` (Linux).
 Para rodar um jogo exportado, use `AnastacioRuntime.exe` (Windows) ou `AnastacioRuntime` (Linux). Os alvos de build continuam `RangeEngine`/`RangeRuntime`.
-No Linux não é preciso instalar bibliotecas: o pacote já traz
-as que usa em `lib/` e depende só do que qualquer desktop tem (driver de vídeo, X11/Wayland, som). Para pôr o
+No Linux, o pacote inclui as bibliotecas em `lib/` e usa o driver de vídeo, a interface gráfica e o som do sistema.
+Se o editor não abrir no Ubuntu por falta de `libOpenGL.so.0`, rode `sudo apt install libopengl0`. Para pôr o
 ícone no menu e na dock, rode `./install-desktop.sh` dentro da pasta.
 
 ## Novidades da 0.8.0

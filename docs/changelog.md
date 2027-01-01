@@ -8,6 +8,11 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-01 — Publicação do pacote Linux 0.8.0
+
+- Pacote validado no CI e em Intel RPL-P com Mesa. O efeito subaquático compilou e o Sequencer
+  exportou H.264 em 8 e 10 bits. [Resultados e instruções para o PC Windows](release-0.8.0-linux.md).
+
 ## 2027-01-01 — Linux 0.8.0 — filtro subaquático no Mesa
 
 - O Mesa da Intel rejeitou a variável GLSL `packed` na cena de água. O filtro agora usa

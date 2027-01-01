@@ -64,8 +64,7 @@ Correção feita em 14/12 e publicada na 0.7.4 (ver [changelog](changelog.md)), 
 
 Video Properties e Sequencer ([plano](sequencer-plano-clipchamp.md), [exportação](exportacao-video.md)), posteriores à 0.7.4.
 
-- Aceito pelo usuário em 2027-01-01. Falta a primeira versão publicada (0.8.0).
-- Exportação: rodar `tools/test_export_video_linux.sh` no Linux (libx264 10 bits), rodar no Windows o caso de 8 bits
+- Exportação: rodar no Windows o caso de 8 bits
   com grão e conferir a barra de progresso no editor.
 - Tutoriais: V1 e V2 só testados no Linux com tela virtual (falta Windows e aceite); V3 a V7 por fazer
   ([plano](plano-tutoriais.md)).
