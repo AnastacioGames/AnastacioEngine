@@ -1,0 +1,2 @@
+Imagens geradas individualmente com a ferramenta de geracao de imagens da OpenAI, a partir de instrucoes textuais para os temas indicados pelos nomes dos arquivos. Nenhuma imagem da internet foi usada como referencia.
+Candidatas para avaliacao: resolucao original do gerador; projecao 360, emendas e polos nao verificados.
