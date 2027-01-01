@@ -40,6 +40,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: ci
+      - name: Empacotador do main
+        # So o script de empacotar vem do main; o codigo compilado e o da tag.
+        run: cp ci/tools/linux/package-runtime.sh tools/linux/package-runtime.sh
       - name: Runtime Web e launchers das releases publicadas
         env:
           GH_TOKEN: ${{ github.token }}

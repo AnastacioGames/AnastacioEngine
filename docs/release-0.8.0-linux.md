@@ -11,6 +11,12 @@ Para o chat que roda no PC com Linux. O Windows já está publicado: release `v0
   diferente da tag precisa da aprovação dele.
 - Abrir janela só com o usuário avisado.
 
+## Situação
+
+O primeiro build do CI (run 53202231061) falhou nos testes: o editor não abria por falta de `libjack.so.0`.
+Corrigido no empacotador (`libjack` e `libxcb-shape` passam a ir em `lib/`); o workflow usa o
+`package-runtime.sh` do `main` sobre o código da tag. Use o run mais recente.
+
 ## Passos
 
 1. `git pull` no `main`.
