@@ -64,7 +64,7 @@ Correção feita em 14/12 e publicada na 0.7.4 (ver [changelog](changelog.md)), 
 
 Video Properties e Sequencer ([plano](sequencer-plano-clipchamp.md), [exportação](exportacao-video.md)), posteriores à 0.7.4.
 
-- Falta o aceite do usuário das fases 1 a 8 e a primeira versão publicada.
+- Aceito pelo usuário em 2027-01-01. Falta a primeira versão publicada (0.8.0).
 - Exportação: rodar `tools/test_export_video_linux.sh` no Linux (libx264 10 bits), rodar no Windows o caso de 8 bits
   com grão e conferir a barra de progresso no editor.
 - Tutoriais: V1 e V2 só testados no Linux com tela virtual (falta Windows e aceite); V3 a V7 por fazer
@@ -147,7 +147,7 @@ luz do ambiente.
 Água nativa ([plano](plano-agua-realista.md)): fases 1 a 5 e Planar Reflection no `main`, depois da 0.7.4
 (testadas no Windows e, desde 2026-12-27, na Web pelo Chrome e no Android; ver changelog de 2026-12-21 e 2026-12-27).
 
-- Falta: aceite visual do usuário, custo de GPU (passe principal 2,76 ms a 1080p na demo), avisos em
+- Aceite do usuário em 2027-01-01. Falta: custo de GPU (passe principal 2,76 ms a 1080p na demo), avisos em
   `platform_limits.py` (na Web, os shaders levam ~17-24 s no Chrome com D3D11), medir no PC o ganho da
   Quality Simple (no Android, Adreno 660: ~24 → ~41 FPS), conferir o Auto em iPhone/iPad e testar GPU fraca, câmera ortográfica,
   split screen e MSAA.

@@ -97,10 +97,10 @@ procure por assunto com `grep -n "^## .*termo" docs/changelog*.md`.
 Depois da 0.7.4 (no `main`, sem versão publicada):
 
 - **Água nativa** (superfície, espuma, volume submerso, cáusticas, reflexo planar opcional, `getWaterHeight`),
-  com os nomes de campos da Range 1.8. Aguarda aceite; [plano](docs/plano-agua-realista.md).
+  com os nomes de campos da Range 1.8. Aceita em 2027-01-01; [plano](docs/plano-agua-realista.md).
 - **Editor de vídeo** (editor Video Properties, Sequencer simplificado, texto com efeitos, velocidade, efeitos de
   áudio, controle por IA), exportação em 8/10 bits com grão e progresso ([guia](docs/exportacao-video.md)) e
-  tutoriais de edição. Aguarda aceite.
+  tutoriais de edição. Aceito em 2027-01-01.
 - **Jogo:** Screen de menu bloqueia o clique no HUD da UI Tree; Video Player com fade out antes do `finished`;
   rotação e força do HDRI do World por Python; instâncias com Alpha Blend ordenadas.
 - **Luz e filtros:** Volumetric Lighting (brilho de volume das lâmpadas, no jogo e na 3D View), sombra opcional em Area
