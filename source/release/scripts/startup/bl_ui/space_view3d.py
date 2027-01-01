@@ -3795,7 +3795,7 @@ class VIEW3D_PT_shading(Panel):
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'HEADER'
     bl_label = "Shading"
-    bl_ui_units_x = 12
+    bl_ui_units_x = 23
 
     @classmethod
     def get_shading(cls, context):
@@ -3816,19 +3816,23 @@ class VIEW3D_PT_shading(Panel):
 
         solid_like = view.viewport_shade not in {'BOUNDBOX', 'WIREFRAME'}
 
+        # Duas colunas: em uma só, o popover não cabe na tela quando abre a partir da barra flutuante de baixo.
+        row = layout.row()
+        left = row.column()
+        right = row.column()
+
         # Seções como no Blender 5, com o conteúdo do jogo.
-        layout.label(text="Viewport Shading")
+        left.label(text="Viewport Shading")
         # Todos os modos, inclusive Texture e Bounding Box, que não têm botão na barra.
-        layout.prop(view, "viewport_shade", text="")
-        col = layout.column()
+        left.prop(view, "viewport_shade", text="")
+        col = left.column()
         col.label(text="Lighting")
         if view.viewport_shade == 'MATERIAL':
             draw_environment_preview(col, view)
         else:
             col.prop(view, "show_world")
 
-        layout.separator()
-        col = layout.column()
+        col = right.column()
         col.label(text="Game Preview")
         if solid_like:
             col.prop(view, "show_mist")
@@ -3849,8 +3853,8 @@ class VIEW3D_PT_shading(Panel):
             col.prop(context.scene, "range_video_preview")
         col.prop(view, "show_invisible_lods")
 
-        layout.separator()
-        col = layout.column()
+        right.separator()
+        col = right.column()
         col.label(text="Display")
         if solid_like:
             col.prop(view, "show_backface_culling")
@@ -3861,17 +3865,17 @@ class VIEW3D_PT_shading(Panel):
         col.prop(view, "show_icon_components", text="Component Icons")
 
         if view.viewport_shade == 'SOLID':
-            layout.prop(view, "show_textured_solid")
-            layout.prop(view, "use_matcap")
+            left.prop(view, "show_textured_solid")
+            left.prop(view, "use_matcap")
             if view.use_matcap:
-                layout.template_icon_view(view, "matcap_icon")
+                left.template_icon_view(view, "matcap_icon")
         if view.viewport_shade == 'TEXTURED' or context.mode == 'PAINT_TEXTURE':
             if scene.render.use_shading_nodes:
-                layout.prop(view, "show_textured_shadeless")
+                left.prop(view, "show_textured_shadeless")
 
         if view.viewport_shade not in {'BOUNDBOX', 'WIREFRAME'}:
             if obj and obj.mode == 'EDIT':
-                layout.prop(view, "show_occlude_wire")
+                left.prop(view, "show_occlude_wire")
 
 
 class VIEW3D_PT_empty_hud_base:

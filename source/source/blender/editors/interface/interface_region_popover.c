@@ -190,6 +190,13 @@ static uiBlock *ui_block_func_POPOVER(bContext *C, uiPopupBlockHandle *handle, v
 					UI_block_direction_set(block, UI_DIR_UP | UI_DIR_CENTER_X);
 				}
 			}
+			/* The floating bar of the 3D View is not a header: open upwards from the lower half of the window. */
+			ARegion *ar = CTX_wm_region(C);
+			if (sa && sa->spacetype == SPACE_VIEW3D && ar && ar->regiontype != RGN_TYPE_HEADER &&
+			    block->my < WM_window_pixels_y(CTX_wm_window(C)) / 2)
+			{
+				UI_block_direction_set(block, UI_DIR_UP | UI_DIR_CENTER_X);
+			}
 		}
 
 		/* Estimated a maximum size so we don't go offscreen for low height
