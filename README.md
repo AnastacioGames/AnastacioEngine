@@ -28,6 +28,17 @@ No Linux não é preciso instalar bibliotecas: o pacote já traz
 as que usa em `lib/` e depende só do que qualquer desktop tem (driver de vídeo, X11/Wayland, som). Para pôr o
 ícone no menu e na dock, rode `./install-desktop.sh` dentro da pasta.
 
+## Em breve: 0.8.0
+
+Ainda não publicada; os downloads acima são da 0.7.4.
+
+- **Editor de vídeo** na engine: Video Properties, Sequencer simplificado, texto com efeitos e exportação em 8/10 bits.
+- **Água nativa** e **Volumetric Lighting**, também em PC fraco e celular.
+- **Vídeo 4K** no jogo pela placa de vídeo (Windows) e Video Player no Linux.
+- Muito mais estabilidade com arquivos estragados.
+
+Lista completa nas [notas da 0.8.0](docs/release-notes-0.8.0.md).
+
 ## Novidades da 0.7.4
 
 - **Prévia de ambiente (HDRI)** na 3D View, cena explodida por sistema e Quick Material com Matcap editável.
