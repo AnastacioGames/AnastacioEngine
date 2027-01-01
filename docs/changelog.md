@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-01 — Preparação da 0.8.0
+
+Número da versão, About e [notas do release](release-notes-0.8.0.md). Pacote Windows montado com build limpo
+(HIP desligado) e testado extraído; hash e pendências em [releases.md](releases.md#080). O empacotador passou a
+ignorar executáveis antigos renomeados (`.exe.old-running`, `.exe.preso`). Nada publicado.
+
 ## 2026-12-31 — Guia multiplayer no Linux (issue #7)
 
 - Ubuntu 22.04 com Xvfb, build incremental de editor e player. A correção `16434829` passou no
