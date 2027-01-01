@@ -8,6 +8,16 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-01 — Cenas linkadas: ajustes perdidos e abertura lenta
+
+- A versão Range/UPBGE do arquivo não era lida nas bibliotecas (ficava 0). Toda cena linkada, anexada ou carregada por LibLoad passava
+  de novo pelas conversões de arquivo antigo: partículas GPU voltavam ao padrão (rosa), lâmpadas ganhavam sombra, mundo perdia nós.
+  Agora `read_file_version`, `split_main_newid` e `lib_versions_store/restore` (`readfile.c`) levam a versão até o fim.
+- `is_yet_read` procurava cada bloco pelo nome numa lista; `BLO_expand_main` passa a usar uma tabela. Arquivo de 302 MB com 8 pistas
+  linkadas (34 mil objetos): 17,1 s para 9,1 s.
+- O link acompanha `collision_bound` (colisor de outro objeto).
+- Conferido no RolimaRacer: 16 cenas linkadas iguais às do arquivo único, propriedade por propriedade. Web e Android não testados.
+
 ## 2027-01-01 — Editor: aviso de arquivo pesado
 
 - Ao abrir um arquivo com 300 MB ou 10.000 objetos ou mais, o cartão do aviso de arquivo antigo oferece desligar

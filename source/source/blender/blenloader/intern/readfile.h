@@ -90,6 +90,10 @@ typedef struct FileData {
 	/* see: USE_GHASH_BHEAD */
 	struct GHash *bhead_idname_hash;
 
+	/* IDs by name of the Main being expanded, see expand_ids_create() */
+	struct GHash *expand_ids;
+	struct Main *expand_main;
+
 	ListBase *mainlist;
 	ListBase *old_mainlist;  /* Used for undo. */
 

@@ -527,6 +527,63 @@ static void split_libdata(ListBase *lb_src, Main **lib_main_array, const uint li
 	}
 }
 
+/* UPBGE and Range versions, for the opened file and for its libraries. */
+static void read_file_version_fork(Main *main, const FileGlobal *fg)
+{
+	main->upbgeversionfile = fg->upbgeversion;
+	main->upbgesubversionfile = fg->upbgesubversion;
+	main->rangeversionfile = fg->rangeversion;
+	main->rangesubversionfile = fg->rangesubversion;
+	main->rangeminsubversionfile = fg->rangeminsubversion;
+	/* The original Range Engine stamps its 1.6 releases as 1.6.1001 (Rev 1) and 1.6.1002 (Rev 2),
+	 * above every minsubversion this fork uses (102 and up), so none of the fork's versioning ran
+	 * on those files and the fields it added stayed at zero. The fork started from 1.6 Rev 1:
+	 * read them as the final 1.6 (101), which only skips the versioning Range already had. */
+	/* Same for Range 1.7 and 1.8, which would pass every MAIN_VERSION_RANGE_ATLEAST(1, 6, N). */
+	if (main->rangeversionfile == 1 &&
+	    (main->rangesubversionfile > 6 ||
+	     (main->rangesubversionfile == 6 && main->rangeminsubversionfile >= 1000)))
+	{
+		main->rangesubversionfile = 6;
+		main->rangeminsubversionfile = 101;
+	}
+}
+
+static void copy_file_version_fork(Main *dst, const Main *src)
+{
+	dst->upbgeversionfile = src->upbgeversionfile;
+	dst->upbgesubversionfile = src->upbgesubversionfile;
+	dst->rangeversionfile = src->rangeversionfile;
+	dst->rangesubversionfile = src->rangesubversionfile;
+	dst->rangeminsubversionfile = src->rangeminsubversionfile;
+}
+
+/* Library only keeps the Blender version: hold the others while the libraries are joined to the main and split again. */
+static GHash *lib_versions_store(const ListBase *mainlist)
+{
+	GHash *versions = BLI_ghash_ptr_new(__func__);
+
+	for (const Main *mainvar = mainlist->first; mainvar; mainvar = mainvar->next) {
+		if (mainvar->curlib) {
+			Main *copy = MEM_callocN(sizeof(*copy), __func__);
+			copy_file_version_fork(copy, mainvar);
+			BLI_ghash_insert(versions, mainvar->curlib, copy);
+		}
+	}
+	return versions;
+}
+
+static void lib_versions_restore(ListBase *mainlist, GHash *versions)
+{
+	for (Main *mainvar = mainlist->first; mainvar; mainvar = mainvar->next) {
+		const Main *copy = mainvar->curlib ? BLI_ghash_lookup(versions, mainvar->curlib) : NULL;
+		if (copy) {
+			copy_file_version_fork(mainvar, copy);
+		}
+	}
+	BLI_ghash_free(versions, NULL, MEM_freeN);
+}
+
 void blo_split_main(ListBase *mainlist, Main *main)
 {
 	mainlist->first = mainlist->last = main;
@@ -572,6 +629,7 @@ static void read_file_version(FileData *fd, Main *main)
 			FileGlobal *fg = read_struct(fd, bhead, "Global");
 			if (fg) {
 				main->subversionfile = fg->subversion;
+				read_file_version_fork(main, fg);
 				main->minversionfile = fg->minversion;
 				main->minsubversionfile = fg->minsubversion;
 				MEM_freeN(fg);
@@ -9209,23 +9267,7 @@ static BHead *read_global(BlendFileData *bfd, FileData *fd, BHead *bhead)
 
 	/* copy to bfd handle */
 	bfd->main->subversionfile = fg->subversion;
-	bfd->main->upbgeversionfile = fg->upbgeversion;
-	bfd->main->upbgesubversionfile = fg->upbgesubversion;
-	bfd->main->rangeversionfile = fg->rangeversion;
-	bfd->main->rangesubversionfile = fg->rangesubversion;
-	bfd->main->rangeminsubversionfile = fg->rangeminsubversion;
-	/* The original Range Engine stamps its 1.6 releases as 1.6.1001 (Rev 1) and 1.6.1002 (Rev 2),
-	 * above every minsubversion this fork uses (102 and up), so none of the fork's versioning ran
-	 * on those files and the fields it added stayed at zero. The fork started from 1.6 Rev 1:
-	 * read them as the final 1.6 (101), which only skips the versioning Range already had. */
-	/* Same for Range 1.7 and 1.8, which would pass every MAIN_VERSION_RANGE_ATLEAST(1, 6, N). */
-	if (bfd->main->rangeversionfile == 1 &&
-	    (bfd->main->rangesubversionfile > 6 ||
-	     (bfd->main->rangesubversionfile == 6 && bfd->main->rangeminsubversionfile >= 1000)))
-	{
-		bfd->main->rangesubversionfile = 6;
-		bfd->main->rangeminsubversionfile = 101;
-	}
+	read_file_version_fork(bfd->main, fg);
 	bfd->main->minversionfile = fg->minversion;
 	bfd->main->minsubversionfile = fg->minsubversion;
 	bfd->main->build_commit_timestamp = fg->build_commit_timestamp;
@@ -9614,6 +9656,7 @@ BlendFileData *blo_read_file_internal(FileData *fd, const char *filepath)
 
 	read_libraries(fd, &mainlist);
 
+	GHash *lib_versions = lib_versions_store(&mainlist);
 	blo_join_main(&mainlist);
 
 	lib_link_all(fd, bfd->main);
@@ -9622,11 +9665,15 @@ BlendFileData *blo_read_file_internal(FileData *fd, const char *filepath)
 	if (fd->memfile == NULL) {
 		/* Yep, second splitting... but this is a very cheap operation, so no big deal. */
 		blo_split_main(&mainlist, bfd->main);
+		lib_versions_restore(&mainlist, lib_versions);
 		for (Main *mainvar = mainlist.first; mainvar; mainvar = mainvar->next) {
 			BLI_assert(mainvar->versionfile != 0);
 			do_versions_after_linking(mainvar);
 		}
 		blo_join_main(&mainlist);
+	}
+	else {
+		BLI_ghash_free(lib_versions, NULL, MEM_freeN);
 	}
 
 	BKE_main_id_tag_all(bfd->main, LIB_TAG_NEW, false);
@@ -9773,8 +9820,43 @@ static BHead *find_bhead_from_idname(FileData *fd, const char *idname)
 static ID *is_yet_read(FileData *fd, Main *mainvar, BHead *bhead)
 {
 	const char *idname = bhead_id_name(fd, bhead);
+	if (fd->expand_ids && fd->expand_main == mainvar) {
+		return BLI_ghash_lookup(fd->expand_ids, idname);
+	}
 	/* which_libbase can be NULL, intentionally not using idname+2 */
 	return BLI_findstring(which_libbase(mainvar, GS(idname)), idname, offsetof(ID, name));
+}
+
+/* Name lookup for is_yet_read() while a library is expanded: every new ID of the Main goes through expand_doit_library(). */
+static void expand_ids_create(FileData *fd, Main *mainvar)
+{
+	ListBase *lbarray[MAX_LIBARRAY];
+	int a = set_listbasepointers(mainvar, lbarray);
+
+	fd->expand_ids = BLI_ghash_str_new(__func__);
+	fd->expand_main = mainvar;
+	while (a--) {
+		for (ID *id = lbarray[a]->first; id; id = id->next) {
+			void **val;
+			if (!BLI_ghash_ensure_p(fd->expand_ids, id->name, &val)) {
+				*val = id;  /* same name twice: the first one, as in the list search */
+			}
+		}
+	}
+}
+
+static void expand_ids_add(FileData *fd, Main *mainvar, ID *id)
+{
+	if (id && fd->expand_ids && fd->expand_main == mainvar) {
+		BLI_ghash_reinsert(fd->expand_ids, id->name, id, NULL, NULL);
+	}
+}
+
+static void expand_ids_free(FileData *fd)
+{
+	BLI_ghash_free(fd->expand_ids, NULL, NULL);
+	fd->expand_ids = NULL;
+	fd->expand_main = NULL;
 }
 
 static void expand_doit_library(void *fdhandle, Main *mainvar, void *old)
@@ -9804,7 +9886,8 @@ static void expand_doit_library(void *fdhandle, Main *mainvar, void *old)
 					id = is_yet_read(fd, ptr, bhead);
 
 				if (id == NULL) {
-					read_libblock(fd, ptr, bhead, LIB_TAG_ID_ID | LIB_TAG_INDIRECT, NULL);
+					read_libblock(fd, ptr, bhead, LIB_TAG_ID_ID | LIB_TAG_INDIRECT, &id);
+					expand_ids_add(fd, ptr, id);
 					// commented because this can print way too much
 					// if (G.debug & G_DEBUG) printf("expand_doit: other lib %s\n", lib->name);
 
@@ -9842,7 +9925,12 @@ static void expand_doit_library(void *fdhandle, Main *mainvar, void *old)
 		else {
 			id = is_yet_read(fd, mainvar, bhead);
 			if (id == NULL) {
-				read_libblock(fd, mainvar, bhead, LIB_TAG_NEED_EXPAND | LIB_TAG_INDIRECT, NULL);
+				const int bhead_code = bhead->code;
+				read_libblock(fd, mainvar, bhead, LIB_TAG_NEED_EXPAND | LIB_TAG_INDIRECT, &id);
+				/* an invalid screen is freed by read_libblock() */
+				if (bhead_code != ID_SCR) {
+					expand_ids_add(fd, mainvar, id);
+				}
 			}
 			else {
 				/* this is actually only needed on UI call? when ID was already read before, and another append
@@ -10446,6 +10534,8 @@ static void expand_object(FileData *fd, Main *mainvar, Object *ob)
 		expand_doit(fd, mainvar, ob->proxy);
 	if (ob->proxy_group)
 		expand_doit(fd, mainvar, ob->proxy_group);
+	if (ob->collision_bound)
+		expand_doit(fd, mainvar, ob->collision_bound);
 	if (ob->gpu_particles.collision_ground_object)
 		expand_doit(fd, mainvar, ob->gpu_particles.collision_ground_object);
 
@@ -10784,6 +10874,12 @@ void BLO_expand_main(void *fdhandle, Main *mainvar)
 	ID *id;
 	int a;
 	bool do_it = true;
+	/* Other callbacks use their own handle. */
+	const bool use_expand_ids = (expand_doit == expand_doit_library) && fd && fd->expand_ids == NULL;
+
+	if (use_expand_ids) {
+		expand_ids_create(fd, mainvar);
+	}
 
 	while (do_it) {
 		do_it = false;
@@ -10885,6 +10981,10 @@ void BLO_expand_main(void *fdhandle, Main *mainvar)
 				id = id->next;
 			}
 		}
+	}
+
+	if (use_expand_ids) {
+		expand_ids_free(fd);
 	}
 }
 
@@ -11267,6 +11367,7 @@ static void split_main_newid(Main *mainptr, Main *main_newid)
 	/* We only copy the necessary subset of data in this temp main. */
 	main_newid->versionfile = mainptr->versionfile;
 	main_newid->subversionfile = mainptr->subversionfile;
+	copy_file_version_fork(main_newid, mainptr);
 	BLI_strncpy(main_newid->name, mainptr->name, sizeof(main_newid->name));
 	main_newid->curlib = mainptr->curlib;
 
@@ -11314,6 +11415,7 @@ static void library_link_end(Main *mainl, FileData **fd, const short flag, Scene
 		BLI_path_rel(curlib->name, BKE_main_blendfile_path_from_global());
 	}
 
+	GHash *lib_versions = lib_versions_store((*fd)->mainlist);
 	blo_join_main((*fd)->mainlist);
 	mainvar = (*fd)->mainlist->first;
 	mainl = NULL; /* blo_join_main free's mainl, cant use anymore */
@@ -11322,6 +11424,7 @@ static void library_link_end(Main *mainl, FileData **fd, const short flag, Scene
 
 	/* Yep, second splitting... but this is a very cheap operation, so no big deal. */
 	blo_split_main((*fd)->mainlist, mainvar);
+	lib_versions_restore((*fd)->mainlist, lib_versions);
 	Main main_newid = {0};
 	for (mainvar = ((Main *)(*fd)->mainlist->first)->next; mainvar; mainvar = mainvar->next) {
 		BLI_assert(mainvar->versionfile != 0);
@@ -11523,6 +11626,7 @@ static void read_libraries(FileData *basefd, ListBase *mainlist)
 						/* Set lib version to current main one... Makes assert later happy. */
 						mainptr->versionfile = mainptr->curlib->versionfile = mainl->versionfile;
 						mainptr->subversionfile = mainptr->curlib->subversionfile = mainl->subversionfile;
+						copy_file_version_fork(mainptr, mainl);
 					}
 
 					if (fd == NULL) {
