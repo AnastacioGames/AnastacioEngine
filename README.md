@@ -14,12 +14,12 @@ compatíveis: o formato `.range` e os módulos `Range` e `bge` permanecem os mes
 
 ## Download
 
-Versão atual: **[AnastacioEngine 0.7.4](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.7.4)** (Windows e Linux)
+Versão atual: **[AnastacioEngine 0.8.0](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.8.0)** (Windows; o pacote Linux está em preparação)
 
 | Pacote | Conteúdo |
 |---|---|
-| [Windows x64 (0.7.4)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.4/AnastacioEngine-0.7.4-windows-x64.zip) | Editor e runtime, portátil (extraia e rode). |
-| [SHA-256 dos pacotes 0.7.4](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.4/SHA256SUMS.txt) | Hash para conferir o download. |
+| [Windows x64 (0.8.0)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.8.0/AnastacioEngine-0.8.0-windows-x64.zip) | Editor e runtime, portátil (extraia e rode). |
+| [SHA-256 dos pacotes 0.8.0](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.8.0/SHA256SUMS.txt) | Hash para conferir o download. |
 | [Linux x86_64 (0.7.4)](https://github.com/AnastacioGames/AnastacioEngine/releases/download/v0.7.4/AnastacioEngine-0.7.4-linux-x86_64.tar.xz) | Editor e runtime, portátil (extraia e rode), com as bibliotecas incluídas. |
 
 **Como usar:** extraia o pacote numa pasta própria e abra `AnastacioEngine.exe` (Windows) ou `AnastacioEngine` (Linux).
@@ -28,16 +28,14 @@ No Linux não é preciso instalar bibliotecas: o pacote já traz
 as que usa em `lib/` e depende só do que qualquer desktop tem (driver de vídeo, X11/Wayland, som). Para pôr o
 ícone no menu e na dock, rode `./install-desktop.sh` dentro da pasta.
 
-## Em breve: 0.8.0
-
-Ainda não publicada; os downloads acima são da 0.7.4.
+## Novidades da 0.8.0
 
 - **Editor de vídeo** na engine: Video Properties, Sequencer simplificado, texto com efeitos e exportação em 8/10 bits.
 - **Água nativa** e **Volumetric Lighting**, também em PC fraco e celular.
 - **Vídeo 4K** no jogo pela placa de vídeo (Windows) e Video Player no Linux.
 - Muito mais estabilidade com arquivos estragados.
 
-Lista completa nas [notas da 0.8.0](docs/release-notes-0.8.0.md).
+Lista completa nas [notas do release](https://github.com/AnastacioGames/AnastacioEngine/releases/tag/v0.8.0).
 
 ## Novidades da 0.7.4
 

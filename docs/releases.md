@@ -32,12 +32,13 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
 
 ## 0.8.0
 
-Estado: **preparada em 2027-01-01, não publicada** (sem tag). Notas: [release-notes-0.8.0.md](release-notes-0.8.0.md).
+Estado: **Windows publicado em 2027-01-01** (tag `v0.8.0`); Linux pendente, roteiro em
+[release-0.8.0-linux.md](release-0.8.0-linux.md). Notas: [release-notes-0.8.0.md](release-notes-0.8.0.md).
 
 - Windows: `AnastacioEngine-0.8.0-windows-x64.zip` (261,2 MiB) sha256 `f2c1ffe394bff6f76286e7c5ae28c6d336ffc8a868439f33f55f44d2e87db626`.
   Refeito após `0c7a96b98`: `pre_release.bat` OK (ctest 16/16, HIP desligado), runtime Web recompilado, zip extraído: editor `-b`
   abre e `AnastacioRuntime --server` roda 10 s.
-- Falta: pacote Linux (CI), tag, `gh release create`, links do README e religar o HIP no `build/`.
+- Falta: pacote Linux.
 
 ## 0.7.4
 
