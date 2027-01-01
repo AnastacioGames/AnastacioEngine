@@ -4,10 +4,11 @@ Desenhado pela engine por cima do editor, centralizado, com as cores do tema dos
 (range_tutorials_janela).  O operador modal segura os eventos: Enter ou o botão dourado
 atualizam; Esc ou o outro botão mantêm o arquivo como está.
 
-Uso (anastacio_scene_doctor): abrir(dados, ao_atualizar), com
+Uso (anastacio_scene_doctor e anastacio_arquivo_pesado): abrir(dados, ao_atualizar), com
 dados = {"origem": str, "mais_novo": bool,
          "compat": [{"titulo": str, "linhas": [str], "nota": str, "cor": "falta"|"ok"}],
          "itens": [(titulo, detalhe)] (o que o botão atualiza), "notas": int}.
+Opcionais: "titulo", "subtitulo", "rodape", "botao_ok", "botao_manter".
 """
 import bgl
 import bpy
@@ -84,8 +85,8 @@ def _desenhar_tudo():
     h_aviso = (58 * e + len(aviso) * 17 * e) if d["mais_novo"] else 0
     h_topo = 92 * e
     h_notas = 28 * e if d["notas"] else 0
-    titulo_cartao = "This file has settings from an older version" if d["itens"] or not d["compat"] \
-        else "Compatibility report"
+    titulo_cartao = d.get("titulo") or ("This file has settings from an older version"
+                                        if d["itens"] or not d["compat"] else "Compatibility report")
     h_rodape = 96 * e
     # janela baixa: encurtar as listas até caber, para nada invadir o rodapé
     for max_arquivos, max_detalhe in ((MAX_LINHAS, 3), (3, 1), (1, 0), (0, 0)):
@@ -111,8 +112,9 @@ def _desenhar_tudo():
         J._icone_cubo(x0 + pad + 26 * e, cy, 22 * e, J.DOURADO)
     tx = x0 + pad + 70 * e
     J._txt(tx, cy + 4 * e, tip_(titulo_cartao), J.TEXTO, 17)
-    if d["origem"]:
-        J._txt(tx, cy - 20 * e, tip_("Saved by: %s") % d["origem"], J.TEXTO_2, 13)
+    subtitulo = d.get("subtitulo") or (tip_("Saved by: %s") % d["origem"] if d["origem"] else "")
+    if subtitulo:
+        J._txt(tx, cy - 20 * e, subtitulo, J.TEXTO_2, 13)
 
     # ---- itens (de cima para baixo)
     y = m1 - 14 * e
@@ -144,19 +146,19 @@ def _desenhar_tudo():
 
     # ---- rodapé: dica e botões
     # a linha de notas já cita o Scene Doctor: não repetir
-    rodape = "Each change can be reverted in Scene Doctor." if d["itens"] else \
-        "" if d["notas"] else "Details in Scene Doctor."
+    rodape = d.get("rodape") or ("Each change can be reverted in Scene Doctor." if d["itens"] else
+                                 "" if d["notas"] else "Details in Scene Doctor.")
     if rodape:
         J._txt(x0 + pad, y0 + 74 * e, tip_(rodape), J.TEXTO_3, 12)
     bh = 42 * e
     if d["itens"]:
         r_ok = (x1 - pad - 170 * e, y0 + 18 * e, x1 - pad, y0 + 18 * e + bh)
         J._ret(*r_ok, cor=J.DOURADO, alfa=0.85 if sobre(r_ok) else 1.0, raio=8 * e)
-        rot = tip_("Update now")
+        rot = tip_(d.get("botao_ok") or "Update now")
         J._txt((r_ok[0] + r_ok[2] - J._largura(rot, 15)) / 2, r_ok[1] + 14 * e, rot, J.ESCURO, 15)
         alvos.append((r_ok, "ok"))
         r_no = (r_ok[0] - 12 * e - 190 * e, r_ok[1], r_ok[0] - 12 * e, r_ok[3])
-        rot_no = tip_("Keep the file as it is")
+        rot_no = tip_(d.get("botao_manter") or "Keep the file as it is")
     else:
         r_no = (x1 - pad - 150 * e, y0 + 18 * e, x1 - pad, y0 + 18 * e + bh)
         rot_no = tip_("Close")

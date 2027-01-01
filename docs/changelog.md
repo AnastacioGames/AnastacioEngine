@@ -8,6 +8,12 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-01 — Editor: aviso de arquivo pesado
+
+- Ao abrir um arquivo com 300 MB ou 10.000 objetos ou mais, o cartão do aviso de arquivo antigo oferece desligar
+  o Global Undo e o Auto Save. Ao abrir outro arquivo, voltam como estavam (`anastacio_arquivo_pesado.py`).
+- Testado numa janela fora da tela com o limite reduzido; falta ver com um arquivo pesado de verdade.
+
 ## 2027-01-01 — Câmera: foco do desfoque acompanha com a cena suspensa
 
 - Com a cena em `suspend()`, a distância do foco da câmera ativa ficava congelada, mesmo que o Python movesse a

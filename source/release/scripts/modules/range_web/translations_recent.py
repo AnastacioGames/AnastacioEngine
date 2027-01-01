@@ -652,6 +652,16 @@ TABLE = (
     # World > Mist
     ('Auto Color', 'Cor automática', 'Color automático', 'Автоцвет'),
     ('In game, the mist color follows the horizon color (until a script sets mistColor)', 'No jogo, a cor da névoa segue a cor do horizonte (até um script definir mistColor)', 'En el juego, el color de la niebla sigue el color del horizonte (hasta que un script defina mistColor)', 'В игре цвет тумана следует цвету горизонта (пока скрипт не задаст mistColor)'),
+    # Aviso de arquivo pesado
+    ('This file is heavy', 'Este arquivo é pesado', 'Este archivo es pesado', 'Этот файл тяжёлый'),
+    ('%d MB, %d objects', '%d MB, %d objetos', '%d MB, %d objetos', '%d МБ, объектов: %d'),
+    ('Turn off Global Undo', 'Desligar o Undo global', 'Desactivar el Undo global', 'Отключить глобальную отмену'),
+    ('Almost every action copies the whole file. Edit Mode undo keeps working.', 'Quase toda ação copia o arquivo inteiro. O undo do Edit Mode continua funcionando.', 'Casi cada acción copia el archivo entero. El deshacer del Edit Mode sigue funcionando.', 'Почти каждое действие копирует весь файл. Отмена в режиме редактирования работает.'),
+    ('Turn off Auto Save', 'Desligar o Auto Save', 'Desactivar el Auto Save', 'Отключить автосохранение'),
+    ('It writes the whole file to disk every %d minute(s).', 'Grava o arquivo inteiro no disco a cada %d minuto(s).', 'Escribe el archivo entero en disco cada %d minuto(s).', 'Записывает весь файл на диск каждые %d мин.'),
+    ('Save often. These return with another file, unless you Save User Settings.', 'Salve sempre. Elas voltam em outro arquivo, salvo se usar Save User Settings.', 'Guarde a menudo. Vuelven con otro archivo, salvo si usa Save User Settings.', 'Сохраняйте чаще. Вернутся в другом файле, если не нажать Save User Settings.'),
+    ('Turn off now', 'Desligar agora', 'Desactivar ahora', 'Отключить сейчас'),
+    ('Keep as it is', 'Deixar como está', 'Dejar como está', 'Оставить как есть'),
     # Scene Doctor: aviso de arquivo antigo
     ('This file has settings from an older version', 'Este arquivo tem configurações de uma versão antiga', 'Este archivo tiene ajustes de una versión antigua', 'В этом файле настройки старой версии'),
     ('OK updates these settings to the current defaults.', 'OK atualiza estas configurações para os padrões atuais.', 'OK actualiza estos ajustes a los valores actuales.', 'OK обновит эти настройки до текущих значений.'),
