@@ -30,6 +30,15 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
   zip Windows publicado da RangeArmor.
 - Abra janelas do jogo/editor só quando o usuário pedir; o resto valide em background.
 
+## 0.8.0
+
+Estado: **preparada em 2027-01-01, não publicada** (sem tag). Notas: [release-notes-0.8.0.md](release-notes-0.8.0.md).
+
+- Windows: `AnastacioEngine-0.8.0-windows-x64.zip` (261,2 MiB) sha256 `bbfc4a27b553a12777126589851032c763e1ca3b02bffc761efa83f05a9bddfa`.
+  Build limpo com `pre_release.bat` OK (ctest 16/16, HIP desligado), runtime Web recompilado, zip extraído: editor `-b`
+  abre e `AnastacioRuntime --server` roda 10 s.
+- Falta: pacote Linux (CI), tag, `gh release create`, links do README e religar o HIP no `build/`.
+
 ## 0.7.4
 
 Estado: **publicada em 2026-12-15** (tag `v0.7.4` = `99f44b5e4`), Windows e Linux; o pacote Linux saiu do CI
