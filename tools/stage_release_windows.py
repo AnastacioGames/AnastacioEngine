@@ -1,6 +1,8 @@
 """Monta o pacote Windows portatil da AnastacioEngine em build/release-staging/.
 
-Copia build/bin/ para uma pasta limpa, excluindo logs, arquivos de debug/link
+Instala build/ numa pasta vazia (cmake --install) e copia dela, porque o build/bin/ acumula sobras de
+instalacoes antigas e arquivos de teste (a 0.8.0 saiu com um script de jogo solto na raiz).
+A copia vai para outra pasta, excluindo logs, arquivos de debug/link
 (.pdb/.map/.lib/.exp), ferramentas internas de build (datatoc/makesdna/makesrna/msgfmt),
 cenas de teste, a RangeArmor (asset separado) e o cache local do ImGui. Depois zipa
 preservando separadores "/" (ZIP extraido no Linux depende disso).
@@ -11,6 +13,7 @@ Uso:
 import hashlib
 import ast
 import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -19,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BIN_DIR = ROOT / "build" / "bin"
 STAGING_ROOT = ROOT / "build" / "release-staging"
 DIST_DIR = ROOT / "build" / "dist"
+INSTALL_DIR = ROOT / "build" / "release-install"
 
 EXCLUDE_DIR_NAMES = {"__pycache__", "rangearmor", "demos", "Release"}
 
@@ -61,11 +65,20 @@ def should_skip(path: Path) -> bool:
     return False
 
 
+def clean_install() -> None:
+    """Instalacao do zero, so com o que as regras de install() declaram."""
+    if INSTALL_DIR.exists():
+        shutil.rmtree(INSTALL_DIR)
+    cmake = shutil.which("cmake") or r"C:\Program Files\CMake\bin\cmake.exe"
+    subprocess.run([cmake, "--install", str(ROOT / "build"), "--prefix", INSTALL_DIR.as_posix(),
+                    "--config", "Release"], check=True, stdout=subprocess.DEVNULL)
+
+
 def copy_tree(src: Path, dst: Path) -> None:
     dst.mkdir(parents=True, exist_ok=True)
     for entry in sorted(src.iterdir()):
         if should_skip(entry):
-            print(f"  skip  {entry.relative_to(BIN_DIR)}")
+            print(f"  skip  {entry.relative_to(INSTALL_DIR)}")
             continue
         target = dst / entry.name
         if entry.is_dir():
@@ -152,7 +165,7 @@ def validate_sem_hip(package_dir: Path) -> None:
     """O bake em HIP (AMD) e experimental e fica fora das releases (decisao de 2026-12-25)."""
     com_hip = [exe.name for exe in sorted(package_dir.glob("Anastacio*.exe"))
                if not should_skip(exe) and b"amdhip64" in exe.read_bytes()]
-    com_hip += [p.name for p in package_dir.rglob("*.hipfb") if package_dir != BIN_DIR]
+    com_hip += [p.name for p in package_dir.rglob("*.hipfb") if package_dir != INSTALL_DIR]
     if com_hip:
         raise RuntimeError(
             "HIP nao vai na release, mas esta em: " + ", ".join(com_hip)
@@ -203,16 +216,17 @@ def main() -> None:
     staging_dir = STAGING_ROOT / pkg_name
 
     if not zip_only:
-        if not BIN_DIR.exists():
-            raise SystemExit(f"build/bin/ nao existe ({BIN_DIR}); compile RangeEngine primeiro.")
+        if not (BIN_DIR / "AnastacioEngine.exe").is_file():
+            raise SystemExit(f"{BIN_DIR} sem AnastacioEngine.exe; compile e rode ninja install primeiro.")
+        clean_install()
         try:
-            validate_sem_hip(BIN_DIR)
+            validate_sem_hip(INSTALL_DIR)
         except RuntimeError as ex:
             raise SystemExit(f"ERRO: {ex}")
         if staging_dir.exists():
             shutil.rmtree(staging_dir)
-        print(f"Copiando build/bin/ -> {staging_dir}")
-        copy_tree(BIN_DIR, staging_dir)
+        print(f"Copiando {INSTALL_DIR} -> {staging_dir}")
+        copy_tree(INSTALL_DIR, staging_dir)
 
         if no_zip:
             print(f"--no-zip: pasta pronta em {staging_dir}. Rode stage_release_web.py nela e depois")
