@@ -255,7 +255,7 @@ General functions
 
    Restarts the current game by reloading the .blend file (the last saved version, not what is currently running).
    
-.. function:: LibLoad(blend, type, data, load_actions=False, verbose=False, load_scripts=True, asynchronous=False, scene=None)
+.. function:: LibLoad(blend, type, data, load_actions=False, verbose=False, load_scripts=True, asynchronous=False, scene=None, merge=True)
    
    Converts the all of the datablocks of the given type from the given blend.
 
@@ -275,8 +275,24 @@ General functions
    :type asynchronous: bool
    :arg scene: Scene to merge loaded data to, if `None` use the current scene.
    :type scene: :class:`bge.types.KX_Scene` or string
+   :arg merge: False only opens the file and registers its scenes ("Scene" type only): nothing is converted nor added to
+      the current scene, and :func:`addScene` or :func:`KX_Scene.replace` then finds them by name, with their own world,
+      cameras and logic. The file is read at once (`asynchronous` is ignored); `addScene(asynchronous=True)` still spreads
+      the shaders. A scene of the game file with the same name has priority.
+   :type merge: bool
    
    :rtype: :class:`bge.types.KX_LibLoadStatus`
+
+   .. code-block:: python
+
+      # Read a level only when it is played.
+      path = bge.logic.expandPath("//Level_2.range")
+      bge.logic.LibLoad(path, "Scene", merge=False)
+      bge.logic.addScene("Level_2", 0, asynchronous=True)
+
+      # Back to the menu: the memory is released as soon as the scene has ended.
+      level_scene.end()
+      bge.logic.LibFree(path)
 
    .. note:: Asynchronously loaded libraries will not be available immediately after LibLoad() returns. Use the returned KX_LibLoadStatus to figure out when the libraries are ready.
 
@@ -294,6 +310,8 @@ General functions
 .. function:: LibFree(name)
 
    Frees a library, removing all objects and meshes from the currently active scenes.
+   A library opened with `LibLoad(merge=False)` is freed once none of its scenes is running or scheduled and no other scene
+   uses its meshes; loading it again before that cancels the free. Its preloaded scenes are discarded.
 
    :arg name: The name of the library to free (the name used in LibNew)
    :type name: string

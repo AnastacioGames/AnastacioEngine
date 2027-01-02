@@ -4,7 +4,7 @@ Guia de navegação para achar rápido onde fica cada responsabilidade nos maior
 sem lê-los inteiros. Não descreve arquitetura nem decisões; é só um índice. Para `KX_GameObject.cpp`, veja
 [code-map-kx-gameobject.md](code-map-kx-gameobject.md).
 
-**Linhas conferidas em 2026-12-25 (`HEAD` `b0f3d8c5`).** As linhas são aproximadas e envelhecem a cada edição: use-as
+**Linhas conferidas em 2027-01-02 (`HEAD` `d2a73d1d`).** As linhas são aproximadas e envelhecem a cada edição: use-as
 como ponto de partida e confirme com `grep -n "Classe::Metodo"`. O agrupamento por domínio foi feito pelo nome
 dos métodos e por fronteiras confirmadas no código (marcadas onde houve conferência); leia o trecho antes de
 mudar algo com base neste mapa.
@@ -50,7 +50,7 @@ cinco caminhos (`RemoveObject`, `DelayedRemoveObject`, `RemoveEuthanasyObjects`,
 
 ---
 
-## `Ketsji/KX_PythonInit.cpp` (4.075 linhas)
+## `Ketsji/KX_PythonInit.cpp` (4.078 linhas)
 
 Bootstrap do Python embutido e módulos `Range`/`bge`. O registro dos **tipos** (`KX_GameObject`, `KX_Scene`…)
 não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específico de Web (`__EMSCRIPTEN__`) em 69,
@@ -62,21 +62,21 @@ não está aqui: fica em `Ketsji/KX_PythonInitTypes.cpp`. Há código específic
 | Taxas e relógio | tic rate, render rate, animation rate, exit key, max frames, clock/time scale 384–602 |
 | Lista de arquivos e cenas | `.blend`/`.range`/`.rasec` 607–660, `AddScene`/`GetCurrentScene`/`GetSceneList` 671–707 |
 | Informação de sistema | `pyPrintStats` 976, GPU vendor/renderer 722–735, CPU 749–759, `pyPrintExt` 1058 |
-| Bibliotecas externas | `gLibLoad` 1077, `gLibNew` 1311, `gLibFree` 1365, `gLibList` 1381, `gPyNextFrame` 1407 |
+| Bibliotecas externas | `gLibLoad` 1077, `gLibNew` 1314, `gLibFree` 1368, `gLibList` 1384, `gPyNextFrame` 1410 |
 | Tabela `game_methods[]` | 997 |
-| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1548–1742 |
-| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2075, janela/fullscreen 1507–1524 |
+| Janela, mouse, estéreo, screenshot | `gPyGetWindowHeight`… 1551–1745 |
+| Render (GLSL, AA, filtro, vsync, `drawLine`) | motion blur 1273–1290, GLSL 1302–1398, anisotropia/AA/mipmap/vsync 1413–1577, `gPyDrawLine` 2078, janela/fullscreen 1507–1524 |
 | Áudio e debug na tela | `MasterVolume` 1585–1597, `ShowFramerate`/`ShowProfile`/`ShowProperties`/`AutoDebugList` 1606–1650, `GetDisplayDimensions` 1660 |
 | Tabela `rasterizer_methods[]` | 1679 |
-| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2446 (~430 linhas, constantes de tipos/estados) |
-| Ambiente `sys` e caminhos | `backupPySysObjects` 2889 … `restorePySysObjects` 2964, `appendPythonPath` 2992, `addImportMain`/`removeImportMain` 3003–3008 |
-| Módulo `Range` e compatibilidade | `addSubModule` 3025, `initRANGE` 3033, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3072, `installLegacyAudFactoryAlias` 3126 (alias `bge`/`aud`) |
-| Init/saída do Python | `initPlayerPython` 3174, `exitPlayerPython` 3214, console 2528–2595, `initGamePython` 3305, `exitGamePython` 3402 |
-| Console e joystick | `createPythonConsole` 3425, `getPythonJoystick` 3437, `updatePythonJoysticks` 3442 |
-| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3483 |
-| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3617 (~190 linhas de constantes) |
-| Módulo `Application` | `initApplicationPythonBinding` 3812 |
-| Config persistente do jogo | `saveGamePythonConfig` 3874, `loadGamePythonConfig` 3953, `pathGamePythonConfig` 4039 (contém código Web/IDBFS) |
+| Módulo lógica (`GameLogic`) | `GameLogic_module_def` 1748, `initGameLogicPythonBinding` 2449 (~430 linhas, constantes de tipos/estados) |
+| Ambiente `sys` e caminhos | `backupPySysObjects` 2892 … `restorePySysObjects` 2967, `appendPythonPath` 2995, `addImportMain`/`removeImportMain` 3006–3011 |
+| Módulo `Range` e compatibilidade | `addSubModule` 3028, `initRANGE` 3036, `RANGE_module_def` 2310, `installLegacyCollectionsAliases` 3075, `installLegacyAudFactoryAlias` 3129 (alias `bge`/`aud`) |
+| Init/saída do Python | `initPlayerPython` 3177, `exitPlayerPython` 3217, console 2528–2595, `initGamePython` 3308, `exitGamePython` 3405 |
+| Console e joystick | `createPythonConsole` 3428, `getPythonJoystick` 3440, `updatePythonJoysticks` 3445 |
+| Módulo `Rasterizer` | `initRasterizerPythonBinding` 3486 |
+| Teclas | `gPyEventToString`/`ToCharacter` 2775–2812, `initGameKeysPythonBinding` 3620 (~190 linhas de constantes) |
+| Módulo `Application` | `initApplicationPythonBinding` 3815 |
+| Config persistente do jogo | `saveGamePythonConfig` 3877, `loadGamePythonConfig` 3956, `pathGamePythonConfig` 4042 (contém código Web/IDBFS) |
 
 Observação: `initPlayerPython` (editor não usa) é o caminho do standalone; o editor entra por `BPY_python_start`.
 
@@ -158,7 +158,7 @@ trecho inteiro, não só um método.
 
 ---
 
-## `Ketsji/KX_KetsjiEngine.cpp` (1.962 linhas)
+## `Ketsji/KX_KetsjiEngine.cpp` (1.972 linhas)
 
 Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `KX_RenderPipeline.cpp` (abaixo).
 
@@ -168,8 +168,8 @@ Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `
 | Frame | `BeginFrame` 523, `EndFrame` 552, `UpdateDynamicResolution` 656, **`NextFrame`** 789 (lógica, física, animação), `Render` 1227 |
 | Tempo e espera | `ServerSleep` 1043, `SleepUnderRate` 921, `UpdateSleepTime` 1114, `ClockTiming` 1447, `FrameTiming` 1483, `AdvanceStepTime` 1496 |
 | Animação e sombra | `UpdateAnimations` 1384, `IsStaticShadowSettled` 1393 |
-| Cenas | `AddScene` 1441, `ConvertAndAddScene` 1543, `PreloadScene` 1548, `RemoveScene` 1553, `ReplaceScene` 1568, `SuspendScene` 1585, `ResumeScene` 1590 |
-| Taxas e flags | `SetTicRate` 1616, `SetUseFixedTimestep` 1709, `SetShadowCulling` 1757, `SetDynamicResolution` 1762 |
+| Cenas | `AddScene` 1441, `ConvertAndAddScene` 1543, `PreloadScene` 1548, `RemoveScene` 1563, `ReplaceScene` 1578, `SuspendScene` 1595, `ResumeScene` 1600 |
+| Taxas e flags | `SetTicRate` 1626, `SetUseFixedTimestep` 1719, `SetShadowCulling` 1767, `SetDynamicResolution` 1772 |
 
 ## `Ketsji/KX_RenderPipeline.cpp` (1.726 linhas)
 
@@ -180,15 +180,15 @@ Laço do jogo: tempo, frames lógicos/físicos, cenas. O desenho em si fica em `
 | Câmeras e visibilidade | `GetCameraRenderData` 1059, `GetRenderData` 1105, `GetVisibleMeshes` 1203, `RenderCamera` 1219 |
 | Pós-render | `PostRenderScene` 1432 (2D filters, offscreen final) |
 
-## `Converter/BL_Converter.cpp` (2.406 linhas)
+## `Converter/BL_Converter.cpp` (2.534 linhas)
 
 Conversão de cenas e LibLoad (síncrono e assíncrono). A conversão objeto a objeto fica em
 `BL_BlenderDataConversion.cpp` (acima).
 
 | Domínio | Métodos (linha inicial) |
 |---|---|
-| Cena | `ConvertScene` 782, `CompileSceneShaders` 833, `ConvertScene` 1044, `PostConvertScene` 1159, `RemoveScene` 1206 |
-| Objetos sob demanda | `FindOrConvertMainObject` 281, `FindSceneObject` 383, `ConvertSceneObject` 395, `FreeUnconvertedData` 559 |
-| LibLoad | `LinkBlendFileMemory` 1611, `LinkBlendFilePath` 1619, **`LinkBlendFile`** 1648, `FreeBlendFileData` 1815, `FreeBlendFile` 1947 |
-| Merge e assíncrono | `StepMerge` 1331, `StepReloads` 1458, `ProcessScheduledLibraries` 1499, `FinalizeAsyncLoads` 1540, `AsyncConvertTask` 1571, `MergeSceneData` 2139, `MergeScene` 2153 |
-| Shaders e malhas | `ReloadShaders` 2187, `ConvertMeshSpecial` 2298 |
+| Cena | `ConvertScene` 796, `CompileSceneShaders` 847, `ConvertScene` 1058, `PostConvertScene` 1178, `RemoveScene` 1225 |
+| Objetos sob demanda | `FindOrConvertMainObject` 294, `FindSceneObject` 396, `ConvertSceneObject` 408, `FreeUnconvertedData` 572 |
+| LibLoad | `LinkBlendFileMemory` 1685, `LinkBlendFilePath` 1693, **`LinkBlendFile`** 1722, `FreeBlendFileData` 1914, `FreeBlendFile` 2056 |
+| Merge e assíncrono | `StepMerge` 1350, `StepReloads` 1477, `ProcessScheduledLibraries` 1518, `FinalizeAsyncLoads` 1559, `AsyncConvertTask` 1590, `MergeSceneData` 2267, `MergeScene` 2281 |
+| Shaders e malhas | `ReloadShaders` 2315, `ConvertMeshSpecial` 2426 |

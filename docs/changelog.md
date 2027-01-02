@@ -8,6 +8,17 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-02 — LibLoad: abrir um arquivo de cena só quando for jogar
+
+- `LibLoad(arquivo, "Scene", merge=False)` abre o arquivo e registra as cenas sem converter nem misturar na cena atual.
+  `addScene`, `replace` e `preloadScene` passam a achá-las pelo nome, com World, câmera, lógica e ações próprias.
+- `LibFree` espera a cena acabar (e qualquer cena agendada ou malha emprestada a outra cena) antes de liberar o arquivo;
+  um novo `LibLoad` antes disso cancela a liberação. Cenas só preparadas são descartadas.
+- A leitura é na hora (`asynchronous` é ignorado); os shaders seguem aos poucos com `addScene(asynchronous=True)`.
+- Medido numa cópia do RolimaRacer sem os links das 16 pistas: abertura 11,8 s para 2,9 a 4,3 s; RAM no 1º quadro 3,8 para
+  0,8 GB e na Pista 10, 4,7 para 2,0 GB; mesma cena, 60 FPS. Cinco corridas alternadas e casos raros (malha emprestada,
+  cena preparada abandonada, liberar no mesmo quadro do addScene) sem erro. Editor (P), Web e Android não testados.
+
 ## 2027-01-01 — Publicação do pacote Linux 0.8.0
 
 - Pacote validado no CI e em Intel RPL-P com Mesa. O efeito subaquático compilou e o Sequencer

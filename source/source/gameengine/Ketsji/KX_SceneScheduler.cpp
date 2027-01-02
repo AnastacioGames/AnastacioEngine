@@ -305,6 +305,38 @@ void KX_SceneScheduler::ReplaceScheduledScenes()
 	}
 }
 
+bool KX_SceneScheduler::IsScheduled(const std::string& scenename)
+{
+	for (const std::vector<std::string> *names : {&m_addingOverlayScenes, &m_addingBackgroundScenes}) {
+		if (std::find(names->begin(), names->end(), scenename) != names->end()) {
+			return true;
+		}
+	}
+	for (const std::pair<std::string, std::string>& item : m_replace_scenes) {
+		if (item.second == scenename) {
+			return true;
+		}
+	}
+	if (IsPending(scenename)) {
+		return true;
+	}
+	std::lock_guard<std::mutex> lock(m_preloadingMutex);
+	return std::find(m_preloadingScenes.begin(), m_preloadingScenes.end(), scenename) != m_preloadingScenes.end();
+}
+
+bool KX_SceneScheduler::DestructPreparedScene(KX_Scene *scene)
+{
+	for (auto it = m_preparedScenes.begin(); it != m_preparedScenes.end(); ++it) {
+		if (it->second == scene) {
+			CM_ListRemoveIfFound(m_keptScenes, it->first);
+			m_preparedScenes.erase(it);
+			DestructScene(scene);
+			return true;
+		}
+	}
+	return false;
+}
+
 void KX_SceneScheduler::SuspendScene(const std::string& scenename)
 {
 	KX_Scene *scene = FindScene(scenename);

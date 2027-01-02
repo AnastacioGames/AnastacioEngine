@@ -141,6 +141,7 @@ private:
 	/// (not with the scene: freeing a lamp frees the GPU materials that other scenes may still use).
 	std::map<Scene *, Object *> m_flashLamps;
 	Object *GetFlashLamp(Scene *blenderscene);
+	void FreeFlashLamp(Scene *blenderscene, Object *ob);
 
 	/// Game Library: hidden scene holding the Load Mode "Game Library" objects for the whole game
 	/// (never rendered nor updated, not in the engine scene list), and its throwaway blender scene.
@@ -153,6 +154,8 @@ private:
 	std::vector<Main *> m_dynamicMaggies;
 	/// All maggies, original and loaded.
 	std::vector<Main *> m_maggies;
+	/// Libloaded with LIB_LOAD_NO_MERGE: their scenes wait for addScene() and hold the file while they run.
+	std::set<Main *> m_sceneLibraries;
 	/// Objects and meshes whose geometry FreeUnconvertedData() released.
 	std::set<Object *> m_freedObjects;
 	std::set<Mesh *> m_freedMeshes;
@@ -216,6 +219,11 @@ private:
 	static void AsyncConvertTask(TaskPool *pool, void *ptr, int UNUSED(threadid));
 
 	Main *GetLibraryPath(const std::string& path);
+	/// Blender data owning a scene: a library of m_sceneLibraries, otherwise the game file.
+	Main *GetSceneMain(Scene *blscene) const;
+	/** A scene of this library is running, compiling or scheduled, or another scene took one of its meshes or
+	 * materials (replaceMesh). Scenes only preloaded are destroyed here: the file is being freed. */
+	bool IsSceneLibraryInUse(Main *maggie);
 
 	KX_LibLoadStatus *LinkBlendFile(BlendHandle *blendlib, const char *path, char *group, KX_Scene *scene_merge, char **err_str, short options);
 
@@ -362,6 +370,8 @@ public:
 		LIB_LOAD_VERBOSE = 2,
 		LIB_LOAD_LOAD_SCRIPTS = 4,
 		LIB_LOAD_ASYNC = 8,
+		/// Only register the scenes of the file, for addScene().
+		LIB_LOAD_NO_MERGE = 16,
 	};
 };
 

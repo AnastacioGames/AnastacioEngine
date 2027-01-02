@@ -1088,11 +1088,11 @@ static PyObject *gLibLoad(PyObject *, PyObject *args, PyObject *kwds)
 	KX_LibLoadStatus *status = nullptr;
 
 	short options = 0;
-	int load_actions = 0, verbose = 0, load_scripts = 1, asynchronous = 0;
+	int load_actions = 0, verbose = 0, load_scripts = 1, asynchronous = 0, merge = 1;
 
-	if (!EXP_ParseTupleArgsAndKeywords(args, kwds, "ss|y*iiiiO:LibLoad",
-	                                   {"path", "group", "buffer", "load_actions", "verbose", "load_scripts", "asynchronous", "scene", 0},
-	                                   &path, &group, &py_buffer, &load_actions, &verbose, &load_scripts, &asynchronous, &pyscene)) {
+	if (!EXP_ParseTupleArgsAndKeywords(args, kwds, "ss|y*iiiiOi:LibLoad",
+	                                   {"path", "group", "buffer", "load_actions", "verbose", "load_scripts", "asynchronous", "scene", "merge", 0},
+	                                   &path, &group, &py_buffer, &load_actions, &verbose, &load_scripts, &asynchronous, &pyscene, &merge)) {
 		return nullptr;
 	}
 
@@ -1118,6 +1118,9 @@ static PyObject *gLibLoad(PyObject *, PyObject *args, PyObject *kwds)
 	}
 	if (asynchronous != 0) {
 		options |= BL_Converter::LIB_LOAD_ASYNC;
+	}
+	if (merge == 0) {
+		options |= BL_Converter::LIB_LOAD_NO_MERGE;
 	}
 
 	BL_Converter *converter = KX_GetActiveEngine()->GetConverter();

@@ -129,6 +129,10 @@ public:
 	void RemoveScene(const std::string& scenename, bool keep = false);
 	bool ReplaceScene(const std::string& oldscene, const std::string& newscene);
 	bool IsReplaceScheduled(const std::string& oldscene) const;
+	/// Waits to be added, replaced in or preloaded: its Blender scene must stay loaded.
+	bool IsScheduled(const std::string& scenename);
+	/// Destroys a preloaded or kept scene nobody added back. False if it is not one.
+	bool DestructPreparedScene(KX_Scene *scene);
 	void SuspendScene(const std::string& scenename);
 	void ResumeScene(const std::string& scenename);
 

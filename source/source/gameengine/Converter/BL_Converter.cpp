@@ -197,22 +197,26 @@ BL_Converter::BL_Converter(Main *maggie, KX_KetsjiEngine *engine, bool alwaysUse
 #endif
 }
 
+void BL_Converter::FreeFlashLamp(Scene *blenderscene, Object *ob)
+{
+	Base *base = BKE_scene_base_find(blenderscene, ob);
+	if (base) {
+		BKE_scene_base_unlink(blenderscene, base);
+		MEM_freeN(base);
+	}
+	ID *lamp = (ID *)ob->data;
+	ob->data = nullptr;
+	BKE_libblock_free(m_maggie, ob);
+	BKE_libblock_free(m_maggie, lamp);
+}
+
 BL_Converter::~BL_Converter()
 {
 #ifdef WITH_AUDASPACE
 	KX_Speaker::FreeSharedSoundCache();
 #endif
 	for (const auto& item : m_flashLamps) {
-		Base *base = BKE_scene_base_find(item.first, item.second);
-		if (base) {
-			BKE_scene_base_unlink(item.first, base);
-			MEM_freeN(base);
-		}
-		Object *ob = item.second;
-		ID *lamp = (ID *)ob->data;
-		ob->data = nullptr;
-		BKE_libblock_free(m_maggie, ob);
-		BKE_libblock_free(m_maggie, lamp);
+		FreeFlashLamp(item.first, item.second);
 	}
 	m_flashLamps.clear();
 
@@ -273,6 +277,15 @@ EXP_ListValue<EXP_StringValue> *BL_Converter::GetInactiveSceneNames()
 		}
 		EXP_StringValue *item = new EXP_StringValue(name, name);
 		list->Add(item);
+	}
+	// Scenes of the files opened with LibLoad(merge=False).
+	for (Main *maggie : m_sceneLibraries) {
+		for (Scene *sce = (Scene *)maggie->scene.first; sce; sce = (Scene *)sce->id.next) {
+			const char *name = sce->id.name + 2;
+			if (!m_ketsjiEngine->CurrentScenes()->FindValue(name) && !list->FindValue(name)) {
+				list->Add(new EXP_StringValue(name, name));
+			}
+		}
 	}
 
 	return list;
@@ -587,7 +600,8 @@ size_t BL_Converter::FreeUnconvertedData(Scene *blscene, std::string& error)
 
 	// A mesh is released only when every user is a candidate (no other scene or ID uses it).
 	std::map<Mesh *, int> users;
-	for (Object *ob = (Object *)m_maggie->object.first; ob; ob = (Object *)ob->id.next) {
+	Main *sceneMain = GetSceneMain(blscene);
+	for (Object *ob = (Object *)sceneMain->object.first; ob; ob = (Object *)ob->id.next) {
 		if (ob->type == OB_MESH && ob->data) {
 			int& count = users[(Mesh *)ob->data];
 			count = (count < 0 || !candidates.count(ob)) ? -1 : count + 1;
@@ -761,7 +775,7 @@ Object *BL_Converter::GetFlashLamp(Scene *blenderscene)
 	m_flashLamps[blenderscene] = ob;
 	/* In the editor the materials were already compiled for the viewport without this lamp and
 	 * the game reuses those shaders: drop them so they compile again with the flash lamp. */
-	for (Material *ma = (Material *)m_maggie->mat.first; ma; ma = (Material *)ma->id.next) {
+	for (Material *ma = (Material *)GetSceneMain(blenderscene)->mat.first; ma; ma = (Material *)ma->id.next) {
 		GPU_material_free(&ma->gpumaterial);
 		GPU_material_free(&ma->gpumaterialinstancing);
 		GPU_material_free(&ma->gpumaterialskinning);
@@ -1111,6 +1125,11 @@ void BL_Converter::ConvertScene(BL_SceneConverter& converter, bool libloading, b
 	// Handle actions.
 	if (actions) {
 		BL_ConvertActions(scene, m_maggie, converter);
+		// After the game file: on a repeated name the scene keeps the action of its own file.
+		Main *sceneMain = GetSceneMain(scene->GetBlenderScene());
+		if (sceneMain != m_maggie) {
+			BL_ConvertActions(scene, sceneMain, converter);
+		}
 	}
 
 	const double convertTime = PIL_check_seconds_timer() - convertStart;
@@ -1608,6 +1627,61 @@ Main *BL_Converter::GetLibraryPath(const std::string& path)
 	return nullptr;
 }
 
+Main *BL_Converter::GetSceneMain(Scene *blscene) const
+{
+	for (Main *maggie : m_sceneLibraries) {
+		if (BLI_findindex(&maggie->scene, blscene) != -1) {
+			return maggie;
+		}
+	}
+
+	return m_maggie;
+}
+
+bool BL_Converter::IsSceneLibraryInUse(Main *maggie)
+{
+	for (Scene *sce = (Scene *)maggie->scene.first; sce; sce = (Scene *)sce->id.next) {
+		if (m_ketsjiEngine->IsSceneScheduled(sce->id.name + 2)) {
+			return true;
+		}
+	}
+
+	// Every converted scene has a slot, also the ones not in the engine list yet, until RemoveScene().
+	std::vector<KX_Scene *> scenes;
+	for (const auto& pair : m_sceneSlots) {
+		if (BLI_findindex(&maggie->scene, pair.first->GetBlenderScene()) != -1) {
+			scenes.push_back(pair.first);
+		}
+	}
+	for (KX_Scene *scene : scenes) {
+		// Destroying it erases its slot.
+		if (!m_ketsjiEngine->DestructPreparedScene(scene)) {
+			return true;
+		}
+	}
+
+	std::set<const void *> data;
+	for (ListBase *list : {&maggie->mesh, &maggie->mat}) {
+		for (ID *id = (ID *)list->first; id; id = (ID *)id->next) {
+			data.insert(id);
+		}
+	}
+	for (const auto& pair : m_sceneSlots) {
+		for (const auto& mesh : pair.second.m_meshobjects) {
+			if (data.count(mesh->GetMesh())) {
+				return true;
+			}
+		}
+		for (const auto& mat : pair.second.m_materials) {
+			if (data.count(mat->GetBlenderMaterial())) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
 KX_LibLoadStatus *BL_Converter::LinkBlendFileMemory(void *data, int length, const char *path, char *group, KX_Scene *scene_merge, char **err_str, short options)
 {
 	BlendHandle *blendlib = BLO_blendhandle_from_memory(data, length);
@@ -1658,6 +1732,25 @@ KX_LibLoadStatus *BL_Converter::LinkBlendFile(BlendHandle *blendlib, const char 
 		return nullptr;
 	}
 
+	const bool noMerge = (options & LIB_LOAD_NO_MERGE) != 0;
+	if (noMerge && idcode != ID_SCE) {
+		snprintf(err_local, sizeof(err_local), "merge=False needs the type \"Scene\", not \"%s\"\n", group);
+		*err_str = err_local;
+		BLO_blendhandle_close(blendlib);
+		return nullptr;
+	}
+
+	if (noMerge) {
+		// Freed but still waiting for its scene to end (race restart): keep the file already read.
+		const auto queued = std::find(m_freeQueue.begin(), m_freeQueue.end(), GetLibraryPath(path));
+		if (queued != m_freeQueue.end() && m_sceneLibraries.count(*queued)) {
+			KX_LibLoadStatus *status = m_libloadStatus[*queued].get();
+			m_freeQueue.erase(queued);
+			BLO_blendhandle_close(blendlib);
+			return status;
+		}
+	}
+
 	if (ExistLibrary(path)) {
 		snprintf(err_local, sizeof(err_local), "blend file already open \"%s\"\n", path);
 		*err_str = err_local;
@@ -1687,7 +1780,8 @@ KX_LibLoadStatus *BL_Converter::LinkBlendFile(BlendHandle *blendlib, const char 
 		if (options & LIB_LOAD_LOAD_SCRIPTS) {
 			load_datablocks(main_tmp, blendlib, path, ID_TXT);
 		}
-		if (options & LIB_LOAD_LOAD_ACTIONS) {
+		// A registered scene finds its actions by name, as a scene of the game file does.
+		if (options & (LIB_LOAD_LOAD_ACTIONS | LIB_LOAD_NO_MERGE)) {
 			load_datablocks(main_tmp, blendlib, path, ID_AC);
 		}
 	}
@@ -1765,6 +1859,11 @@ KX_LibLoadStatus *BL_Converter::LinkBlendFile(BlendHandle *blendlib, const char 
 #endif
 			}
 
+			if (noMerge) {
+				m_sceneLibraries.insert(main_newlib);
+				break;
+			}
+
 			/** Actions aren't owned by scenes, to merge them in the targeted scene,
 			 * a global scene converter is created and register every action, then this
 			 * converter is merged into the targeted scene.
@@ -1795,7 +1894,7 @@ KX_LibLoadStatus *BL_Converter::LinkBlendFile(BlendHandle *blendlib, const char 
 		}
 	}
 
-	if (options & LIB_LOAD_ASYNC) {
+	if ((options & LIB_LOAD_ASYNC) && !noMerge) {
 		BLI_task_pool_push(m_threadinfo.m_pool, AsyncConvertTask, (void *)status, false, TASK_PRIORITY_LOW);
 	}
 	else {
@@ -1829,6 +1928,16 @@ bool BL_Converter::FreeBlendFileData(Main *maggie)
 		if (!finished) {
 			return false;
 		}
+	}
+
+	if (m_sceneLibraries.count(maggie)) {
+		// Nothing was merged: the file only has to outlive its scenes, the queue retries next frame.
+		if (IsSceneLibraryInUse(maggie)) {
+			return false;
+		}
+		m_libloadStatus.erase(maggie);
+		FreeBlendFile(maggie);
+		return true;
 	}
 
 	// Material shaders loop over lamps: only reload them if a lamp of this library goes away.
@@ -1955,6 +2064,25 @@ void BL_Converter::FreeBlendFile(Main *maggie)
 	// Remove the library from lists.
 	CM_ListRemoveIfFound(m_maggies, maggie);
 	CM_ListRemoveIfFound(m_dynamicMaggies, maggie);
+
+	if (m_sceneLibraries.erase(maggie)) {
+		// The explosion lamp added to a scene of this file goes with it.
+		for (auto it = m_flashLamps.begin(); it != m_flashLamps.end();) {
+			if (BLI_findindex(&maggie->scene, it->first) == -1) {
+				++it;
+				continue;
+			}
+			FreeFlashLamp(it->first, it->second);
+			it = m_flashLamps.erase(it);
+		}
+		// Addresses that a later file may reuse.
+		for (Object *ob = (Object *)maggie->object.first; ob; ob = (Object *)ob->id.next) {
+			m_freedObjects.erase(ob);
+		}
+		for (Mesh *me = (Mesh *)maggie->mesh.first; me; me = (Mesh *)me->id.next) {
+			m_freedMeshes.erase(me);
+		}
+	}
 
 	BKE_main_free(maggie);
 }

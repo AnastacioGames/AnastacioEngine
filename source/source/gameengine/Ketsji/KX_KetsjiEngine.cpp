@@ -1550,6 +1550,16 @@ bool KX_KetsjiEngine::PreloadScene(const std::string& scenename)
 	return m_sceneScheduler->PreloadScene(scenename);
 }
 
+bool KX_KetsjiEngine::IsSceneScheduled(const std::string& scenename)
+{
+	return m_sceneScheduler->IsScheduled(scenename);
+}
+
+bool KX_KetsjiEngine::DestructPreparedScene(KX_Scene *scene)
+{
+	return m_sceneScheduler->DestructPreparedScene(scene);
+}
+
 void KX_KetsjiEngine::RemoveScene(const std::string& scenename, bool keep)
 {
 	m_sceneScheduler->RemoveScene(scenename, keep);

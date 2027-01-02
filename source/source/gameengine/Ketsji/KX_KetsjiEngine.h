@@ -668,6 +668,10 @@ public:
 	/// See KX_SceneScheduler::PreloadScene.
 	bool PreloadScene(const std::string& scenename);
 
+	/// See KX_SceneScheduler.
+	bool IsSceneScheduled(const std::string& scenename);
+	bool DestructPreparedScene(KX_Scene *scene);
+
 	/// keep: see KX_SceneScheduler::RemoveScene.
 	void RemoveScene(const std::string& scenename, bool keep = false);
 	bool ReplaceScene(const std::string& oldscene, const std::string& newscene);
