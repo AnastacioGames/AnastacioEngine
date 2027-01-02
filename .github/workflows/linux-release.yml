@@ -9,6 +9,9 @@ on:
       version:
         description: "Versão (a tag v<versao> precisa existir)"
         default: "0.8.0"
+      ref:
+        description: "Branch ou tag a compilar (vazio = tag v<versao>)"
+        default: ""
   push:
     branches: [main]
     paths:
@@ -34,7 +37,7 @@ jobs:
       - name: Código da release
         uses: actions/checkout@v4
         with:
-          ref: v${{ env.VERSION }}
+          ref: ${{ inputs.ref || format('v{0}', env.VERSION) }}
       - name: Testes do main
         uses: actions/checkout@v4
         with:
