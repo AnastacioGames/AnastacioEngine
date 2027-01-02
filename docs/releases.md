@@ -35,6 +35,14 @@ Uma seção por versão: notas para o usuário, como foi montada e o que ficou a
 Estado: **Windows e Linux publicados em 2027-01-01** (tag `v0.8.0`). Validação e atualização do Windows em
 [release-0.8.0-linux.md](release-0.8.0-linux.md). Notas: [release-notes-0.8.0.md](release-notes-0.8.0.md).
 
+**Pacotes substituídos em 2027-01-01** (splash novo), a partir do branch `release/0.8.0` (tag `v0.8.0` +
+splash, correção do efeito subaquático e empacotador Linux; a tag não mudou e `cb57dddb3` ficou fora).
+Vigentes: Windows `c5314e4c886a8e54d07fab8799dc3f330433417879367d076924a41062ca3728` (o zip anterior com só os dois executáveis
+trocados; ctest 16/16, editor `-b` abre, runtime `--server` 10 s) e Linux
+`deaf56befed23f1d342228f0b1600f9799334e48897c77802d0f63f31db9c27a`
+([CI 53227068556](https://github.com/AnastacioGames/AnastacioEngine/actions/runs/53227068556), 23 + 19 verificações; sem
+novo teste em GPU real). Os hashes abaixo são os da primeira publicação.
+
 - Windows: `AnastacioEngine-0.8.0-windows-x64.zip` (261,2 MiB) sha256 `f2c1ffe394bff6f76286e7c5ae28c6d336ffc8a868439f33f55f44d2e87db626`.
   Refeito após `0c7a96b98`: `pre_release.bat` OK (ctest 16/16, HIP desligado), runtime Web recompilado, zip extraído: editor `-b`
   abre e `AnastacioRuntime --server` roda 10 s.
