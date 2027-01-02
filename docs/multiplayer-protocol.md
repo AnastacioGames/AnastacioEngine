@@ -64,7 +64,7 @@ tudo chega confiável e ordenado, e o receptor ainda descarta snapshot/input mai
 | RPCs recebidos por cliente | ≤ 120 por segundo |
 | Bytes recebidos por cliente | ≤ 64 KB/s (média em 1 s) |
 | Conexões pendentes (handshake) | ≤ 16, timeout 5 s |
-| Timeout de conexão sem pacotes | 10 s |
+| Timeout de conexão sem pacotes | 10 s; 60 s a partir do aviso de carga de cena (`SceneLoading`, seção 5) |
 | Clientes por servidor (`maxClients`) | ≤ 64 |
 
 Excedeu: a mensagem é descartada e conta como violação; 10 violações em 10 s = desconexão com motivo
@@ -110,6 +110,7 @@ só se `len` passar do fim do pacote.
 | 18 | `Chat` | 1 | ambos | `u16 fromClient`, `str text` (≤ 200 bytes) |
 | 200 | `RpcFrom` | 1/2 | S→C | `u16 fromClient` + corpo do `Rpc`; repasse de `All`/`Others` vindo de um cliente (`NOTES-G.md`) |
 | 201 | `InputTiming` | 2 | S→C | `u32 tick` (tick do servidor na medição), `i16 slack` em 1/16 de tick: tick mais novo de cada `Input` − próximo tick a simular na chegada, suavizado (EMA 0,1); negativo = inputs atrasados. A cada 15 ticks (~4 Hz) (`NOTES-engine.md`) |
+| 202 | `SceneLoading` | 0 | S→C | vazio: o servidor vai converter uma cena e ficar sem responder |
 
 `protocolVersion` = 2 (v2 acrescentou `str password` ao `Hello`; o `Hello` mudou de formato, então foi um
 incremento incompatível, não aditivo). Mudança incompatível no formato incrementa. `RpcFrom` (200) é aditiva: ficou fora
@@ -123,6 +124,14 @@ suportado mas degradado, não um erro de protocolo.
 adiantamento da predição (`NetClock::addInputSlack`, alvo de 3 ticks); um cliente que não a conhece só
 fica com a margem fixa do `predictionTick`. Contrato fechado em 2026-10-04 após o `predict` passar no Linux e
 no Windows (PASS, erro máximo 0, 0 correções).
+
+`SceneLoading` (202) também é aditiva. Converter uma cena bloqueia o laço do jogo, então a sessão troca o
+limite de 10 s por uma janela de 60 s (`kLoadingTimeoutMs`): no cliente, ao receber `SceneLoading` ou um
+`SceneChange` para cena diferente da carregada; no servidor, ao avisar e de novo no `changeScene()`, para o tempo
+de carga dos clientes. Durante a janela, uma conexão realmente perdida só é notada no fim dela. Os pacotes que se
+acumulam enquanto o servidor está parado não contam como excesso. O ENet tinha limite próprio (5 s sem
+confirmação em rede rápida) e agora espera mais que a sessão, que é quem decide. Cliente antigo ignora a mensagem e
+continua com 10 s.
 
 `RejectReason`: 1 `VersionMismatch`, 2 `SceneMismatch`, 3 `ServerFull`, 4 `BadToken`, 5 `Banned`,
 6 `GameInProgress` (se o jogo não aceitar entrada tardia), 7 `WrongPassword` (servidor com `host(password=)`
@@ -262,6 +271,7 @@ public:
 	virtual void send(PeerId, Channel, const uint8_t *data, size_t size) = 0;
 	virtual void disconnect(PeerId) = 0;
 	virtual void poll(std::vector<TransportEvent> &events) = 0;     // não bloqueia
+	virtual void flush() {}                                         // envia já o que está na fila
 	virtual void shutdown() = 0;
 	virtual bool reliableAll() const = 0;                            // true em WebSocket
 };

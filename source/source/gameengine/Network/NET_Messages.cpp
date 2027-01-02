@@ -332,6 +332,11 @@ bool encode(BitWriter &w, const RpcFromMsg &m)
 	return encode(w, m.rpc);
 }
 
+bool encode(BitWriter &w, const SceneLoadingMsg &)
+{
+	return done(w);
+}
+
 bool encode(BitWriter &w, const InputTimingMsg &m)
 {
 	w.writeU32(m.tick);
@@ -558,6 +563,11 @@ bool decode(BitReader &r, RpcFromMsg &m)
 {
 	m.fromClient = r.readU16();
 	return decode(r, m.rpc);
+}
+
+bool decode(BitReader &r, SceneLoadingMsg &)
+{
+	return finish(r);
 }
 
 bool decode(BitReader &r, InputTimingMsg &m)

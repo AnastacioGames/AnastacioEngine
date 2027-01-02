@@ -215,6 +215,11 @@ struct InputTimingMsg {
 	int16_t slackQ4 = 0;
 };
 
+/// Sent before the server loads a scene: the client waits kLoadingTimeoutMs instead of kConnectionTimeoutMs.
+struct SceneLoadingMsg {
+	static constexpr MessageType kType = MessageType::SceneLoading;
+};
+
 struct FullStateRequestMsg {
 	static constexpr MessageType kType = MessageType::FullStateRequest;
 };
@@ -242,6 +247,7 @@ bool encode(BitWriter &w, const InputMsg &m);
 bool encode(BitWriter &w, const RpcMsg &m);
 bool encode(BitWriter &w, const RpcFromMsg &m);
 bool encode(BitWriter &w, const InputTimingMsg &m);
+bool encode(BitWriter &w, const SceneLoadingMsg &m);
 bool encode(BitWriter &w, const FullStateRequestMsg &m);
 bool encode(BitWriter &w, const ChatMsg &m);
 
@@ -262,6 +268,7 @@ bool decode(BitReader &r, InputMsg &m);
 bool decode(BitReader &r, RpcMsg &m);
 bool decode(BitReader &r, RpcFromMsg &m);
 bool decode(BitReader &r, InputTimingMsg &m);
+bool decode(BitReader &r, SceneLoadingMsg &m);
 bool decode(BitReader &r, FullStateRequestMsg &m);
 bool decode(BitReader &r, ChatMsg &m);
 

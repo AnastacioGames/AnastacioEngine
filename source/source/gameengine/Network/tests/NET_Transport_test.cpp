@@ -280,3 +280,57 @@ TEST(NetTransportENet, LocalhostEphemeralPort)
 	server->shutdown();
 	client->shutdown();
 }
+
+TEST(NetTransportENet, PeerSurvivesBlockedHost)
+{
+	// The server stops servicing ENet for 12 s with reliable data in flight (ENet alone gives up after 5 s).
+	std::unique_ptr<ITransport> server = createENetTransport();
+	std::unique_ptr<ITransport> client = createENetTransport();
+	ASSERT_TRUE(server->listen(0, 4));
+	ASSERT_TRUE(client->connect("127.0.0.1", server->localPort()));
+	PeerId serverPeer = 0, clientPeer = 0;
+	for (int i = 0; i < 500 && !(serverPeer && clientPeer); ++i) {
+		for (const TransportEvent &e : pollAll(*server)) {
+			clientPeer = e.type == TransportEvent::Type::Connected ? e.peer : clientPeer;
+		}
+		for (const TransportEvent &e : pollAll(*client)) {
+			serverPeer = e.type == TransportEvent::Type::Connected ? e.peer : serverPeer;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	}
+	ASSERT_TRUE(serverPeer && clientPeer);
+
+	// flush() alone delivers, without a poll() on the sending side.
+	const std::vector<uint8_t> d = bytes({1, 2, 3});
+	server->send(clientPeer, Channel::Control, d.data(), d.size());
+	server->flush();
+	size_t received = 0, lost = 0;
+	const uint64_t start = steadyClockMs();
+	while (steadyClockMs() - start < 12000) {
+		client->send(serverPeer, Channel::Control, d.data(), d.size());
+		for (const TransportEvent &e : pollAll(*client)) {
+			received += e.type == TransportEvent::Type::Received ? 1 : 0;
+			lost += e.type == TransportEvent::Type::Disconnected ? 1 : 0;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(16));
+	}
+	EXPECT_EQ(received, 1u);
+	EXPECT_EQ(lost, 0u);
+
+	// Back again: both directions work.
+	server->send(clientPeer, Channel::Control, d.data(), d.size());
+	size_t atServer = 0;
+	for (int i = 0; i < 200; ++i) {
+		for (const TransportEvent &e : pollAll(*server)) {
+			atServer += e.type == TransportEvent::Type::Received ? 1 : 0;
+			lost += e.type == TransportEvent::Type::Disconnected ? 1 : 0;
+		}
+		for (const TransportEvent &e : pollAll(*client)) {
+			received += e.type == TransportEvent::Type::Received ? 1 : 0;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	}
+	EXPECT_GT(atServer, 0u);
+	EXPECT_EQ(received, 2u);
+	EXPECT_EQ(lost, 0u);
+}

@@ -59,6 +59,8 @@ constexpr size_t kMaxBytesPerSecond = 64 * 1024;
 constexpr int kMaxPendingConnections = 16;
 constexpr int kPendingTimeoutMs = 5000;
 constexpr int kConnectionTimeoutMs = 10000;
+/// Silence accepted from the start of a scene load: converting a scene blocks the whole game loop.
+constexpr int kLoadingTimeoutMs = 60000;
 constexpr int kMaxClients = 64;
 constexpr int kMaxViolations = 10;
 constexpr int kViolationWindowMs = 10000;
@@ -108,6 +110,8 @@ enum class MessageType : uint8_t {
 	RpcFrom = 200,
 	/// Provisional: how early the client's inputs reach the server (S→C only).
 	InputTiming = 201,
+	/// The server is about to stop answering while it loads a scene (S→C only).
+	SceneLoading = 202,
 };
 
 constexpr uint8_t kFirstMessageType = 1;
@@ -116,7 +120,7 @@ constexpr uint8_t kLastMessageType = 18;
 inline bool isKnownMessageType(uint8_t type)
 {
 	return (type >= kFirstMessageType && type <= kLastMessageType) || type == uint8_t(MessageType::RpcFrom) ||
-	       type == uint8_t(MessageType::InputTiming);
+	       type == uint8_t(MessageType::InputTiming) || type == uint8_t(MessageType::SceneLoading);
 }
 
 enum class RejectReason : uint8_t {

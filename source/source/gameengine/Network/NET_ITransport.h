@@ -61,6 +61,10 @@ public:
 	virtual void send(PeerId peer, Channel channel, const uint8_t *data, size_t size) = 0;
 	virtual void disconnect(PeerId peer) = 0;
 	virtual void poll(std::vector<TransportEvent> &events) = 0;  // never blocks
+	/// Puts what is queued on the wire now, for a caller that will not poll() for a while.
+	virtual void flush()
+	{
+	}
 	virtual void shutdown() = 0;
 	virtual bool reliableAll() const = 0;  // true for WebSocket
 

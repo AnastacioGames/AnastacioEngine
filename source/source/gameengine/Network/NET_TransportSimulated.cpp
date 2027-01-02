@@ -82,6 +82,11 @@ public:
 		}
 	}
 
+	void flush() override
+	{
+		m_inner->flush();
+	}
+
 	void shutdown() override
 	{
 		m_inner->shutdown();

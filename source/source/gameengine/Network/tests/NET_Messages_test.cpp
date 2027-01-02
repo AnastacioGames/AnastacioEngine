@@ -204,6 +204,10 @@ TEST(NetMessages, RoundTripInputAndRpc)
 	EXPECT_EQ(t.tick, 1234u);
 	EXPECT_EQ(t.slackQ4, -40);
 
+	// SceneLoading: empty body.
+	EXPECT_TRUE(isKnownMessageType(uint8_t(MessageType::SceneLoading)));
+	roundTrip(SceneLoadingMsg());
+
 	// Arguments above 1024 bytes.
 	RpcMsg big;
 	a = RpcArg();

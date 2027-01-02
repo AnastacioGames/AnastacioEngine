@@ -35,6 +35,10 @@ namespace net {
 
 namespace {
 
+/// ENet drops a peer on its own after 5 s without an ack on a fast link. The session decides that
+/// (kConnectionTimeoutMs, kLoadingTimeoutMs), so ENet waits longer than both.
+const enet_uint32 kPeerTimeoutMs = enet_uint32(kLoadingTimeoutMs) + 10000;
+
 std::mutex g_initMutex;
 int g_initCount = 0;
 
@@ -147,6 +151,7 @@ public:
 		ENetPeer *peer = it->second;
 		peer->data = nullptr;
 		m_peers.erase(it);
+		enet_peer_timeout(peer, 0, 0, 0);  // back to the defaults: a dead peer must not hold its slot
 		// Waits for queued reliable packets (e.g. a Reject) before disconnecting.
 		enet_peer_disconnect_later(peer, 0);
 		TransportEvent ev;
@@ -172,6 +177,7 @@ public:
 					 * (both ends service ENet once per frame) throttled snapshots, Input and Pong for seconds; their
 					 * rate is already set by the game, so the throttle stays at full. */
 					enet_peer_throttle_configure(event.peer, ENET_PEER_PACKET_THROTTLE_INTERVAL, 0, 0);
+					enet_peer_timeout(event.peer, 0, kPeerTimeoutMs, kPeerTimeoutMs);
 					TransportEvent ev;
 					ev.type = TransportEvent::Type::Connected;
 					ev.peer = event.peer->data ? peerId(event.peer) : registerPeer(event.peer);
@@ -206,6 +212,13 @@ public:
 				case ENET_EVENT_TYPE_NONE:
 					break;
 			}
+		}
+	}
+
+	void flush() override
+	{
+		if (m_host) {
+			enet_host_flush(m_host);
 		}
 	}
 

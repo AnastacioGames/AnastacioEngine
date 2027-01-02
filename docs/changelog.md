@@ -8,6 +8,19 @@ da época e podem conter hipóteses corrigidas em entradas posteriores. Para o e
 
 
 
+## 2027-01-02 — Online: carregar uma cena pesada não derruba mais o outro jogador
+
+- Converter uma cena para o laço do jogo. Se o anfitrião ou o cliente ficasse parado por muito tempo, a conexão caía: a sessão
+  desiste em 10 s, e o ENet, por conta própria, a partir de 5 s sem confirmação em rede rápida.
+- O servidor avisa antes de converter (`SceneLoading`, mensagem 202), e os dois lados passam a tolerar 60 s de silêncio a partir
+  do aviso. Fora da carga continuam os 10 s. O ENet agora espera 70 s, para a decisão ser da sessão.
+- Os pacotes acumulados durante a parada não contam como excesso, e cargas repetidas não seguram um cliente que já sumiu.
+- Os dois jogadores precisam da versão nova: a antiga ignora o aviso. Uma queda real durante a carga pode levar até 60 s para
+  aparecer.
+- Testes: 125 de rede e 1 de ENet real. Dois jogos no mesmo PC (Windows, LAN), uma rodada de cada caso com parada forçada de
+  15 s: anfitrião parado, a versão anterior perdeu o cliente e a nova seguiu conectada; cliente parado, a nova também seguiu.
+  Internet, Steam e WebSocket não foram testados com a parada. [Protocolo](multiplayer-protocol.md).
+
 ## 2027-01-02 — LibLoad: abrir um arquivo de cena só quando for jogar
 
 - `LibLoad(arquivo, "Scene", merge=False)` abre o arquivo e registra as cenas sem converter nem misturar na cena atual.

@@ -116,6 +116,15 @@ public:
 		}
 	}
 
+	void flush() override
+	{
+		for (MultiTransportEntry &entry : m_entries) {
+			if (entry.transport) {
+				entry.transport->flush();
+			}
+		}
+	}
+
 	void shutdown() override
 	{
 		for (MultiTransportEntry &entry : m_entries) {

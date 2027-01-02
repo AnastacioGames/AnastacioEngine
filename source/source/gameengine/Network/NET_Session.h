@@ -150,6 +150,9 @@ public:
 	/// Sends SceneChange to everyone; clients become not ready until SceneLoaded. A client that joins
 	/// later with an earlier scene of this session is accepted and gets the SceneChange too.
 	void changeScene(const std::string &sceneName, uint64_t sceneHash);
+	/// Call before a scene load that blocks this process: for kLoadingTimeoutMs neither side takes silence
+	/// for a lost connection. changeScene() renews it, for the time the clients take to load.
+	void sceneLoading();
 	void setGameStarted(bool started);
 	void ban(uint64_t token);
 
@@ -166,6 +169,7 @@ private:
 		uint64_t connectedAtMs = 0;
 		uint64_t lastReceiveMs = 0;
 		uint64_t lastPingMs = 0;
+		uint64_t loadingUntilMs = 0;
 		uint32_t pingSeq = 0;
 		uint64_t byteWindowStartMs = 0;
 		size_t byteWindowCount = 0;
@@ -203,6 +207,11 @@ private:
 	std::vector<uint64_t> m_earlierScenes;
 	bool m_gameStarted = false;
 	bool m_running = false;
+	/// The next update() opens the loading window of every client.
+	bool m_openLoading = false;
+	/// Seconds of a stall of this process (+1), until m_burstUntilMs: what piled up arrives at once.
+	uint32_t m_burstSeconds = 1;
+	uint64_t m_burstUntilMs = 0;
 	uint64_t m_lastNowMs = 0;
 	/// Events from calls outside update() (kick), delivered by the next update().
 	std::vector<SessionEvent> m_deferredEvents;
@@ -275,6 +284,7 @@ private:
 
 	ITransport &m_transport;
 	ClientConfig m_config;
+	uint64_t m_loadedHash;  // scene this client has, as told to the server
 	State m_state = State::Disconnected;
 	PeerId m_peer = 0;
 	ClientId m_clientId = 0;
@@ -284,6 +294,7 @@ private:
 	uint64_t m_stateSinceMs = 0;
 	uint64_t m_lastReceiveMs = 0;
 	uint64_t m_lastPingMs = 0;
+	uint64_t m_loadingUntilMs = 0;
 	uint32_t m_pingSeq = 0;
 	RttEstimator m_rtt;
 	Tick m_baseTick = kNoTick;

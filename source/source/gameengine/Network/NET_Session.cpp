@@ -71,6 +71,9 @@ bool RttEstimator::hasSample() const
 	return m_hasSample;
 }
 
+/// Time the packets piled up during a stall have to be drained (a transport may hand them over in parts).
+static const uint64_t kBurstDrainMs = 2000;
+
 static SessionEvent makeMessageEvent(ClientId client, const RawMessage &raw, Channel channel)
 {
 	SessionEvent ev;
@@ -96,6 +99,7 @@ static bool isServerToClient(MessageType type)
 		case MessageType::Snapshot:
 		case MessageType::RpcFrom:
 		case MessageType::InputTiming:
+		case MessageType::SceneLoading:
 			return true;
 		default:
 			return false;
@@ -155,6 +159,11 @@ void ServerSession::sendTo(PeerId peer, Channel channel, const std::vector<uint8
 
 void ServerSession::update(uint64_t nowMs, Tick serverTick, std::vector<SessionEvent> &events)
 {
+	const uint64_t gapMs = m_lastNowMs != 0 && nowMs > m_lastNowMs ? nowMs - m_lastNowMs : 0;
+	if (gapMs >= 1000) {
+		m_burstSeconds = 1 + uint32_t(std::min<uint64_t>(gapMs, uint64_t(kLoadingTimeoutMs)) / 1000);
+		m_burstUntilMs = nowMs + kBurstDrainMs;
+	}
 	m_lastNowMs = nowMs;
 	for (SessionEvent &ev : m_deferredEvents) {
 		events.push_back(std::move(ev));
@@ -194,6 +203,23 @@ void ServerSession::update(uint64_t nowMs, Tick serverTick, std::vector<SessionE
 		}
 	}
 
+	if (m_burstSeconds > 1 && nowMs >= m_burstUntilMs) {
+		m_burstSeconds = 1;
+		for (auto &pair : m_connections) {
+			pair.second.byteWindowCount = 0;
+			pair.second.rpcWindowCount = 0;
+		}
+	}
+	if (m_openLoading) {
+		m_openLoading = false;
+		for (auto &pair : m_connections) {
+			/* Not for a client already silent: repeated loads would keep a dead one forever. */
+			if (nowMs - pair.second.lastReceiveMs < uint64_t(kConnectionTimeoutMs)) {
+				pair.second.loadingUntilMs = nowMs + uint64_t(kLoadingTimeoutMs);
+			}
+		}
+	}
+
 	// Timeouts and pings.
 	std::vector<PeerId> pendingTimeout, timedOut;
 	for (auto &pair : m_connections) {
@@ -204,7 +230,7 @@ void ServerSession::update(uint64_t nowMs, Tick serverTick, std::vector<SessionE
 			}
 			continue;
 		}
-		if (nowMs - conn.lastReceiveMs >= uint64_t(kConnectionTimeoutMs)) {
+		if (nowMs - conn.lastReceiveMs >= uint64_t(kConnectionTimeoutMs) && nowMs >= conn.loadingUntilMs) {
 			timedOut.push_back(pair.first);
 			continue;
 		}
@@ -252,7 +278,7 @@ void ServerSession::handleReceive(Connection &conn, Channel channel, const std::
 		conn.byteWindowCount = 0;
 	}
 	conn.byteWindowCount += data.size();
-	if (conn.byteWindowCount > kMaxBytesPerSecond ||
+	if (conn.byteWindowCount > kMaxBytesPerSecond * m_burstSeconds ||
 	    (!isReliableChannel(channel) && !m_transport.reliableAll() && data.size() > kMaxUnreliablePayload) ||
 	    data.size() > kMaxReliableMessage) {
 		violation(conn, nowMs, events);
@@ -333,7 +359,7 @@ void ServerSession::handleReceive(Connection &conn, Channel channel, const std::
 					c.rpcWindowStartMs = nowMs;
 					c.rpcWindowCount = 0;
 				}
-				if (++c.rpcWindowCount > kMaxRpcPerSecond) {
+				if (++c.rpcWindowCount > kMaxRpcPerSecond * int(m_burstSeconds)) {
 					ok = false;
 					break;
 				}
@@ -462,6 +488,9 @@ void ServerSession::handleHello(Connection &conn, const RawMessage &raw, uint64_
 	scene.sceneName = m_config.sceneName;
 	scene.sceneHash = m_config.sceneHash;
 	sendTo(conn.peer, Channel::Control, makePacket(scene));
+	if (hello.sceneHash != m_config.sceneHash) {
+		conn.loadingUntilMs = nowMs + uint64_t(kLoadingTimeoutMs);  // it has a scene to load first
+	}
 
 	SessionEvent ev;
 	ev.type = SessionEvent::Type::ClientJoined;
@@ -615,6 +644,19 @@ void ServerSession::changeScene(const std::string &sceneName, uint64_t sceneHash
 	msg.sceneName = sceneName;
 	msg.sceneHash = sceneHash;
 	broadcast(Channel::Control, makePacket(msg));
+	m_openLoading = true;
+}
+
+void ServerSession::sceneLoading()
+{
+	const std::vector<uint8_t> packet = makePacket(SceneLoadingMsg());
+	broadcast(Channel::Control, packet);
+	/* Nothing is sent again while this process is blocked: spare copies in case the first one is lost. */
+	for (int i = 0; i < 3; ++i) {
+		broadcast(Channel::Snapshot, packet);
+	}
+	m_transport.flush();
+	m_openLoading = true;
 }
 
 void ServerSession::setGameStarted(bool started)
@@ -669,7 +711,8 @@ const ServerConfig &ServerSession::config() const
 
 ClientSession::ClientSession(ITransport &transport, const ClientConfig &config)
 	:m_transport(transport),
-	m_config(config)
+	m_config(config),
+	m_loadedHash(config.sceneHash)
 {
 }
 
@@ -698,6 +741,7 @@ bool ClientSession::connect(const std::string &host, uint16_t port, uint64_t now
 	m_state = State::Connecting;
 	m_stateSinceMs = nowMs;
 	m_lastReceiveMs = nowMs;
+	m_loadingUntilMs = 0;
 	m_rtt = RttEstimator();
 	m_players.clear();
 	return true;
@@ -782,7 +826,7 @@ void ClientSession::update(uint64_t nowMs, std::vector<SessionEvent> &events)
 			}
 			break;
 		case State::Connected:
-			if (nowMs - m_lastReceiveMs >= uint64_t(kConnectionTimeoutMs)) {
+			if (nowMs - m_lastReceiveMs >= uint64_t(kConnectionTimeoutMs) && nowMs >= m_loadingUntilMs) {
 				lose(DisconnectReason::Timeout, events);
 				break;
 			}
@@ -895,9 +939,16 @@ void ClientSession::handleReceive(const std::vector<uint8_t> &data, Channel chan
 				}
 				break;
 			}
+			case MessageType::SceneLoading:
+				m_loadingUntilMs = nowMs + uint64_t(kLoadingTimeoutMs);
+				break;
 			case MessageType::SceneChange: {
 				SceneChangeMsg msg;
 				if (decodeMessage(raw, msg)) {
+					/* Another scene than the one here: the server still has its first frames to draw. */
+					if (msg.sceneHash != m_loadedHash) {
+						m_loadingUntilMs = nowMs + uint64_t(kLoadingTimeoutMs);
+					}
 					m_sceneName = msg.sceneName;
 					SessionEvent ev;
 					ev.type = SessionEvent::Type::SceneChange;
@@ -920,6 +971,7 @@ void ClientSession::handleReceive(const std::vector<uint8_t> &data, Channel chan
 
 void ClientSession::sceneLoaded(uint64_t sceneHash)
 {
+	m_loadedHash = sceneHash;
 	SceneLoadedMsg msg;
 	msg.sceneHash = sceneHash;
 	send(Channel::Control, makePacket(msg));

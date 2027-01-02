@@ -1293,6 +1293,8 @@ void KX_NetworkManager::OnSceneRemoved(KX_Scene *scene)
 		for (auto &pair : m_views) {
 			pair.second.follow = net::kInvalidNetId;
 		}
+		/* The next scene is converted in this same frame, with nothing answering the clients meanwhile. */
+		m_server->sceneLoading();
 	}
 }
 

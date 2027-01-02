@@ -314,6 +314,98 @@ TEST(NetSession, TimeoutBothSides)
 	EXPECT_EQ(w.count(SessionEvent::Type::ClientExpired), 1u);
 }
 
+TEST(NetSession, SceneLoadKeepsConnection)
+{
+	// The host blocks for 25 s after announcing the load; the client goes on updating.
+	World w;
+	Peer &a = w.addClient(clientConfig("Ana", 5));
+	w.step(30);
+	ASSERT_EQ(a.session->state(), ClientSession::State::Connected);
+	w.server->sceneLoading();
+	for (int i = 0; i < 2500; ++i) {
+		w.now += 10;
+		a.session->update(w.now, a.events);
+	}
+	EXPECT_EQ(a.session->state(), ClientSession::State::Connected);
+	w.server->changeScene("Track", 0x77);
+	w.step(100);
+	EXPECT_EQ(w.server->clients().size(), 1u);
+	EXPECT_TRUE(a.has(SessionEvent::Type::SceneChange));
+
+	// Now the client blocks to load it.
+	w.step(25000, false);
+	EXPECT_EQ(w.server->clients().size(), 1u);
+	a.session->sceneLoaded(0x77);
+	w.step(100);
+	EXPECT_EQ(w.count(SessionEvent::Type::ClientReady), 1u);
+	EXPECT_EQ(a.session->state(), ClientSession::State::Connected);
+
+	// Window over: back to 10 s.
+	w.step(uint64_t(kLoadingTimeoutMs));
+	w.step(uint64_t(kConnectionTimeoutMs) + 100, false);
+	EXPECT_TRUE(w.server->clients().empty());
+}
+
+TEST(NetSession, SilentHostIsLostWithoutNotice)
+{
+	World w;
+	Peer &a = w.addClient(clientConfig("Ana", 5));
+	w.step(30);
+	for (int i = 0; i < 1020; ++i) {
+		w.now += 10;
+		a.session->update(w.now, a.events);
+	}
+	EXPECT_EQ(a.session->state(), ClientSession::State::Disconnected);
+
+	// A host that never comes back from the load is lost when the window ends.
+	World w2;
+	Peer &b = w2.addClient(clientConfig("Bia", 6));
+	w2.step(30);
+	w2.server->sceneLoading();
+	for (int i = 0; i < kLoadingTimeoutMs / 10 + 10; ++i) {
+		w2.now += 10;
+		b.session->update(w2.now, b.events);
+	}
+	EXPECT_EQ(b.session->state(), ClientSession::State::Disconnected);
+}
+
+TEST(NetSession, RepeatedLoadsDoNotKeepDeadClient)
+{
+	World w;
+	w.addClient(clientConfig("Ana", 5));
+	w.step(30);
+	for (int i = 0; i < 4; ++i) {
+		w.server->sceneLoading();
+		w.step(30000, false);
+	}
+	EXPECT_TRUE(w.server->clients().empty());
+}
+
+TEST(NetSession, BacklogAfterLoadIsNotFlood)
+{
+	World w;
+	Peer &a = w.addClient(clientConfig("Ana", 5));
+	w.step(30);
+	w.server->sceneLoading();
+	// 20 s of 60 Hz packets wait for the host: 1200 x 100 bytes, above 64 KB.
+	std::vector<uint8_t> packet;
+	const std::vector<uint8_t> body(98, 1);
+	ASSERT_TRUE(appendRawMessage(packet, 250, body.data(), body.size()));
+	for (int i = 0; i < 1200; ++i) {
+		a.session->send(Channel::Input, packet);
+	}
+	w.now += 20000;
+	w.step(3000);
+	EXPECT_EQ(w.server->clients().size(), 1u);
+
+	// The same at once without a stall is still a flood.
+	for (int i = 0; i < 1200; ++i) {
+		a.session->send(Channel::Input, packet);
+	}
+	w.step(100);
+	EXPECT_TRUE(w.server->clients().empty());
+}
+
 TEST(NetSession, ClientHandshakeTimeout)
 {
 	World w;
