@@ -113,6 +113,8 @@ documentação primeiro.
 Desde 2026-10-27 há um relógio único: frame, lógica, animação e física avançam pelo passo escalado
 (`m_framestep`), então `setTimeScale` afeta tudo junto e escala 0 pausa. A cutscene tem relógio próprio
 (`KX_CutsceneManager::Advance`), parado com a cena suspensa; `setUseExternalClock` foi descontinuado.
+Com a cena suspensa, `KX_SimulationPipeline::Update` ainda atualiza o foco do DOF da câmera ativa
+(`KX_Camera::UpdateSuspendedFocus`), para o modo foto.
 
 Na Web, `LA_Launcher.cpp` mede a taxa da tela pelo `requestAnimationFrame` e escolhe o ritmo: até 60 Hz todo frame
 roda, em múltiplos (120/180/240 Hz) os do meio são pulados, em outras taxas todo frame é desenhado com passo fixo
