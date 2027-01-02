@@ -25,6 +25,7 @@
  */
 
 #include "KX_SceneScheduler.h"
+#include "CM_List.h"
 #include "CM_Trace.h"
 #include "KX_KetsjiEngine.h"
 #include "KX_EngineProfiler.h"

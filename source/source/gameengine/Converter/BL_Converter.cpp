@@ -118,6 +118,7 @@ extern "C" {
 }
 
 #include "BLI_task.h"
+#include "CM_List.h"
 #include "CM_Message.h"
 #include "CM_Trace.h"
 
