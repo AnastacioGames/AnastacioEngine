@@ -37,7 +37,7 @@ Estado: **Windows e Linux publicados em 2027-01-01** (tag `v0.8.0`). Validação
 
 **Pacotes substituídos em 2027-01-01** (splash novo), a partir do branch `release/0.8.0` (tag `v0.8.0` +
 splash, correção do efeito subaquático e empacotador Linux; a tag não mudou e `cb57dddb3` ficou fora).
-Vigentes: Windows `c5314e4c886a8e54d07fab8799dc3f330433417879367d076924a41062ca3728` (o zip anterior com só os dois executáveis
+Vigentes: Windows `3794b01f576037f3c8a6f797518d2029c9efa46e9c66b09f4c39a354c8a17f3f` (sem o arquivo solto `scripts`, sobra do build/bin; antes disso, o zip anterior com só os dois executáveis
 trocados; ctest 16/16, editor `-b` abre, runtime `--server` 10 s) e Linux
 `deaf56befed23f1d342228f0b1600f9799334e48897c77802d0f63f31db9c27a`
 ([CI 53227068556](https://github.com/AnastacioGames/AnastacioEngine/actions/runs/53227068556), 23 + 19 verificações; sem
